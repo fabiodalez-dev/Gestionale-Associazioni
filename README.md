@@ -28,19 +28,19 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 ## Caratteristiche principali
 
 - 🏢 **Più associazioni in una sola installazione** — dati separati per associazione; il super admin passa dall'una all'altra e le raggruppa con i **tag**; le associazioni possono iscriversi da sole alla piattaforma, con conferma email e approvazione.
-- 🌐 **Sito pubblico per ogni associazione** — eventi con ricerca e filtri, iscrizione dei soci, corsi, posizioni da volontario, donazioni, convenzioni, trasparenza, sostenitori, galleria e calendario, anche in inglese, tedesco, francese e spagnolo.
+- 🌐 **Sito pubblico per ogni associazione** — eventi con ricerca e filtri, iscrizione dei soci, corsi, posizioni da volontario, donazioni, convenzioni, trasparenza, sostenitori, galleria e calendario, anche in inglese, tedesco, francese e spagnolo; eventi, comunicazioni, trasparenza e iscrizione si possono mostrare **dentro il sito che l'associazione ha già**.
 - 📝 **Iscrizioni** — modulo costruito dall'associazione, domande online e su carta, approvazione singola o in una **seduta del direttivo** con una sola delibera, termini e ricorso.
 - 🎫 **Tesseramento** — tessere con QR e PDF, **editor per disegnarle**, invio per email, Apple Wallet e Google Wallet, scanner e kiosk, rinnovi online, anno solare o sociale con la data di inizio a scelta.
 - 💶 **Quote e pagamenti** — Stripe, PayPal, Satispay, bonifico con QR, addebiti SEPA e contanti; riduzioni e codici sconto, più quote in un pagamento solo, solleciti, morosità e ricevute verificabili.
-- 🗓️ **Eventi** — capienza e lista d'attesa, tariffe ed extra, acconto e saldo, biglietti con QR, presenze, serie, annullo e rinvio con avvisi, rimborsi, attestati di partecipazione.
-- 📊 **Economia** — prima nota automatica, conti e casse, estratto conto da abbinare, fatture elettroniche, movimenti ricorrenti, previsione di cassa, preventivo, rendiconto per cassa, cinque per mille e fascicolo per il revisore.
+- 🗓️ **Eventi** — capienza e lista d'attesa, tariffe ed extra, acconto e saldo, biglietti con QR, presenze, serie, **dati dei partecipanti** e presa visione del regolamento, documenti PDF, annullo e rinvio con avvisi, rimborsi, attestati di partecipazione.
+- 📊 **Economia** — prima nota automatica, conti e casse, estratto conto da abbinare a quote, donazioni e rimborsi, **rimborsi ai volontari** anche a chilometri, fatture elettroniche, movimenti ricorrenti, previsione di cassa, preventivo, rendiconto per cassa, cinque per mille e fascicolo per il revisore.
 - 📋 **Registro e governo dell'associazione** — libro soci, organi sociali, riunioni, assemblee con quorum, deleghe e **voto online**, elezioni, verbali firmati con un codice, consultazione dei libri sociali, dimissioni online.
 - 🏅 **Sport, corsi e laboratori** — modalità ASD/SSD con certificati medici, tesseramenti e squadre; corsi, carnet e docenti anche per chi non fa sport.
 - 🤝 **Organizzazione** — volontari e turni con sostituzioni, spazi prenotabili, inventario, **mezzi e fogli di viaggio**, progetti, bandi, CRM a colonne, beneficiari e servizi erogati.
 - ⚖️ **Adempimenti** — registro dei volontari, RUNTS, protocollo, soglie di legge, safeguarding, infortuni, registri privacy e conservazione dei dati.
-- ✉️ **Comunicazione** — email, newsletter, invii programmati, moduli online, sondaggi, discussioni tra soci, lettere ed etichette per chi non ha un'email, dettatura vocale.
+- ✉️ **Comunicazione** — email, newsletter, invii programmati, moduli online, sondaggi, discussioni tra soci, lettere ed etichette per chi non ha un'email, **canale Telegram**, dettatura vocale.
 - 👤 **Area soci** — tessera, quote, prenotazioni, corsi, turni, documenti, assemblee e voto dal telefono, con notifiche push; i tutori seguono i soci minorenni.
-- 🔐 **Sicurezza** — doppio fattore anche obbligatorio per lo staff, ruoli e permessi per modulo e per sede, registro di tutte le attività, backup copiati fuori dal server.
+- 🔐 **Sicurezza** — doppio fattore anche obbligatorio per lo staff, accesso degli operatori con Google o con il proprio **SSO** (OpenID Connect), ruoli e permessi per modulo e per sede, registro di tutte le attività, backup copiati fuori dal server.
 - 🧩 **Estendibile** — **plugin** separati dal programma, attivi ovunque o solo in alcune associazioni; API REST, webhook firmati e azioni verso altri programmi.
 - 📦 **Installazione e aggiornamento senza terminale** — un pacchetto con tutto dentro, un wizard web e aggiornamenti dalla dashboard con verifica, backup e ripristino.
 
@@ -48,7 +48,7 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 
 ## Screenshot
 
-Le immagini vengono da un'installazione di prova della 0.18.0: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
+Le immagini vengono da un'installazione di prova della 0.19.0: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
 
 ### Soci, iscrizioni e tessere
 
@@ -78,6 +78,10 @@ Le immagini vengono da un'installazione di prova della 0.18.0: persone, associaz
     <td width="50%" valign="top"><a href="docs/screenshots/previsione-cassa.png"><img src="docs/screenshots/previsione-cassa.png" alt="Previsione di cassa"></a><br><sub>Previsione di cassa</sub></td>
     <td width="50%" valign="top"><a href="docs/screenshots/statistiche.png"><img src="docs/screenshots/statistiche.png" alt="Statistiche annuali"></a><br><sub>Statistiche annuali</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/estratto-conto.png"><img src="docs/screenshots/estratto-conto.png" alt="Estratto conto della banca, con le proposte di abbinamento"></a><br><sub>Estratto conto della banca, con le proposte di abbinamento</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/rimborsi-volontari.png"><img src="docs/screenshots/rimborsi-volontari.png" alt="Rimborsi ai volontari, anche a chilometri"></a><br><sub>Rimborsi ai volontari, anche a chilometri</sub></td>
+  </tr>
 </table>
 
 ### Eventi, corsi e sport
@@ -90,6 +94,10 @@ Le immagini vengono da un'installazione di prova della 0.18.0: persone, associaz
   <tr>
     <td width="50%" valign="top"><a href="docs/screenshots/corsi.png"><img src="docs/screenshots/corsi.png" alt="Corsi"></a><br><sub>Corsi</sub></td>
     <td width="50%" valign="top"><a href="docs/screenshots/certificati-medici.png"><img src="docs/screenshots/certificati-medici.png" alt="Certificati medici e scadenze"></a><br><sub>Certificati medici e scadenze</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/dati-partecipanti.png"><img src="docs/screenshots/dati-partecipanti.png" alt="Dati chiesti a chi prenota ed elenco dei partecipanti"></a><br><sub>Dati chiesti a chi prenota ed elenco dei partecipanti</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/pagine-nel-sito.png"><img src="docs/screenshots/pagine-nel-sito.png" alt="Pagine pubbliche da mostrare nel sito dell'associazione"></a><br><sub>Pagine pubbliche da mostrare nel sito dell'associazione</sub></td>
   </tr>
 </table>
 
@@ -134,6 +142,10 @@ Le immagini vengono da un'installazione di prova della 0.18.0: persone, associaz
     <td width="50%" valign="top"><a href="docs/screenshots/aggiornamenti.png"><img src="docs/screenshots/aggiornamenti.png" alt="Aggiornamenti dalla dashboard"></a><br><sub>Aggiornamenti dalla dashboard</sub></td>
     <td width="50%" valign="top"><a href="docs/screenshots/configurazioni.png"><img src="docs/screenshots/configurazioni.png" alt="Configurazioni dell'associazione"></a><br><sub>Configurazioni dell'associazione</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/login.png"><img src="docs/screenshots/login.png" alt="Accesso degli operatori, anche con l'SSO dell'associazione"></a><br><sub>Accesso degli operatori, anche con l'SSO dell'associazione</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/accesso-sso.png"><img src="docs/screenshots/accesso-sso.png" alt="Configurazione di OpenID Connect"></a><br><sub>Configurazione di OpenID Connect</sub></td>
+  </tr>
 </table>
 
 ### Installazione guidata
@@ -153,19 +165,19 @@ Le immagini vengono da un'installazione di prova della 0.18.0: persone, associaz
 Anagrafica completa con stati (in attesa, attivo, sospeso, radiato…), tipi e categorie, sedi, tag, gruppi dinamici, filtri salvati, ricerca globale ⌘K, note interne, storico attività, documenti del socio, foto. **Campi personalizzati** di nove tipi (testo, email, telefono, numero, data, url, area di testo, scelta, casella) con validazione per tipo, obbligatorietà separata per segreteria e modulo pubblico, modificabili anche con dati già inseriti. Dati di nascita ricavati dal codice fiscale, città, provincia e CAP dal dataset dei comuni, ricerca globale anche per telefono, tessera e QR. Import CSV/Excel con mappatura delle colonne, anteprima, aggiornamento dei soci già presenti, avanzamento a blocchi e storico delle importazioni con il CSV degli errori da reimportare, export CSV/Excel, rilevazione e unione dei duplicati, azioni in blocco, nuclei familiari, soci minorenni con tutore, cestino con ripristino, registro delle modifiche per area, con esportazioni, invii, cambi di cariche, durata a scelta ed esportazione CSV, controllo di integrità dei dati con riparazione guidata.
 
 ### Iscrizioni dal sito
-Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi standard da mostrare o nascondere, campi personalizzati, obbligatorietà, testi e consensi. La richiesta crea un socio preiscritto e arriva agli admin con tutti i dati della persona in vista; approvazione con delibera, tessera e quota in un clic (email di benvenuto con link di pagamento), oppure rifiuto motivato. Modalità diretta senza approvazione. Preiscrizione da QR di invito, anche senza account. Richieste di modifica dati dall'area soci con approvazione. Sito e moduli anche in **inglese, tedesco, francese e spagnolo**, a scelta dell'associazione. Le domande su carta entrano con le altre nella **seduta di ammissione** del direttivo: una sola delibera per tutti i nomi, anno della quota in base alla data della delibera, termine per decidere, ricorso e scheda «Non ammesso» per chi è respinto. Nel modulo si collegano Statuto e informativa e si calcola il codice fiscale.
+Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi standard da mostrare o nascondere, campi personalizzati, obbligatorietà, testi e consensi. La richiesta crea un socio preiscritto e arriva agli admin con tutti i dati della persona in vista; approvazione con delibera, tessera e quota in un clic (email di benvenuto con link di pagamento), oppure rifiuto motivato. Modalità diretta senza approvazione. Preiscrizione da QR di invito, anche senza account. Richieste di modifica dati dall'area soci con approvazione. Sito e moduli anche in **inglese, tedesco, francese e spagnolo**, a scelta dell'associazione. Le domande su carta entrano con le altre nella **seduta di ammissione** del direttivo: una sola delibera per tutti i nomi, anno della quota in base alla data della delibera, termine per decidere, ricorso e scheda «Non ammesso» per chi è respinto; a fine anno si può ammettere direttamente per l'anno dopo. All'allegato con i nuovi soci si può aggiungere il motivo dei rigetti. Nel modulo si collegano Statuto e informativa e si calcola il codice fiscale.
 
 ### Tessere e rinnovi
-Tessere con numero progressivo, QR e PDF in A4, CR80 o A4 da 10 biglietti, da un modello o da un **editor grafico** con sfondo, testi, logo, foto e QR da trascinare, invio per email con un link al PDF, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. L'anno può essere quello solare o un anno sociale con giorno e mese di inizio scelti dall'associazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
+Tessere con numero progressivo, QR e PDF in A4, CR80 o A4 da 10 biglietti, da un modello o da un **editor grafico** con sfondo, testi anche in maiuscolo, logo, foto e QR da trascinare, invio per email con un link al PDF, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. L'anno può essere quello solare o un anno sociale con giorno e mese di inizio scelti dall'associazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, termine per pagare scelto dall'associazione per nuovi soci e rinnovi, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
 
 ### Quote e pagamenti
 Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. **Bonifico** con codice, causale e QR, riduzioni per famiglia, età e periodo, codici sconto, **un pagamento solo per più quote**, decadenza per morosità con preavviso e bozza di delibera.
 
 ### Eventi
-Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS. Più **tariffe ed extra** per evento, acconto e saldo, **annullo e rinvio** con avviso a chi ha prenotato, rimborsi anche online, attestati di partecipazione con codice di verifica.
+Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS. Più **tariffe ed extra** per evento, acconto e saldo, **annullo e rinvio** con avviso a chi ha prenotato, rimborsi anche online, attestati di partecipazione con codice di verifica. Per ogni evento si caricano **documenti PDF** e si sceglie che cosa chiedere a chi prenota: nome di ogni partecipante, codice fiscale, data di nascita, telefono, conferma di aver letto condizioni e regolamento, con elenco ed esportazione per la segreteria.
 
 ### Economia
-Prima nota con categorie, giustificativi e movimenti automatici da quote, prenotazioni e donazioni, **conti e casse** con giroconti e commissioni dei pagamenti online, **estratto conto bancario** da abbinare, addebiti SEPA, **movimenti ricorrenti** da confermare, **previsione di cassa** a 3, 6 o 12 mesi, esercizio anche non solare con chiusura dell'anno, report economico per anno con export, **rendiconto per cassa** degli enti del Terzo settore (Modelli D ed E) in PDF con controllo di quadratura, rendiconto del **cinque per mille** con scadenze, **fatture elettroniche** in XML da caricare a mano e fatture dei fornitori importate dal file, donazioni dal sito pubblico anche ricorrenti, riepilogo annuale per il donatore e file per il 730 precompilato, raccolte fondi con rendiconto, rimborsi spese dei volontari, preventivo a confronto con il consuntivo, scadenzario unificato, solleciti, **fascicolo dell'esercizio** per il revisore, che ha un accesso di sola lettura.
+Prima nota con categorie, giustificativi e movimenti automatici da quote, prenotazioni e donazioni, **conti e casse** con giroconti e commissioni dei pagamenti online, **estratto conto bancario** (CSV, Excel, CAMT.053 e PayPal), un conto alla volta, da abbinare a quote, fatture, donazioni e rimborsi, addebiti SEPA, **movimenti ricorrenti** da confermare, **previsione di cassa** a 3, 6 o 12 mesi, esercizio anche non solare con chiusura dell'anno, report economico per anno con export, **rendiconto per cassa** degli enti del Terzo settore (Modelli D ed E) in PDF con controllo di quadratura, rendiconto del **cinque per mille** con scadenze, **fatture elettroniche** in XML da caricare a mano e fatture dei fornitori importate dal file, donazioni dal sito pubblico anche ricorrenti, riepilogo annuale per il donatore e file per il 730 precompilato, raccolte fondi con rendiconto, **rimborsi ai volontari** chiesti dall'area soci o registrati dalla segreteria, con chilometri a tariffa deliberata e nota spese in PDF, preventivo a confronto con il consuntivo, scadenzario unificato, solleciti, **fascicolo dell'esercizio** per il revisore, che ha un accesso di sola lettura.
 
 ### Sport, corsi e laboratori
 La modalità ASD/SSD è spenta di default; accesa, aggiunge il menu **Sport**. Certificati medici con tipo e scadenza, promemoria al socio e al tutore, controllo al check-in (avviso o rifiuto) e verifica di quelli caricati dai moduli pubblici. Tesseramento a stagione sportiva (es. 2026/27) usato in tessere, quote, rinnovi e KPI. Qualifica del socio (socio, solo tesserato, entrambi), affiliazioni e tesseramenti sportivi. Corsi e centri estivi con lezioni come eventi riservati, capienza e lista d'attesa, piani a periodo, anche a rate uguali o con importi e date scelti a mano, e carnet scalati al check-in delle lezioni, quote per categoria separate dalla quota associativa. Istruttori con corsi, ore proposte dalle lezioni svolte, compensi a ore, a lezione o in percentuale, uscita in prima nota e riepilogo annuale con soglie scelte dall'associazione. Firma elettronica semplice e certificato nei moduli di iscrizione. Ricevute con chi ha pagato (il tutore per i minorenni), nota per la detrazione, piede e scorporo dell'IVA scritti dall'associazione con il consulente, natura istituzionale o commerciale di corsi, categorie e movimenti con il report diviso per natura e il **riepilogo IVA** anche in CSV. Squadre con convocazioni e risposta dell'atleta o del tutore, rimborsi forfettari dei volontari sportivi. In dashboard certificati da sistemare, lezioni di oggi con chi le tiene e carnet in esaurimento.
@@ -185,10 +197,10 @@ Tessera in Apple Wallet e Google Wallet, notifiche sul telefono insieme alle ema
 Registro dei volontari con polizze ed elenco per l'assicurazione, protocollo della corrispondenza, pratiche per RUNTS e Registro delle attività sportive con termini e dati pronti, safeguarding per ASD e SSD con segnalazioni riservate, registri dei trattamenti e delle violazioni dei dati (GDPR), bandi con preventivo e rendiconto. I termini sono nello scadenzario. L'invio ai portali pubblici si fa a mano. Formazione e abilitazioni con scadenze, registro degli infortuni con il termine per la denuncia, lotterie, tombole e pesche con i limiti e le comunicazioni previste, tempi di conservazione e richieste sui dati personali, **beneficiari e servizi erogati** con dati cifrati, valore delle ore di volontariato, **soglie di legge** secondo il tipo di ente (ODV, APS, altro ETS) e controlli fiscali del Terzo settore: segnali da portare al consulente, non un parere.
 
 ### Comunicazione
-SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. **Moduli online** con undici tipi di domanda, file e firma, **invii programmati**, elenco degli indirizzi che non funzionano, controllo del dominio di posta (SPF, DKIM e DMARC), lettere ed etichette in PDF, riepilogo settimanale per chi amministra, **dettatura vocale** dei testi lunghi, facoltativa e con l'audio che resta sul dispositivo.
+SMTP per associazione, layout email brandizzato, template modificabili, centro anteprime, coda con retry e log, notifiche di piattaforma. Annunci in bacheca, convocazioni di assemblea con email ai soci, **proposte dei soci** con raccolta di adesioni, soglia configurabile e inserimento nell'ordine del giorno, newsletter con anteprima e opt-out (doppio), sondaggi votabili dall'area soci e dagli account, **discussioni tra soci** per spazi tematici (anche per tag) con regolamento, segnalazioni, moderazione e riepilogo email, auguri di compleanno, contatti rapidi. **Moduli online** con undici tipi di domanda, file e firma, **invii programmati**, elenco degli indirizzi che non funzionano, controllo del dominio di posta (SPF, DKIM e DMARC), lettere ed etichette in PDF, riepilogo settimanale per chi amministra, comunicazioni ed eventi pubblici sul **canale Telegram** con un pulsante, **dettatura vocale** dei testi lunghi, facoltativa e con l'audio che resta sul dispositivo.
 
 ### Piattaforma e amministrazione
-Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA). **Esportazione completa** di un'associazione e importazione in un'altra installazione, modelli di esportazione con le colonne chieste da un ente, pagina dei **backup** con copia su FTP, SFTP o S3, doppio fattore obbligatorio per lo staff, elenco dei dispositivi connessi, accesso con Google per gli operatori, testo grande e contrasto alto. Chi gestisce più associazioni le raggruppa con i **tag**, per filtrare l'elenco e per decidere dove vale un plugin.
+Registrazione autonoma delle associazioni (conferma email, revisione del super admin), sedi e **perimetro per sede** (operatori che vedono solo la propria sede), amministratori su invito, ruoli dell'associazione (presidente, tesoriere, segretario…, fino all'addetto al check-in che usa solo scanner, kiosk, presenze e appello) con matrice dei permessi, configurazioni (dati, logo, tesseramento, campi obbligatori, pagamenti, email, moduli pubblici), impostazioni di sistema, audit accessi, job falliti, cestino unificato, health check, **manuale operativo** interno (procedure per sezione, checklist da spuntare, collegamento agli adempimenti, guide per i soci, storico delle revisioni), calendario personale .ics per staff e soci, backup pianificati, API REST v1 (Sanctum e chiavi API) con documentazione OpenAPI ed endpoint `/api/v1/health`, **webhook in uscita** firmati, sitemap, `robots.txt`, dati strutturati e `llms.txt` per i motori di ricerca, pagine provate alla larghezza di un telefono, app installabile (PWA), codice pronto per **incorporare le pagine pubbliche** nel sito dell'associazione. **Esportazione completa** di un'associazione e importazione in un'altra installazione, modelli di esportazione con le colonne chieste da un ente, pagina dei **backup** con copia su FTP, SFTP o S3, doppio fattore obbligatorio per lo staff, elenco dei dispositivi connessi, accesso degli operatori con Google o con un provider **OpenID Connect** (Keycloak, Authentik, Authelia, Zitadel…), inviti accettati senza password e opzione «Solo SSO», testo grande e contrasto alto. Chi gestisce più associazioni le raggruppa con i **tag**, per filtrare l'elenco e per decidere dove vale un plugin.
 
 ---
 
@@ -280,6 +292,7 @@ Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si 
 php artisan app:disinstalla          # backup, poi svuota database e file caricati e riapre l'installer
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
 php artisan admin:recupera-accesso <email> --riattiva   # riattiva un super admin disattivato
+php artisan admin:recupera-accesso --disattiva-solo-sso   # riaccende la password se il provider SSO non funziona
 php artisan installer:genera-schema  # rigenera database/installer/schema.sql dopo una migration
 php artisan app:allinea-schema       # aggiunge tabelle e colonne mancanti rispetto allo schema della versione
 php artisan app:comuni-aggiorna --sorgente=/percorso/Elenco-comuni-italiani.csv --geonames=/percorso/IT.txt  # rigenera il dataset dei comuni da ISTAT e GeoNames
@@ -305,14 +318,15 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
-### Aggiornare alla 0.18.0
+### Aggiornare alla 0.19.0
 
-È una versione funzionale, con 2 migration che aggiungono solo tabelle; nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
+È una versione funzionale, con 8 migration che aggiungono solo tabelle e colonne; le variabili di configurazione nuove riguardano solo l'SSO e sono facoltative. Corregge anche il passaggio ai pagamenti online, che in Chrome poteva bloccarsi, e aggiorna librerie con segnalazioni di sicurezza: conviene non rimandarla. Prima di aggiornare, tieni presente che:
 
-- **un plugin già acceso vale in tutte le associazioni, come prima**: per limitarlo, apri «Plugin» e scegli «Solo alcune»;
-- **un plugin che si dichiara solo per la 0.17** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.18;
-- **dove un plugin non vale** spariscono voci, pulsanti e permessi e le sue pagine non si aprono, anche per il super admin; i dati restano. La scelta decide chi lo usa, non che cosa può leggere il suo codice;
-- **chi ha una sola associazione** non vede niente di nuovo.
+- **le novità nascono spente o uguali a prima**: chilometri ai volontari, canale Telegram, dati dei partecipanti, pagine nel sito e SSO si accendono solo se li configuri, e la scadenza delle quote resta quella di oggi finché non ne scegli un'altra;
+- **estratto conto**: se hai più conti, importando un CSV o un Excel ora devi scegliere su quale; gli XML CAMT.053 si riconoscono dall'IBAN. Le righe già importate restano senza conto finché non reimporti lo stesso periodo: allora passano al conto scelto, con i movimenti già abbinati. Controlla quindi di scegliere quello giusto;
+- **rimborsi ai volontari già pagati**: la loro nota spese in PDF entra nell'archivio dei giustificativi dopo averla scaricata una volta. Prima di usare i chilometri fai verificare delibera e tariffa al consulente;
+- **«Solo SSO»** toglie la password a tutto il pannello: accendilo solo dopo aver provato il provider. Se poi smette di funzionare, dal server: `php artisan admin:recupera-accesso --disattiva-solo-sso`;
+- **un plugin che si dichiara solo per la 0.18** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.19.
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 
@@ -328,7 +342,7 @@ Leggi anche le note delle versioni in mezzo, in [docs/NOTE-DI-AGGIORNAMENTO.md](
 |---|---|
 | **Multi-tenancy** | Trait `BelongsToAssociazione` → global scope su `associazione_id`; middleware `tenant`; il super admin opera sull'associazione selezionata; perimetro per sede con scope dedicato |
 | **Chiavi** | UUID (`HasUuids`) su tutte le entità di dominio |
-| **Autenticazione** | Fortify + 2FA per gli amministratori (`utenti`); guard `socio` per l'area soci; guard `account` per il frontend pubblico; Sanctum e chiavi API per le API |
+| **Autenticazione** | Fortify + 2FA per gli amministratori (`utenti`), con Google o un provider OpenID Connect se configurati; guard `socio` per l'area soci; guard `account` per il frontend pubblico; Sanctum e chiavi API per le API |
 | **Autorizzazione** | Policy + permessi per modulo e azione (spatie/permission) con ruoli di piattaforma (`super_admin`, `admin_associazione`, `operatore`) e ruoli dell'associazione |
 | **Audit** | spatie/activitylog sui modelli, registro degli accessi, registro delle modifiche |
 | **Frontend pubblico** | Per associazione su `/a/{slug}`, risolto da `RisolviTenantPubblico` senza sessione admin; moduli pubblici configurabili |
@@ -340,7 +354,7 @@ Leggi anche le note delle versioni in mezzo, in [docs/NOTE-DI-AGGIORNAMENTO.md](
 
 Convenzioni: rotte per modulo in `routes/modules/`, controller in `app/Http/Controllers/<Modulo>/`, validazione con Form Request, viste sul design system condiviso (Bootstrap 5.3, tema chiaro/scuro). Specifiche dei moduli in [docs/specs](docs/specs).
 
-A colpo d'occhio: **219 modelli**, **oltre 320 controller**, **circa 1.400 rotte**, **oltre 220 migration**, **oltre 60 comandi artisan**, **oltre 4.900 test PHPUnit**, **oltre 200 test E2E**.
+A colpo d'occhio: **220 modelli**, **oltre 330 controller**, **quasi 1.500 rotte**, **oltre 230 migration**, **oltre 60 comandi artisan**, **oltre 5.200 test PHPUnit**, **oltre 200 test E2E**.
 
 ### Stack e librerie
 
@@ -351,7 +365,7 @@ A colpo d'occhio: **219 modelli**, **oltre 320 controller**, **circa 1.400 rotte
 ## Sviluppo e test
 
 ```bash
-php artisan test            # oltre 4.900 test PHPUnit (SQLite in memoria)
+php artisan test            # oltre 5.200 test PHPUnit (SQLite in memoria)
 npm run test:e2e            # oltre 200 test E2E Playwright (DB dedicato, server automatico)
 composer analyse            # phpstan: larastan livello 5 + rilevatore di codice morto, zero errori
 vendor/bin/pint             # stile del codice

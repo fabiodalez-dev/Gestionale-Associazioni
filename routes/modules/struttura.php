@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Auth\AccessoGoogleController;
+use App\Http\Controllers\Auth\AccessoOidcController;
 use App\Http\Controllers\Struttura\AmministratoreController;
 use App\Http\Controllers\Struttura\AsdController;
 use App\Http\Controllers\Struttura\AssociazioneController;
@@ -55,6 +57,13 @@ Route::get('/invito/{utente}', [InvitoController::class, 'show'])
 Route::post('/invito/{utente}', [InvitoController::class, 'store'])
     ->middleware(['signed', 'throttle:10,1'])
     ->name('invito.store');
+
+// Lo stesso invito accettato con Google o con l'SSO, senza scegliere una password
+foreach (['google' => AccessoGoogleController::class, 'oidc' => AccessoOidcController::class] as $servizio => $controller) {
+    Route::get("/invito/{utente}/$servizio", [$controller, 'invito'])
+        ->middleware(['signed', "throttle:$servizio"])
+        ->name("invito.$servizio");
+}
 
 /*
  * Rotte AUTENTICATE.

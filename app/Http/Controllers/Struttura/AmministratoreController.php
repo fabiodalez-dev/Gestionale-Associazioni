@@ -5,17 +5,14 @@ namespace App\Http\Controllers\Struttura;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\StoreAmministratoreRequest;
 use App\Http\Requests\Struttura\UpdateAmministratoreRequest;
-use App\Mail\Struttura\InvitoAmministratoreMail;
 use App\Models\Associazione;
 use App\Models\Utente;
 use App\Services\Accesso\CambioCariche;
+use App\Services\Accesso\InvitoStaff;
 use App\Support\RuoliAssociazione;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
@@ -26,7 +23,7 @@ use Spatie\Permission\Models\Role;
  */
 class AmministratoreController extends Controller
 {
-    public function __construct(private readonly CambioCariche $cambio) {}
+    public function __construct(private readonly CambioCariche $cambio, private readonly InvitoStaff $invito) {}
 
     public function index(Request $request): View
     {
@@ -84,7 +81,7 @@ class AmministratoreController extends Controller
         $messaggio = 'Amministratore creato con successo.';
 
         if ($inviaInvito) {
-            $messaggio .= $this->inviaInvito($utente)
+            $messaggio .= $this->invito->invia($utente)
                 ? ' Invito inviato via email.'
                 : ' ATTENZIONE: invio dell\'invito non riuscito.';
         }
@@ -182,7 +179,7 @@ class AmministratoreController extends Controller
                 ->with('error', 'L\'utente è disattivato: riattivalo prima di reinviare l\'invito.');
         }
 
-        $inviato = $this->inviaInvito($utente);
+        $inviato = $this->invito->invia($utente);
 
         return redirect()
             ->route('amministratori.index')
@@ -190,37 +187,5 @@ class AmministratoreController extends Controller
                 $inviato ? 'success' : 'error',
                 $inviato ? 'Invito reinviato.' : 'Invio dell\'invito non riuscito.'
             );
-    }
-
-    /**
-     * Invio invito best-effort: link firmato valido 7 giorni, monouso.
-     */
-    private function inviaInvito(Utente $utente): bool
-    {
-        try {
-            // Nonce monouso: in tabella resta solo l'hash dell'ULTIMO invito,
-            // quindi un reinvio invalida i link precedenti
-            $nonce = Str::random(40);
-            $scadenza = now()->addDays(7);
-
-            $utente->forceFill([
-                'invito_token' => hash('sha256', $nonce),
-                'invito_scade_at' => $scadenza,
-            ])->save();
-
-            $urlInvito = URL::temporarySignedRoute(
-                'invito.show',
-                $scadenza,
-                ['utente' => $utente->id, 'nonce' => $nonce]
-            );
-
-            Mail::to($utente->email)->queue(new InvitoAmministratoreMail($utente, $urlInvito));
-
-            return true;
-        } catch (\Throwable $e) {
-            Log::error('Invio invito amministratore fallito: '.$e->getMessage());
-
-            return false;
-        }
     }
 }

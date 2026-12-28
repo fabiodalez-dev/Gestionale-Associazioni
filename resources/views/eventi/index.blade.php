@@ -141,7 +141,7 @@
                                             </a>
                                         @endif
                                         @if (Route::has('eventi.galleria.index'))
-                                            <a href="{{ route('eventi.galleria.index', $evento) }}" class="btn btn-outline-primary" title="Galleria foto (f.24)">
+                                            <a href="{{ route('eventi.galleria.index', $evento) }}" class="btn btn-outline-primary" title="Foto e documenti">
                                                 <i class="bi bi-images"></i>
                                             </a>
                                         @endif

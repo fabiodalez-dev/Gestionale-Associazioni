@@ -35,6 +35,7 @@ class GalleriaEventoController extends Controller
         return view('eventi.galleria.index', [
             'evento' => $evento,
             'foto' => $evento->getMedia(Evento::COLLEZIONE_GALLERIA),
+            'documenti' => $evento->getMedia(Evento::COLLEZIONE_DOCUMENTI),
             'maxFoto' => Evento::GALLERIA_MAX_FOTO,
         ]);
     }

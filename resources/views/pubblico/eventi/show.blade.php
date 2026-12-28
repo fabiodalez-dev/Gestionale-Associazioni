@@ -133,6 +133,16 @@
                         <p class="mb-0" style="white-space: pre-line;">{{ $evento->descrizione }}</p>
                     @endif
 
+                    @php $documenti = $evento->getMedia(\App\Models\Evento::COLLEZIONE_DOCUMENTI); @endphp
+                    @if ($documenti->isNotEmpty())
+                        <h2 class="h5 mt-4">{{ __('Documenti') }}</h2>
+                        <ul class="list-unstyled mb-0">
+                            @foreach ($documenti as $documento)
+                                <li><a href="{{ route('pubblico.eventi.documenti.apri', ['associazione' => $associazione->slug, 'evento' => $evento->id, 'media' => $documento->id]) }}" target="_blank" rel="noopener" class="text-break"><i class="bi bi-file-earmark-pdf me-1"></i>{{ \App\Http\Controllers\AllegatiController::nomeAllegato($documento) }}</a> <span class="text-muted small">({{ $documento->human_readable_size }})</span></li>
+                            @endforeach
+                        </ul>
+                    @endif
+
                     @if (Route::has('pubblico.eventi.ics'))
                         <a href="{{ route('pubblico.eventi.ics', ['associazione' => $associazione->slug, 'evento' => $evento->id]) }}"
                            class="btn btn-outline-secondary btn-sm mt-3">

@@ -449,4 +449,13 @@ class PagamentoUnicoTest extends TestCase
         $senza = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
         $this->actingAs($senza)->withSession(['associazione_id' => $this->associazione->id])->post($url, $dati($quote))->assertForbidden();
     }
+
+    public function test_un_pagamento_gia_incassato_non_si_riapre(): void
+    {
+        $pagamento = $this->prepara($this->tre());
+        $this->incassa($pagamento);
+        $this->mock(StripeGatewayInterface::class, fn ($mock) => $mock->shouldNotReceive('createCheckoutSession'));
+        $pagina = $this->sito('/'.$pagamento->id);
+        $this->actingAs($this->tutore, 'account')->post($pagina, ['gateway' => 'stripe'])->assertRedirect(url($pagina))->assertSessionMissing('checkout_error');
+    }
 }

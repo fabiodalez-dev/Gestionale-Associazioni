@@ -4,12 +4,15 @@ namespace Tests\Feature\Auth;
 
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Services\Accesso\AccessoGoogle;
 use App\Services\Accesso\AccessoOidc;
+use App\Services\Accesso\ClienteGoogle;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Esportazione\EsportaAssociazione;
 use App\Services\Sistema\CronDiRiserva;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -119,6 +122,7 @@ class ConfermaSenzaPasswordTest extends TestCase
     {
         $this->conGoogle();
         $this->conDoppioFattore();
+        $this->mock(CronDiRiserva::class, fn (MockInterface $m) => $m->shouldReceive('necessario')->andReturn(false));
         $this->utente->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['abcdefghij-1234567890', 'klmnopqrst-1234567890']))])->save();
 
         $this->post(route('conferma.codice'), ['codice' => 'abcdefghij-0000000000'])->assertSessionHasErrors(['codice' => 'Codice di recupero non corretto o già usato.']);
@@ -270,5 +274,84 @@ class ConfermaSenzaPasswordTest extends TestCase
         config(['services.oidc.client_id' => null]);
         $this->get(route('password.confirm'))->assertOk()->assertSee('il servizio con cui entri è spento');
         $this->assertSame([], app(SenzaPassword::class)->servizi($this->utente));
+    }
+
+    public function test_se_il_provider_non_risponde_la_conferma_torna_al_profilo_con_il_motivo(): void
+    {
+        $this->scoperta = ['issuer' => 'https://un-altro.it/'];
+        $this->get('/profilo/oidc/conferma')->assertRedirect(route('profile.show'))->assertSessionHas('error');
+        $this->assertStringContainsString('Faro ID', session('error'));
+        $this->assertFalse(session()->has('auth.password_confirmed_at'));
+    }
+
+    public function test_google_non_conferma_piu_se_intanto_la_verifica_e_stata_attivata(): void
+    {
+        $this->conGoogle();
+        $this->app->instance(AccessoGoogle::class, new class(app(ClienteGoogle::class), $this->utente->id) extends AccessoGoogle
+        {
+            public function __construct(ClienteGoogle $cliente, private readonly string $utente)
+            {
+                parent::__construct($cliente);
+            }
+
+            public function identita(Request $request): array
+            {
+                return ['sub' => '123', 'email' => '', 'azione' => 'conferma', 'utente' => $this->utente, 'invito' => null];
+            }
+        });
+
+        $this->conDoppioFattore();
+        $this->get(route('google.completa'))->assertRedirect(route('profile.show'))->assertSessionHas('error', 'Con Google non puoi più confermare la tua identità: usa il codice dell\'app di verifica.');
+        $this->assertFalse(session()->has('auth.password_confirmed_at'));
+
+        // Prima di attivarla, lo stesso ritorno vale
+        $this->utente->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+        $this->get(route('google.completa'))->assertSessionHas('auth.password_confirmed_at');
+    }
+
+    public function test_un_segreto_che_non_si_legge_vale_come_codice_sbagliato(): void
+    {
+        $this->conDoppioFattore();
+        $this->mock(CronDiRiserva::class, fn (MockInterface $m) => $m->shouldReceive('necessario')->andReturn(false));
+        // Per esempio dopo un cambio di APP_KEY
+        $this->utente->forceFill(['two_factor_secret' => 'non-cifrato'])->save();
+        app(SenzaPassword::class)->confermata($this->richiesta(), $this->utente, true);
+        $this->post(route('esportazione.store'), ['codice' => '123456'])->assertSessionHasErrors('codice');
+        $this->assertStringContainsString('Codice non corretto', session('errors')->first('codice'));
+    }
+
+    private function richiesta(): Request
+    {
+        $richiesta = Request::create('/');
+        $richiesta->setLaravelSession($this->app['session.store']);
+
+        return $richiesta;
+    }
+
+    public function test_codice_di_recupero_con_spazi_e_tentativi_limitati(): void
+    {
+        $this->conGoogle();
+        $this->conDoppioFattore();
+        $this->utente->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['abcdefghij-1234567890', 'klmnopqrst-1234567890']))])->save();
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('conferma.codice'), ['codice' => 'sbagliato-0000'.$i])->assertSessionHasErrors(['codice' => 'Codice di recupero non corretto o già usato.']);
+        }
+        $this->post(route('conferma.codice'), ['codice' => 'abcdefghij-1234567890'])->assertSessionHasErrors(['codice' => 'Troppi tentativi: riprova tra qualche minuto.']);
+        $this->assertContains('abcdefghij-1234567890', $this->utente->fresh()->recoveryCodes());
+
+        $this->travel(11)->minutes();
+        $this->post(route('conferma.codice'), ['codice' => " abcdefghij-1234567890\n"])->assertSessionHasNoErrors()->assertSessionHas('auth.password_confirmed_at');
+        $this->assertNotContains('abcdefghij-1234567890', $this->utente->fresh()->recoveryCodes());
+    }
+
+    public function test_i_codici_di_recupero_non_arrivano_alla_pagina_prima_della_conferma(): void
+    {
+        $this->conDoppioFattore();
+        $this->utente->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['abcdefghij-1234567890']))])->save();
+        $this->get('/profilo')->assertOk()->assertViewHas('codiciNascosti', true)->assertViewHas('recoveryCodes', [])->assertDontSee('abcdefghij-1234567890');
+        $this->withSession(['auth.password_confirmed_at' => time()])->get('/profilo')->assertOk()->assertViewHas('recoveryCodes', ['abcdefghij-1234567890'])->assertSee('abcdefghij-1234567890');
+        // Senza doppio fattore non ce ne sono da mostrare
+        $this->utente->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+        $this->get('/profilo')->assertOk()->assertViewHas('recoveryCodes', []);
     }
 }

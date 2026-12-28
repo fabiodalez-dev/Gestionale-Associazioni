@@ -753,4 +753,14 @@ class DisegnoTesseraTest extends TessereTestCase
         $card = app(TesseraPdfRenderer::class)->datiCard($tessera, $nuova);
         $this->assertSame('immagine', $card['disegno']['fronte']['pezzi'][0]['tipo']);
     }
+
+    public function test_una_riga_vuota_nel_testo_lascia_lo_spazio(): void
+    {
+        $modello = $this->modello();
+        $this->salva($modello, $this->disegno([$this->testo("Prima\n\nTerza")]), attiva: true)->assertOk();
+        $this->pdf($this->tessera());
+        $this->assertSame(['Prima', 'Terza'], $this->righe());
+        [$prima, $terza] = $this->pezzi('testo');
+        $this->assertEqualsWithDelta(2 * $prima['h'], $terza['y'] - $prima['y'], 0.001);
+    }
 }

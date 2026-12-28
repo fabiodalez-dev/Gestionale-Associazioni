@@ -289,4 +289,14 @@ class CanaleTelegramTest extends ComunicazioneTestCase
         $this->assertNull($elemento->fresh()->getAttribute('telegram_inviato_at'));
         $this->assertDatabaseMissing('activity_log', ['event' => 'inviato', 'subject_id' => $elemento->getKey()]);
     }
+
+    public function test_un_token_che_non_si_legge_piu_spegne_il_canale(): void
+    {
+        // Per esempio dopo un cambio di APP_KEY
+        TelegramSettings::per($this->associazione)->aggiorna(['attivo' => true, 'canale' => '@circolo', 'token_cifrato' => 'non-cifrato']);
+        $scelte = TelegramSettings::per($this->associazione->fresh());
+        $this->assertNull($scelte->token());
+        $this->assertFalse($scelte->attivoEConfigurato());
+        $this->get('/configurazioni?section=telegram')->assertOk()->assertSee('Spento');
+    }
 }

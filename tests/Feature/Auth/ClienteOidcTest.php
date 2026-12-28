@@ -4,9 +4,11 @@ namespace Tests\Feature\Auth;
 
 use App\Services\Accesso\ClienteOidc;
 use Firebase\JWT\JWT;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 use Throwable;
 
@@ -190,6 +192,53 @@ class ClienteOidcTest extends TestCase
         $this->scoperta = ['issuer' => 'https://altro.it'];
         $this->assertRifiuta('issuer di un altro');
         $this->scoperta = [];
+        $this->assertSame(self::SUB, $this->leggi()['sub']);
+    }
+
+    public function test_risposta_senza_id_token_rifiutata(): void
+    {
+        foreach (['', 7] as $token) {
+            $this->dimenticaScoperta();
+            Http::swap(new Factory);
+            Http::fake([
+                '*/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => 'https://sso.faro.it/authorize', 'token_endpoint' => 'https://sso.faro.it/token', 'jwks_uri' => 'https://sso.faro.it/jwks']),
+                '*/token' => Http::response(['access_token' => 'a', 'id_token' => $token]),
+            ]);
+            try {
+                $this->leggi();
+                $this->fail('Accettato');
+            } catch (RuntimeException $e) {
+                $this->assertSame('Il provider OpenID Connect non ha restituito l\'ID token.', $e->getMessage());
+            }
+        }
+    }
+
+    public function test_senza_kid_si_accetta_solo_se_la_chiave_e_una_sola(): void
+    {
+        $senzaKid = JWT::encode(['iss' => self::ISSUER, 'aud' => self::CLIENT, 'sub' => self::SUB, 'iat' => time(), 'exp' => time() + 300], self::chiave(), 'RS256');
+        $this->pubblicate = [self::pubblica()];
+        $this->token = $senzaKid;
+        $this->assertSame(self::SUB, $this->leggi()['sub']);
+
+        // Con due chiavi non si prova a indovinare
+        Cache::flush();
+        $this->pubblicate = [self::pubblica(), self::pubblica('k2')];
+        $this->assertRifiuta('senza kid con due chiavi');
+        // Una di un altro algoritmo non conta
+        Cache::flush();
+        $this->pubblicate = [self::pubblica('ec'), self::pubblica()];
+        $this->assertSame(self::SUB, $this->leggi()['sub']);
+    }
+
+    public function test_chiavi_private_non_per_la_verifica_o_di_un_altro_algoritmo_non_valgono(): void
+    {
+        foreach (['privata' => ['d' => 'AAAA'], 'solo per cifrare' => ['key_ops' => ['encrypt']], 'altro algoritmo' => ['alg' => 'RS512'], 'tipo sconosciuto' => ['kty' => 'boh'], 'senza tipo' => ['kty' => null]] as $caso => $sopra) {
+            Cache::flush();
+            $this->pubblicate = [$sopra + self::pubblica()];
+            $this->assertRifiuta($caso);
+        }
+        Cache::flush();
+        $this->pubblicate = ['non una chiave', ['key_ops' => ['verify']] + self::pubblica()];
         $this->assertSame(self::SUB, $this->leggi()['sub']);
     }
 }

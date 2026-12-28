@@ -9,6 +9,7 @@ use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Pagamenti\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -271,5 +272,21 @@ class PaginaPagamentoTest extends TestCase
         app(PaymentService::class)->onPaymentCompleted($quota->id, $this->associazione->id, 'paypal', 'CAP-grazia');
 
         $this->assertSame($scadenza->toDateTimeString(), $quota->fresh()->payment_token_expires->toDateTimeString());
+    }
+
+    public function test_una_quota_pagata_mentre_si_apre_il_pagamento_torna_alla_pagina(): void
+    {
+        $quota = $this->creaQuota($this->creaSocio(), ['importo' => 25, 'data_pagamento' => null, 'payment_token' => $token = bin2hex(random_bytes(32)), 'payment_token_expires' => now()->addHours(72)]);
+        $this->mock(StripeGatewayInterface::class, fn ($mock) => $mock->shouldNotReceive('createCheckoutSession'));
+        // Pagata fra il primo controllo e il blocco della riga
+        $fatto = false;
+        Quota::retrieved(function (Quota $letta) use ($quota, &$fatto): void {
+            if (! $fatto && $letta->id === $quota->id) {
+                $fatto = true;
+                DB::table('quote')->where('id', $quota->id)->update(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()]);
+            }
+        });
+        $this->post(route('pagamento.checkout', $token), ['gateway' => 'stripe'])->assertRedirect(route('pagamento.show', $token))->assertSessionMissing('checkout_error');
+        $this->assertTrue($fatto);
     }
 }

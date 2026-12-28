@@ -230,4 +230,19 @@ class ContiCasseTest extends TestCase
             ->put(route('prima-nota.update', $movimento), ['tipo' => 'entrata', 'importo' => '', 'data' => '2026-06-15', 'categoria_id' => $movimento->categoria_id, 'movimento' => $movimento->id])
             ->assertOk()->assertSee('modifica("', false)->assertSee('value="'.$movimento->id.'" id="movimentoId"', false);
     }
+
+    public function test_un_conto_usato_non_si_elimina_qualunque_sia_il_motivo(): void
+    {
+        [$movimento, $conta, $da, $a, $vuoto] = array_map(fn (string $n): Conto => $this->conto($n, 'cassa', 100), ['Movimento', 'Conta', 'Da', 'A', 'Vuoto']);
+        $this->movimento('entrata', 5, null)->forceFill(['conto_id' => $movimento->id])->save();
+        $this->post(route('conti.conte.store', $conta), ['contato' => 100])->assertSessionHas('success');
+        $this->post(route('conti.giroconti.store', $da), ['a_conto_id' => $a->id, 'importo' => 10, 'data' => '2026-06-15'])->assertSessionHasNoErrors();
+        foreach ([$movimento, $conta, $da, $a] as $conto) {
+            $this->delete(route('conti.destroy', $conto))->assertSessionHas('error', 'Il conto ha già dei movimenti: togli la spunta «Attivo» invece di eliminarlo.');
+            $this->assertModelExists($conto);
+        }
+        session()->forget('error');
+        $this->delete(route('conti.destroy', $vuoto))->assertRedirect(route('conti.index'))->assertSessionHas('success', 'Conto eliminato.');
+        $this->assertModelMissing($vuoto);
+    }
 }

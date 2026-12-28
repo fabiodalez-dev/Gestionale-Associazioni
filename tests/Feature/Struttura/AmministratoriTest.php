@@ -347,4 +347,24 @@ class AmministratoriTest extends TestCase
             ->assertRedirect(route('amministratori.index'));
         $this->assertDatabaseHas('utenti', ['id' => $superAdmin->id]);
     }
+
+    public function test_chi_diventa_super_admin_lascia_l_associazione_e_chi_torna_indietro_ne_ha_una(): void
+    {
+        $superAdmin = Utente::factory()->superAdmin()->create();
+        $associazione = Associazione::factory()->create();
+        $utente = Utente::factory()->adminAssociazione()->create(['associazione_id' => $associazione->id]);
+        $salva = fn (string $ruolo, ?string $associazioneId) => $this->actingAs($superAdmin)->put('/amministratori/'.$utente->id, [
+            'nome' => $utente->nome, 'cognome' => $utente->cognome, 'email' => $utente->email, 'ruolo' => $ruolo, 'associazione_id' => $associazioneId,
+        ]);
+        $stato = fn (): array => [$utente->fresh()->ruolo, $utente->fresh()->associazione_id, $utente->fresh()->getRoleNames()->all()];
+
+        // L'associazione mandata dal modulo si ignora
+        $salva(Utente::RUOLO_SUPER_ADMIN, $associazione->id)->assertSessionHasNoErrors()->assertRedirect(route('amministratori.index'));
+        $this->assertSame([Utente::RUOLO_SUPER_ADMIN, null, [Utente::RUOLO_SUPER_ADMIN]], $stato());
+
+        $salva(Utente::RUOLO_ADMIN_ASSOCIAZIONE, null)->assertSessionHasErrors('associazione_id');
+        $this->assertSame(Utente::RUOLO_SUPER_ADMIN, $stato()[0]);
+        $salva(Utente::RUOLO_ADMIN_ASSOCIAZIONE, $associazione->id)->assertSessionHasNoErrors();
+        $this->assertSame([Utente::RUOLO_ADMIN_ASSOCIAZIONE, $associazione->id, [Utente::RUOLO_ADMIN_ASSOCIAZIONE]], $stato());
+    }
 }

@@ -628,4 +628,24 @@ class SedutaAmmissioneTest extends TestCase
         $sedute = app(DatiPersonali::class)->account($a->account)['richieste_iscrizione'][0]['sedute'];
         $this->assertSame([['delibera' => '7/2027', 'esito' => 'ammesso', 'motivo' => null, 'voti' => ['favorevoli' => 5, 'contrari' => 0, 'astenuti' => 1]]], $sedute);
     }
+
+    public function test_chi_e_stato_deciso_da_altri_esce_dalla_delibera_e_lo_si_dice(): void
+    {
+        [$a, $b] = [$this->domanda('Alfa'), $this->domanda('Beta')];
+        $this->porta([$a, $b]);
+        $dati = $this->delibera([[$a, 'ammesso'], [$b, 'ammesso']]);
+        $b->forceFill(['stato' => RichiestaIscrizione::STATO_APPROVATA])->saveQuietly();
+        $risposta = $this->post(route('riunioni.ammissioni.delibera', $this->riunione), $dati)->assertSessionHasNoErrors();
+        $avvisi = (string) json_encode($risposta->baseResponse->getSession()->all(), JSON_UNESCAPED_UNICODE);
+        $this->assertStringContainsString('Già decise da altri e tolte da questa delibera: Ada Beta.', $avvisi);
+        $this->assertSame(1, CandidatoSeduta::query()->count());
+
+        // Se nessuno è uscito, non si dice nulla
+        $altra = $this->riunione(['data_ora' => '2027-03-18 22:00:00']);
+        $c = $this->domanda('Gamma');
+        $this->porta([$c], $altra);
+        session()->forget('warning');
+        $this->post(route('riunioni.ammissioni.delibera', $altra), $this->delibera([[$c, 'ammesso']], ['delibera_numero' => '8/2027']))->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('Già decise da altri', (string) json_encode(session()->all(), JSON_UNESCAPED_UNICODE));
+    }
 }

@@ -10,6 +10,7 @@ use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Economia\RiepilogoDonazioni;
 use App\Services\Economia\TracciatoErogazioni;
 use App\Services\Pagamenti\EsitoWebhook;
+use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -173,5 +174,23 @@ class DonazioniAnnualiTest extends TestCase
         $this->assertDatabaseHas('movimenti', ['importo' => 10, 'tipo' => 'entrata', 'metodo' => 'bonifico']);
         $this->get(route('donazioni.index'))->assertOk()->assertSee('Registra una donazione');
         $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('donazioni.riepilogo'))->assertForbidden();
+    }
+
+    public function test_se_il_pagamento_non_si_apre_non_resta_una_donazione_a_meta(): void
+    {
+        $this->configuraStripe();
+        PaymentGatewaySetting::forTenant($this->associazione->id)->update(['stripe_ricorrenti' => true]);
+        $this->mock(StripeGatewayInterface::class, fn ($mock) => $mock->shouldReceive('createSubscriptionCheckout')->once()->andReturnNull());
+        $this->post(route('pubblico.dona.store', $this->associazione->slug), ['importo' => 10, 'frequenza' => 'month', 'donatore_nome' => 'Mario Rossi', 'donatore_email' => 'mario@example.com', 'gateway' => 'stripe'])
+            ->assertRedirect(route('pubblico.dona.show', $this->associazione->slug))->assertSessionHas('checkout_error')->assertSessionHasInput('importo', 10);
+        $this->assertSame(0, DonazioneRicorrente::query()->count());
+    }
+
+    public function test_si_dona_con_paypal_dal_sito(): void
+    {
+        $this->configuraPayPal();
+        $this->mock(PayPalGatewayInterface::class, fn ($mock) => $mock->shouldReceive('createOrder')->once()->andReturn('https://paypal.test/o'));
+        $this->post(route('pubblico.dona.store', $this->associazione->slug), ['importo' => 10, 'donatore_nome' => 'Mario Rossi', 'donatore_email' => 'mario@example.com', 'gateway' => 'paypal'])->assertVersoIlPagamento('https://paypal.test/o');
+        $this->assertSame(1, Donazione::query()->count());
     }
 }

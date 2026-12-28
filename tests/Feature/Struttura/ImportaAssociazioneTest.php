@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Struttura;
 
+use App\Models\Account;
 use App\Models\Associazione;
+use App\Models\BilancioSociale;
 use App\Models\Convenzione;
 use App\Models\Discussione;
 use App\Models\DiscussioneMessaggio;
@@ -10,12 +12,15 @@ use App\Models\DiscussioneSpazio;
 use App\Models\DocumentoSocio;
 use App\Models\Esportazione;
 use App\Models\Evento;
+use App\Models\FeedbackEvento;
 use App\Models\MandatoSepa;
 use App\Models\ModelloEsportazione;
 use App\Models\Movimento;
+use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\SavedFilter;
 use App\Models\Socio;
+use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\TesseraTemplate;
 use App\Models\Utente;
@@ -27,10 +32,12 @@ use App\Services\Prenotazioni\DatiPartecipanti;
 use App\Services\Sistema\CronDiRiserva;
 use App\Services\Tessere\Disegno\SfondoTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
+use App\Settings\BonificoSettings;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -426,5 +433,50 @@ class ImportaAssociazioneTest extends TestCase
         $this->post(route('associazioni.importa.avvia'), self::CONFERMA)->assertForbidden();
         $this->post(route('associazioni.importa.carica'))->assertForbidden();
         $this->delete(route('associazioni.importa.annulla'))->assertForbidden();
+    }
+
+    public function test_account_etichette_impostazioni_e_immagini_tornano_senza_segreti(): void
+    {
+        $account = Account::factory()->verificato()->create(['associazione_id' => $this->associazione->id]);
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $foto = $evento->addMedia(UploadedFile::fake()->image('festa.jpg', 60, 60))->toMediaCollection(Evento::COLLEZIONE_GALLERIA);
+        $prenotazione = Prenotazione::factory()->create(['associazione_id' => $this->associazione->id, 'evento_id' => $evento->id, 'account_id' => $account->id]);
+        $feedback = FeedbackEvento::factory()->create(['prenotazione_id' => $prenotazione->id, 'voto' => 5]);
+        $tag = Tag::query()->create(['associazione_id' => $this->associazione->id, 'nome_tag' => 'Volontari']);
+        $this->socio->tags()->attach($tag);
+        $bilancio = BilancioSociale::query()->create(['associazione_id' => $this->associazione->id, 'anno' => 2026, 'stato' => 'bozza', 'dati' => [], 'immagini' => ['attivita' => [$foto->id, 999999]]]);
+        BonificoSettings::per($this->associazione)->aggiorna(['iban' => 'IT60X0542811101000000123456']);
+        $altra = Associazione::factory()->create();
+        $estraneo = Socio::factory()->create(['associazione_id' => $altra->id]);
+
+        $zip = $this->archivio();
+        // Righe aggiunte a mano: un segreto escluso, l'etichetta a un socio di altri, un numero che non è un UUID
+        $this->aggiungi($zip, 'dati/settings.jsonl', fn (array $r): array => ['group' => 'telegram', 'name' => 'canale'] + $r);
+        $this->aggiungi($zip, 'dati/socio_tags.jsonl', fn (array $r): array => ['socio_id' => $estraneo->id] + $r);
+        $this->aggiungi($zip, 'dati/tags.jsonl', fn (array $r): array => ['id' => '../../x'] + $r);
+        $this->superAdmin();
+        $this->post(route('associazioni.importa.avvia'), self::CONFERMA)->assertSessionHasNoErrors();
+
+        $tornato = Account::allTenants()->findOrFail($account->id);
+        $this->assertNotSame($account->password, $tornato->password);
+        $this->assertFalse(Hash::check('password', (string) $tornato->password));
+        $this->assertNotSame($feedback->token, DB::table('feedback_eventi')->where('id', $feedback->id)->value('token'));
+        $this->assertSame([$this->socio->id], DB::table('socio_tags')->pluck('socio_id')->all());
+        $this->assertSame([$tag->id], DB::table('tags')->pluck('id')->all());
+        $this->assertSame(0, DB::table('settings')->where('group', 'telegram')->count());
+        $this->assertSame('IT60X0542811101000000123456', BonificoSettings::per(Associazione::query()->findOrFail($this->associazione->id))->iban);
+        // Le immagini seguono il nuovo numero del file; quelle che mancano si tolgono
+        $nuova = Evento::allTenants()->findOrFail($evento->id)->getMedia(Evento::COLLEZIONE_GALLERIA)->sole();
+        $this->assertSame(['attivita' => [$nuova->id]], BilancioSociale::allTenants()->findOrFail($bilancio->id)->immagini);
+    }
+
+    /** Aggiunge in fondo una copia modificata della prima riga. */
+    private function aggiungi(string $percorso, string $file, callable $modifica): void
+    {
+        $zip = new ZipArchive;
+        $zip->open($percorso);
+        $righe = array_values(array_filter(explode("\n", (string) $zip->getFromName($file))));
+        $zip->addFromString($file, implode("\n", [...$righe, (string) json_encode($modifica(json_decode($righe[0], true)))])."\n");
+        $zip->close();
     }
 }

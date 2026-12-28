@@ -10,6 +10,7 @@ use App\Models\IscrizioneCorso;
 use App\Models\PagamentoDaVerificare;
 use App\Models\PianoAbbonamento;
 use App\Models\Quota;
+use App\Models\ServizioCorso;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Asd\CarnetService;
@@ -380,5 +381,46 @@ class RitiroQuoteCorsiTest extends TestCase
             'storno_di_id' => $usato->id,
         ]);
         $this->assertSame(1, app(CarnetService::class)->annulla($altro));
+    }
+
+    public function test_senza_quota_o_senza_piano_la_riattivazione_non_si_rompe(): void
+    {
+        $corsi = app(CorsiService::class);
+        $ritirata = function (Socio $socio) use ($corsi): IscrizioneCorso {
+            $iscrizione = $corsi->iscrivi($this->corsoDaSettembre(), $socio, $this->piano(['rate' => 3, 'rate_ogni_mesi' => 1]));
+            // Paga la seconda e si ritira prima dell'inizio: le altre si tolgono e l'iscrizione resta legata a quella pagata
+            $this->paga($this->quoteDi($socio)[1]);
+            $corsi->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
+            $this->assertSame($this->quoteDi($socio)->sole()->id, $iscrizione->fresh()->quota_id);
+
+            return $iscrizione->fresh();
+        };
+
+        // Senza più il piano né il legame con la quota pagata, le quote tolte tornano con il loro importo e la prima si lega all'iscrizione
+        $socio = $this->socio();
+        $iscrizione = $ritirata($socio);
+        $iscrizione->forceFill(['piano_id' => null, 'quota_id' => null])->save();
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
+        $quote = $this->quoteDi($socio);
+        $this->assertSame([3, '90.00'], [$quote->count(), number_format((float) $quote->sum('importo'), 2, '.', '')]);
+        $this->assertSame($quote[0]->id, $iscrizione->fresh()->quota_id);
+
+        // Chi non deve pagare non si trova quote nuove
+        $gratis = $this->socio('Verdi');
+        $iscrizione = $ritirata($gratis);
+        $iscrizione->forceFill(['genera_quota' => false])->save();
+        $corsi->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
+        $this->assertCount(1, $this->quoteDi($gratis));
+        $this->assertNull($iscrizione->fresh()->quote_tolte_al_ritiro);
+    }
+
+    public function test_con_un_carnet_gratuito_la_quota_dei_servizi_resta_legata_all_iscrizione(): void
+    {
+        $corso = $this->corsoDaSettembre();
+        $divisa = ServizioCorso::query()->withoutGlobalScopes()->create(['associazione_id' => $this->associazione->id, 'corso_id' => $corso->id, 'nome' => 'Divisa', 'prezzo' => 15, 'per_periodo' => false, 'attivo' => true]);
+        $piano = $this->piano(['nome' => 'Prova gratuita', 'tipo' => PianoAbbonamento::TIPO_CARNET, 'ingressi' => 3, 'prezzo' => 0]);
+        $iscrizione = app(CorsiService::class)->iscrivi($corso, $socio = $this->socio(), $piano, servizi: [$divisa->id]);
+        $quota = $this->quoteDi($socio)->sole();
+        $this->assertSame(['15.00', $quota->id], [(string) $quota->importo, $iscrizione->fresh()->quota_id]);
     }
 }

@@ -6,13 +6,18 @@ use App\Http\Controllers\FrontendPubblico\IscrizioneController;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\IscrizioneDaConfermare;
+use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
+use App\Models\TipoSocio;
 use App\Models\Utente;
 use App\Notifications\Iscrizioni\ConfermaEmailIscrizioneNotification;
 use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
 use App\Services\Iscrizioni\FormIscrizioneService;
+use App\Services\Iscrizioni\IscrizioneException;
+use App\Services\Pagamenti\PaymentService;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -20,6 +25,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Mockery;
+use Mockery\MockInterface;
+use RuntimeException;
 use Spatie\Honeypot\ProtectAgainstSpam;
 use Tests\TestCase;
 
@@ -315,5 +323,47 @@ class IscrizioneOspiteTest extends TestCase
 
         $richiesta = RichiestaIscrizione::withoutGlobalScopes()->latest()->firstOrFail();
         $this->assertSame($account->id, $richiesta->account_id);
+    }
+
+    public function test_iscrizioni_chiuse_mentre_si_compilava_il_modulo(): void
+    {
+        // Il resto del servizio è quello vero
+        $servizio = Mockery::mock(app(FormIscrizioneService::class));
+        $servizio->shouldReceive('preparaConfermaOspite')->once()->andThrow(IscrizioneException::iscrizioniChiuse());
+        $this->instance(FormIscrizioneService::class, $servizio);
+        $this->post('/a/ospiti/iscriviti', $this->payloadOspite())->assertRedirect('/a/ospiti/iscriviti')->assertSessionHasErrors(['iscrizione' => IscrizioneException::iscrizioniChiuse()->getMessage()]);
+    }
+
+    public function test_se_l_email_di_conferma_non_parte_la_risposta_e_la_stessa(): void
+    {
+        $this->mock(Dispatcher::class, fn (MockInterface $m) => $m->shouldReceive('send')->once()->andThrow(new RuntimeException('Server di posta assente')));
+        $this->post('/a/ospiti/iscriviti', $this->payloadOspite())->assertRedirect('/a/ospiti/iscriviti/inviata')->assertSessionHasNoErrors();
+        $this->assertSame(1, IscrizioneDaConfermare::query()->withoutGlobalScopes()->count());
+    }
+
+    public function test_iscrizione_diretta_con_la_quota_del_tipo_di_socio_o_senza(): void
+    {
+        $this->associazione->update(['modalita_iscrizione' => 'diretta', 'costo_tessera' => null]);
+        $this->inviaEConferma();
+        $quote = fn (string $email): array => Quota::allTenants()->whereIn('socio_id', Socio::withoutGlobalScopes()->where('email', $email)->select('id'))->pluck('importo')->map(fn ($i): float => (float) $i)->all();
+        $this->assertSame([], $quote('giulia.neri@example.com'));
+
+        $this->associazione->update(['costo_tessera' => 30]);
+        $this->inviaEConferma(['email' => 'luca@example.com', 'nome' => 'Luca']);
+        $this->assertSame([30.0], $quote('luca@example.com'));
+
+        $tipo = TipoSocio::create(['associazione_id' => $this->associazione->id, 'nome' => 'Giovani', 'costo_tessera' => 12]);
+        // Il modulo non fa scegliere il tipo: lo può assegnare un plugin
+        Socio::creating(fn (Socio $s) => $s->tipo_socio_id = $tipo->id);
+        $this->inviaEConferma(['email' => 'zoe@example.com', 'nome' => 'Zoe']);
+        $this->assertSame([12.0], $quote('zoe@example.com'));
+    }
+
+    public function test_se_il_link_di_pagamento_non_si_crea_la_quota_resta(): void
+    {
+        $this->associazione->update(['modalita_iscrizione' => 'diretta', 'costo_tessera' => 30]);
+        $this->partialMock(PaymentService::class, fn (MockInterface $m) => $m->shouldReceive('generatePaymentToken')->andThrow(new RuntimeException('Guasto')));
+        $this->inviaEConferma()->assertRedirect('/a/ospiti/iscriviti/attiva');
+        $this->assertSame(1, Quota::allTenants()->count());
     }
 }

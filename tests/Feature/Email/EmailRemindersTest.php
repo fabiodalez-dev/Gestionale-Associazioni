@@ -3,6 +3,7 @@
 namespace Tests\Feature\Email;
 
 use App\Models\EmailQueue;
+use App\Models\EmailTemplate;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
@@ -168,5 +169,25 @@ class EmailRemindersTest extends EmailTestCase
         $this->artisan('emails:send-reminders')->assertSuccessful();
 
         $this->assertSame(0, EmailQueue::allTenants()->where('template_codice', 'scadenza_tessera')->count());
+    }
+
+    public function test_promemoria_delle_quote_spento_o_con_il_modello_disattivato(): void
+    {
+        $socio = $this->preparaTenant();
+        Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays(5)->toDateString()]);
+        $accodate = function (): int {
+            $this->artisan('emails:send-reminders')->assertSuccessful();
+
+            return EmailQueue::allTenants()->where('template_codice', 'scadenza_quota')->count();
+        };
+
+        $this->associazione->smtpSetting->update(['auto_scadenza_quota' => false]);
+        $this->assertSame(0, $accodate());
+        $this->associazione->smtpSetting->update(['auto_scadenza_quota' => true]);
+        $modello = EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->where('codice', 'scadenza_quota')->sole();
+        $modello->update(['attivo' => false]);
+        $this->assertSame(0, $accodate());
+        $modello->update(['attivo' => true]);
+        $this->assertSame(1, $accodate());
     }
 }

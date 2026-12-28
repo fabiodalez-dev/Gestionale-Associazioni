@@ -126,4 +126,13 @@ class DocumentiEventoTest extends TestCase
         $this->assertCount(0, $this->evento->fresh()->getMedia(Evento::COLLEZIONE_DOCUMENTI));
         $this->get($this->pubblico($media))->assertNotFound();
     }
+
+    public function test_dieci_documenti_si_l_undicesimo_no(): void
+    {
+        $invia = fn (int $quanti) => $this->post(route('eventi.documenti.store', $this->evento), ['documenti' => array_map(fn (int $i): UploadedFile => $this->pdf("Doc {$i}.pdf"), range(1, $quanti))]);
+        $invia(1)->assertSessionHas('success', 'Documento caricato.');
+        $invia(9)->assertSessionHasNoErrors()->assertSessionHas('success', '9 documenti caricati.');
+        $invia(1)->assertSessionHasErrors(['documenti' => 'Un evento può avere al massimo 10 documenti.']);
+        $this->assertCount(10, $this->evento->fresh()->getMedia(Evento::COLLEZIONE_DOCUMENTI));
+    }
 }

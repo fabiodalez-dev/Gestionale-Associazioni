@@ -7,6 +7,7 @@ use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Services\Economia\DistintaRimborso;
+use App\Services\Economia\RimborsiVolontari;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -223,5 +224,43 @@ class RimborsiSegreteriaTest extends TestCase
         $sportivo = RimborsoSpese::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->creaSocio()->id, 'descrizione' => 'Gara', 'voci' => [['data' => '2026-12-11', 'descrizione' => 'Gara', 'importo' => 50, 'autocertificata' => false]], 'totale' => 50, 'tipo' => RimborsoSpese::TIPO_FORFETTARIO]);
         $this->get(route('rimborsi.distinta', $sportivo))->assertNotFound();
         $this->get(route('rimborsi.show', $sportivo))->assertOk()->assertDontSee('Nota spese in PDF');
+    }
+
+    public function test_annullare_un_pagamento_mai_fatto_non_cambia_nulla(): void
+    {
+        $this->registra($socio = $this->creaSocio(), [$this->voce(30, false)], ['file' => [$this->pdf('scontrino.pdf')]])->assertSessionHasNoErrors();
+        $rimborso = RimborsoSpese::query()->where('socio_id', $socio->id)->sole();
+        app(RimborsiVolontari::class)->annullaPagamento($rimborso);
+        $this->assertSame(RimborsoSpese::STATO_RICHIESTO, $rimborso->fresh()->stato);
+        $this->assertSame(0, Movimento::query()->count());
+    }
+
+    public function test_ogni_spesa_ha_data_descrizione_e_importo_giusti(): void
+    {
+        $socio = $this->creaSocio();
+        $casi = [
+            ['data' => null, 'data'], ['data' => '10/12/2026', 'data'], ['descrizione' => null, 'descrizione'], ['descrizione' => str_repeat('a', 201), 'descrizione'],
+            ['importo' => null, 'importo'], ['importo' => 0, 'importo'], ['importo' => -3, 'importo'], ['importo' => '3.123', 'importo'], ['importo' => 100000, 'importo'],
+        ];
+        foreach ($casi as $caso) {
+            $campo = array_pop($caso);
+            $this->registra($socio, [$caso + $this->voce(5, true)])->assertSessionHasErrors("voci.0.{$campo}");
+        }
+        $this->registra($socio, [])->assertSessionHasErrors(['voci' => 'Scrivi almeno una spesa.']);
+        $this->registra($socio, [$this->voce(5, true)], ['socio_id' => ''])->assertSessionHasErrors(['socio_id' => 'Scegli il volontario.']);
+        $this->registra($socio, array_fill(0, 31, $this->voce(1, false)), ['file' => [$this->pdf('scontrino.pdf')]])->assertSessionHasErrors('voci');
+        $this->registra($socio, [$this->voce(5, false)], ['file' => array_fill(0, 11, $this->pdf('scontrino.pdf'))])->assertSessionHasErrors('file');
+        $this->assertSame(0, RimborsoSpese::query()->count());
+
+        // Ai limiti si registra, con i centesimi giusti
+        $this->registra($socio, array_fill(0, 30, $this->voce(0.07, false)), ['file' => array_map(fn (int $i): UploadedFile => $this->pdf("scontrino-{$i}.pdf"), range(1, 10))])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(['2.10', 11], [RimborsoSpese::query()->sole()->totale, RimborsoSpese::query()->sole()->getMedia('allegati')->count()]);
+    }
+
+    public function test_la_nota_spese_la_scarica_solo_chi_vede_i_rimborsi(): void
+    {
+        $rimborso = $this->pagato($this->creaSocio());
+        $this->get(route('rimborsi.distinta', $rimborso))->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="nota-spese-2026-12-22-'.substr($rimborso->id, 0, 8).'.pdf"');
+        $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('rimborsi.distinta', $rimborso))->assertForbidden();
     }
 }

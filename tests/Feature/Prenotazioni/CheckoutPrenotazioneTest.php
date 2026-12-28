@@ -10,7 +10,9 @@ use App\Models\Prenotazione;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Pagamenti\Pagabile;
+use App\Services\Pagamenti\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 /**
@@ -280,5 +282,22 @@ class CheckoutPrenotazioneTest extends TestCase
             ->get($urlEsito.'?esito=cancel')
             ->assertOk()
             ->assertSee('Pagamento annullato');
+    }
+
+    public function test_checkout_satispay_redirige_al_pagamento(): void
+    {
+        $prenotazione = $this->creaPrenotazioneInAttesa();
+        $this->mock(PaymentService::class, fn (MockInterface $m) => $m->shouldReceive('createSatispay')->once()
+            ->withArgs(fn ($p, string $ritorno): bool => $p->id === $prenotazione->id && str_contains($ritorno, 'esito=success'))->andReturn('https://online.satispay.test/p'));
+        $this->actingAs($this->account, 'account')->post($this->urlCheckout($prenotazione, 'satispay'))->assertVersoIlPagamento('https://online.satispay.test/p');
+    }
+
+    public function test_un_esito_inventato_nell_indirizzo_non_mostra_nulla(): void
+    {
+        $prenotazione = $this->creaPrenotazioneInAttesa();
+        $pagina = fn (string $esito) => $this->actingAs($this->account, 'account')->get(route('pubblico.prenotazioni.esito', [$this->associazione->slug, $prenotazione->id]).$esito)->assertOk();
+        $pagina('?esito=success')->assertViewHas('esitoPagamento', 'success');
+        $pagina('?esito=pagato')->assertViewHas('esitoPagamento', null);
+        $pagina('')->assertViewHas('esitoPagamento', null);
     }
 }

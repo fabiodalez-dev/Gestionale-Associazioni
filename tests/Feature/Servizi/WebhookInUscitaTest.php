@@ -199,4 +199,13 @@ class WebhookInUscitaTest extends TestCase
         $this->artisan('model:prune', ['--model' => [WebhookConsegna::class]])->assertSuccessful();
         $this->assertSame([], $eventi());
     }
+
+    public function test_ci_si_collega_solo_all_indirizzo_controllato(): void
+    {
+        $this->assertSame(['proxy' => '', 'curl' => [CURLOPT_RESOLVE => ['93.184.215.14:443:93.184.215.14']]], WebhookInUscita::connessione('https://93.184.215.14/avvisi'));
+        $this->assertSame(['93.184.215.14:8443:93.184.215.14'], WebhookInUscita::connessione('https://93.184.215.14:8443/avvisi')['curl'][CURLOPT_RESOLVE] ?? null);
+        foreach (['http://93.184.215.14/', 'https://10.0.0.5/', 'https://127.0.0.1/', 'https://169.254.169.254/', 'https://utente:x@93.184.215.14/', 'https://vault.local/', 'non un indirizzo'] as $rifiutato) {
+            $this->assertNull(WebhookInUscita::connessione($rifiutato), $rifiutato);
+        }
+    }
 }

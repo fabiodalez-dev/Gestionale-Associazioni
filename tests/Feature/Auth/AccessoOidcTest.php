@@ -62,19 +62,7 @@ class AccessoOidcTest extends TestCase
     /** @param  array<string, string>  $sopra */
     private function ritorno(string $partenza = '/accesso/oidc', array $sopra = []): string
     {
-        $risposta = $this->get($partenza);
-        if ($partenza === '/profilo/oidc/collega') {
-            $this->assertSame(1, preg_match('/<a href="([^"]+)" id="prosegui"/', (string) $risposta->assertOk()->getContent(), $trovato));
-            $verso = html_entity_decode($trovato[1]);
-        } else {
-            $verso = (string) $risposta->assertRedirect()->headers->get('Location');
-        }
-        $this->assertStringStartsWith('https://sso.faro.it/authorize?', $verso);
-        parse_str((string) parse_url($verso, PHP_URL_QUERY), $query);
-        $this->assertSame(route('oidc.ritorno'), $query['redirect_uri']);
-        $this->nonceOidc = $query['nonce'];
-
-        return '/accesso/oidc/completa?'.http_build_query($sopra + ['code' => 'codice-buono', 'state' => $query['state']]);
+        return $this->ritornoOidc($this->get($partenza), $sopra);
     }
 
     private function assertRifiutato(TestResponse $risposta, string $messaggio): void

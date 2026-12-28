@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Utente;
 use App\Services\Accesso\AccessoEsterno;
 use App\Services\Accesso\AccessoEsternoNegato;
+use App\Services\Accesso\SenzaPassword;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Auth;
  */
 abstract class AccessoEsternoController extends Controller
 {
-    public function __construct(private readonly AccessoEsterno $accesso) {}
+    public function __construct(private readonly AccessoEsterno $accesso, private readonly SenzaPassword $senzaPassword) {}
 
     public function accedi(Request $request): RedirectResponse
     {
@@ -41,8 +42,31 @@ abstract class AccessoEsternoController extends Controller
         abort_unless($this->accesso->attivo(), 404);
         /** @var Utente $utente */
         $utente = $request->user();
+        $prima = $this->senzaPassword->primaDiCollegare($request, $utente);
+        if ($prima !== null) {
+            return redirect()->route('profile.show')->with('error', $prima);
+        }
         try {
             return $this->prosegui($this->accesso->avvia($request, $utente));
+        } catch (AccessoEsternoNegato $e) {
+            return $this->rifiutato($request, $e);
+        }
+    }
+
+    /** Chi non ha una password conferma la propria identità rifacendo l'accesso. Poi torna dov'era. */
+    public function conferma(Request $request): RedirectResponse
+    {
+        /** @var Utente $utente */
+        $utente = $request->user();
+        abort_unless($this->senzaPassword->confermaCon($utente, $this->accesso), 404);
+
+        // Dalla pagina «Conferma» la destinazione è già in sessione
+        $prima = url()->previous();
+        if ($prima !== route('password.confirm') && str_starts_with($prima, url('/').'/')) {
+            redirect()->setIntendedUrl($prima);
+        }
+        try {
+            return redirect()->away($this->accesso->avvia($request, conferma: $utente));
         } catch (AccessoEsternoNegato $e) {
             return $this->rifiutato($request, $e);
         }
@@ -80,6 +104,19 @@ abstract class AccessoEsternoController extends Controller
                 return redirect()->route('profile.show')->with('success', 'Account '.$this->accesso->nome().' collegato: dal prossimo accesso puoi usare «Accedi con '.$this->accesso->nome().'».');
             }
 
+            if ($identita['conferma'] !== null) {
+                if (! $corrente instanceof Utente || $corrente->id !== $identita['conferma'] || $this->accesso->utente($identita['sub'])?->id !== $corrente->id) {
+                    throw new AccessoEsternoNegato('Non è l\'account '.$this->accesso->nome().' collegato al tuo utente: riprova.');
+                }
+                // Google vale solo finché la verifica in due passaggi è spenta: nel frattempo può essere cambiato
+                if (! $this->senzaPassword->confermaCon($corrente, $this->accesso)) {
+                    throw new AccessoEsternoNegato('Con '.$this->accesso->nome().' non puoi più confermare la tua identità: usa il codice dell\'app di verifica.');
+                }
+                $this->senzaPassword->confermata($request, $corrente, $this->accesso->chiedeDiNuovoLAccesso());
+
+                return redirect()->intended(route('profile.show'));
+            }
+
             return $corrente !== null ? redirect()->route('dashboard') : $this->entra($request, $identita['sub'], $identita['email']);
         } catch (AccessoEsternoNegato $e) {
             return $this->rifiutato($request, $e);
@@ -90,9 +127,16 @@ abstract class AccessoEsternoController extends Controller
     {
         /** @var Utente $utente */
         $utente = $request->user();
+        if ($this->senzaPassword->resterebbeFuori($utente, $this->accesso)) {
+            return redirect()->route('profile.show')->with('error', 'Entri solo con '.$this->accesso->nome().': senza questo collegamento resteresti fuori.');
+        }
+        $prima = $this->senzaPassword->primaDiCollegare($request, $utente);
+        if ($prima !== null) {
+            return redirect()->route('profile.show')->with('error', $prima);
+        }
         $this->accesso->scollega($utente);
 
-        return redirect()->route('profile.show')->with('success', 'Account '.$this->accesso->nome().' scollegato: entri con email e password.');
+        return redirect()->route('profile.show')->with('success', 'Account '.$this->accesso->nome().' scollegato'.($this->senzaPassword->riguarda($utente) ? '.' : ': entri con email e password.'));
     }
 
     private function rifiutato(Request $request, AccessoEsternoNegato $e): RedirectResponse

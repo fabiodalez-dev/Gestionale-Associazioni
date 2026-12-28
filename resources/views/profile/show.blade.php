@@ -40,7 +40,16 @@
     @endif
 
     <div class="row g-4">
-        @unless ($staffBloccato)
+        @if ($senzaPassword)
+            <div class="col-12 col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white"><i class="bi bi-key me-2"></i>Password</div>
+                    <div class="card-body">
+                        <p class="mb-0">Entri senza password, con il servizio collegato qui sotto. Quando il gestionale deve sapere che sei tu, ti chiede di rifare l'accesso o il codice dell'app di verifica.</p>
+                    </div>
+                </div>
+            </div>
+        @elseif (! $staffBloccato)
         {{-- Cambio password --}}
         <div class="col-12 col-lg-6">
             <div class="card h-100">
@@ -73,7 +82,7 @@
             </div>
         </div>
 
-        @endunless
+        @endif
 
         {{-- Autenticazione a due fattori --}}
         <div class="col-12 col-lg-6">
@@ -129,11 +138,15 @@
 
                         <h6 class="mt-3">Codici di recupero</h6>
                         <p class="small text-muted">Conserva questi codici in un luogo sicuro: ti permettono di accedere se perdi il dispositivo di autenticazione. Ogni codice è monouso.</p>
-                        <div class="bg-light border rounded p-3 mb-3 font-monospace small">
-                            @foreach ($recoveryCodes as $codice)
-                                <div>{{ $codice }}</div>
-                            @endforeach
-                        </div>
+                        @if ($codiciNascosti)
+                            <p><a href="{{ route('password.confirm') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-eye me-1"></i>Conferma chi sei per vederli</a></p>
+                        @else
+                            <div class="bg-light border rounded p-3 mb-3 font-monospace small">
+                                @foreach ($recoveryCodes as $codice)
+                                    <div>{{ $codice }}</div>
+                                @endforeach
+                            </div>
+                        @endif
                         <div class="d-flex gap-2 flex-wrap">
                             <form method="POST" action="{{ route('two-factor.regenerate-recovery-codes') }}">
                                 @csrf
@@ -169,18 +182,38 @@
                                 <p class="text-break">Account collegato: <strong>{{ $accesso->email($utente) }}</strong></p>
                             @endif
                             @if (! $accesso->attivo())
-                                <p class="text-muted">Al momento l'accesso con {{ $accesso->nome() }} è spento: entri con email e password.</p>
+                                <p class="text-muted">Al momento l'accesso con {{ $accesso->nome() }} è spento{{ $senzaPassword ? '' : ': entri con email e password' }}.</p>
                             @elseif (! $accesso->vale($utente))
-                                <p class="text-muted">Questo account è di un provider che non si usa più: scollegalo e collega quello nuovo.</p>
+                                <p class="text-muted">Questo account è di un provider che non si usa più: collega quello nuovo.</p>
                             @endif
-                            <form method="POST" action="{{ route($accesso->sigla().'.scollega') }}" data-conferma="Scollegare l'account {{ $accesso->nome() }}? Per entrare userai email e password.">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-outline-danger">Scollega</button>
-                            </form>
+                        @endif
+                        @php
+                            $daCollegare = $accesso->attivo() && ! $accesso->vale($utente);
+                            $scollegabile = $accesso->collegato($utente) && ! in_array($accesso->sigla(), $indispensabili, true);
+                        @endphp
+                        @if (! $daCollegare && ! $scollegabile)
+                            @if ($accesso->attivo())
+                                <p class="text-muted mb-0">È l'unico servizio con cui entri: per questo non si può scollegare.</p>
+                            @endif
+                        @elseif ($primaDiCollegare !== null)
+                            <p class="text-muted">{{ $primaDiCollegare }}</p>
+                            @if ($daRiconfermare !== null)
+                                <a href="{{ route($daRiconfermare->sigla().'.conferma') }}" class="btn btn-outline-primary">Conferma con {{ $daRiconfermare->nome() }}</a>
+                            @endif
                         @else
-                            <p class="text-muted">Collega il tuo account {{ $accesso->nome() }} di lavoro per entrare senza scrivere la password. Email, password e verifica in due passaggi restano come sono.</p>
-                            <a href="{{ route($accesso->sigla().'.collega') }}" class="btn btn-primary">Collega account {{ $accesso->nome() }}</a>
+                            @if ($daCollegare)
+                                @unless ($accesso->collegato($utente))
+                                    <p class="text-muted">Collega il tuo account {{ $accesso->nome() }} di lavoro per entrare senza scrivere la password. Email, password e verifica in due passaggi restano come sono.</p>
+                                @endunless
+                                <a href="{{ route($accesso->sigla().'.collega') }}" class="btn btn-primary">Collega account {{ $accesso->nome() }}</a>
+                            @endif
+                            @if ($scollegabile)
+                                <form method="POST" action="{{ route($accesso->sigla().'.scollega') }}" data-conferma="Scollegare l'account {{ $accesso->nome() }}?{{ $senzaPassword ? '' : ' Per entrare userai email e password.' }}" class="d-inline-block">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-outline-danger">Scollega</button>
+                                </form>
+                            @endif
                         @endif
                     </div>
                 </div>

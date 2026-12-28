@@ -30,6 +30,11 @@ class AccessoOidc extends AccessoEsterno
         return 'bi-shield-lock';
     }
 
+    public function chiedeDiNuovoLAccesso(): bool
+    {
+        return true;
+    }
+
     public function attivo(): bool
     {
         // Un segreto che non si legge spegne l'accesso: senza, si passerebbe da client pubblico
@@ -42,14 +47,14 @@ class AccessoOidc extends AccessoEsterno
         return $this->collegato($utente) && hash_equals($this->issuer(), (string) $utente->oidc_issuer);
     }
 
-    protected function indirizzo(array $attesa): string
+    protected function indirizzo(array $attesa, bool $diNuovo): string
     {
         try {
-            return $this->cliente->indirizzo($this->issuer(), $this->clientId(), route('oidc.ritorno'), $attesa['stato'], $attesa['nonce'], $attesa['verifica']);
+            return $this->cliente->indirizzo($this->issuer(), $this->clientId(), route('oidc.ritorno'), $attesa['stato'], $attesa['nonce'], $attesa['verifica'], $diNuovo);
         } catch (Throwable $e) {
             report($e);
 
-            throw new AccessoEsternoNegato($this->nome().' non risponde: riprova tra poco o usa la password.');
+            throw new AccessoEsternoNegato($this->nome().' non risponde: riprova tra poco.');
         }
     }
 

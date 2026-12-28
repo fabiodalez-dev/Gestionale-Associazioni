@@ -9,7 +9,9 @@ use App\Models\Associazione;
 use App\Models\PreferenzaRiepilogo;
 use App\Models\Utente;
 use App\Services\Accesso\AccessiEsterni;
+use App\Services\Accesso\AccessoEsterno;
 use App\Services\Accesso\ObbligoDoppioFattore;
+use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Privacy\DatiPersonali;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +23,7 @@ class ProfileController extends Controller
     /**
      * Pagina profilo: cambio password, gestione 2FA (TOTP) e dispositivi connessi.
      */
-    public function show(Request $request, AccessiEsterni $accessi, SessioniStaff $sessioni, ObbligoDoppioFattore $obbligo): View
+    public function show(Request $request, AccessiEsterni $accessi, SenzaPassword $senzaPassword, SessioniStaff $sessioni, ObbligoDoppioFattore $obbligo): View
     {
         /** @var Utente $utente */
         $utente = $request->user();
@@ -40,8 +42,14 @@ class ProfileController extends Controller
             'twoFactorEnabled' => $twoFactorEnabled,
             'twoFactorQrCodeSvg' => $twoFactorPending ? $utente->twoFactorQrCodeSvg() : null,
             'twoFactorSetupKey' => $twoFactorPending ? decrypt($utente->two_factor_secret) : null,
-            'recoveryCodes' => $twoFactorEnabled ? $utente->recoveryCodes() : [],
+            'codiciNascosti' => $twoFactorEnabled && ! $senzaPassword->vedeCodiciDiRecupero($request, $utente),
+            'recoveryCodes' => $twoFactorEnabled && $senzaPassword->vedeCodiciDiRecupero($request, $utente) ? $utente->recoveryCodes() : [],
             'accessiEsterni' => $accessi->tutti(),
+            'senzaPassword' => $senzaPassword->riguarda($utente),
+            // Servizi senza i quali la persona non entrerebbe più
+            'indispensabili' => array_map(fn (AccessoEsterno $a): string => $a->sigla(), array_filter($accessi->tutti(), fn (AccessoEsterno $a): bool => $senzaPassword->resterebbeFuori($utente, $a))),
+            'primaDiCollegare' => $senzaPassword->primaDiCollegare($request, $utente),
+            'daRiconfermare' => $senzaPassword->daRiconfermare($request, $utente),
             'twoFactorObbligatoria' => EnsureSuperAdmin2fa::richiesta($utente),
             // Tempo finito: la pagina serve solo ad attivare il doppio fattore
             'staffBloccato' => $request->attributes->getBoolean(EnsureStaff2fa::BLOCCATO),

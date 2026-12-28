@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Utente;
+use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SessioniStaff;
 use App\Support\LegameSessione;
 use Closure;
@@ -59,7 +60,7 @@ class EnsureUtenteAttivo
     private function tornaAlLogin(Request $request, string $messaggio): Response
     {
         // Il tenant selezionato e la conferma della password non sopravvivono al logout forzato
-        $request->session()->forget(['associazione_id', 'associazione_nome', 'auth.password_confirmed_at', SessioniStaff::SESSIONE]);
+        $request->session()->forget(['associazione_id', 'associazione_nome', 'auth.password_confirmed_at', SenzaPassword::SESSIONE, SessioniStaff::SESSIONE]);
         // regenerate (non invalidate): le altre guard nello stesso browser sopravvivono
         $request->session()->regenerate(true);
         $request->session()->regenerateToken();

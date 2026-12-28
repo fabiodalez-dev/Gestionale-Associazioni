@@ -280,7 +280,7 @@ class ImportaAssociazione
                 }
                 $riga = match ($tabella) {
                     'associazioni' => $this->associazione($riga, $associazioneId),
-                    'utenti' => ['password_hash' => $password, 'ruolo' => ($riga['ruolo'] ?? '') === Utente::RUOLO_ADMIN_ASSOCIAZIONE ? Utente::RUOLO_ADMIN_ASSOCIAZIONE : Utente::RUOLO_OPERATORE] + $riga,
+                    'utenti' => ['password_hash' => $password, 'senza_password' => false, 'ruolo' => ($riga['ruolo'] ?? '') === Utente::RUOLO_ADMIN_ASSOCIAZIONE ? Utente::RUOLO_ADMIN_ASSOCIAZIONE : Utente::RUOLO_OPERATORE] + $riga,
                     'accounts' => ['password' => $password] + $riga,
                     'feedback_eventi' => ['token' => Str::random(64)] + $riga,
                     'settings' => in_array($riga['group'] ?? '', MappaDati::IMPOSTAZIONI_ESCLUSE, true) ? null : $riga,

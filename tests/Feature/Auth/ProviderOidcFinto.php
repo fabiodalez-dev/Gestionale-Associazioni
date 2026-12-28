@@ -6,7 +6,9 @@ use Firebase\JWT\JWT;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use OpenSSLAsymmetricKey;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Un provider OpenID Connect simulato, con ID token firmati davvero. */
 trait ProviderOidcFinto
@@ -32,6 +34,9 @@ trait ProviderOidcFinto
     private ?string $token = null;
 
     private string $nonceOidc = 'n-1';
+
+    /** @var array<string, string> parametri dell'ultima richiesta al provider */
+    private array $richiestaOidc = [];
 
     protected function accendiOidc(?string $segreto = 'segreto'): void
     {
@@ -70,6 +75,26 @@ trait ProviderOidcFinto
         return ['kid' => $nome, 'use' => 'sig'] + ($nome === 'ec'
             ? ['kty' => 'EC', 'crv' => 'P-256', 'alg' => 'ES256', 'x' => JWT::urlsafeB64Encode($dati['ec']['x']), 'y' => JWT::urlsafeB64Encode($dati['ec']['y'])]
             : ['kty' => 'RSA', 'alg' => 'RS256', 'n' => JWT::urlsafeB64Encode($dati['rsa']['n']), 'e' => JWT::urlsafeB64Encode($dati['rsa']['e'])]);
+    }
+
+    /**
+     * L'indirizzo con cui il provider rimanda indietro, dopo la partenza dal
+     * login (un reindirizzamento) o dal profilo (una pagina che prosegue).
+     *
+     * @param  TestResponse<Response>  $partenza
+     * @param  array<string, string>  $sopra
+     */
+    private function ritornoOidc(TestResponse $partenza, array $sopra = []): string
+    {
+        $verso = preg_match('/<a href="([^"]+)" id="prosegui"/', (string) $partenza->getContent(), $trovato) === 1
+            ? html_entity_decode($trovato[1])
+            : (string) $partenza->assertRedirect()->headers->get('Location');
+        $this->assertStringStartsWith('https://sso.faro.it/authorize?', $verso);
+        parse_str((string) parse_url($verso, PHP_URL_QUERY), $this->richiestaOidc);
+        $this->assertSame(route('oidc.ritorno'), $this->richiestaOidc['redirect_uri']);
+        $this->nonceOidc = $this->richiestaOidc['nonce'];
+
+        return '/accesso/oidc/completa?'.http_build_query($sopra + ['code' => 'codice-buono', 'state' => $this->richiestaOidc['state']]);
     }
 
     /** @param  array<string, mixed>  $sopra */

@@ -98,7 +98,7 @@ class MappaDati
         'quote' => ['payment_token', 'payment_token_expires'],
         'soci' => ['email_opt_out_token', 'password_hash', 'password_reset_token', 'password_reset_expires', 'rinnovo_token', 'rinnovo_token_expires'],
         'verbale_firmatari' => ['codice'],
-        'utenti' => ['password_hash', 'invito_token', 'invito_scade_at', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'google_sub', 'google_email', 'oidc_issuer', 'oidc_sub', 'oidc_email', 'obbligo_2fa_dal'],
+        'utenti' => ['password_hash', 'invito_token', 'invito_scade_at', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'google_sub', 'google_email', 'oidc_issuer', 'oidc_sub', 'oidc_email', 'senza_password', 'obbligo_2fa_dal'],
     ];
 
     /** Gruppi di impostazioni con credenziali di servizi esterni. */

@@ -206,6 +206,8 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
             // Quelle scritte per un minorenne sono parole sue: se ne vanno con gli allegati
             RichiestaSegreteria::allTenants()->withoutGlobalScope('sede')->where('account_id', $this->id)->where('da_tutore', true)->get()->each->delete();
             Appuntamento::allTenants()->withoutGlobalScope('sede')->where('account_id', $this->id)->where('da_tutore', true)->get()->each->delete();
+            PostoAuto::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->get()->each->delete();
+            PassaggioAuto::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->get()->each->delete();
             RichiestaPrestito::allTenants()->withoutGlobalScope('sede')->where('account_id', $this->id)->where('da_tutore', true)->get()->each->delete();
             RichiestaRecesso::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->update(['richiedente' => null]);
             PresaVisione::allTenants()->where('account_id', $this->id)->update(['confermata_da' => null]);

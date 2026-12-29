@@ -312,6 +312,11 @@ Schedule::command('turni:promemoria')
     ->dailyAt('17:00')
     ->withoutOverlapping();
 
+// Passaggi in auto: via, con i telefoni, una settimana dopo l'evento
+Schedule::command('passaggi:pulisci')
+    ->dailyAt('03:50')
+    ->withoutOverlapping();
+
 // Appuntamenti con la segreteria: il giorno prima
 Schedule::command('appuntamenti:promemoria')
     ->dailyAt('16:30')

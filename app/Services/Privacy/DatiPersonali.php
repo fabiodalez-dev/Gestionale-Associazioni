@@ -27,7 +27,9 @@ use App\Models\MessaggioSegreteria;
 use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\PagamentoCumulativo;
+use App\Models\PassaggioAuto;
 use App\Models\PassaggioConsegne;
+use App\Models\PostoAuto;
 use App\Models\Prenotazione;
 use App\Models\PrenotazionePartecipante;
 use App\Models\PrenotazioneSpazio;
@@ -186,6 +188,8 @@ class DatiPersonali
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),
             'prestiti_attrezzature' => $this->righe($socio->prestitiAttrezzature()->get()),
             'appuntamenti' => $this->chiesteDalSocio(Appuntamento::query(), 'socio_id', $socio->id, ['motivo', 'messaggio']),
+            'passaggi_offerti' => $this->chiesteDalSocio(PassaggioAuto::query(), 'socio_id', $socio->id, ['partenza', 'nota', 'telefono']),
+            'posti_in_auto' => $this->chiesteDalSocio(PostoAuto::query(), 'socio_id', $socio->id, ['telefono']),
             'prestiti_chiesti' => $this->chiesteDalSocio(RichiestaPrestito::query(), 'socio_id', $socio->id, ['nota', 'risposta'], ['prestito_id']),
             'viaggi_con_i_mezzi' => ViaggioMezzo::query()->withoutGlobalScopes()->with(['attrezzatura' => fn ($q) => $q->withoutGlobalScopes(), 'progetto' => fn ($q) => $q->withoutGlobalScopes()])
                 ->where('socio_id', $socio->id)->orderBy('partito_il')->get()
@@ -311,6 +315,8 @@ class DatiPersonali
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
             'richieste_alla_segreteria' => $this->richiesteSegreteria('account_id', $account->id),
             'appuntamenti' => $this->chiesteDalSocio(Appuntamento::query(), 'account_id', $account->id, ['motivo', 'messaggio']),
+            'passaggi_offerti' => $this->chiesteDalSocio(PassaggioAuto::query(), 'account_id', $account->id, ['partenza', 'nota', 'telefono']),
+            'posti_in_auto' => $this->chiesteDalSocio(PostoAuto::query(), 'account_id', $account->id, ['telefono']),
             'prestiti_chiesti' => $this->chiesteDalSocio(RichiestaPrestito::query(), 'account_id', $account->id, ['nota', 'risposta'], ['prestito_id']),
             'prese_visione' => $this->preseVisione('account_id', $account->id),
             'richieste_di_recesso' => $this->recessi('account_id', $account->id),

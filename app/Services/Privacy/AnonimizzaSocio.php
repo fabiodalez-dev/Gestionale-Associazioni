@@ -22,6 +22,8 @@ use App\Models\LinkAccesso;
 use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\OpportunitaCrm;
+use App\Models\PassaggioAuto;
+use App\Models\PostoAuto;
 use App\Models\Prenotazione;
 use App\Models\PresaVisione;
 use App\Models\PromemoriaInviato;
@@ -59,6 +61,8 @@ class AnonimizzaSocio
         PromemoriaInviato::class, RichiestaModificaDati::class, FirmaModulo::class, Tutela::class, CandidaturaVolontario::class, RichiestaConsultazione::class,
         RichiestaPrestito::class,
         Appuntamento::class,
+        PassaggioAuto::class,
+        PostoAuto::class,
     ];
 
     /** Righe con file da togliere dal disco: si eliminano una alla volta. */

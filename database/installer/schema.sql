@@ -3103,6 +3103,56 @@ CREATE TABLE `pagamento_cumulativo_righe` (
   CONSTRAINT `pagamento_cumulativo_righe_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `passaggi_auto`;
+CREATE TABLE `passaggi_auto` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `convocazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_tutore` tinyint(1) NOT NULL DEFAULT '0',
+  `posti` tinyint unsigned NOT NULL,
+  `partenza` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nota` varchar(300) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `passaggi_auto_associazione_id_foreign` (`associazione_id`),
+  KEY `passaggi_auto_evento_id_foreign` (`evento_id`),
+  KEY `passaggi_auto_convocazione_id_foreign` (`convocazione_id`),
+  KEY `passaggi_auto_socio_id_foreign` (`socio_id`),
+  KEY `passaggi_auto_account_id_foreign` (`account_id`),
+  CONSTRAINT `passaggi_auto_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `passaggi_auto_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passaggi_auto_convocazione_id_foreign` FOREIGN KEY (`convocazione_id`) REFERENCES `convocazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passaggi_auto_evento_id_foreign` FOREIGN KEY (`evento_id`) REFERENCES `eventi` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passaggi_auto_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `passaggi_auto_posti`;
+CREATE TABLE `passaggi_auto_posti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `passaggio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_tutore` tinyint(1) NOT NULL DEFAULT '0',
+  `telefono` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `passaggi_auto_posti_associazione_id_foreign` (`associazione_id`),
+  KEY `passaggi_auto_posti_passaggio_id_foreign` (`passaggio_id`),
+  KEY `passaggi_auto_posti_socio_id_foreign` (`socio_id`),
+  KEY `passaggi_auto_posti_account_id_foreign` (`account_id`),
+  CONSTRAINT `passaggi_auto_posti_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `passaggi_auto_posti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passaggi_auto_posti_passaggio_id_foreign` FOREIGN KEY (`passaggio_id`) REFERENCES `passaggi_auto` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passaggi_auto_posti_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `passaggi_consegne`;
 CREATE TABLE `passaggi_consegne` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5970,6 +6020,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_090001_add_contattato_to_soci_table', 1),
 ('2026_12_31_100001_add_pagina_to_raccolte_fondi_table', 1),
 ('2026_12_31_110001_create_richieste_prestito_table', 1),
-('2026_12_31_120001_create_appuntamenti_tables', 1);
+('2026_12_31_120001_create_appuntamenti_tables', 1),
+('2026_12_31_130001_create_passaggi_auto_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

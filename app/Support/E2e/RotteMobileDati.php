@@ -57,6 +57,7 @@ use App\Models\ModuloOnline;
 use App\Models\Movimento;
 use App\Models\MovimentoRicorrente;
 use App\Models\OraIstruttore;
+use App\Models\PassaggioAuto;
 use App\Models\PassaggioConsegne;
 use App\Models\PianoAbbonamento;
 use App\Models\PraticaRegistro;
@@ -573,6 +574,10 @@ final class RotteMobileDati
             'luogo' => 'Palestra comunale', 'inizio' => now()->addDays(5)->setTime(10, 0), 'rispondi_entro' => today()->addDays(4), 'creata_da' => 'E2E',
         ]);
         Convocato::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'convocazione_id' => $gara->id, 'socio_id' => $socio->id]);
+        $tenant->impostazioni(VitaSocialeSettings::class)->aggiorna(['passaggi' => true]);
+        PassaggioAuto::withoutGlobalScopes()->firstOrCreate(['associazione_id' => $tenant->id, 'convocazione_id' => $gara->id, 'socio_id' => $socio->id], [
+            'posti' => 3, 'partenza' => 'Parcheggio della stazione, lato piazza', 'nota' => 'Parto alle otto e mezza', 'telefono' => '333 1234567',
+        ]);
     }
 
     private function preparaSpazi(Associazione $tenant, Socio $socio): void

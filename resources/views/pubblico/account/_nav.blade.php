@@ -88,6 +88,14 @@
                 </a>
             </li>
         @endif
+        @if ($account->socio?->partecipaAllaVitaSociale() && \App\Services\EventiVita\PassaggiAuto::attivi($associazione))
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('pubblico.account.passaggi') ? 'active' : '' }}"
+                   href="{{ route('pubblico.account.passaggi', $associazione->slug) }}">
+                    <i class="bi bi-car-front me-1"></i>{{ __('Passaggi in auto') }}
+                </a>
+            </li>
+        @endif
         @if ($account->socio?->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\AppuntamentiSettings::class)->attivi)
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('pubblico.account.appuntamenti') ? 'active' : '' }}"

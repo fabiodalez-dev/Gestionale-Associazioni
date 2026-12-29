@@ -70,6 +70,12 @@ class RegolaConservazione extends Model
             'cosa' => 'La richiesta si cancella tutta, con i messaggi delle due parti e gli allegati.',
             'minimo' => 3,
         ],
+        'passaggi_consegne' => [
+            'nome' => 'Passaggi di consegne chiusi',
+            'da' => 'dalla chiusura',
+            'cosa' => 'Si cancellano la lista e il verbale in PDF: se ti serve, scaricalo prima. Cariche e incarichi passati restano come sono.',
+            'minimo' => 12,
+        ],
         'candidature_volontari' => [
             'nome' => 'Candidature dei volontari chiuse',
             'da' => 'dalla decisione',

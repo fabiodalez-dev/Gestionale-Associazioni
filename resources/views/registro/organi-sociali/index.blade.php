@@ -5,11 +5,16 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2"><i class="bi bi-diagram-3 me-2"></i>Organi sociali</h1>
-    @can('create', \App\Models\Carica::class)
-    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#caricaModal">
-        <i class="bi bi-plus-lg me-1"></i>Nuova carica
-    </button>
-    @endcan
+    <div class="d-flex flex-wrap gap-2">
+        @can('viewAny', \App\Models\PassaggioConsegne::class)
+        <a href="{{ route('passaggi-consegne.index') }}" class="btn btn-outline-primary btn-sm">Passaggi di consegne</a>
+        @endcan
+        @can('create', \App\Models\Carica::class)
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#caricaModal">
+            <i class="bi bi-plus-lg me-1"></i>Nuova carica
+        </button>
+        @endcan
+    </div>
 </div>
 
 @if ($inScadenza->isNotEmpty())
@@ -77,6 +82,9 @@
                         @endif
                         <td>{{ $carica->note ? \Illuminate\Support\Str::limit($carica->note, 60) : '—' }}</td>
                         <td class="text-end">
+                            @can('create', \App\Models\PassaggioConsegne::class)
+                            <a href="{{ route('passaggi-consegne.create', ['carica' => $carica->id]) }}" class="btn btn-sm btn-outline-primary" title="Passaggio di consegne" aria-label="Passaggio di consegne: {{ $carica->ruolo }}"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></a>
+                            @endcan
                             @can('update', $carica)
                             <a href="{{ route('organi-sociali.index', ['edit' => $carica->id]) }}"
                                class="btn btn-sm btn-outline-warning" title="Modifica">

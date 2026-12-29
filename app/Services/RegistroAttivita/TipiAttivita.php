@@ -89,6 +89,7 @@ use App\Models\NotaSocio;
 use App\Models\Nucleo;
 use App\Models\OpportunitaCrm;
 use App\Models\OraIstruttore;
+use App\Models\PassaggioConsegne;
 use App\Models\PaymentGatewaySetting;
 use App\Models\PeriodoCorso;
 use App\Models\PianoAbbonamento;
@@ -199,6 +200,7 @@ final class TipiAttivita
                 'Domanda di iscrizione' => new TipoAttivita(RichiestaIscrizione::class, 'iscrizioni.view', di: 'socio'),
                 'Nota socio' => new TipoAttivita(NotaSocio::class, NotaSocio::class, di: 'socio'),
                 'Nucleo familiare' => new TipoAttivita(Nucleo::class, Nucleo::class, ['nome']),
+                'Passaggio di consegne' => new TipoAttivita(PassaggioConsegne::class, PassaggioConsegne::class, ['persona'], rotta: 'passaggi-consegne.show'),
                 'Carica sociale' => new TipoAttivita(Carica::class, Carica::class, ['ruolo'], 'socio'),
                 'Cessazione' => new TipoAttivita(Cessazione::class, Cessazione::class, ['tipo'], 'socio', nascosti: ['motivo']),
                 'Dimissioni online' => new TipoAttivita(RichiestaRecesso::class, Cessazione::class, di: 'socio'),

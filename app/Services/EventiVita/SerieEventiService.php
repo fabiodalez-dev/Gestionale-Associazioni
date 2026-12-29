@@ -50,6 +50,8 @@ class SerieEventiService
         'titolo',
         'descrizione',
         'luogo',
+        'latitudine',
+        'longitudine',
         'stato_pubblicazione',
         'capienza',
         'prezzo',

@@ -48,6 +48,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::put('/eventi/{evento}/dati-partecipanti', [DatiPartecipantiController::class, 'update'])->name('eventi.dati-partecipanti.update');
     Route::post('/eventi/{evento}/dati-partecipanti/copia', [DatiPartecipantiController::class, 'copia'])->name('eventi.dati-partecipanti.copia');
     Route::get('/eventi/{evento}/dati-partecipanti/export', [DatiPartecipantiController::class, 'export'])->name('eventi.dati-partecipanti.export');
+    Route::get('/eventi/{evento}/dati-partecipanti/foglio.pdf', [DatiPartecipantiController::class, 'foglio'])->middleware('throttle:20,1')->name('eventi.dati-partecipanti.foglio');
 
     Route::get('/eventi/{evento}/partecipanti', [PartecipanteController::class, 'index'])
         ->name('eventi.partecipanti.index');

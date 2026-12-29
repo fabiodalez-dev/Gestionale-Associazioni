@@ -29,5 +29,7 @@ final readonly class VoceCalendario
         // SEQUENCE: chi ha già la voce la sostituisce solo se il numero cresce
         public int $revisione = 0,
         public bool $annullata = false,
+        /** «latitudine;longitudine» */
+        public ?string $geo = null,
     ) {}
 }

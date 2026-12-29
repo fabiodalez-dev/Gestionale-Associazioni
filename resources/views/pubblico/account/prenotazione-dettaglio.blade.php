@@ -57,6 +57,9 @@
                         @if (filled($evento?->luogo))
                             &middot; <i class="bi bi-geo-alt me-1"></i>{{ $evento->luogo }}
                         @endif
+                        @if ($evento?->mappa() !== null)
+                            &middot; <a href="{{ $evento->mappa() }}" target="_blank" rel="noopener noreferrer">{{ __('Apri il ritrovo sulla mappa') }}</a>
+                        @endif
                     </div>
 
                     <hr>

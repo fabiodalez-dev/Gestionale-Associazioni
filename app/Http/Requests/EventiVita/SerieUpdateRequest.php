@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\EventiVita;
 
+use App\Http\Requests\Concerns\CoordinateRitrovo;
 use App\Models\Evento;
 use App\Services\Prenotazioni\CapienzaEventoService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,6 +16,8 @@ use Illuminate\Validation\Validator;
  */
 class SerieUpdateRequest extends FormRequest
 {
+    use CoordinateRitrovo;
+
     public function authorize(): bool
     {
         return true;
@@ -22,6 +25,7 @@ class SerieUpdateRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $this->preparaCoordinate();
         if ($this->filled('prezzo')) {
             // Virgola decimale italiana, come EventoRequest
             $this->merge(['prezzo' => str_replace(',', '.', trim((string) $this->input('prezzo')))]);
@@ -37,6 +41,7 @@ class SerieUpdateRequest extends FormRequest
             'titolo' => ['required', 'string', 'max:255'],
             'descrizione' => ['nullable', 'string'],
             'luogo' => ['nullable', 'string', 'max:255'],
+            ...$this->regoleCoordinate(),
             'stato_pubblicazione' => ['required', Rule::in(Evento::STATI_PUBBLICAZIONE)],
             'capienza' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
             'prezzo' => ['required', 'numeric', 'min:0', 'max:99999999.99'],

@@ -110,6 +110,7 @@
                                value="{{ old('luogo', $evento->luogo) }}" maxlength="255">
                         @error('luogo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    @include('eventi._coordinate', ['evento' => $evento])
                     <div class="mb-3">
                         <label for="descrizione" class="form-label">Descrizione</label>
                         <textarea class="form-control @error('descrizione') is-invalid @enderror" id="descrizione"

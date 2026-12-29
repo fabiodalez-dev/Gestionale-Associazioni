@@ -253,6 +253,7 @@
                                value="{{ old('luogo', $editEvento?->luogo) }}" maxlength="255">
                         @error('luogo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    @include('eventi._coordinate', ['evento' => $editEvento])
                     @include('partials.campo-sede', ['idCampo' => 'sede_evento', 'valore' => $editEvento?->sede_id, 'vuoto' => "Tutta l'associazione"])
                     {{-- f.11 piano "Organizzazione 3": spazio dell'evento (opzionale).
                          Conflitti con prenotazioni/altri eventi = warning NON bloccante al salvataggio. --}}

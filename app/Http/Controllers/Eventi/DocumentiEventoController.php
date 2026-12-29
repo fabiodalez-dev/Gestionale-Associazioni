@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Eventi;
 
+use App\Http\Controllers\AllegatiController;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Support\Media\CaricaAllegato;
 use App\Support\Media\NomeFileSicuro;
 use App\Support\Media\PdfNelBrowser;
+use App\Support\Media\TracciaGpx;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * PDF di un evento (#291): programma, scheda dell'uscita, regolamento. Chi
+ * PDF e tracce GPX di un evento (#291, #324): programma, scheda dell'uscita, regolamento. Chi
  * guarda la pagina dell'evento li apre solo se l'evento è pubblicato.
  */
 class DocumentiEventoController extends Controller
@@ -30,7 +32,11 @@ class DocumentiEventoController extends Controller
 
         $request->validate([
             'documenti' => ['required', 'array', 'max:'.Evento::DOCUMENTI_MAX],
-            'documenti.*' => ['file', 'mimes:pdf', 'max:10240'],
+            'documenti.*' => ['bail', 'file', 'max:10240', function (string $campo, mixed $file, \Closure $errore): void {
+                if ($file instanceof UploadedFile && ! ($this->eTraccia($file) ? TracciaGpx::valida($file->getRealPath()) : $file->guessExtension() === 'pdf')) {
+                    $errore($this->eTraccia($file) ? 'La traccia non è un file GPX valido.' : 'Si possono caricare solo PDF e tracce GPX.');
+                }
+            }],
         ], [], ['documenti.*' => 'documento']);
         /** @var array<int, UploadedFile> $file */
         $file = $request->file('documenti');
@@ -40,7 +46,7 @@ class DocumentiEventoController extends Controller
         foreach ($file as $pdf) {
             $evento->addMedia($pdf)
                 ->usingName(pathinfo($pdf->getClientOriginalName(), PATHINFO_FILENAME))
-                ->usingFileName(NomeFileSicuro::per($pdf, 'documento-', ['pdf'], 'pdf'))
+                ->usingFileName(NomeFileSicuro::per($pdf, 'documento-', ['pdf'], $this->eTraccia($pdf) ? 'gpx' : 'pdf'))
                 ->withCustomProperties(['nome_originale' => CaricaAllegato::etichetta($pdf->getClientOriginalName())])
                 ->toMediaCollection(Evento::COLLEZIONE_DOCUMENTI);
         }
@@ -64,14 +70,24 @@ class DocumentiEventoController extends Controller
     {
         $this->authorize('view', $evento);
 
-        return PdfNelBrowser::rispondi($this->documento($evento, $media));
+        return $this->servi($this->documento($evento, $media));
     }
 
     public function apriPubblico(Associazione $associazione, Evento $evento, int $media): StreamedResponse
     {
         abort_if($evento->associazione_id !== $associazione->id || $evento->stato_pubblicazione !== Evento::STATO_PUBBLICATO, 404);
 
-        return PdfNelBrowser::rispondi($this->documento($evento, $media));
+        return $this->servi($this->documento($evento, $media));
+    }
+
+    private function eTraccia(UploadedFile $file): bool
+    {
+        return strtolower($file->getClientOriginalExtension()) === 'gpx';
+    }
+
+    private function servi(Media $documento): StreamedResponse
+    {
+        return TracciaGpx::e($documento) ? TracciaGpx::scarica($documento, AllegatiController::nomeAllegato($documento)) : PdfNelBrowser::rispondi($documento);
     }
 
     private function documento(Evento $evento, int $id): Media

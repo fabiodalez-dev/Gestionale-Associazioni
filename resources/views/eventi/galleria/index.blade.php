@@ -39,7 +39,7 @@
 
             {{-- PDF nella pagina pubblica --}}
             <div class="card mb-3">
-                <div class="card-header"><i class="bi bi-file-earmark-pdf me-2"></i>Documenti PDF</div>
+                <div class="card-header"><i class="bi bi-file-earmark-pdf me-2"></i>Documenti PDF e tracce GPX</div>
                 <ul class="list-group list-group-flush">
                     @foreach ($documenti as $documento)
                         <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
@@ -54,12 +54,12 @@
                     @endforeach
                 </ul>
                 <div class="card-body">
-                    <p class="small text-muted">Programma, scheda dell'uscita, regolamento: chiunque li apre dalla pagina pubblica quando l'evento è pubblicato. Al massimo {{ \App\Models\Evento::DOCUMENTI_MAX }}, 10 MB ciascuno.</p>
+                    <p class="small text-muted">Programma, scheda dell'uscita, regolamento: chiunque li apre dalla pagina pubblica quando l'evento è pubblicato. Al massimo {{ \App\Models\Evento::DOCUMENTI_MAX }}, 10 MB ciascuno. Una traccia GPX registrata camminando può contenere orari, nome dell'autore e il punto da cui è partita: controllala prima.</p>
                     @can('update', $evento)
                         <form method="POST" action="{{ route('eventi.documenti.store', $evento) }}" enctype="multipart/form-data">
                             @csrf
-                            <label class="visually-hidden" for="documenti">Documenti PDF</label>
-                            <input type="file" class="form-control mb-2 @if ($errors->hasAny(['documenti', 'documenti.*'])) is-invalid @endif" id="documenti" name="documenti[]" accept="application/pdf" multiple required>
+                            <label class="visually-hidden" for="documenti">Documenti PDF e tracce GPX</label>
+                            <input type="file" class="form-control mb-2 @if ($errors->hasAny(['documenti', 'documenti.*'])) is-invalid @endif" id="documenti" name="documenti[]" accept="application/pdf,.gpx" multiple required>
                             <button type="submit" class="btn btn-primary w-100"><i class="bi bi-upload me-1"></i>Carica i documenti</button>
                         </form>
                     @endcan

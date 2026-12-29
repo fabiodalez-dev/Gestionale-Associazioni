@@ -6,13 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\RegolaConservazione;
+use App\Models\Socio;
 use App\Services\Prenotazioni\DatiPartecipanti;
+use App\Services\Prenotazioni\FoglioAccompagnatore;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\Media\TracciaGpx;
 use App\Support\OraItaliana;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -40,7 +46,7 @@ class DatiPartecipantiController extends Controller
             'documentoPerso' => $this->dati->documentoPerso($evento),
             'evento' => $evento,
             'chiede' => $evento->datiPartecipanti(),
-            'documenti' => $evento->getMedia(Evento::COLLEZIONE_DOCUMENTI),
+            'documenti' => $this->daLeggere($evento),
             'altreDate' => $evento->serie_id === null ? 0 : $this->altreDate($evento)->count(),
             'prenotazioni' => $this->prenotazioni($evento)->paginate(50),
             'mesi' => RegolaConservazione::query()->where('associazione_id', $evento->associazione_id)->where('categoria', 'partecipanti_eventi')->value('mesi'),
@@ -52,7 +58,7 @@ class DatiPartecipantiController extends Controller
         Gate::authorize('update', $evento);
         $dati = $request->validate([
             'presa_visione' => ['nullable', 'required_with:documento_id', 'string', 'max:2000'],
-            'documento_id' => ['nullable', 'integer', Rule::in($evento->getMedia(Evento::COLLEZIONE_DOCUMENTI)->pluck('id'))],
+            'documento_id' => ['nullable', 'integer', Rule::in($this->daLeggere($evento)->pluck('id'))],
         ], ['presa_visione.required_with' => 'Scrivi che cosa deve confermare chi prenota: il documento da solo non basta.'], ['presa_visione' => 'testo da confermare', 'documento_id' => 'documento']);
 
         $scelte = [];
@@ -127,6 +133,30 @@ class DatiPartecipantiController extends Controller
             }
             fclose($out);
         }, 'partecipanti-'.(Str::slug($evento->titolo) ?: 'evento').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Per chi guida l'uscita, da stampare. Il codice fiscale solo se lo si chiede. */
+    public function foglio(Request $request, Evento $evento, FoglioAccompagnatore $foglio): Response
+    {
+        Gate::authorize('update', $evento);
+        $righe = $foglio->per($evento, Gate::allows('viewAny', Socio::class));
+        $conCf = $request->boolean('con_cf');
+        Annota::esportazione($evento, 'Foglio accompagnatore', count($righe['confermati']) + count($righe['da_saldare']), ['codice fiscale' => $conCf]);
+
+        return Pdf::loadView('eventi.pdf.foglio-accompagnatore', [
+            'evento' => $evento, 'foglio' => $righe, 'conCf' => $conCf, 'conNascita' => $evento->datiPartecipanti()['data_nascita'],
+        ])->setPaper('a4', $conCf ? 'landscape' : 'portrait')->setOption('defaultFont', 'DejaVu Sans')
+            ->download('accompagnatore-'.(Str::slug($evento->titolo) ?: 'evento').'.pdf');
+    }
+
+    /**
+     * I PDF: una traccia GPS non è qualcosa di cui si conferma la lettura.
+     *
+     * @return Collection<int, Media>
+     */
+    private function daLeggere(Evento $evento): Collection
+    {
+        return $evento->getMedia(Evento::COLLEZIONE_DOCUMENTI)->toBase()->reject(fn (Media $m): bool => TracciaGpx::e($m))->values();
     }
 
     /**

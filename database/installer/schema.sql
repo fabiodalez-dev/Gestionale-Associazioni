@@ -1818,6 +1818,8 @@ CREATE TABLE `eventi` (
   `attestato` json DEFAULT NULL,
   `dati_partecipanti` json DEFAULT NULL,
   `telegram_inviato_at` timestamp NULL DEFAULT NULL,
+  `latitudine` decimal(9,6) DEFAULT NULL,
+  `longitudine` decimal(9,6) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `eventi_associazione_id_index` (`associazione_id`),
   KEY `eventi_assoc_stato_data_index` (`associazione_id`,`stato_pubblicazione`,`data_evento`),
@@ -5780,6 +5782,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_010001_converti_permessi_api', 1),
 ('2026_12_31_020001_add_autore_etichetta_to_note_socio_table', 1),
 ('2026_12_31_030001_add_termini_e_collegamenti_to_protocollo_table', 1),
-('2026_12_31_040001_add_url_remoto_to_riunioni_table', 1);
+('2026_12_31_040001_add_url_remoto_to_riunioni_table', 1),
+('2026_12_31_050001_add_coordinate_to_eventi_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

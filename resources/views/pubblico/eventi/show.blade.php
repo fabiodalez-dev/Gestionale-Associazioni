@@ -108,6 +108,9 @@
                         @if (filled($evento->luogo))
                             <li class="mb-1"><i class="bi bi-geo-alt me-2"></i>{{ $evento->luogo }}</li>
                         @endif
+                        @if ($evento->mappa() !== null)
+                            <li class="mb-1"><i class="bi bi-map me-2"></i><a href="{{ $evento->mappa() }}" target="_blank" rel="noopener noreferrer">{{ __('Apri il ritrovo sulla mappa') }}</a></li>
+                        @endif
                         <li class="mb-1">
                             <i class="bi bi-tag me-2"></i>
                             @if ($tariffe->isNotEmpty())
@@ -138,7 +141,7 @@
                         <h2 class="h5 mt-4">{{ __('Documenti') }}</h2>
                         <ul class="list-unstyled mb-0">
                             @foreach ($documenti as $documento)
-                                <li><a href="{{ route('pubblico.eventi.documenti.apri', ['associazione' => $associazione->slug, 'evento' => $evento->id, 'media' => $documento->id]) }}" target="_blank" rel="noopener" class="text-break"><i class="bi bi-file-earmark-pdf me-1"></i>{{ \App\Http\Controllers\AllegatiController::nomeAllegato($documento) }}</a> <span class="text-muted small">({{ $documento->human_readable_size }})</span></li>
+                                <li><a href="{{ route('pubblico.eventi.documenti.apri', ['associazione' => $associazione->slug, 'evento' => $evento->id, 'media' => $documento->id]) }}" target="_blank" rel="noopener" class="text-break"><i class="bi {{ \App\Support\Media\TracciaGpx::e($documento) ? 'bi-signpost-2' : 'bi-file-earmark-pdf' }} me-1"></i>{{ \App\Http\Controllers\AllegatiController::nomeAllegato($documento) }}</a> <span class="text-muted small">({{ $documento->human_readable_size }})</span></li>
                             @endforeach
                         </ul>
                     @endif

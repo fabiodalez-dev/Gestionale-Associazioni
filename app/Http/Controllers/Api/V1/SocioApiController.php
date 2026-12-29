@@ -6,10 +6,20 @@ use App\Data\ApiV1\SocioListItemData;
 use App\Http\Controllers\Api\V1\Concerns\ApiV1Responses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiV1\UpdateSocioApiRequest;
+use App\Models\CampoPersonalizzato;
+use App\Models\CategoriaSocio;
+use App\Models\Consenso;
+use App\Models\Sede;
 use App\Models\Socio;
+use App\Models\Tag;
+use App\Models\TipoSocio;
 use App\Models\Utente;
+use App\Models\ValoreCampoPersonalizzato;
+use App\Services\Moduli\RegoleCampo;
 use App\Services\Soci\SocioActivityLogger;
+use App\Services\Soci\SocioService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,6 +77,33 @@ class SocioApiController extends Controller
         ]);
     }
 
+    /** GET /api/v1/soci/schema — gli identificativi da usare nel PUT: tipi, categorie, sedi, tag e campi personalizzati. */
+    public function schema(Request $request): JsonResponse
+    {
+        $associazione = $this->associazioneScelta($request, $request->query('associazione_id'));
+        if ($associazione instanceof JsonResponse) {
+            return $associazione;
+        }
+        /** @param  Builder<covariant Model>  $query */
+        $elenco = fn (Builder $query, string $nome = 'nome'): array => $query->where('associazione_id', $associazione->id)->orderBy($nome)->get(['id', $nome])->map->only(['id', $nome])->all();
+
+        return response()->json(['success' => true, 'schema' => [
+            'stati' => UpdateSocioApiRequest::STATI,
+            'tipi_socio' => $elenco(TipoSocio::allTenants()),
+            'categorie_socio' => $elenco(CategoriaSocio::allTenants()),
+            'sedi' => $elenco(Sede::allTenants()),
+            'tags' => $elenco(Tag::allTenants(), 'nome_tag'),
+            'campi_personalizzati' => CampoPersonalizzato::allTenants()->where('associazione_id', $associazione->id)->orderBy('ordine')->get()
+                ->map(fn (CampoPersonalizzato $c): array => [
+                    'id' => $c->id,
+                    'nome' => $c->nome_campo,
+                    'tipo' => $c->tipo_campo,
+                    'opzioni' => $c->tipo_campo === 'select' ? RegoleCampo::opzioni($c->opzioni) : [],
+                    'obbligatorio' => $c->obbligatorio && $c->tipo_campo !== 'checkbox',
+                ])->all(),
+        ]]);
+    }
+
     /**
      * GET /api/v1/soci/{id} — dettaglio con tags e ultime 5 tessere.
      */
@@ -102,10 +139,33 @@ class SocioApiController extends Controller
             'note' => $socio->note,
             'tipo_socio' => $socio->tipoSocio?->nome,
             'categoria_socio' => $socio->categoriaSocio?->nome,
+            'tipo_socio_id' => $socio->tipo_socio_id,
+            'categoria_socio_id' => $socio->categoria_socio_id,
+            'sede_id' => $socio->sede_id,
+            'sede' => $socio->sede?->nome,
+            'sesso' => $socio->sesso,
+            'luogo_nascita' => $socio->luogo_nascita,
+            'provincia_nascita' => $socio->provincia_nascita,
+            'tutore_nome' => $socio->tutore_nome,
+            'tutore_telefono' => $socio->tutore_telefono,
+            'tutore_email' => $socio->tutore_email,
+            'tutore_codice_fiscale' => $socio->tutore_codice_fiscale,
+            'volontario_attivo' => (bool) $socio->volontario_attivo,
+            'email_opt_out' => (bool) $socio->email_opt_out,
+            'codice_referral' => $socio->codice_referral,
+            'campi_personalizzati' => $socio->valoriCampiPersonalizzati()->with('campo')->get()
+                ->filter(fn (ValoreCampoPersonalizzato $v): bool => $v->campo !== null)
+                ->sortBy(fn (ValoreCampoPersonalizzato $v): int => (int) $v->campo?->ordine)
+                ->map(fn (ValoreCampoPersonalizzato $v): array => ['id' => $v->campo_id, 'nome' => $v->campo?->nome_campo, 'tipo' => $v->campo?->tipo_campo, 'valore' => $v->valore])
+                ->values(),
+            // Per ogni consenso vale l'ultima risposta
+            'consensi' => $socio->consensi()->withoutGlobalScopes()->orderBy('created_at')->get()->keyBy('chiave')
+                ->map(fn (Consenso $c): array => ['chiave' => $c->chiave, 'accettato' => (bool) $c->accettato, 'origine' => $c->origine, 'created_at' => $c->created_at?->toIso8601String()])
+                ->values(),
             // Fix rispetto al legacy: i tag sono comunque del socio (pivot socio_id),
             // l'isolamento tenant è garantito dalla lookup scopata del socio stesso.
             'tags' => $socio->tags
-                ->map(fn ($tag) => ['nome_tag' => $tag->nome_tag, 'colore' => $tag->colore])
+                ->map(fn ($tag) => ['id' => $tag->id, 'nome_tag' => $tag->nome_tag, 'colore' => $tag->colore])
                 ->values(),
             'tessere' => $socio->tessere()
                 ->withoutGlobalScope('associazione')
@@ -132,9 +192,10 @@ class SocioApiController extends Controller
     }
 
     /**
-     * PUT /api/v1/soci/{id} — aggiornamento parziale (whitelist campi, permesso soci:write).
+     * PUT /api/v1/soci/{id} — aggiornamento parziale (permesso soci:write):
+     * ciò che manca nella richiesta resta com'era, tag e caselle compresi.
      */
-    public function update(UpdateSocioApiRequest $request, string $id, CauserResolver $causer, SocioActivityLogger $storico): JsonResponse
+    public function update(UpdateSocioApiRequest $request, string $id, CauserResolver $causer, SocioActivityLogger $storico, SocioService $soci): JsonResponse
     {
         $client = $this->apiClient($request);
 
@@ -142,25 +203,17 @@ class SocioApiController extends Controller
             return $this->apiError(400, 'invalid_id', 'ID socio non valido.');
         }
 
-        $socio = $this->findSocio($client->isGlobale(), $client->associazioneId, $id);
+        $socio = $request->socio();
 
         if (! $socio) {
             return $this->apiError(404, 'not_found', 'Socio non trovato.');
         }
 
-        $body = $request->validationData();
+        $aggiornamenti = $request->anagrafica();
+        $tag = $request->tag();
+        $personalizzati = $request->campiPersonalizzati();
 
-        // Whitelist: i campi non previsti vengono ignorati in silenzio (parità legacy)
-        $aggiornamenti = [];
-
-        foreach (UpdateSocioApiRequest::CAMPI_AGGIORNABILI as $campo) {
-            if (array_key_exists($campo, $body)) {
-                $valore = $body[$campo];
-                $aggiornamenti[$campo] = is_string($valore) ? $this->cleanInput($valore) : $valore;
-            }
-        }
-
-        if ($aggiornamenti === []) {
+        if ($aggiornamenti === [] && $tag === null && $personalizzati === []) {
             return $this->apiError(400, 'no_valid_fields', 'Nessun campo aggiornabile presente nel body.');
         }
 
@@ -177,15 +230,25 @@ class SocioApiController extends Controller
             return $this->apiError(400, 'invalid_field', "Valore non valido per il campo 'email': il socio la usa per entrare nell'area soci.");
         }
 
+        if (filled($aggiornamenti['codice_fiscale'] ?? null)
+            && Socio::withoutGlobalScopes()->where('associazione_id', $socio->associazione_id)->where('codice_fiscale', $aggiornamenti['codice_fiscale'])->whereKeyNot($socio->id)->exists()) {
+            return $this->apiError(409, 'duplicate_codice_fiscale', 'Codice fiscale già presente per un altro socio.');
+        }
+
         try {
             // Con il modello, non con una query: partono registro delle modifiche,
             // webhook, telefono per la ricerca e gli effetti di un cambio di stato
             $autore = $request->attributes->get('api_utente');
             $autore = $autore instanceof Utente ? $autore : null;
-            $causer->withCauser($autore, fn () => DB::transaction(function () use ($socio, $aggiornamenti, $client, $storico, $autore): void {
+            $causer->withCauser($autore, fn () => DB::transaction(function () use ($socio, $aggiornamenti, $tag, $personalizzati, $client, $storico, $soci, $autore): void {
                 $socio->fill($aggiornamenti);
-                if ($socio->isDirty()) {
-                    $socio->save();
+                $cambiato = $socio->isDirty();
+                $socio->save();
+                $cambiato = $soci->salvaCampiPersonalizzati($socio, $personalizzati, soloInviati: true) || $cambiato;
+                if ($tag !== null) {
+                    $cambiato = array_filter($socio->tags()->sync($tag)) !== [] || $cambiato;
+                }
+                if ($cambiato) {
                     $storico->log($socio, SocioActivityLogger::TIPO_MODIFICA_ANAGRAFICA, 'L\'anagrafica del socio è stata aggiornata via API'.($client->credenziale === null ? '' : ' ('.$client->credenziale->etichetta().')').'.', autore: $autore);
                 }
             }));
@@ -268,13 +331,5 @@ class SocioApiController extends Controller
             ->where('id', $id)
             ->when(! $globale, fn (Builder $q) => $q->where('associazione_id', $associazioneId))
             ->first();
-    }
-
-    /**
-     * Equivalente di cleanInput() legacy: rimuove caratteri di controllo e trimma.
-     */
-    private function cleanInput(string $value): string
-    {
-        return trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value));
     }
 }

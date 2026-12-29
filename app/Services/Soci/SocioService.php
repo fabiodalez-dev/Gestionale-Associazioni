@@ -88,28 +88,38 @@ class SocioService
      * una checkbox deselezionata (assente dal POST) azzera il valore salvato.
      *
      * @param  array<string, mixed>  $valori  campo_id => valore
+     * @param  bool  $soloInviati  dall'API: anche le caselle che mancano restano com'erano
+     * @return bool se qualche valore è cambiato
      */
-    public function salvaCampiPersonalizzati(Socio $socio, array $valori): void
+    public function salvaCampiPersonalizzati(Socio $socio, array $valori, bool $soloInviati = false): bool
     {
         $campi = CampoPersonalizzato::allTenants()
             ->where('associazione_id', $socio->associazione_id)
             ->get();
 
+        $cambiato = false;
         foreach ($campi as $campo) {
             $presente = array_key_exists($campo->id, $valori);
+            if ($soloInviati && ! $presente) {
+                continue;
+            }
 
             if ($campo->tipo_campo === 'checkbox') {
-                $valore = $presente && filled($valori[$campo->id]) ? '1' : '0';
+                $valore = $presente && filter_var($valori[$campo->id], FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
             } elseif ($presente) {
                 $valore = $valori[$campo->id] === null ? null : trim((string) $valori[$campo->id]);
             } else {
                 continue; // campo non inviato (non checkbox): nessun upsert
             }
 
-            ValoreCampoPersonalizzato::updateOrCreate(
+            $salvato = ValoreCampoPersonalizzato::updateOrCreate(
                 ['socio_id' => $socio->id, 'campo_id' => $campo->id],
                 ['valore' => $valore]
             );
+            // Un campo mai compilato che resta vuoto non è una modifica
+            $cambiato = $salvato->wasChanged('valore') || ($salvato->wasRecentlyCreated && ! in_array($valore, [null, '', '0'], true)) || $cambiato;
         }
+
+        return $cambiato;
     }
 }

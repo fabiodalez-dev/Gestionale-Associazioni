@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Concerns;
 
+use App\Models\Associazione;
 use App\Services\ApiV1\ApiClientContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,5 +54,18 @@ trait ApiV1Responses
             '/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i',
             $value
         );
+    }
+
+    /** L'associazione della credenziale o, con una globale, quella indicata nella richiesta: deve essere attiva. */
+    protected function associazioneScelta(Request $request, mixed $id): Associazione|JsonResponse
+    {
+        $client = $this->apiClient($request);
+        if (! $client->isGlobale()) {
+            $id = $client->associazioneId;
+        } elseif (! is_string($id) || ! $this->isUuidLike($id)) {
+            return $this->apiError(400, 'missing_association', 'Con una credenziale globale serve associazione_id.');
+        }
+
+        return Associazione::query()->where('attiva', true)->find($id) ?? $this->apiError(404, 'not_found', 'Associazione non trovata.');
     }
 }

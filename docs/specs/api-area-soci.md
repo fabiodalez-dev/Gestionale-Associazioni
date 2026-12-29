@@ -153,7 +153,7 @@ Stati socio (enum): `Attivo`, `Sospeso`, `Radiato`, `Deceduto`, `Trasferito`.
 **`PUT /soci/{id}`** — permesso `soci:write`
 - Body JSON obbligatorio non vuoto → altrimenti 400 `empty_body`.
 - Verifica esistenza socio (scopata per chiavi non globali) → 404 `not_found`.
-- **Campi aggiornabili (whitelist)**: `nome`, `cognome`, `email`, `telefono`, `indirizzo`, `citta`, `provincia`, `cap`, `stato`, `note`. Campi non in whitelist ignorati silenziosamente.
+- **Campi aggiornabili (whitelist)**: `nome`, `cognome`, `email`, `telefono`, `indirizzo`, `citta`, `provincia`, `cap`, `stato`, `note` e, dalla 0.20, dati di nascita, codice fiscale, tutore, tipo, categoria, sede, volontario, `email_opt_out`, `tag_ids` e `custom_field`. Campi non in whitelist ignorati silenziosamente.
 - I valori stringa passano da `cleanInput()` (strip caratteri di controllo, trim); valori non-stringa passano invariati.
 - `stato` validato contro l'enum; valore fuori lista → 400 `invalid_stato` (richiesta interamente rifiutata).
 - Nessun campo valido presente → 400 `no_valid_fields`.

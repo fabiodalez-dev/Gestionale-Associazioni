@@ -57,6 +57,16 @@ class Tutela extends Model
             ->exists();
     }
 
+    /** Quell'account oggi può ancora agire per quel minorenne: tutela valida e account che funziona. */
+    public static function valePer(string $associazioneId, ?string $accountId, string $socioId): bool
+    {
+        return $accountId !== null && self::attive($associazioneId)
+            ->where('socio_id', $socioId)
+            ->where('account_id', $accountId)
+            ->whereIn('account_id', self::accountValidi($associazioneId))
+            ->exists();
+    }
+
     /**
      * Si può scrivere al tutore all'indirizzo della scheda? Se per questo socio
      * una tutela è finita, solo quando è di chi ce l'ha oggi: l'indirizzo può

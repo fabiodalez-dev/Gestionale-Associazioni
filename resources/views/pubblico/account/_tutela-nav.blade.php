@@ -9,6 +9,9 @@
     @if ($tutela->socio->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\SegreteriaSettings::class)->attiva)
         <a href="{{ route('pubblico.account.tutele.segreteria', [$associazione->slug, $tutela]) }}">{{ __('Scrivi alla segreteria') }}</a>
     @endif
+    @if ($tutela->socio->partecipaAllaVitaSociale() && \App\Services\EventiVita\PassaggiAuto::attivi($associazione))
+        <a href="{{ route('pubblico.account.tutele.passaggi', [$associazione->slug, $tutela]) }}">{{ __('Passaggi in auto') }}</a>
+    @endif
     @if ($tutela->socio->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\AppuntamentiSettings::class)->attivi)
         <a href="{{ route('pubblico.account.tutele.appuntamenti', [$associazione->slug, $tutela]) }}">{{ __('Appuntamenti con la segreteria') }}</a>
     @endif

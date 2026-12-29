@@ -91,11 +91,13 @@ use App\Models\NotaSocio;
 use App\Models\Nucleo;
 use App\Models\OpportunitaCrm;
 use App\Models\OraIstruttore;
+use App\Models\PassaggioAuto;
 use App\Models\PassaggioConsegne;
 use App\Models\PaymentGatewaySetting;
 use App\Models\PeriodoCorso;
 use App\Models\PianoAbbonamento;
 use App\Models\PolizzaVolontari;
+use App\Models\PostoAuto;
 use App\Models\PraticaRegistro;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
@@ -314,6 +316,8 @@ final class TipiAttivita
                 'Attrezzatura' => new TipoAttivita(Attrezzatura::class, Attrezzatura::class, ['nome'], rotta: 'attrezzature.show'),
                 'Appuntamento con la segreteria' => new TipoAttivita(Appuntamento::class, RichiestaSegreteria::class, di: 'socio'),
                 'Orario della segreteria' => new TipoAttivita(FasciaAppuntamento::class, RichiestaSegreteria::class, ['dalle', 'alle']),
+                'Passaggio in auto' => new TipoAttivita(PassaggioAuto::class, Evento::class, di: 'socio'),
+                'Posto in auto' => new TipoAttivita(PostoAuto::class, Evento::class, di: 'socio'),
                 'Prestito chiesto da un socio' => new TipoAttivita(RichiestaPrestito::class, PrestitoAttrezzatura::class, di: 'attrezzatura'),
                 'Prestito di attrezzatura' => new TipoAttivita(PrestitoAttrezzatura::class, PrestitoAttrezzatura::class, di: 'attrezzatura'),
                 'Controllo di un bene' => new TipoAttivita(ControlloAttrezzatura::class, ControlloAttrezzatura::class, ['tipo'], 'attrezzatura'),

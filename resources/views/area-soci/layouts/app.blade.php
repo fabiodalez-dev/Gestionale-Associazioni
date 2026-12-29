@@ -55,6 +55,9 @@
                 $socioLayout?->partecipaAllaVitaSociale() && $associazione?->impostazioni(\App\Settings\SegreteriaSettings::class)->attiva
                     ? $voce('area-soci.segreteria', 'area-soci.segreteria*', 'bi-chat-left-text', 'Scrivi alla segreteria')
                     : null,
+                $socioLayout?->partecipaAllaVitaSociale() && \App\Services\EventiVita\PassaggiAuto::attivi($associazione)
+                    ? $voce('area-soci.passaggi', 'area-soci.passaggi*', 'bi-car-front', 'Passaggi in auto')
+                    : null,
                 $socioLayout?->partecipaAllaVitaSociale() && $associazione?->impostazioni(\App\Settings\AppuntamentiSettings::class)->attivi
                     ? $voce('area-soci.appuntamenti', 'area-soci.appuntamenti*', 'bi-calendar-check', 'Appuntamenti con la segreteria')
                     : null,

@@ -330,6 +330,13 @@
                     </a>
                 </li>
                 @endif
+                @if ($can('eventi.view') && ($can('eventi.update') || \App\Services\EventiVita\PassaggiAuto::attivi($associazioneCorrente)))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('passaggi.*') ? 'active' : '' }}" href="{{ $nav('passaggi.index') }}">
+                        <i class="bi bi-car-front"></i>Passaggi in auto
+                    </a>
+                </li>
+                @endif
                 @if ($can('checkin.view'))
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('tessere.checkin') ? 'active' : '' }}" href="{{ $nav('tessere.checkin') }}">

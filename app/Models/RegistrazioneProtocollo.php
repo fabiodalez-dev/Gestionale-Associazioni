@@ -143,11 +143,18 @@ class RegistrazioneProtocollo extends Model implements HaScadenze, HasMedia
         return $valore === '' ? null : mb_substr($valore, 0, 255);
     }
 
-    /** La registrazione valida dello stesso messaggio, se c'è già. */
-    public static function conIdentificativo(?string $identificativo): ?self
+    /**
+     * La registrazione dello stesso messaggio, se c'è già: prima quella valida.
+     *
+     * @param  string|null  $associazione  da indicare dove non c'è una sessione, come nell'API
+     */
+    public static function conIdentificativo(?string $identificativo, ?string $associazione = null, bool $ancheAnnullate = false): ?self
     {
         return $identificativo === null ? null
-            : self::query()->where('identificativo_messaggio', $identificativo)->whereNull('annullata_il')->oldest()->first();
+            : self::query()->when($associazione !== null, fn ($q) => $q->where('associazione_id', $associazione))
+                ->where('identificativo_messaggio', $identificativo)
+                ->when(! $ancheAnnullate, fn ($q) => $q->whereNull('annullata_il'))
+                ->orderByRaw('annullata_il is not null')->oldest()->first();
     }
 
     /**
@@ -163,7 +170,7 @@ class RegistrazioneProtocollo extends Model implements HaScadenze, HasMedia
         return self::query()->create($dati + [
             'associazione_id' => $associazioneId,
             'anno' => $anno,
-            'numero' => 1 + (int) self::query()->where('anno', $anno)->max('numero'),
+            'numero' => 1 + (int) self::query()->where('associazione_id', $associazioneId)->where('anno', $anno)->max('numero'),
         ]);
     }
 

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\IscrizioneApiController;
 use App\Http\Controllers\Api\V1\ModuloApiController;
 use App\Http\Controllers\Api\V1\NotaSocioApiController;
 use App\Http\Controllers\Api\V1\PrenotazioneApiController;
+use App\Http\Controllers\Api\V1\ProtocolloApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
 use App\Http\Controllers\Api\V1\TesseraApiController;
@@ -136,6 +137,16 @@ Route::get('/associazioni', [AssociazioneApiController::class, 'index'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':associazioni:read'])
     ->name('api.v1.associazioni.index');
 
+// Protocollo della corrispondenza (#331)
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo:read'])->group(function () use ($uuidPattern) {
+    Route::get('/protocollo', [ProtocolloApiController::class, 'index'])->name('api.v1.protocollo.index');
+    Route::get('/protocollo/{id}', [ProtocolloApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.protocollo.show');
+});
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo:write'])->group(function () use ($uuidPattern) {
+    Route::post('/protocollo', [ProtocolloApiController::class, 'store'])->name('api.v1.protocollo.store');
+    Route::post('/protocollo/{id}/allegati', [ProtocolloApiController::class, 'allega'])->where('id', $uuidPattern)->name('api.v1.protocollo.allegati.store');
+});
+
 // Attività della segreteria (#329)
 Route::get('/attivita', [AttivitaApiController::class, 'index'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':attivita:read'])
@@ -159,5 +170,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|attivita|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|attivita|protocollo|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

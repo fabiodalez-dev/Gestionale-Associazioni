@@ -3,6 +3,7 @@
 namespace App\Services\Tessere;
 
 use App\Models\Associazione;
+use App\Models\EmailTemplate;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Email\DefaultEmailTemplates;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Illuminate\Support\Traits\Localizable;
 
 /**
  * Tessere per email, su richiesta della segreteria. L'email porta un link
@@ -24,6 +26,8 @@ use Illuminate\Support\Str;
  */
 class InvioTessere
 {
+    use Localizable;
+
     public const TEMPLATE = 'invio_tessera';
 
     /** Tessere per volta. */
@@ -121,11 +125,10 @@ class InvioTessere
     /**
      * Il lucchetto sulla tessera fa vedere al secondo clic l'email del primo.
      *
-     * @param  array{oggetto: string, corpo: string}  $modello
      * @param  list<string>  $formati
      * @return string|null motivo per cui resta fuori, null se è in coda
      */
-    private function accoda(Associazione $associazione, string $id, array $modello, array $formati, string $lotto, int $priorita): ?string
+    private function accoda(Associazione $associazione, string $id, EmailTemplate $modello, array $formati, string $lotto, int $priorita): ?string
     {
         $tessera = Tessera::query()->forAssociazione($associazione->id)->lockForUpdate()->find($id);
         $socio = $tessera?->socio;
@@ -153,8 +156,9 @@ class InvioTessere
             'DATA_SCADENZA' => $tessera->data_scadenza->format('d/m/Y'),
             'LINK_TESSERA' => self::link($tessera),
         ]);
-        $pulsanti = $this->pulsanti($tessera, $formati);
-        $corpo = $modello['corpo'];
+        $testo = $modello->nella($socio->preferredLocale());
+        $pulsanti = $this->withLocale($testo['lingua'], fn (): string => $this->pulsanti($tessera, $formati));
+        $corpo = $testo['corpo_html'];
         if (! str_contains($corpo, '{PULSANTI_TESSERA}') && ! str_contains($corpo, '{LINK_TESSERA}')) {
             // Un modello riscritto senza link manderebbe un'email senza tessera
             $corpo .= '<p>{PULSANTI_TESSERA}</p>';
@@ -165,9 +169,9 @@ class InvioTessere
             $destinatario['email'],
             $destinatario['nome'],
             // L'oggetto si legge nella coda e nel registro: niente link che apre la tessera
-            html_entity_decode(EmailPlaceholders::render($modello['oggetto'], [...$valori, 'LINK_TESSERA' => '', 'PULSANTI_TESSERA' => '']), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            html_entity_decode(EmailPlaceholders::render($testo['oggetto'], [...$valori, 'LINK_TESSERA' => '', 'PULSANTI_TESSERA' => '']), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             // Senza socio: è un'email di servizio, parte anche a chi ha rifiutato le comunicazioni
-            $this->layout->wrap(EmailPlaceholders::render($corpo, [...$valori, 'PULSANTI_TESSERA' => $pulsanti]), $associazione),
+            $this->layout->wrap(EmailPlaceholders::render($corpo, [...$valori, 'PULSANTI_TESSERA' => $pulsanti]), $associazione, lingua: $testo['lingua']),
             $socio->id,
             $lotto,
             self::TEMPLATE,
@@ -179,18 +183,13 @@ class InvioTessere
         return null;
     }
 
-    /**
-     * @return array{oggetto: string, corpo: string}|null null se il modello è spento
-     */
-    private function modello(Associazione $associazione): ?array
+    /** Null se il modello è spento. */
+    private function modello(Associazione $associazione): ?EmailTemplate
     {
-        $salvato = $this->email->getTemplate($associazione->id, self::TEMPLATE);
-        if ($salvato !== null) {
-            return $salvato->attivo ? ['oggetto' => (string) $salvato->oggetto, 'corpo' => (string) $salvato->corpo_html] : null;
-        }
-        $predefinito = DefaultEmailTemplates::all()[self::TEMPLATE];
+        $modello = $this->email->getTemplate($associazione->id, self::TEMPLATE)
+            ?? new EmailTemplate(['codice' => self::TEMPLATE, 'attivo' => true] + DefaultEmailTemplates::all()[self::TEMPLATE]);
 
-        return ['oggetto' => $predefinito['oggetto'], 'corpo' => $predefinito['corpo_html']];
+        return $modello->attivo ? $modello : null;
     }
 
     /**
@@ -211,6 +210,6 @@ class InvioTessere
     private function pulsanti(Tessera $tessera, array $formati): string
     {
         return implode(' ', array_map(fn (string $formato): string => '<a href="'.e(self::link($tessera, $formato)).'" style="display:inline-block;margin:0 6px 8px 0;padding:10px 18px;background:'
-            .($formato === 'pdf' ? '#0D9488' : '#1F2937').';color:#ffffff;border-radius:6px;text-decoration:none;">'.self::PULSANTI[$formato].'</a>', $formati));
+            .($formato === 'pdf' ? '#0D9488' : '#1F2937').';color:#ffffff;border-radius:6px;text-decoration:none;">'.e(__(self::PULSANTI[$formato])).'</a>', $formati));
     }
 }

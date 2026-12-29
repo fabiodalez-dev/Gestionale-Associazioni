@@ -74,10 +74,10 @@ class ApprovazioneIscrizioneService
         $tessera = null;
         /** @var Quota|null $quota */
         $quota = null;
-        /** @var string|null $emailRichiedente */
-        $emailRichiedente = null;
+        /** @var Socio|null $ospite */
+        $ospite = null;
 
-        $risultato = DB::transaction(function () use ($richiesta, $utente, $generaTessera, $generaQuota, $deliberaNumero, $deliberaData, $anno, $quotaScadenza, &$tessera, &$quota, &$emailRichiedente): RichiestaIscrizione {
+        $risultato = DB::transaction(function () use ($richiesta, $utente, $generaTessera, $generaQuota, $deliberaNumero, $deliberaData, $anno, $quotaScadenza, &$tessera, &$quota, &$ospite): RichiestaIscrizione {
             $richiesta = $this->lockRichiesta($richiesta);
 
             if (! $richiesta->isInAttesa()) {
@@ -89,7 +89,7 @@ class ApprovazioneIscrizioneService
 
             // Email per l'esito letta qui, come in rifiuta(): dopo il commit
             // un errore di lettura darebbe un 500 su un'approvazione già salvata
-            $emailRichiedente = $this->emailSocio($socio->id);
+            $ospite = $this->richiedente($socio->id);
 
             if ($account !== null && $account->socio_id !== null && $account->socio_id !== $socio->id) {
                 throw IscrizioneException::accountGiaCollegato();
@@ -160,7 +160,7 @@ class ApprovazioneIscrizioneService
             $tessera?->numero_tessera,
             $tessera?->id,
             $this->linkPagamentoQuota($quota)
-        ), $emailRichiedente);
+        ), $ospite);
 
         return $risultato;
     }
@@ -240,10 +240,10 @@ class ApprovazioneIscrizioneService
      */
     public function rifiuta(RichiestaIscrizione $richiesta, Utente $utente, string $motivo, bool $conserva = false): RichiestaIscrizione
     {
-        /** @var string|null $emailRichiedente */
-        $emailRichiedente = null;
+        /** @var Socio|null $ospite */
+        $ospite = null;
 
-        $risultato = DB::transaction(function () use ($richiesta, $utente, $motivo, $conserva, &$emailRichiedente): RichiestaIscrizione {
+        $risultato = DB::transaction(function () use ($richiesta, $utente, $motivo, $conserva, &$ospite): RichiestaIscrizione {
             $richiesta = $this->lockRichiesta($richiesta);
 
             if (! $richiesta->isInAttesa()) {
@@ -260,7 +260,7 @@ class ApprovazioneIscrizioneService
 
             // Email del preiscritto letta prima dell'eliminazione: serve per
             // comunicare l'esito a chi si è iscritto da ospite (senza account)
-            $emailRichiedente = $this->emailSocio($socio?->id);
+            $ospite = $this->richiedente($socio?->id);
 
             // La richiesta va aggiornata PRIMA del forceDelete del socio
             // (la FK nullOnDelete azzererebbe socio_id solo sulla riga DB)
@@ -294,7 +294,7 @@ class ApprovazioneIscrizioneService
             return $richiesta;
         });
 
-        $this->notificaRichiedente($risultato, new IscrizioneRifiutataNotification($risultato), $emailRichiedente);
+        $this->notificaRichiedente($risultato, new IscrizioneRifiutataNotification($risultato), $ospite);
 
         return $risultato;
     }
@@ -358,18 +358,12 @@ class ApprovazioneIscrizioneService
     }
 
     /**
-     * Email del socio collegato alla richiesta (anche nel cestino), null se
-     * assente.
+     * Il socio com'è adesso (anche nel cestino): dopo un rifiuto i suoi dati
+     * spariscono, ma l'esito gli va scritto, nella sua lingua.
      */
-    protected function emailSocio(?string $socioId): ?string
+    protected function richiedente(?string $socioId): ?Socio
     {
-        if ($socioId === null) {
-            return null;
-        }
-
-        $email = Socio::allTenants()->withTrashed()->whereKey($socioId)->value('email');
-
-        return filled($email) ? (string) $email : null;
+        return $socioId === null ? null : Socio::allTenants()->withTrashed()->with('associazione')->find($socioId);
     }
 
     /**
@@ -379,7 +373,7 @@ class ApprovazioneIscrizioneService
      * (richiesta senza account) lo riceve all'email indicata nel modulo,
      * come la conferma di ricezione (IscrizioneController).
      */
-    protected function notificaRichiedente(RichiestaIscrizione $richiesta, NotificationMessage $notifica, ?string $emailOspite): void
+    protected function notificaRichiedente(RichiestaIscrizione $richiesta, NotificationMessage $notifica, ?Socio $ospite): void
     {
         try {
             $account = $richiesta->account()
@@ -387,8 +381,8 @@ class ApprovazioneIscrizioneService
                 ->first();
 
             if ($account === null) {
-                if ($richiesta->account_id === null && filled($emailOspite)) {
-                    Notification::route('mail', $emailOspite)->notify($notifica);
+                if ($richiesta->account_id === null && $ospite !== null && filled($ospite->email)) {
+                    Notification::route('mail', $ospite->email)->notify($notifica->locale($ospite->preferredLocale()));
                 }
 
                 return;

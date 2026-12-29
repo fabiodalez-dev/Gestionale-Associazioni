@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Notifications\Iscrizioni\ConfermaEmailIscrizioneNotification;
 use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
+use App\Services\FrontendPubblico\LinguaSito;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -24,11 +25,11 @@ class AvvisiIscrizione
     public function conferma(IscrizioneDaConfermare $pendente, Associazione $associazione, string $url): void
     {
         try {
-            Notification::route('mail', $pendente->email)->notify(new ConfermaEmailIscrizioneNotification(
+            Notification::route('mail', $pendente->email)->notify((new ConfermaEmailIscrizioneNotification(
                 $associazione,
                 $url,
                 Str::limit(trim((string) ($pendente->dati_form['nome'] ?? '')), 50, ''),
-            ));
+            ))->locale(LinguaSito::perEmail($associazione, $pendente->dati_form['lingua'] ?? null)));
         } catch (\Throwable $e) {
             Log::error('Iscrizione ospite: email di conferma non inviata', ['associazione_id' => $associazione->id, 'error' => $e->getMessage()]);
         }
@@ -67,9 +68,9 @@ class AvvisiIscrizione
                 return;
             }
 
-            $email = $richiesta->socio()->withoutGlobalScope('associazione')->withTrashed()->first()?->email;
-            if (filled($email)) {
-                Notification::route('mail', $email)->notify(new ConfermaRichiestaInviataNotification($richiesta));
+            $socio = $richiesta->socio()->withoutGlobalScope('associazione')->withTrashed()->first();
+            if ($socio !== null && filled($socio->email)) {
+                Notification::route('mail', $socio->email)->notify((new ConfermaRichiestaInviataNotification($richiesta))->locale($socio->preferredLocale()));
             }
         } catch (\Throwable $e) {
             Log::error('Iscrizione: conferma al richiedente fallita', ['richiesta_id' => $richiesta->id, 'error' => $e->getMessage()]);

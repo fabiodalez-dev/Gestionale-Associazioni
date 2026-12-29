@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Email;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Email\UpdateEmailTemplateRequest;
+use App\Models\Associazione;
 use App\Models\EmailTemplate;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailHtmlSanitizer;
 use App\Services\Email\EmailPlaceholders;
+use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Tessere\InvioTessere;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,9 +45,20 @@ class EmailTemplateController extends Controller
             ? DefaultEmailTemplates::all()[$current->codice]
             : null;
 
+        $lingue = $current !== null && in_array($current->codice, DefaultEmailTemplates::TRADUCIBILI, true)
+            ? LinguaSito::offerte(Associazione::query()->findOrFail($associazioneId)) : [];
+        $lingua = $request->query('lingua');
+        $lingua = is_string($lingua) && isset($lingue[$lingua]) ? $lingua : 'it';
+        $sua = $current->traduzioni[$lingua] ?? null;
+
         return view('email.templates', [
             'templates' => $templates,
             'current' => $current,
+            'lingue' => $lingue,
+            'lingua' => $lingua,
+            'testo' => $current?->nella($lingua),
+            'corpoJson' => $lingua === 'it' ? $current?->corpo_json : ($sua['corpo_json'] ?? null),
+            'traduzionePropria' => $sua !== null,
             'placeholders' => EmailPlaceholders::forCodice($current?->codice),
             'nuovoPredefinito' => $predefinito,
             'differenze' => $predefinito !== null ? self::differenze((string) $current->corpo_html, $predefinito['corpo_html']) : [],
@@ -119,6 +132,20 @@ class EmailTemplateController extends Controller
         Gate::authorize('update', $template);
 
         $data = $request->validated();
+        $lingua = $data['lingua'] ?? 'it';
+
+        if ($lingua !== 'it') {
+            abort_unless(in_array($template->codice, DefaultEmailTemplates::TRADUCIBILI, true), 404);
+            $template->update(['traduzioni' => [...$template->traduzioni ?? [], $lingua => [
+                'oggetto' => $data['oggetto'],
+                'corpo_html' => $sanitizer->clean($data['corpo_html']),
+                'corpo_json' => $data['corpo_json'] ?? null,
+            ]]]);
+
+            return redirect()
+                ->route('email-templates.index', ['t' => $template->codice, 'lingua' => $lingua])
+                ->with('success', 'Traduzione di "'.$template->nome.'" salvata.');
+        }
 
         $template->update([
             'oggetto' => $data['oggetto'],
@@ -131,5 +158,19 @@ class EmailTemplateController extends Controller
         return redirect()
             ->route('email-templates.index', ['t' => $template->codice])
             ->with('success', 'Template "'.$template->nome.'" salvato con successo.');
+    }
+
+    /** Toglie la traduzione scritta dall'associazione. */
+    public function togliTraduzione(string $codice, string $lingua): RedirectResponse
+    {
+        $template = EmailTemplate::query()->where('codice', $codice)->firstOrFail();
+        Gate::authorize('update', $template);
+        abort_unless(isset($template->traduzioni[$lingua]), 404);
+
+        $template->update(['traduzioni' => array_diff_key($template->traduzioni, [$lingua => true]) ?: null]);
+
+        return redirect()
+            ->route('email-templates.index', ['t' => $template->codice, 'lingua' => $lingua])
+            ->with('success', 'Traduzione di "'.$template->nome.'" tolta.');
     }
 }

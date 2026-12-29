@@ -19,7 +19,7 @@
     $annoCorrente = $annoCorrente ?? now()->format('Y');
 @endphp
 <!DOCTYPE html>
-<html lang="it">
+<html lang="{{ app()->getLocale() }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,7 +62,7 @@ body { margin: 0; padding: 0; width: 100% !important; background-color: #f4f4f4;
                 <p style="margin:0 0 12px 0;">{{ $line }}</p>
             @endforeach
             @foreach ($righe ?? [] as $riga)
-                <p style="margin:0 0 12px 0;"><strong>{{ $riga['titolo'] }}</strong><br>{{ $riga['testo'] }}<br><a href="{{ $riga['url'] }}" style="color:{{ $brandColore }};">Apri la pagina</a></p>
+                <p style="margin:0 0 12px 0;"><strong>{{ $riga['titolo'] }}</strong><br>{{ $riga['testo'] }}<br><a href="{{ $riga['url'] }}" style="color:{{ $brandColore }};">{{ __('Apri la pagina') }}</a></p>
             @endforeach
 
             @if (!empty($actionText) && !empty($actionUrl))
@@ -84,7 +84,7 @@ body { margin: 0; padding: 0; width: 100% !important; background-color: #f4f4f4;
 
             @if (!empty($actionText) && !empty($actionUrl))
                 <p style="margin:24px 0 0 0; font-size:12px; color:#999999; border-top:1px solid #eeeeee; padding-top:12px;">
-                    Se il pulsante "{{ $actionText }}" non funziona, copia e incolla questo link nel browser:<br>
+                    {{ __('Se il pulsante ":pulsante" non funziona, copia e incolla questo link nel browser:', ['pulsante' => $actionText]) }}<br>
                     <a href="{{ $actionUrl }}" style="color:{{ $brandColore }}; word-break:break-all;">{{ $displayableActionUrl ?? $actionUrl }}</a>
                 </p>
             @endif
@@ -97,7 +97,7 @@ body { margin: 0; padding: 0; width: 100% !important; background-color: #f4f4f4;
             <p style="margin:0 0 8px 0;">&copy; {{ $annoCorrente }} {{ $brandNome }}</p>
             @if (!empty($unsubscribeUrl))
                 <p style="margin:0;">
-                    <a href="{{ $unsubscribeUrl }}" style="color:#999999; text-decoration:underline;">Disiscriviti dalle email</a>
+                    <a href="{{ $unsubscribeUrl }}" style="color:#999999; text-decoration:underline;">{{ __('Disiscriviti dalle email') }}</a>
                 </p>
             @endif
         </td>

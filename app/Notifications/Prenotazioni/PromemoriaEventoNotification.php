@@ -16,19 +16,18 @@ class PromemoriaEventoNotification extends PrenotazioneNotification
     {
         $evento = $this->evento();
 
-        $message = $this->baseMail($notifiable, 'Promemoria: '.$this->titoloEvento().' è domani!')
-            ->line('ti ricordiamo la tua prenotazione '.$this->prenotazione->codice
-                .' per "'.$this->titoloEvento().'" del '.$this->dataEvento().'.')
-            ->line('Posti prenotati: '.$this->prenotazione->posti.'.');
+        $message = $this->baseMail($notifiable, __('Promemoria: :titolo è domani!', $this->dati()))
+            ->line(__('ti ricordiamo la tua prenotazione :codice per ":titolo" del :data.', $this->dati()))
+            ->line(__('Posti prenotati: :posti.', $this->dati()));
 
         if (filled($evento?->luogo)) {
-            $message->line('Luogo: '.$evento->luogo.'.');
+            $message->line(__('Luogo: :luogo.', ['luogo' => $evento->luogo]));
         }
 
         return $message
-            ->action('Vedi il biglietto', $this->urlDettaglio())
-            ->line('Presenta il QR code del biglietto all\'ingresso per il check-in.')
-            ->salutation('A presto!');
+            ->action(__('Vedi il biglietto'), $this->urlDettaglio())
+            ->line(__('Presenta il QR code del biglietto all\'ingresso per il check-in.'))
+            ->salutation(__('A presto!'));
     }
 
     /**

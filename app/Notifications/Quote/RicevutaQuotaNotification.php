@@ -44,16 +44,18 @@ class RicevutaQuotaNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $associazione = $this->ricevuta->associazione;
-        $nomeAssociazione = $associazione->nome ?? 'la tua associazione';
+        $nomeAssociazione = $associazione->nome ?? __('la tua associazione');
         $importo = number_format((float) $this->ricevuta->importo, 2, ',', '.');
 
+        $numero = "{$this->ricevuta->numero}/{$this->ricevuta->anno}";
+
         $message = (new MailMessage)
-            ->subject("Ricevuta n. {$this->ricevuta->numero}/{$this->ricevuta->anno} — {$nomeAssociazione}")
-            ->greeting('Ciao '.($notifiable instanceof Socio ? $notifiable->nome : '').',')
-            ->line("in allegato trovi la ricevuta n. {$this->ricevuta->numero}/{$this->ricevuta->anno} per il pagamento della tua quota.")
-            ->line("Importo: € {$importo}")
-            ->line('Puoi scaricarla in qualsiasi momento anche dalla tua area riservata.')
-            ->salutation('Grazie!');
+            ->subject(__('Ricevuta n. :numero — :associazione', ['numero' => $numero, 'associazione' => $nomeAssociazione]))
+            ->greeting(__('Ciao :nome,', ['nome' => $notifiable instanceof Socio ? $notifiable->nome : '']))
+            ->line(__('in allegato trovi la ricevuta n. :numero per il pagamento della tua quota.', ['numero' => $numero]))
+            ->line(__('Importo: € :importo', ['importo' => $importo]))
+            ->line(__('Puoi scaricarla in qualsiasi momento anche dalla tua area riservata.'))
+            ->salutation(__('Grazie!'));
 
         $this->allegaPdf($message);
 

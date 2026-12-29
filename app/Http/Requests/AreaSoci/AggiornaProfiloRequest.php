@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\AreaSoci;
 
+use App\Services\FrontendPubblico\LinguaSito;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Il socio può modificare SOLO i recapiti (come nel legacy: telefono,
@@ -28,6 +30,7 @@ class AggiornaProfiloRequest extends FormRequest
             'citta' => ['nullable', 'string', 'max:100'],
             'cap' => ['nullable', 'string', 'regex:/^\d{5}$/'],
             'email_opt_out' => ['nullable', 'boolean'],
+            'lingua' => ['nullable', Rule::in(array_keys(LinguaSito::offerte($this->user('socio')->associazione)))],
         ];
     }
 

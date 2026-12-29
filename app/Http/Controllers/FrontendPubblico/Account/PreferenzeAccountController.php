@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontendPubblico\Account\AggiornaPreferenzeRequest;
 use App\Models\Account;
 use App\Models\Associazione;
+use App\Models\Socio;
+use App\Services\FrontendPubblico\LinguaSito;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,7 @@ class PreferenzeAccountController extends Controller
         return view('pubblico.account.preferenze', [
             'associazione' => $associazione,
             'account' => $account,
+            'lingue' => LinguaSito::offerte($associazione),
             'preferenze' => [
                 'newsletter' => (bool) ($preferenze['newsletter'] ?? false),
                 'promemoria_eventi' => ($preferenze['promemoria_eventi'] ?? true) !== false,
@@ -45,9 +48,13 @@ class PreferenzeAccountController extends Controller
 
         // Merge sulle preferenze esistenti: eventuali altre chiavi
         // (es. motivazione richiesta socio) restano intatte
+        $lingua = array_filter(['lingua' => $request->validated('lingua')]);
         $account->forceFill([
-            'preferenze' => array_merge((array) ($account->preferenze ?? []), $request->preferenze()),
+            'preferenze' => array_merge((array) ($account->preferenze ?? []), $request->preferenze(), $lingua),
         ])->save();
+        if ($lingua !== [] && $account->socio_id !== null) {
+            Socio::query()->withoutGlobalScope('sede')->forAssociazione($associazione->id)->find($account->socio_id)?->update($lingua);
+        }
 
         return redirect()
             ->route('pubblico.account.preferenze', ['associazione' => $associazione->slug])

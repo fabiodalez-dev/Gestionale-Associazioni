@@ -38,13 +38,13 @@ class VerificaEmailAccount extends Notification implements ShouldQueue
         $associazione = $notifiable->associazione;
 
         $message = (new MailMessage)
-            ->subject('Verifica il tuo indirizzo email — '.($associazione->nome ?? 'Eventi'))
-            ->greeting('Ciao '.$notifiable->nome.',')
-            ->line('grazie per esserti registrato! Per completare la registrazione conferma il tuo indirizzo email.')
-            ->action('Verifica email', $this->verificationUrl($notifiable))
-            ->line('Il link è valido per '.self::SCADENZA_MINUTI.' minuti.')
-            ->line('Se non ti sei registrato tu, ignora questa email.')
-            ->salutation('A presto!');
+            ->subject(__('Verifica il tuo indirizzo email — :associazione', ['associazione' => $associazione->nome ?? __('Eventi')]))
+            ->greeting(__('Ciao :nome,', ['nome' => $notifiable->nome]))
+            ->line(__('grazie per esserti registrato! Per completare la registrazione conferma il tuo indirizzo email.'))
+            ->action(__('Verifica email'), $this->verificationUrl($notifiable))
+            ->line(__('Il link è valido per :minuti minuti.', ['minuti' => self::SCADENZA_MINUTI]))
+            ->line(__('Se non ti sei registrato tu, ignora questa email.'))
+            ->salutation(__('A presto!'));
 
         return TenantNotificationMailer::applica($message, $associazione);
     }

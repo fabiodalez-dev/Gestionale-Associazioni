@@ -14,18 +14,16 @@ class RifiutataNotification extends PrenotazioneNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
-        $message = $this->baseMail($notifiable, 'Richiesta di prenotazione non approvata — '.$this->titoloEvento())
-            ->line('la tua richiesta di prenotazione '.$this->prenotazione->codice
-                .' per "'.$this->titoloEvento().'" del '.$this->dataEvento()
-                .' non è stata approvata dall\'associazione.');
+        $message = $this->baseMail($notifiable, __('Richiesta di prenotazione non approvata — :titolo', $this->dati()))
+            ->line(__('la tua richiesta di prenotazione :codice per ":titolo" del :data non è stata approvata dall\'associazione.', $this->dati()));
 
         if (filled($this->prenotazione->motivo_rifiuto)) {
-            $message->line('Motivo: '.$this->prenotazione->motivo_rifiuto.'.');
+            $message->line(__('Motivo: :motivo.', ['motivo' => $this->prenotazione->motivo_rifiuto]));
         }
 
         return $message
-            ->line('Per qualsiasi chiarimento puoi contattare direttamente l\'associazione.')
-            ->salutation('A presto!');
+            ->line(__('Per qualsiasi chiarimento puoi contattare direttamente l\'associazione.'))
+            ->salutation(__('A presto!'));
     }
 
     /**

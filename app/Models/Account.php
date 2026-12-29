@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Notifications\Accounts\ResetPasswordAccount;
 use App\Notifications\Accounts\VerificaEmailAccount;
+use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -27,7 +29,7 @@ use Spatie\PersonalDataExport\PersonalDataSelection;
  * dell'associazione, prenota eventi e — se l'admin lo collega/promuove —
  * può essere associato a un Socio (socio_id unique, mai automatico).
  */
-class Account extends Authenticatable implements ExportsPersonalData, MustVerifyEmail
+class Account extends Authenticatable implements ExportsPersonalData, HasLocalePreference, MustVerifyEmail
 {
     use BelongsToAssociazione;
     use HasFactory;
@@ -104,6 +106,14 @@ class Account extends Authenticatable implements ExportsPersonalData, MustVerify
     public function sendPasswordResetNotification($token): void
     {
         $this->notify(new ResetPasswordAccount($token));
+    }
+
+    /** Lingua delle email: quella del socio collegato, o quella scelta nelle preferenze. */
+    public function preferredLocale(): string
+    {
+        $socio = $this->socio_id === null ? null : Socio::allTenants()->find($this->socio_id);
+
+        return LinguaSito::perEmail($this->associazione, $socio->lingua ?? $this->preferenze['lingua'] ?? null);
     }
 
     public function getNomeCompletoAttribute(): string

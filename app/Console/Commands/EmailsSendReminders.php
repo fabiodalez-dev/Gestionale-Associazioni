@@ -17,6 +17,7 @@ use App\Services\Pagamenti\BonificoQuota;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
+use Illuminate\Support\Traits\Localizable;
 
 /**
  * Unifica i cron legacy send_reminders.php + send_renewal_reminders.php (§11):
@@ -27,6 +28,8 @@ use Illuminate\Support\Str;
  */
 class EmailsSendReminders extends Command
 {
+    use Localizable;
+
     protected $signature = 'emails:send-reminders
         {--window=30 : Finestra anti-duplicato in giorni (per socio e tipo promemoria)}';
 
@@ -131,7 +134,7 @@ class EmailsSendReminders extends Command
                 'LINK_PAGAMENTO' => '', // gestito dal modulo pagamenti quando disponibile
             ]);
 
-            $rendered = $emailService->renderTemplate($associazione->id, 'scadenza_tessera', $values);
+            $rendered = $emailService->renderTemplate($associazione->id, 'scadenza_tessera', $values, $socio->preferredLocale());
 
             if ($rendered === null) {
                 continue;
@@ -142,7 +145,7 @@ class EmailsSendReminders extends Command
                 $socio->email,
                 trim($socio->nome.' '.$socio->cognome),
                 $rendered['subject'],
-                $layout->wrap($rendered['body'], $associazione, $socio),
+                $layout->wrap($rendered['body'], $associazione, $socio, $rendered['lingua']),
                 $socio->id,
                 $batchId,
                 'scadenza_tessera'
@@ -196,22 +199,23 @@ class EmailsSendReminders extends Command
                 continue;
             }
 
+            $lingua = $template->nella($socio->preferredLocale())['lingua'];
             $values = EmailPlaceholders::buildValues($associazione, $socio, [
                 'IMPORTO' => number_format((float) $quota->importo, 2, ',', '.'),
                 'ANNO' => $quota->annoScritto(),
                 'DATA_SCADENZA' => $quota->data_scadenza->format('d/m/Y'),
-                'BONIFICO' => $bonifico->testo($quota),
+                'BONIFICO' => $this->withLocale($lingua, fn (): string => $bonifico->testo($quota)),
                 'LINK_PAGAMENTO' => '',
             ]);
 
-            $rendered = $emailService->renderTemplate($associazione->id, 'scadenza_quota', $values);
+            $rendered = $emailService->renderTemplate($associazione->id, 'scadenza_quota', $values, $lingua);
 
             if ($rendered === null) {
                 continue;
             }
 
             // Il modello predefinito non può avere una riga che a volte resta vuota: si aggiunge qui
-            if ($predefinito && $values['BONIFICO'] !== '') {
+            if ($predefinito && ! isset($template->traduzioni[$lingua]) && $values['BONIFICO'] !== '') {
                 $rendered['body'] .= '<p>'.$values['BONIFICO'].'</p>';
             }
 
@@ -220,7 +224,7 @@ class EmailsSendReminders extends Command
                 $socio->email,
                 trim($socio->nome.' '.$socio->cognome),
                 $rendered['subject'],
-                $layout->wrap($rendered['body'], $associazione, $socio),
+                $layout->wrap($rendered['body'], $associazione, $socio, $rendered['lingua']),
                 $socio->id,
                 $batchId,
                 'scadenza_quota'

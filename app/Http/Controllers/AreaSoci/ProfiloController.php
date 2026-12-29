@@ -7,6 +7,7 @@ use App\Http\Requests\AreaSoci\AggiornaProfiloRequest;
 use App\Models\CalendarioFeedToken;
 use App\Models\IscrizionePush;
 use App\Models\Socio;
+use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Registro\RecessoOnline;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ class ProfiloController extends Controller
         return view('area-soci.profilo', [
             'dispositiviPush' => IscrizionePush::query()->where('socio_id', $request->user('socio')?->getAuthIdentifier())->count(),
             'socio' => $socio,
+            'lingue' => $socio->associazione === null ? [] : LinguaSito::offerte($socio->associazione),
             'urlRecesso' => $recesso->visibile($socio) ? route('area-soci.recesso') : null,
             'valoriCampi' => $socio->valoriCampiPersonalizzati()->with('campo')->get(),
             'tags' => $socio->tags()->get(),
@@ -43,6 +45,7 @@ class ProfiloController extends Controller
 
         $dati = $request->safe()->only(['telefono', 'indirizzo', 'citta', 'cap']);
         $dati['email_opt_out'] = $request->boolean('email_opt_out');
+        $dati += array_filter(['lingua' => $request->validated('lingua')]);
 
         $socio->fill($dati)->save();
 

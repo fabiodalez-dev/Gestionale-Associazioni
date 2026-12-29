@@ -45,7 +45,7 @@
                     <label class="form-check-label" for="mod_lingua_{{ $codice }}" lang="{{ $codice }}">{{ $lingua }}</label>
                 </div>
             @endforeach
-            <div class="form-text">L'italiano c'è sempre. Si traducono pulsanti, moduli e avvisi; eventi, documenti e informativa restano come li scrivi. Le email partono in italiano.</div>
+            <div class="form-text">L'italiano c'è sempre. Si traducono pulsanti, moduli e avvisi; eventi, documenti e informativa restano come li scrivi. Le email automatiche partono nella lingua scelta da ciascun socio; quelle che scrivi tu restano come le scrivi.</div>
         </div>
     </div>
 

@@ -7,6 +7,7 @@ use App\Notifications\Auth\ResetPasswordUtente;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Plugin\AmbitiPlugin;
 use BackedEnum;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -33,7 +34,7 @@ use function Illuminate\Support\enum_value;
  * perché è la tabella di autenticazione (i super_admin hanno associazione_id NULL
  * e il lookup di login non deve mai essere filtrato per tenant).
  */
-class Utente extends Authenticatable
+class Utente extends Authenticatable implements HasLocalePreference
 {
     use HasApiTokens;
     use HasDefaultActivityLog;
@@ -150,6 +151,12 @@ class Utente extends Authenticatable
                 app(SessioniStaff::class)->chiudiDopoRevoca(request(), $utente);
             }
         });
+    }
+
+    /** Il gestionale è in italiano, anche quando l'avviso nasce da una pagina del sito in un'altra lingua. */
+    public function preferredLocale(): string
+    {
+        return 'it';
     }
 
     /**

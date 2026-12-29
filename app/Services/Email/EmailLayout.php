@@ -4,6 +4,7 @@ namespace App\Services\Email;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use Illuminate\Support\Traits\Localizable;
 use Throwable;
 
 /**
@@ -16,22 +17,24 @@ use Throwable;
  */
 class EmailLayout
 {
+    use Localizable;
+
     /**
      * Avvolge il body nel layout base. Fail-safe: in caso di errore di
      * rendering ritorna il body nudo (come il legacy con file mancante).
      */
-    public function wrap(string $bodyHtml, Associazione $associazione, ?Socio $socio = null): string
+    public function wrap(string $bodyHtml, Associazione $associazione, ?Socio $socio = null, string $lingua = 'it'): string
     {
         try {
             $unsubscribeUrl = $socio !== null ? EmailPlaceholders::unsubscribeUrl($socio) : null;
 
-            return view('email.layout-base', [
+            return $this->withLocale($lingua, fn (): string => view('email.layout-base', [
                 'body' => $bodyHtml,
                 'associazioneNome' => $associazione->nome,
                 'logoUrl' => $associazione->logoUrl('email'),
                 'unsubscribeUrl' => $unsubscribeUrl,
                 'anno' => now()->format('Y'),
-            ])->render();
+            ])->render());
         } catch (Throwable $e) {
             report($e);
 

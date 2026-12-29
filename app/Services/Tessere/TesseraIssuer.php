@@ -497,6 +497,8 @@ class TesseraIssuer
                 'DATA_SCADENZA' => $tessera->data_scadenza->format('d/m/Y'),
             ]);
 
+            $testo = $template->nella($socio->preferredLocale());
+
             // batch_id è NOT NULL in email_queue: senza, l'insert falliva in
             // silenzio (best-effort) e l'email di rinnovo non partiva mai.
             EmailQueue::allTenants()->create([
@@ -506,11 +508,11 @@ class TesseraIssuer
                 'to_email' => $socio->email,
                 'to_name' => $socio->nome_completo,
                 'subject' => html_entity_decode(
-                    EmailPlaceholders::render((string) $template->oggetto, $valori),
+                    EmailPlaceholders::render($testo['oggetto'], $valori),
                     ENT_QUOTES | ENT_HTML5,
                     'UTF-8'
                 ),
-                'body_html' => EmailPlaceholders::render((string) $template->corpo_html, $valori),
+                'body_html' => EmailPlaceholders::render($testo['corpo_html'], $valori),
                 'template_codice' => 'rinnovo_tessera',
                 'priority' => 3,
                 'status' => EmailQueue::STATUS_PENDING,

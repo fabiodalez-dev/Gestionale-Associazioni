@@ -17,12 +17,13 @@ class SaldoDaPagareNotification extends PrenotazioneNotification
     public function toMail(object $notifiable): MailMessage
     {
         $scaduto = $this->saldo->inRitardo();
-        $entro = $this->saldo->entro?->format('d/m/Y');
-        $messaggio = $this->baseMail($notifiable, ($scaduto ? 'Saldo scaduto — ' : 'Saldo da pagare — ').$this->titoloEvento())
-            ->line('per "'.$this->titoloEvento().'" del '.$this->dataEvento().' (prenotazione '.$this->prenotazione->codice.') resta da pagare il saldo di € '.number_format((float) $this->saldo->importo, 2, ',', '.').'.')
-            ->line($scaduto ? "Andava pagato entro il {$entro}. Se non puoi più partecipare avvisa l'associazione." : "Va pagato entro il {$entro}.");
+        $entro = ['entro' => $this->saldo->entro?->format('d/m/Y')];
 
-        return $messaggio->action('Paga il saldo', $this->urlPagamento())->salutation('A presto!');
+        return $this->baseMail($notifiable, $scaduto ? __('Saldo scaduto — :titolo', $this->dati()) : __('Saldo da pagare — :titolo', $this->dati()))
+            ->line(__('per ":titolo" del :data (prenotazione :codice) resta da pagare il saldo di € :importo.', $this->dati(['importo' => number_format((float) $this->saldo->importo, 2, ',', '.')])))
+            ->line($scaduto ? __('Andava pagato entro il :entro. Se non puoi più partecipare avvisa l\'associazione.', $entro) : __('Va pagato entro il :entro.', $entro))
+            ->action(__('Paga il saldo'), $this->urlPagamento())
+            ->salutation(__('A presto!'));
     }
 
     /** @return array<string, mixed> */

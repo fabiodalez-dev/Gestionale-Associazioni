@@ -35,14 +35,14 @@ class BenvenutoSocioNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $associazione = $this->socio->associazione->nome ?? 'la tua associazione';
+        $associazione = $this->socio->associazione->nome ?? __('la tua associazione');
 
         $message = (new MailMessage)
-            ->subject("Benvenuto in {$associazione}!")
-            ->greeting("Ciao {$this->socio->nome},")
-            ->line("la tua iscrizione a {$associazione} è stata attivata: il pagamento della quota è andato a buon fine.")
-            ->line('La tua tessera è stata generata e sarà disponibile nella tua area soci.')
-            ->salutation('Benvenuto a bordo!');
+            ->subject(__('Benvenuto in :associazione!', ['associazione' => $associazione]))
+            ->greeting(__('Ciao :nome,', ['nome' => $this->socio->nome]))
+            ->line(__('la tua iscrizione a :associazione è stata attivata: il pagamento della quota è andato a buon fine.', ['associazione' => $associazione]))
+            ->line(__('La tua tessera è stata generata e sarà disponibile nella tua area soci.'))
+            ->salutation(__('Benvenuto a bordo!'));
 
         return TenantNotificationMailer::applica($message, $this->socio->associazione, $this->socio);
     }

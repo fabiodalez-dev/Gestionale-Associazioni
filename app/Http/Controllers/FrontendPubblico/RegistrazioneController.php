@@ -8,6 +8,7 @@ use App\Http\Requests\FrontendPubblico\RegistrazioneAccountRequest;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Notifications\Accounts\TentativoRegistrazioneAccount;
+use App\Services\FrontendPubblico\LinguaSito;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -69,6 +70,7 @@ class RegistrazioneController extends Controller
                 'telefono' => $request->filled('telefono') ? $request->string('telefono')->toString() : null,
                 'attivo' => true,
                 'privacy_accettata_at' => now(),
+                'preferenze' => array_filter(['lingua' => LinguaSito::delModulo($associazione)]) ?: null,
             ]);
 
             $account->sendEmailVerificationNotification();

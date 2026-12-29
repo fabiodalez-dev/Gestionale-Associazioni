@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\Email;
 
+use App\Models\Associazione;
+use App\Services\FrontendPubblico\LinguaSito;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Aggiornamento template email: codice e nome non sono modificabili
@@ -26,6 +29,7 @@ class UpdateEmailTemplateRequest extends FormRequest
             'corpo_html' => ['required', 'string'],
             'corpo_json' => ['nullable', 'string', 'json'],
             'attivo' => ['sometimes', 'boolean'],
+            'lingua' => ['nullable', Rule::in(array_keys(LinguaSito::offerte(Associazione::query()->findOrFail(session('associazione_id')))))],
         ];
     }
 

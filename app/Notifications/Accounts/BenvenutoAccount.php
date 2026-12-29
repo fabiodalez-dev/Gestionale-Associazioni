@@ -32,17 +32,17 @@ class BenvenutoAccount extends Notification implements ShouldQueue
     {
         /** @var Account $notifiable */
         $associazione = $notifiable->associazione;
-        $nomeAssociazione = $associazione->nome ?? 'la nostra associazione';
+        $nomeAssociazione = $associazione->nome ?? __('la nostra associazione');
 
         $message = (new MailMessage)
-            ->subject('Benvenuto! — '.$nomeAssociazione)
-            ->greeting('Ciao '.$notifiable->nome.',')
-            ->line("benvenuto su {$nomeAssociazione}! Il tuo indirizzo email è verificato e il tuo account è attivo.")
-            ->line('Da ora puoi prenotare gli eventi e gestire tutto dalla tua area riservata: prenotazioni, biglietti, profilo e preferenze.')
-            ->action('Scopri gli eventi', route('pubblico.eventi.index', [
+            ->subject(__('Benvenuto! — :associazione', ['associazione' => $nomeAssociazione]))
+            ->greeting(__('Ciao :nome,', ['nome' => $notifiable->nome]))
+            ->line(__('benvenuto su :associazione! Il tuo indirizzo email è verificato e il tuo account è attivo.', ['associazione' => $nomeAssociazione]))
+            ->line(__('Da ora puoi prenotare gli eventi e gestire tutto dalla tua area riservata: prenotazioni, biglietti, profilo e preferenze.'))
+            ->action(__('Scopri gli eventi'), route('pubblico.eventi.index', [
                 'associazione' => $associazione?->slug,
             ]))
-            ->salutation('A presto!');
+            ->salutation(__('A presto!'));
 
         return TenantNotificationMailer::applica($message, $associazione);
     }

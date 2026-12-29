@@ -36,15 +36,18 @@ class BigliettoPrenotazioneNotification extends Notification
         /** @var BigliettoService $biglietti */
         $biglietti = app(BigliettoService::class);
 
+        $titolo = $evento->titolo ?? __('Evento');
+        $data = $evento?->data_evento?->format('d/m/Y H:i');
+
         $message = (new MailMessage)
-            ->subject('Il tuo biglietto — '.($evento->titolo ?? 'Evento'))
-            ->greeting('Ciao '.$notifiable->nome.',')
-            ->line('in allegato trovi il biglietto della tua prenotazione '.$this->prenotazione->codice
-                .' per "'.($evento->titolo ?? 'Evento').'"'
-                .($evento?->data_evento ? ' del '.$evento->data_evento->format('d/m/Y H:i') : '').'.')
-            ->line('Posti prenotati: '.$this->prenotazione->posti.'.')
-            ->line('Presenta il QR code del biglietto all\'ingresso per il check-in.')
-            ->salutation('A presto!')
+            ->subject(__('Il tuo biglietto — :titolo', ['titolo' => $titolo]))
+            ->greeting(__('Ciao :nome,', ['nome' => $notifiable->nome]))
+            ->line($data === null
+                ? __('in allegato trovi il biglietto della tua prenotazione :codice per ":titolo".', ['codice' => $this->prenotazione->codice, 'titolo' => $titolo])
+                : __('in allegato trovi il biglietto della tua prenotazione :codice per ":titolo" del :data.', ['codice' => $this->prenotazione->codice, 'titolo' => $titolo, 'data' => $data]))
+            ->line(__('Posti prenotati: :posti.', ['posti' => $this->prenotazione->posti]))
+            ->line(__('Presenta il QR code del biglietto all\'ingresso per il check-in.'))
+            ->salutation(__('A presto!'))
             ->attachData(
                 $biglietti->pdfBinary($this->prenotazione),
                 $biglietti->pdfFilename($this->prenotazione),

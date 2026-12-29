@@ -84,7 +84,7 @@ class BonificoQuota
     {
         $c = $this->coordinate($quota);
 
-        return $c === null ? '' : "Bonifico a {$c['intestatario']}, IBAN ".self::leggibile($c['iban']).", causale: {$c['causale']}";
+        return $c === null ? '' : __('Bonifico a :intestatario, IBAN :iban, causale: :causale', ['intestatario' => $c['intestatario'], 'iban' => self::leggibile($c['iban']), 'causale' => $c['causale']]);
     }
 
     public static function leggibile(string $iban): string

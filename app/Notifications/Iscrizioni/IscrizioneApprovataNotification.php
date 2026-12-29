@@ -52,21 +52,21 @@ class IscrizioneApprovataNotification extends Notification implements ShouldQueu
         // Account: nome dell'account; ospite (invio on-demand): nome dal modulo
         $nome = trim((string) ($notifiable->nome ?? $this->richiesta->dati_form['nome'] ?? ''));
 
+        $nomeAssociazione = $associazione->nome ?? 'Associazione';
+
         $message = (new MailMessage)
-            ->subject('Benvenuto tra i soci — '.($associazione->nome ?? 'Associazione'))
-            ->greeting('Ciao'.($nome !== '' ? ' '.$nome : '').',')
-            ->line('la tua richiesta di iscrizione a "'
-                .($associazione->nome ?? 'Associazione')
-                .'" è stata approvata: da oggi sei socio!');
+            ->subject(__('Benvenuto tra i soci — :associazione', ['associazione' => $nomeAssociazione]))
+            ->greeting($nome !== '' ? __('Ciao :nome,', ['nome' => $nome]) : __('Ciao,'))
+            ->line(__('la tua richiesta di iscrizione a ":associazione" è stata approvata: da oggi sei socio!', ['associazione' => $nomeAssociazione]));
 
         // Iscrizione da ospite (richiesta senza account): non ha un'area
         // riservata a cui accedere, quindi niente rimandi né pulsante verso di essa
         $ospite = $this->richiesta->account_id === null;
 
         if (filled($this->numeroTessera)) {
-            $message->line('Ti è stata assegnata la tessera numero '
-                .$this->numeroTessera
-                .($ospite ? '.' : ', disponibile nella tua area riservata.'));
+            $message->line($ospite
+                ? __('Ti è stata assegnata la tessera numero :numero.', ['numero' => $this->numeroTessera])
+                : __('Ti è stata assegnata la tessera numero :numero, disponibile nella tua area riservata.', ['numero' => $this->numeroTessera]));
         }
 
         $areaRiservata = ! $ospite && $associazione !== null && filled($associazione->slug) && Route::has('pubblico.account.tessera')
@@ -78,30 +78,30 @@ class IscrizioneApprovataNotification extends Notification implements ShouldQueu
         // "Paga ora") e il link di pagamento diretto resta nel testo; per
         // l'ospite il pulsante è il link di pagamento.
         if (filled($this->linkPagamentoQuota)) {
-            $message->line('Per completare il tesseramento ti chiediamo di versare la quota associativa dell\'anno: puoi pagarla online in un minuto.');
+            $message->line(__('Per completare il tesseramento ti chiediamo di versare la quota associativa dell\'anno: puoi pagarla online in un minuto.'));
 
             if ($areaRiservata !== null) {
-                $message->line('Paga la quota associativa: '.$this->linkPagamentoQuota);
+                $message->line(__('Paga la quota associativa').': '.$this->linkPagamentoQuota);
             } else {
-                $message->action('Paga la quota associativa', $this->linkPagamentoQuota);
+                $message->action(__('Paga la quota associativa'), $this->linkPagamentoQuota);
             }
         }
 
         if ($areaRiservata !== null) {
-            $message->action('Vai alla tua area riservata', $areaRiservata);
+            $message->action(__('Vai alla tua area riservata'), $areaRiservata);
         }
 
         // Prossimi passi (f.19)
         if (! $ospite) {
-            $message->line('Prossimi passi: nella tua area riservata trovi tessera, quote ed eventuali pagamenti da completare.');
+            $message->line(__('Prossimi passi: nella tua area riservata trovi tessera, quote ed eventuali pagamenti da completare.'));
         }
 
-        $message->line('Per qualsiasi dubbio rispondi a questa email o contatta l\'associazione.');
+        $message->line(__('Per qualsiasi dubbio rispondi a questa email o contatta l\'associazione.'));
 
         $this->allegaTesseraPdf($message);
 
         return TenantNotificationMailer::applica(
-            $message->salutation('A presto!'),
+            $message->salutation(__('A presto!')),
             $associazione
         );
     }

@@ -142,7 +142,7 @@ class AzioneEsternaController extends Controller
             'posizioni' => ['required', 'array', 'min:1'],
             'posizioni.*' => ['string', 'distinct', Rule::in(array_keys(AzioneEsterna::POSIZIONI))],
             'url' => ['required', 'url:https', 'max:500', function (string $campo, mixed $valore, \Closure $errore) use ($attivo): void {
-                if ($attivo && WebhookInUscita::indirizzi((string) $valore) === null) {
+                if ($attivo && ! WebhookInUscita::ammesso((string) $valore)) {
                     $errore('Serve un indirizzo pubblico, raggiungibile da internet.');
                 }
             }],

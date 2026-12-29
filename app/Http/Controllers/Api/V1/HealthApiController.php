@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Data\ApiV1\HealthAssociazioneData;
+use App\Data\ApiV1\HealthCredenzialeData;
 use App\Data\ApiV1\HealthData;
 use App\Data\ApiV1\HealthFlagData;
 use App\Data\ApiV1\HealthModuliData;
@@ -52,7 +53,8 @@ class HealthApiController extends Controller
      *             eventi: array{read: bool, write: bool}
      *         },
      *         flag?: array{frontend_pubblico: bool, iscrizioni_aperte: bool, rubrica: bool, google_calendar: bool}
-     *     }
+     *     },
+     *     credenziale?: array{tipo: 'chiave'|'token', id: string}
      * }
      */
     public function __invoke(Request $request): JsonResponse
@@ -95,6 +97,9 @@ class HealthApiController extends Controller
             }
 
             $health->moduli = $moduli;
+            if ($client->credenziale !== null) {
+                $health->credenziale = new HealthCredenzialeData($client->credenziale->tipo, $client->credenziale->id);
+            }
         }
 
         return response()->json($health, $databaseOk ? 200 : 503);

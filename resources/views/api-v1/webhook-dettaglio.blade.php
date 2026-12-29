@@ -50,5 +50,7 @@
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Verificare la firma</h2>
     <p>Ogni avviso è una richiesta POST in JSON. L'intestazione <code>X-Webhook-Firma</code> contiene <code>t</code> (secondi) e <code>v1</code>, l'HMAC-SHA256 di <code>t.corpo</code> calcolato con il segreto. Rifiuta le firme sbagliate o più vecchie di 5 minuti. <code>X-Webhook-Id</code> resta uguale nei nuovi tentativi: usalo per non elaborare due volte lo stesso avviso.</p>
+    <h2 class="h5">Evitare i giri a vuoto</h2>
+    <p class="mb-0">Nel JSON <code>origine</code> dice da dove viene la modifica: <code>web</code> (pannello, area soci, sito), <code>api</code> o <code>sistema</code> (lavori automatici). Con <code>api</code> c'è anche <code>credenziale</code>, con <code>tipo</code> e <code>id</code> della chiave o del token. Se il tuo programma aggiorna i soci via API, scarta gli avvisi con la sua credenziale: la trova in <code>GET /api/v1/health</code>.</p>
 </div></div>
 @endsection

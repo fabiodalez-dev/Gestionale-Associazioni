@@ -103,7 +103,7 @@ class WebhookController extends Controller
         return $request->validate([
             'nome' => ['required', 'string', 'max:100'],
             'url' => ['required', 'url:https', 'max:500', function (string $campo, mixed $valore, \Closure $errore) use ($attivo): void {
-                if ($attivo && WebhookInUscita::indirizzi((string) $valore) === null) {
+                if ($attivo && ! WebhookInUscita::ammesso((string) $valore)) {
                     $errore('Serve un indirizzo pubblico, raggiungibile da internet.');
                 }
             }],

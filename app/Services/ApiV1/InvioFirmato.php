@@ -19,7 +19,7 @@ class InvioFirmato
      */
     public static function manda(string $url, string $segreto, string $id, string $evento, string $corpo): array
     {
-        $opzioni = WebhookInUscita::connessione($url);
+        $opzioni = WebhookInUscita::opzioni($url);
         if ($opzioni === null) {
             return [null, 'Indirizzo non raggiungibile o non pubblico.'];
         }

@@ -366,4 +366,14 @@ class AzioniEsterneTest extends TestCase
         $this->artisan('model:prune', ['--model' => [AzioneEsternaChiamata::class]])->assertSuccessful();
         $this->assertSame(0, AzioneEsternaChiamata::allTenants()->count());
     }
+
+    public function test_azione_verso_un_host_interno_ammesso_dal_file_env(): void
+    {
+        $dati = ['nome' => 'Stampa', 'icona' => 'bi-printer', 'posizioni' => ['menu'], 'url' => 'https://10.0.0.8:5678/avvia'];
+        $this->post(route('azioni-esterne.store'), $dati)->assertSessionHasErrors('url');
+
+        config(['services.webhook.host_privati' => '10.0.0.8:5678']);
+
+        $this->post(route('azioni-esterne.store'), $dati)->assertSessionHasNoErrors();
+    }
 }

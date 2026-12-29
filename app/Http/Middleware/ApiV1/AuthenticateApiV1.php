@@ -7,6 +7,7 @@ use App\Models\Utente;
 use App\Services\Accesso\LogSicurezza;
 use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\ApiV1\ApiClientContext;
+use App\Services\ApiV1\CredenzialeApi;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -132,6 +133,7 @@ class AuthenticateApiV1
             associazioneId: $apiKey->associazione_id,
             permessi: $apiKey->permessi ?? [],
             globale: $apiKey->isGlobale(),
+            credenziale: new CredenzialeApi(CredenzialeApi::CHIAVE, (string) $apiKey->id, (string) $apiKey->nome),
         );
 
         if ($permesso !== null && ! $context->hasPermesso($permesso)) {
@@ -208,6 +210,7 @@ class AuthenticateApiV1
             permessi: $accessToken->abilities ?? [],
             // Solo un super_admin senza associazione ha un token globale
             globale: $utente->isSuperAdmin() && empty($utente->associazione_id),
+            credenziale: new CredenzialeApi(CredenzialeApi::TOKEN, (string) $accessToken->getKey(), (string) $accessToken->name),
         );
 
         if ($permesso !== null && ! $context->hasPermesso($permesso)) {

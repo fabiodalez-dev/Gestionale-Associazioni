@@ -26,5 +26,7 @@ class HealthData extends Data
         public HealthAssociazioneData|null|Optional $associazione = new Optional,
         /** Moduli disponibili per la credenziale; assente senza credenziale. */
         public HealthModuliData|Optional $moduli = new Optional,
+        /** Chiave o token usato: è lo stesso `credenziale` dei webhook; assente senza credenziale. */
+        public HealthCredenzialeData|Optional $credenziale = new Optional,
     ) {}
 }

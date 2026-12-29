@@ -23,6 +23,13 @@ use Illuminate\Session\SessionManager;
  */
 final class ContestoDiSistema
 {
+    private static int $aperti = 0;
+
+    public static function attivo(): bool
+    {
+        return self::$aperti > 0;
+    }
+
     /**
      * @template T
      *
@@ -63,9 +70,11 @@ final class ContestoDiSistema
             }
         }
 
+        self::$aperti++;
         try {
             return $lavoro();
         } finally {
+            self::$aperti--;
             (fn () => $this->guards = $guardie)->call($auth);
             $app->forgetInstance('auth.driver');
             $auth->shouldUse($guardiaPredefinita);

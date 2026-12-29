@@ -30,6 +30,7 @@ class ApiClientContext
         public readonly ?string $associazioneId,
         public readonly array $permessi,
         public readonly bool $globale = false,
+        public readonly ?CredenzialeApi $credenziale = null,
     ) {
         if ($associazioneId === null && ! $globale) {
             throw new \InvalidArgumentException('Contesto API senza associazione e non globale.');

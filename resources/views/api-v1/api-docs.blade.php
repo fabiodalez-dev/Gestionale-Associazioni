@@ -124,7 +124,8 @@
             <ul>
                 <li><code>associazione</code>: <code>id</code> e <code>nome</code> dell'associazione della credenziale (<code>null</code> per le chiavi e i token globali; omesso se la credenziale non può leggere alcuna risorsa);</li>
                 <li><code>moduli.risorse</code>: per <code>soci</code>, <code>tessere</code>, <code>quote</code> ed <code>eventi</code>, se la credenziale ha i permessi <code>read</code> e <code>write</code>;</li>
-                <li><code>moduli.flag</code> (solo credenziali di un'associazione con almeno un permesso <code>read</code>): <code>frontend_pubblico</code>, <code>iscrizioni_aperte</code>, <code>rubrica</code>, <code>google_calendar</code>, gli interruttori già presenti nelle impostazioni dell'associazione.</li>
+                <li><code>moduli.flag</code> (solo credenziali di un'associazione con almeno un permesso <code>read</code>): <code>frontend_pubblico</code>, <code>iscrizioni_aperte</code>, <code>rubrica</code>, <code>google_calendar</code>, gli interruttori già presenti nelle impostazioni dell'associazione;</li>
+                <li><code>credenziale</code>: <code>tipo</code> (<code>chiave</code> o <code>token</code>) e <code>id</code>, gli stessi che un webhook riporta quando la modifica è partita da qui.</li>
             </ul>
             <p class="mb-0 text-muted small">
                 Se il database non risponde, l'endpoint restituisce HTTP 503 con <code>status: "error"</code>.

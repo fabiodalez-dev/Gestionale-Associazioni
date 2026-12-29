@@ -13,6 +13,8 @@ use App\Models\Socio;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Rules\HostSmtpPubblico;
+use App\Support\ContestoDiSistema;
+use App\Support\HostInterni;
 use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -61,7 +63,7 @@ class WebhookInUscita
             'associazione_id' => $associazioneId,
             'webhook_id' => $webhookId,
             'evento' => $evento,
-            'contenuto' => json_encode(['evento' => $evento, 'creato_il' => now()->toIso8601String(), 'associazione_id' => $associazioneId, 'dati' => $dati], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'contenuto' => json_encode(['evento' => $evento, 'creato_il' => now()->toIso8601String(), 'associazione_id' => $associazioneId] + $this->origine() + ['dati' => $dati], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
         ]);
         // Se la transazione in corso si annulla, spariscono consegna e avviso
         ConsegnaWebhook::dispatch($consegna->id)->afterCommit();
@@ -111,6 +113,46 @@ class WebhookInUscita
         $porta = (int) (parse_url($url, PHP_URL_PORT) ?: 443);
 
         return ['proxy' => '', 'curl' => [CURLOPT_RESOLVE => ["$host:$porta:".implode(',', array_map(fn (string $ip) => str_contains($ip, ':') ? "[$ip]" : $ip, $indirizzi))]]];
+    }
+
+    /** Ci si può mandare un webhook o un'azione esterna? Pubblico, oppure interno e ammesso da chi gestisce il server. */
+    public static function ammesso(string $url): bool
+    {
+        return self::interno($url) || self::indirizzi($url) !== null;
+    }
+
+    /**
+     * Come connessione(), ma accetta anche gli host di WEBHOOK_HOST_PRIVATI.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function opzioni(string $url): ?array
+    {
+        return self::interno($url) ? ['proxy' => ''] : self::connessione($url);
+    }
+
+    private static function interno(string $url): bool
+    {
+        return HostInterni::ammesso($url, config('services.webhook.host_privati'));
+    }
+
+    /**
+     * Da dove viene la modifica: chi scrive dall'API riconosce così le sue e
+     * non risponde a sé stesso all'infinito.
+     *
+     * @return array<string, mixed>
+     */
+    private function origine(): array
+    {
+        if (ContestoDiSistema::attivo() || request()->route() === null) {
+            return ['origine' => 'sistema'];
+        }
+        $client = request()->attributes->get('api_client');
+        if (! $client instanceof ApiClientContext) {
+            return ['origine' => 'web'];
+        }
+
+        return ['origine' => 'api'] + ($client->credenziale === null ? [] : ['credenziale' => ['tipo' => $client->credenziale->tipo, 'id' => $client->credenziale->id]]);
     }
 
     private function evento(Model $modello, bool $creato): ?string

@@ -859,7 +859,7 @@ class FormIscrizioneService
         $socioId = $domanda->socio_id;
         $domanda->forceFill([
             'stato' => RichiestaIscrizione::STATO_RIFIUTATA,
-            'motivo_rifiuto' => 'Sostituita dalla domanda inviata dal titolare dell\'email.',
+            'motivo_rifiuto' => RichiestaIscrizione::MOTIVO_SOSTITUITA,
             'socio_id' => null,
             'gestita_at' => now(),
         ])->save();

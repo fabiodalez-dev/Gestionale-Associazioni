@@ -102,6 +102,11 @@
                     <tr><td><code>POST /eventi/{id}/checkin</code></td><td>Check-in socio</td><td>Body: <code>socio_id</code> | <code>tessera_id</code> | <code>numero_tessera</code> | <code>numero_socio</code> (idempotente)</td></tr>
                     <tr><td><code>GET /quote</code></td><td>Lista paginata</td><td><code>anno</code>, <code>stato</code></td></tr>
                     <tr><td><code>GET /quote/{socio_id}</code></td><td>Quote di un socio</td><td>Senza paginazione</td></tr>
+                    <tr><td><code>GET /quote/dettaglio/{id}</code></td><td>Una quota</td><td></td></tr>
+                    <tr><td><code>GET /donazioni</code>, <code>GET /donazioni/{id}</code></td><td>Donazioni, dalla più recente</td><td><code>stato</code>. Di quelle anonime il donatore è <code>null</code>; con un token, email e codice fiscale solo a chi li vede nel gestionale</td></tr>
+                    <tr><td><code>GET /prenotazioni</code>, <code>GET /prenotazioni/{id}</code></td><td>Prenotazioni agli eventi; nel dettaglio tariffe e partecipanti</td><td><code>evento_id</code>, <code>stato</code>. Con un token i <code>partecipanti</code> escono solo se chi lo possiede può modificare l'evento</td></tr>
+                    <tr><td><code>GET /moduli</code></td><td>Moduli online con le domande e il numero di risposte</td><td></td></tr>
+                    <tr><td><code>GET /moduli/{id}/risposte</code>, <code>GET /moduli/{id}/risposte/{risposta_id}</code></td><td>Risposte a un modulo</td><td>Solo quelle ancora conservate</td></tr>
                     <tr><td><code>POST /azioni-esterne/verifica</code></td><td>Verifica il gettone di un'azione esterna</td><td>Body: <code>gettone</code>, <code>azione_id</code>. Vale una volta sola</td></tr>
                     <tr><td><code>GET /associazioni</code></td><td>Elenco associazioni attive</td><td><span class="badge bg-warning text-dark">Solo chiavi globali</span></td></tr>
                 </tbody>

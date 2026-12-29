@@ -9,6 +9,7 @@ use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\ApiV1\ApiClientContext;
 use App\Services\ApiV1\CredenzialeApi;
 use App\Services\ApiV1\PermessiApi;
+use App\Support\PerimetroSedi;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -263,6 +264,9 @@ class AuthenticateApiV1
         $permessoGestionale = PermessiApi::delProprietario($permesso);
         if (! is_string($permessoGestionale)) {
             return $permessoGestionale === null;
+        }
+        if (PermessiApi::diTutteLeSedi($permesso) && PerimetroSedi::sediDi($utente) !== null) {
+            return false;
         }
 
         try {

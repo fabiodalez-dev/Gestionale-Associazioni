@@ -37,6 +37,9 @@ class RichiestaIscrizione extends Model implements HaScadenze
 
     public const STATO_RIFIUTATA = 'rifiutata';
 
+    /** Chiusa perché il titolare dell'email si è iscritto da sé: nessuno l'ha rifiutata. */
+    public const MOTIVO_SOSTITUITA = 'Sostituita dalla domanda inviata dal titolare dell\'email.';
+
     public const RICORSO_ACCOLTO = 'accolto';
 
     public const RICORSO_RESPINTO = 'respinto';

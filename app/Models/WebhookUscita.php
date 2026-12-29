@@ -23,10 +23,16 @@ class WebhookUscita extends Model
         'socio.creato' => 'Nuovo socio',
         'socio.aggiornato' => 'Socio modificato',
         'iscrizione.ricevuta' => 'Richiesta di iscrizione dal sito o dall\'API',
+        'iscrizione.approvata' => 'Domanda di iscrizione approvata',
+        'iscrizione.rifiutata' => 'Domanda di iscrizione rifiutata',
+        'socio.cessato' => 'Cessazione di un socio registrata',
+        'tessera.emessa' => 'Tessera emessa',
         'quota.pagata' => 'Quota pagata',
         'donazione.ricevuta' => 'Donazione ricevuta',
         'prenotazione.creata' => 'Prenotazione a un evento',
+        'prenotazione.annullata' => 'Prenotazione annullata',
         'evento.pubblicato' => 'Evento pubblicato',
+        'modulo.risposta_ricevuta' => 'Risposta a un modulo online',
     ];
 
     /** @var list<string> */

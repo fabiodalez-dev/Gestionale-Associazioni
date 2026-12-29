@@ -2,8 +2,11 @@
 
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
 use App\Http\Controllers\Api\V1\AzioneEsternaApiController;
+use App\Http\Controllers\Api\V1\DonazioneApiController;
 use App\Http\Controllers\Api\V1\HealthApiController;
 use App\Http\Controllers\Api\V1\IscrizioneApiController;
+use App\Http\Controllers\Api\V1\ModuloApiController;
+use App\Http\Controllers\Api\V1\PrenotazioneApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
 use App\Http\Controllers\Api\V1\TesseraApiController;
@@ -93,7 +96,27 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote:read'])->
     Route::get('/quote/{socio_id}', [QuotaApiController::class, 'perSocio'])
         ->where('socio_id', $uuidPattern)
         ->name('api.v1.quote.perSocio');
+    Route::get('/quote/dettaglio/{id}', [QuotaApiController::class, 'dettaglio'])
+        ->where('id', $uuidPattern)
+        ->name('api.v1.quote.dettaglio');
     Route::get('/quote', [QuotaApiController::class, 'index'])->name('api.v1.quote.index');
+});
+
+// Ciò che i webhook annunciano con il solo identificativo (#325)
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':donazioni:read'])->group(function () use ($uuidPattern) {
+    Route::get('/donazioni', [DonazioneApiController::class, 'index'])->name('api.v1.donazioni.index');
+    Route::get('/donazioni/{id}', [DonazioneApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.donazioni.show');
+});
+
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':prenotazioni:read'])->group(function () use ($uuidPattern) {
+    Route::get('/prenotazioni', [PrenotazioneApiController::class, 'index'])->name('api.v1.prenotazioni.index');
+    Route::get('/prenotazioni/{id}', [PrenotazioneApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.prenotazioni.show');
+});
+
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':moduli.risposte:read'])->group(function () use ($uuidPattern) {
+    Route::get('/moduli', [ModuloApiController::class, 'index'])->name('api.v1.moduli.index');
+    Route::get('/moduli/{id}/risposte', [ModuloApiController::class, 'risposte'])->where('id', $uuidPattern)->name('api.v1.moduli.risposte');
+    Route::get('/moduli/{id}/risposte/{risposta}', [ModuloApiController::class, 'risposta'])->where(['id' => $uuidPattern, 'risposta' => $uuidPattern])->name('api.v1.moduli.risposta');
 });
 
 // Associazioni: solo client globali (il controllo è nel controller → 403 global_only)
@@ -115,5 +138,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|iscrizioni|quote|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

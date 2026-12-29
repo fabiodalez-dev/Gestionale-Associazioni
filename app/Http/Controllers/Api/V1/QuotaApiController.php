@@ -74,6 +74,23 @@ class QuotaApiController extends Controller
         ]);
     }
 
+    /** GET /api/v1/quote/dettaglio/{id} — una sola quota, per esempio quella di un webhook. */
+    public function dettaglio(Request $request, string $id): JsonResponse
+    {
+        $client = $this->apiClient($request);
+        $quota = Quota::allTenants()->whereKey($id)
+            ->when(! $client->isGlobale(), fn (Builder $q) => $q->where('quote.associazione_id', $client->associazioneId))
+            ->with(['socio' => fn ($q) => $q->withoutGlobalScope('associazione'), 'associazione:id,nome'])->first();
+        if ($quota === null) {
+            return $this->apiError(404, 'not_found', 'Quota non trovata.');
+        }
+
+        return response()->json(['success' => true, 'quota' => QuotaData::fromQuota($quota, conSocio: true, globale: $client->isGlobale())->toArray() + [
+            'socio_id' => $quota->socio_id,
+            'metodo_pagamento' => $quota->metodo_pagamento,
+        ]]);
+    }
+
     /**
      * GET /api/v1/quote — lista paginata con dati socio.
      *

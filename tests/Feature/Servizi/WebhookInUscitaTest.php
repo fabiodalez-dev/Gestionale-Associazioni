@@ -3,7 +3,15 @@
 namespace Tests\Feature\Servizi;
 
 use App\Jobs\ConsegnaWebhook;
+use App\Models\Cessazione;
 use App\Models\Donazione;
+use App\Models\Evento;
+use App\Models\ModuloOnline;
+use App\Models\Prenotazione;
+use App\Models\RichiestaIscrizione;
+use App\Models\RispostaModulo;
+use App\Models\Socio;
+use App\Models\Tessera;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Services\Accesso\ClienteOidc;
@@ -224,6 +232,72 @@ class WebhookInUscitaTest extends TestCase
         $this->travel(31)->days();
         $this->artisan('model:prune', ['--model' => [WebhookConsegna::class]])->assertSuccessful();
         $this->assertSame([], $eventi());
+    }
+
+    /** Gli eventi aggiunti con la #325: una volta sola, senza motivi. */
+    public function test_eventi_della_vita_del_socio(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $this->webhook(['iscrizione.ricevuta', 'iscrizione.approvata', 'iscrizione.rifiutata', 'socio.cessato', 'tessera.emessa', 'prenotazione.annullata', 'modulo.risposta_ricevuta']);
+        $nuovi = function (): array {
+            $consegne = WebhookConsegna::query()->get()->mapWithKeys(fn (WebhookConsegna $c): array => [$c->evento => json_decode($c->contenuto, true)['dati']])->all();
+            WebhookConsegna::query()->delete();
+            ksort($consegne);
+
+            return $consegne;
+        };
+        $socio = $this->creaSocio(['stato' => Socio::STATO_IN_ATTESA]);
+        $domanda = fn (string $stato): RichiestaIscrizione => RichiestaIscrizione::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'stato' => $stato, 'dati_form' => ['nome' => 'Ada', 'luogo_nascita' => 'Padova']]);
+
+        $richiesta = $domanda(RichiestaIscrizione::STATO_IN_ATTESA);
+        $this->assertSame(['iscrizione.ricevuta'], array_keys($nuovi()));
+        $richiesta->update(['stato' => RichiestaIscrizione::STATO_APPROVATA]);
+        $this->assertSame(['iscrizione.approvata' => ['id' => $richiesta->id, 'stato' => 'approvata', 'socio_id' => $socio->id, 'nome' => 'Ada']], $nuovi());
+        $richiesta->update(['delibera_numero' => '7']);
+        $this->assertSame([], $nuovi());
+        // Iscrizione diretta: nasce già approvata
+        $domanda(RichiestaIscrizione::STATO_APPROVATA);
+        $this->assertSame(['iscrizione.approvata', 'iscrizione.ricevuta'], array_keys($nuovi()));
+
+        $rifiutata = $domanda(RichiestaIscrizione::STATO_IN_ATTESA);
+        $nuovi();
+        $rifiutata->update(['stato' => RichiestaIscrizione::STATO_RIFIUTATA, 'motivo_rifiuto' => 'Motivo riservato']);
+        $this->assertStringNotContainsString('riservato', (string) json_encode($rifiuto = $nuovi()));
+        $this->assertSame(['iscrizione.rifiutata'], array_keys($rifiuto));
+        // Chi rifà la domanda di persona non è stato rifiutato da nessuno
+        $sostituita = $domanda(RichiestaIscrizione::STATO_IN_ATTESA);
+        $nuovi();
+        $sostituita->update(['stato' => RichiestaIscrizione::STATO_RIFIUTATA, 'motivo_rifiuto' => RichiestaIscrizione::MOTIVO_SOSTITUITA]);
+        $this->assertSame([], $nuovi());
+
+        $cessazione = Cessazione::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'tipo' => 'espulsione', 'data' => '2027-01-05', 'motivo' => 'Motivo riservato', 'registrata_da' => $this->admin->id]);
+        $this->assertSame(['socio.cessato' => ['id' => $cessazione->id, 'socio_id' => $socio->id, 'tipo' => 'espulsione', 'data' => '2027-01-05']], $nuovi());
+
+        $tessera = Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'numero_tessera' => '20270001', 'anno_validita' => 2027, 'data_scadenza' => '2027-12-31']);
+        $tessera->update(['stato' => Tessera::STATO_ANNULLATA]);
+        $this->assertSame(['tessera.emessa' => ['id' => $tessera->id, 'socio_id' => $socio->id, 'numero_tessera' => '20270001', 'anno_validita' => 2027, 'data_scadenza' => '2027-12-31']], $nuovi());
+
+        $prenotazione = Prenotazione::factory()->create(['evento_id' => Evento::factory()->create(['associazione_id' => $this->associazione->id])->id, 'posti' => 2]);
+        $this->assertSame([], $nuovi());
+        $prenotazione->update(['stato' => Prenotazione::STATO_ANNULLATA]);
+        $prenotazione->update(['note' => 'x']);
+        $this->assertSame(['prenotazione.annullata' => ['id' => $prenotazione->id, 'evento_id' => $prenotazione->evento_id, 'stato' => 'annullata', 'posti' => 2]], $nuovi());
+
+        $modulo = ModuloOnline::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Gita', 'accesso' => 'pubblico', 'pubblicato' => true, 'informativa' => 'x', 'giorni_conservazione' => 30, 'campi' => []]);
+        $risposta = RispostaModulo::create(['associazione_id' => $this->associazione->id, 'modulo_id' => $modulo->id, 'socio_id' => null, 'informativa' => 'x', 'dati' => ['a' => ['etichetta' => 'Salute', 'tipo' => 'text', 'valore' => 'Dato delicato']], 'elimina_il' => now()->addDay()]);
+        $this->assertSame(['modulo.risposta_ricevuta' => ['id' => $risposta->id, 'modulo_id' => $modulo->id, 'socio_id' => null]], $nuovi());
+    }
+
+    public function test_ogni_webhook_riceve_solo_gli_eventi_che_ha_scelto(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $soloRicevute = $this->webhook(['iscrizione.ricevuta']);
+        $tutte = $this->webhook(['iscrizione.ricevuta', 'iscrizione.approvata']);
+
+        RichiestaIscrizione::create(['associazione_id' => $this->associazione->id, 'stato' => RichiestaIscrizione::STATO_APPROVATA, 'dati_form' => []]);
+
+        $this->assertSame(['iscrizione.ricevuta'], WebhookConsegna::query()->where('webhook_id', $soloRicevute->id)->pluck('evento')->all());
+        $this->assertSame(['iscrizione.approvata', 'iscrizione.ricevuta'], WebhookConsegna::query()->where('webhook_id', $tutte->id)->orderBy('evento')->pluck('evento')->all());
     }
 
     public function test_ci_si_collega_solo_all_indirizzo_controllato(): void

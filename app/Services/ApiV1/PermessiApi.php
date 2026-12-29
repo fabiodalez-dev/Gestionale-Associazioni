@@ -24,6 +24,9 @@ final class PermessiApi
     /** Solo per credenziali globali, che restano verificate anche nel controller. */
     public const ASSOCIAZIONI = 'associazioni:read';
 
+    /** Dati di tutta l'associazione: non li legge il token di chi è limitato ad alcune sedi. */
+    private const DI_TUTTE_LE_SEDI = ['donazioni', 'moduli.risposte'];
+
     /**
      * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: ?string}>}>
      */
@@ -50,6 +53,15 @@ final class PermessiApi
         ]],
         'eventi.checkin' => ['nome' => 'Check-in agli eventi', 'azioni' => [
             self::SCRITTURA => ['descrizione' => 'Registra l\'ingresso di un socio', 'proprietario' => 'eventi.update'],
+        ]],
+        'prenotazioni' => ['nome' => 'Prenotazioni agli eventi', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco e dettaglio, con chi ha prenotato e i dati dei partecipanti', 'proprietario' => 'eventi.view'],
+        ]],
+        'donazioni' => ['nome' => 'Donazioni', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco e dettaglio; di quelle anonime non esce chi ha donato', 'proprietario' => 'economia.view'],
+        ]],
+        'moduli.risposte' => ['nome' => 'Moduli online', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco dei moduli e risposte ricevute, con i dati personali', 'proprietario' => 'comunicazione.update'],
         ]],
         'azioni-esterne' => ['nome' => 'Azioni esterne', 'azioni' => [
             self::SCRITTURA => ['descrizione' => 'Verifica il gettone di un\'azione esterna', 'proprietario' => null],
@@ -100,6 +112,11 @@ final class PermessiApi
         $voce = self::RISORSE[$risorsa]['azioni'][$azione] ?? null;
 
         return $voce === null ? false : $voce['proprietario'];
+    }
+
+    public static function diTutteLeSedi(string $permesso): bool
+    {
+        return in_array(strtok($permesso, ':'), self::DI_TUTTE_LE_SEDI, true);
     }
 
     /**

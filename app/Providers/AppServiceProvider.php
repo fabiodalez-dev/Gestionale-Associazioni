@@ -12,12 +12,15 @@ use App\Health\SchemaAllineatoCheck;
 use App\Listeners\RegistraAccesso;
 use App\Listeners\ScriviLogSicurezza;
 use App\Models\Account;
+use App\Models\Cessazione;
 use App\Models\Donazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
+use App\Models\RispostaModulo;
 use App\Models\Socio;
+use App\Models\Tessera;
 use App\Models\Verbale;
 use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
@@ -132,6 +135,9 @@ class AppServiceProvider extends ServiceProvider
         Donazione::observe(WebhookObserver::class);
         Prenotazione::observe(WebhookObserver::class);
         Evento::observe(WebhookObserver::class);
+        Cessazione::observe(WebhookObserver::class);
+        Tessera::observe(WebhookObserver::class);
+        RispostaModulo::observe(WebhookObserver::class);
 
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);

@@ -20,7 +20,7 @@ Il gestionale limita già i tentativi di accesso. Su un server proprio si può a
 | `lockout` | troppi tentativi, area soci e sito |
 | `two_factor_fallita` | codice sbagliato all'accesso |
 | `conferma_identita_fallita` | password o codice sbagliati prima di un'azione delicata, da chi è già entrato |
-| `api_auth_fallita` | chiave o token rifiutati. In più c'è `motivo=`: `auth_invalid`, `key_disabled`, `key_expired`, `association_disabled` |
+| `api_auth_fallita` | chiave o token rifiutati. In più c'è `motivo=`: `auth_invalid`, `key_disabled`, `key_expired`, `association_disabled`, oppure `health_invalid` per `/health/json` |
 | `honeypot` | modulo pubblico compilato da un programma |
 
 Email, chiavi, password e browser non vengono mai scritti.
@@ -32,7 +32,7 @@ Email, chiavi, password e browser non vengono mai scritti.
 ```ini
 [Definition]
 failregex = ^\[\]\s*sicurezza\.WARNING: evento=(?:login_fallito|lockout|two_factor_fallita|honeypot) guard=\S+ ip=<HOST>\s*$
-            ^\[\]\s*sicurezza\.WARNING: evento=api_auth_fallita guard=api motivo=auth_invalid ip=<HOST>\s*$
+            ^\[\]\s*sicurezza\.WARNING: evento=api_auth_fallita guard=api motivo=(?:auth_invalid|health_invalid) ip=<HOST>\s*$
 ```
 
 `/etc/fail2ban/jail.d/gestionale.conf`

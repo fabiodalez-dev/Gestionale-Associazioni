@@ -85,7 +85,7 @@ class CopiaFuoriServer
         if (! SpazioBackup::query()->where('attivo', true)->exists()) {
             return null;
         }
-        $ultima = EsecuzioneBackup::query()->whereNotNull('copia_stato')->latest()->value('copia_stato');
+        $ultima = EsecuzioneBackup::query()->completi()->whereNotNull('copia_stato')->latest()->value('copia_stato');
 
         return $ultima === EsecuzioneBackup::FALLITO ? 'L\'ultimo backup non è stato copiato fuori dal server.' : null;
     }

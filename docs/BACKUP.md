@@ -28,6 +28,22 @@ Da **Amministrazione → Backup → Copia fuori dal server** ogni nuovo archivio
 
 Chi entra nel server può leggere la password dello spazio e cancellare anche le copie. Se il fornitore lo permette, attiva le versioni o il blocco della cancellazione.
 
+## Controllo automatico
+
+La pagina di salute (`/health`, super admin) ha una voce **Backup**. Un programma di monitoraggio può leggere lo stesso risultato da `/health/json`:
+
+1. Genera un valore con `openssl rand -hex 32` e scrivilo in `HEALTH_SECRET_TOKEN` nel file `.env`. Se la configurazione è in cache, esegui `php artisan config:clear`.
+2. Chiama `GET /health/json` ogni 5 minuti con l'header `X-Secret-Token`. Ogni richiesta rifà tutti i controlli: più spesso non serve. Il limite è di 30 richieste al minuto per IP.
+3. Avvisa se la richiesta fallisce o se un `checkResults[].status` è diverso da `ok` e `skipped`. Il solo codice HTTP non basta: la risposta è `200` anche quando un controllo fallisce.
+
+| Stato del backup | Quando |
+|---|---|
+| `failed` | nessun backup completo da più di tre giorni |
+| `warning` | ultimo backup o copia esterna non riusciti, oppure ultimo backup completo di più di 48 ore fa |
+| `ok` | negli altri casi, anche su un'installazione appena fatta |
+
+Per ogni errore (`failed`) parte anche un'email a `HEALTH_TO_ADDRESS` o, se manca, a `BACKUP_NOTIFICATION_MAIL`: al massimo una all'ora, si spegne con `HEALTH_NOTIFICATIONS_ENABLED=false`.
+
 ## Che cosa conservare fuori dal server
 
 1. Un backup completo recente, scaricato da **Amministrazione → Backup**. Servono password e codice di verifica, e ogni scarico resta nel registro.

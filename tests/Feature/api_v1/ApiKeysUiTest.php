@@ -116,27 +116,24 @@ class ApiKeysUiTest extends TestCase
             ->assertDontSee(hash('sha256', $inChiaro));
     }
 
-    public function test_creazione_senza_permessi_usa_il_default_tessere_read(): void
+    public function test_senza_permessi_la_chiave_non_si_crea(): void
     {
-        $this->actingAs($this->admin)->post('/api-keys', ['nome' => 'Default permessi']);
+        $this->actingAs($this->admin)->post('/api-keys', ['nome' => 'Senza permessi'])->assertSessionHasErrors('permessi');
 
-        $this->assertSame(
-            ['tessere:read'],
-            ApiKey::query()->where('nome', 'Default permessi')->first()->permessi
-        );
+        $this->assertSame(0, ApiKey::query()->count());
     }
 
     public function test_solo_super_admin_puo_creare_chiavi_globali(): void
     {
         // L'admin normale che invia globale=1 crea comunque una chiave scopata
-        $this->actingAs($this->admin)->post('/api-keys', ['nome' => 'Finta globale', 'globale' => '1']);
+        $this->actingAs($this->admin)->post('/api-keys', ['permessi' => ['soci:read'], 'nome' => 'Finta globale', 'globale' => '1']);
         $this->assertSame(
             $this->associazione->id,
             ApiKey::query()->where('nome', 'Finta globale')->first()->associazione_id
         );
 
         $superAdmin = Utente::factory()->superAdmin()->create();
-        $this->actingAs($superAdmin)->post('/api-keys', ['nome' => 'Vera globale', 'globale' => '1']);
+        $this->actingAs($superAdmin)->post('/api-keys', ['permessi' => ['soci:read'], 'nome' => 'Vera globale', 'globale' => '1']);
         $this->assertNull(ApiKey::query()->where('nome', 'Vera globale')->first()->associazione_id);
     }
 
@@ -176,11 +173,11 @@ class ApiKeysUiTest extends TestCase
 
     public function test_la_chiave_globale_del_super_admin_ha_il_flag_esplicito(): void
     {
-        $this->actingAs($this->admin)->post('/api-keys', ['nome' => 'Finta globale', 'globale' => '1']);
+        $this->actingAs($this->admin)->post('/api-keys', ['permessi' => ['soci:read'], 'nome' => 'Finta globale', 'globale' => '1']);
         $this->assertFalse(ApiKey::query()->where('nome', 'Finta globale')->sole()->globale);
 
         $superAdmin = Utente::factory()->superAdmin()->create();
-        $this->actingAs($superAdmin)->post('/api-keys', ['nome' => 'Vera globale', 'globale' => '1']);
+        $this->actingAs($superAdmin)->post('/api-keys', ['permessi' => ['soci:read'], 'nome' => 'Vera globale', 'globale' => '1']);
         $vera = ApiKey::query()->where('nome', 'Vera globale')->sole();
         $this->assertTrue($vera->globale);
         $this->assertTrue($vera->isGlobale());
@@ -188,7 +185,7 @@ class ApiKeysUiTest extends TestCase
         // Super admin con tenant selezionato e senza opzione globale: chiave scopata
         $this->actingAs($superAdmin)
             ->withSession(['associazione_id' => $this->associazione->id])
-            ->post('/api-keys', ['nome' => 'Scopata dal super admin']);
+            ->post('/api-keys', ['permessi' => ['soci:read'], 'nome' => 'Scopata dal super admin']);
         $scopata = ApiKey::query()->where('nome', 'Scopata dal super admin')->sole();
         $this->assertSame($this->associazione->id, $scopata->associazione_id);
         $this->assertFalse($scopata->globale);
@@ -208,7 +205,7 @@ class ApiKeysUiTest extends TestCase
 
         $this->actingAs($scollegato)
             ->withSession(['associazione_id' => $this->associazione->id])
-            ->post('/api-keys', ['nome' => 'Via sessione'])
+            ->post('/api-keys', ['permessi' => ['soci:read'], 'nome' => 'Via sessione'])
             ->assertForbidden();
         $this->assertNull(ApiKey::query()->where('nome', 'Via sessione')->first());
 

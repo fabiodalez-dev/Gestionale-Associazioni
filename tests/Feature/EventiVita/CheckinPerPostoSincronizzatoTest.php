@@ -301,7 +301,7 @@ class CheckinPerPostoSincronizzatoTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'api_key' => 'sk_test_scoped_0000000000000000000000000000000000000077',
             'nome' => 'Chiave check-in',
-            'permessi' => ['eventi:read', 'eventi:write'],
+            'permessi' => ['eventi:read', 'eventi.checkin:write'],
             'attiva' => true,
         ]);
 

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 | Caricato da routes/api.php DENTRO il gruppo `api` con prefisso /api/v1
 | (niente sessione, cookie, CSRF né CSP). Stessa autenticazione del modulo
 | api-v1 (AuthenticateApiV1: chiavi api_keys hashate o token Sanctum, scoped
-| o globali), permessi granulari eventi:read / eventi:write, throttle api-v1
+| o globali), permessi granulari eventi:read / eventi.checkin:write, throttle api-v1
 | PRIMA dell'autenticazione.
 |
 */
@@ -30,5 +30,5 @@ Route::get('/eventi/{id}', [EventoApiController::class, 'show'])
     ->name('api.v1.eventi.show');
 
 Route::post('/eventi/{id}/checkin', [EventoApiController::class, 'checkin'])
-    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':eventi:write'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':eventi.checkin:write'])
     ->name('api.v1.eventi.checkin');

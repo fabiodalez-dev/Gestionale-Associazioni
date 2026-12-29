@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\ApiKey;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\ApiV1\ConversionePermessiApi;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -225,6 +226,9 @@ class ImportLegacy extends Command
                 }
                 if ($impostaGlobale) {
                     $riga['globale'] = ($riga['associazione_id'] ?? null) === null;
+                }
+                if ($trasformaChiaveApi && array_key_exists('permessi', $riga)) {
+                    $riga['permessi'] = json_encode(ConversionePermessiApi::converti((array) json_decode((string) $riga['permessi'], true), (bool) ($riga['globale'] ?? false)));
                 }
                 $buffer[] = $riga;
 

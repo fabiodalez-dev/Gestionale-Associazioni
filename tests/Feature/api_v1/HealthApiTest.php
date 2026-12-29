@@ -94,7 +94,7 @@ class HealthApiTest extends TestCase
     public function test_token_sanctum_riporta_le_abilities_del_token(): void
     {
         $utente = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
-        $token = $utente->createToken('health', ['quote:read', 'eventi:*'])->plainTextToken;
+        $token = $utente->createToken('health', ['quote:read', 'eventi:read', 'eventi.checkin:write'])->plainTextToken;
 
         $this->getJson('/api/v1/health', ['Authorization' => 'Bearer '.$token])
             ->assertOk()

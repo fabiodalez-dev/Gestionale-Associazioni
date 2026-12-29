@@ -1332,8 +1332,8 @@ class Flussi05_OrganizzazionePermessiTenantFlussiTest extends TestCase
         $this->socio($this->a, 'Bruno', 'Faretti');
         $socioB = $this->socio($this->b, 'Carla', 'Aurorini');
 
-        $chiaveA = $this->chiaveApi($this->a, ['soci:read']);
-        $globale = $this->chiaveApi(null, ['soci:read']);
+        $chiaveA = $this->chiaveApi($this->a, ['soci:read', 'associazioni:read']);
+        $globale = $this->chiaveApi(null, ['soci:read', 'associazioni:read']);
         $this->assertNull($chiaveA->ultimo_utilizzo);
 
         Carbon::setTestNow('2026-06-01 11:15:00');
@@ -1538,7 +1538,7 @@ class Flussi05_OrganizzazionePermessiTenantFlussiTest extends TestCase
         $socioB = $this->socio($this->b, 'Carla', 'Aurorini', ['numero_socio' => '7777']);
         Tessera::factory()->create(['associazione_id' => $this->b->id, 'socio_id' => $socioB->id, 'numero_tessera' => '20267777']);
 
-        $globale = $this->chiaveApi(null, ['eventi:write']);
+        $globale = $this->chiaveApi(null, ['eventi.checkin:write']);
         $url = '/api/v1/eventi/'.$evento->id.'/checkin';
 
         // Socio di un'altra associazione: per id non trovato, per numero o tessera non identificato
@@ -1565,7 +1565,7 @@ class Flussi05_OrganizzazionePermessiTenantFlussiTest extends TestCase
         $this->assertSame(1, EventoPartecipante::allTenants()->where('evento_id', $evento->id)->count());
 
         // Una chiave di B non vede l'evento di A, una in sola lettura non fa check-in
-        $chiaveB = $this->chiaveApi($this->b, ['eventi:write']);
+        $chiaveB = $this->chiaveApi($this->b, ['eventi.checkin:write']);
         $this->api('POST', $url, $chiaveB->api_key, ['socio_id' => $socioB->id])->assertNotFound()->assertJsonPath('code', 'not_found');
         $lettura = $this->chiaveApi($this->a, ['eventi:read']);
         $this->api('POST', $url, $lettura->api_key, ['socio_id' => $socioA->id])->assertForbidden();

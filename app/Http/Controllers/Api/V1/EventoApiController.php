@@ -107,7 +107,8 @@ class EventoApiController extends Controller
     }
 
     /**
-     * GET /api/v1/eventi/{id} — dettaglio evento con partecipanti (permesso eventi:read).
+     * GET /api/v1/eventi/{id} — dettaglio evento (permesso eventi:read). L'elenco
+     * dei partecipanti c'è solo con eventi.partecipanti:read, il loro numero sempre.
      */
     public function show(Request $request, string $id): JsonResponse
     {
@@ -145,7 +146,7 @@ class EventoApiController extends Controller
                 'luogo' => $evento->luogo,
                 'annullato' => $evento->isAnnullato(),
             ],
-            'partecipanti' => $partecipanti->map(fn (EventoPartecipante $p) => [
+            ...($this->puo($request, 'eventi.partecipanti:read') ? ['partecipanti' => $partecipanti->map(fn (EventoPartecipante $p) => [
                 'stato_partecipazione' => $p->stato_partecipazione,
                 'data_conferma' => $p->data_conferma?->format('Y-m-d H:i:s'),
                 'socio_id' => $p->socio_id,
@@ -154,13 +155,13 @@ class EventoApiController extends Controller
                 'nome' => $p->getAttribute('nome'),
                 'cognome' => $p->getAttribute('cognome'),
                 'numero_socio' => $p->getAttribute('numero_socio'),
-            ])->values(),
+            ])->values()] : []),
             'totale_partecipanti' => $partecipanti->count(),
         ]);
     }
 
     /**
-     * POST /api/v1/eventi/{id}/checkin — check-in di un socio (permesso eventi:write).
+     * POST /api/v1/eventi/{id}/checkin — check-in di un socio (permesso eventi.checkin:write).
      *
      * Il check-in È la transizione a "Confermato": idempotente se il socio
      * risulta già Confermato (nessuna modifica, conserva la data_conferma
@@ -227,9 +228,7 @@ class EventoApiController extends Controller
         $certificato = $asd === null || $asd->certificatoPerCheckin($lezione);
 
         $identifica = app(IdentificaSocio::class);
-        $proprietario = $request->attributes->get('api_utente');
-        $vedeSoci = $this->client($request)->hasPermesso('soci:read')
-            && (! $proprietario instanceof Utente || AuthenticateApiV1::proprietarioHaPermesso($proprietario, 'soci:read'));
+        $vedeSoci = $this->puo($request, 'soci:read');
         try {
             if ($certificato) {
                 $identifica->controllaCertificato($socio);
@@ -345,6 +344,15 @@ class EventoApiController extends Controller
             'socio' => $socioPayload,
             'evento' => $evento->titolo,
         ] + $extra);
+    }
+
+    /** La credenziale ha anche questo permesso e, per un token, lo ha chi lo possiede. */
+    private function puo(Request $request, string $permesso): bool
+    {
+        $proprietario = $request->attributes->get('api_utente');
+
+        return $this->client($request)->hasPermesso($permesso)
+            && (! $proprietario instanceof Utente || AuthenticateApiV1::proprietarioHaPermesso($proprietario, $permesso));
     }
 
     /**

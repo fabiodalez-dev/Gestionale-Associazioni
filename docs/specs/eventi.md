@@ -317,7 +317,7 @@ Caratteristiche di pagina:
 
 ### 5.3 Endpoint API check-in — `POST /eventi/{id}/checkin`
 
-Autenticazione: API key Bearer con permesso **`eventi:write`**. La chiave può essere
+Autenticazione: API key Bearer con permesso **`eventi.checkin:write`**. La chiave può essere
 **scoped** (legata a un'associazione) o **globale** (solo super_admin, vede tutti i tenant).
 
 Logica server (da replicare esattamente):
@@ -383,12 +383,12 @@ Mappatura da adottare in Laravel (coerente col resto dell'app):
 | Gestione partecipanti | ✅ | ✅ | ✅ |
 | API key scoped (check-in propria associazione) | ✅ | ✅ (creata per la propria associazione) | usa la chiave fornita dall'admin |
 | API key **globale** (cross-tenant) | ✅ esclusiva super_admin | ❌ | ❌ |
-| Check-in via pagina mobile | chiunque possieda una API key valida con `eventi:write` (la pagina non ha login utente) | ← | ← |
+| Check-in via pagina mobile | chiunque possieda una API key valida con `eventi.checkin:write` (la pagina non ha login utente) | ← | ← |
 
 Punti fermi da preservare:
 - Con chiave **scoped**, eventi e soci visibili/scrivibili solo del tenant della chiave.
 - Con chiave **globale**, l'endpoint check-in opera sul tenant dell'evento indicato.
-- I permessi API sono granulari: `eventi:read` per lettura, `eventi:write` per check-in.
+- I permessi API sono granulari: `eventi:read` per lettura, `eventi.checkin:write` per check-in.
 
 ---
 
@@ -471,7 +471,7 @@ Punti fermi da preservare:
 - Route API: `GET /api/v1/eventi`, `GET /api/v1/eventi/{evento}`,
   `POST /api/v1/eventi/{evento}/checkin`.
 - Auth: middleware API key Bearer (tabella api_keys esistente) con abilità
-  `eventi:read` / `eventi:write`; supportare chiavi scoped e globali
+  `eventi:read` / `eventi.checkin:write`; supportare chiavi scoped e globali
   (per le globali derivare il tenant dall'evento, NON dalla chiave).
 - Replicare esattamente: ordine di risoluzione socio (socio_id → tessera_id →
   numero_tessera con `ORDER BY anno_validita DESC` → numero_socio), check socio Attivo,

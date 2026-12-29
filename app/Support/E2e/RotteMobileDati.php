@@ -6,6 +6,7 @@ use App\Models\Abilitazione;
 use App\Models\Account;
 use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
+use App\Models\ApiKey;
 use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
@@ -372,6 +373,7 @@ final class RotteMobileDati
         Bando::withoutGlobalScopes()->create(['associazione_id' => $id, 'titolo' => 'Bando per le attività di quartiere', 'ente' => 'Comune', 'stato' => 'vinto', 'importo_assegnato' => 5000, 'spese_dal' => today()->subMonths(3), 'spese_al' => today()->addMonths(3), 'voci' => [['nome' => 'Materiali', 'importo' => 1500]]]);
         ResponsabileSafeguarding::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Responsabile Mobile', 'email' => 'safeguarding@example.com', 'nominato_il' => today()->subMonth()]);
 
+        ApiKey::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Sito web', 'api_key' => bin2hex(random_bytes(32)), 'permessi' => ['soci:read'], 'attiva' => true]);
         WebhookUscita::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Automazioni', 'url' => 'https://example.com/webhook', 'segreto' => 'prova', 'eventi' => ['quota.pagata'], 'attivo' => false]);
         $azioneEsterna = AzioneEsterna::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Stampa le buste per la spedizione', 'icona' => 'bi-printer', 'posizioni' => ['menu'], 'url' => 'https://example.com/azione', 'segreto' => 'prova', 'attivo' => false]);
         AzioneEsternaChiamata::withoutGlobalScopes()->create([

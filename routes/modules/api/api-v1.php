@@ -79,12 +79,12 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote:read'])->
 
 // Associazioni: solo client globali (il controllo è nel controller → 403 global_only)
 Route::get('/associazioni', [AssociazioneApiController::class, 'index'])
-    ->middleware(['throttle:api-v1', AuthenticateApiV1::class])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':associazioni:read'])
     ->name('api.v1.associazioni.index');
 
-// Gettone delle azioni esterne: basta una credenziale valida dell'associazione
+// Gettone delle azioni esterne
 Route::post('/azioni-esterne/verifica', [AzioneEsternaApiController::class, 'verifica'])
-    ->middleware(['throttle:api-v1', AuthenticateApiV1::class])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':azioni-esterne:write'])
     ->name('api.v1.azioni-esterne.verifica');
 
 // Catch-all 405 per i soli prefissi di QUESTO modulo (gli eventi e la

@@ -109,13 +109,14 @@ class ApiKeyGlobaleMigrationTest extends TestCase
         $chiaveScopata = str_repeat('b2', 32);
         DB::connection('legacy')->table('api_keys')->insert([
             ['id' => (string) Str::uuid(), 'associazione_id' => null, 'api_key' => $chiaveGlobale, 'nome' => 'Legacy globale', 'permessi' => json_encode(['*']), 'attiva' => true],
-            ['id' => (string) Str::uuid(), 'associazione_id' => $associazione->id, 'api_key' => $chiaveScopata, 'nome' => 'Legacy scopata', 'permessi' => json_encode(['*']), 'attiva' => true],
+            ['id' => (string) Str::uuid(), 'associazione_id' => $associazione->id, 'api_key' => $chiaveScopata, 'nome' => 'Legacy scopata', 'permessi' => json_encode(['soci:*', 'eventi:write']), 'attiva' => true],
         ]);
 
         $this->artisan('app:import-legacy', ['--tables' => 'api_keys'])->assertSuccessful();
 
         $this->assertTrue(ApiKey::query()->where('nome', 'Legacy globale')->sole()->isGlobale());
         $this->assertFalse((bool) ApiKey::query()->where('nome', 'Legacy scopata')->sole()->globale);
+        $this->assertSame(['soci:read', 'soci:write', 'eventi.checkin:write', 'azioni-esterne:write'], ApiKey::query()->where('nome', 'Legacy scopata')->sole()->permessi);
         $this->getJson('/api/v1/associazioni', ['Authorization' => 'Bearer '.$chiaveGlobale])->assertOk();
     }
 }

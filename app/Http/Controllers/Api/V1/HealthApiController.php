@@ -7,11 +7,11 @@ use App\Data\ApiV1\HealthCredenzialeData;
 use App\Data\ApiV1\HealthData;
 use App\Data\ApiV1\HealthFlagData;
 use App\Data\ApiV1\HealthModuliData;
-use App\Data\ApiV1\HealthRisorseData;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Utente;
 use App\Services\ApiV1\ApiClientContext;
+use App\Services\ApiV1\PermessiApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,7 +27,7 @@ class HealthApiController extends Controller
      * Autenticazione facoltativa. Senza credenziali restituisce solo `status`,
      * `app_version` e `api_version`. Con una chiave API o un token valido
      * aggiunge `moduli.risorse`, le risorse leggibili e scrivibili con quella
-     * credenziale. `associazione` vale null per le credenziali globali; per
+     * credenziale; `eventi.write` dice se può fare il check-in. `associazione` vale null per le credenziali globali; per
      * quelle di un'associazione `associazione` e `moduli.flag` (i suoi
      * interruttori) compaiono solo se la credenziale può leggere almeno una
      * risorsa, altrimenti sono omessi. Una
@@ -46,12 +46,7 @@ class HealthApiController extends Controller
      *     api_version: string,
      *     associazione?: array{id: string, nome: string|null}|null,
      *     moduli?: array{
-     *         risorse: array{
-     *             soci: array{read: bool, write: bool},
-     *             tessere: array{read: bool, write: bool},
-     *             quote: array{read: bool, write: bool},
-     *             eventi: array{read: bool, write: bool}
-     *         },
+     *         risorse: array<string, array{read: bool, write: bool}>,
      *         flag?: array{frontend_pubblico: bool, iscrizioni_aperte: bool, rubrica: bool, google_calendar: bool}
      *     },
      *     credenziale?: array{tipo: 'chiave'|'token', id: string}
@@ -74,7 +69,7 @@ class HealthApiController extends Controller
             // Token Sanctum: il proprietario limita le abilities come negli endpoint veri
             $proprietario = $request->attributes->get('api_utente');
 
-            $risorse = HealthRisorseData::fromClient(
+            $risorse = PermessiApi::accesso(
                 $client,
                 $proprietario instanceof Utente ? $proprietario : null,
             );
@@ -82,7 +77,7 @@ class HealthApiController extends Controller
 
             if ($client->isGlobale()) {
                 $health->associazione = null;
-            } elseif ($risorse->haAlmenoUnaLettura()) {
+            } elseif (in_array(true, array_column($risorse, 'read'), true)) {
                 // Nome e interruttori dell'associazione solo a chi può leggerne
                 // almeno una risorsa: una credenziale senza permessi di lettura
                 // vede le sole risorse (tutte false), non i dati del tenant

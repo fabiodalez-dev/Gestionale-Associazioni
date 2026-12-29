@@ -87,7 +87,7 @@ class CertificatiRevisioneTest extends TestCase
         $operatore->syncRoles(['solo_eventi']);
 
         $checkin = fn (Utente $utente) => $this->postJson("/api/v1/eventi/{$evento->id}/checkin", ['tessera_id' => $tessera->id], [
-            'Authorization' => 'Bearer '.$utente->createToken('scanner', ['eventi:read', 'eventi:write', 'soci:read'])->plainTextToken,
+            'Authorization' => 'Bearer '.$utente->createToken('scanner', ['eventi:read', 'eventi.checkin:write', 'soci:read'])->plainTextToken,
             'Accept' => 'application/json',
         ]);
 

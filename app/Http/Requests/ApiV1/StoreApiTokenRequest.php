@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\ApiV1;
 
+use App\Models\Utente;
+use App\Services\ApiV1\PermessiApi;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,7 +32,7 @@ class StoreApiTokenRequest extends FormRequest
         return [
             'nome' => ['required', 'string', 'max:255'],
             'abilities' => ['required', 'array', 'min:1'],
-            'abilities.*' => ['string', Rule::in(StoreApiKeyRequest::PERMESSI)],
+            'abilities.*' => ['string', Rule::in(PermessiApi::assegnabili(self::globale($this->user())))],
             'scadenza' => [
                 'nullable',
                 'date',
@@ -38,6 +40,12 @@ class StoreApiTokenRequest extends FormRequest
                 'before_or_equal:'.now()->addDays(self::SCADENZA_MASSIMA_GIORNI)->toDateString(),
             ],
         ];
+    }
+
+    /** Come in AuthenticateApiV1: globale è il token di un super admin senza associazione. */
+    public static function globale(?Utente $utente): bool
+    {
+        return $utente !== null && $utente->isSuperAdmin() && empty($utente->associazione_id);
     }
 
     /**
@@ -48,6 +56,7 @@ class StoreApiTokenRequest extends FormRequest
         return [
             'nome.required' => 'Il nome del token è obbligatorio.',
             'abilities.required' => 'Seleziona almeno un permesso.',
+            'abilities.*.in' => 'Permesso non valido per questo token.',
             'scadenza.after' => 'La scadenza deve essere futura.',
             'scadenza.before_or_equal' => 'La scadenza non può superare '.self::SCADENZA_MASSIMA_GIORNI.' giorni.',
         ];

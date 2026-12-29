@@ -24,7 +24,7 @@
                         <p class="text-muted">
                             {{ __('Il pagamento non è stato completato. Se vuoi, puoi riprovare quando preferisci.') }}
                         </p>
-                        <a href="{{ route('pubblico.dona.show', array_filter(['associazione' => $associazione->slug, 'ritorno' => $ritorno])) }}" class="btn btn-primary mt-2">
+                        <a href="{{ $urlModulo }}" class="btn btn-primary mt-2">
                             <i class="bi bi-heart me-1"></i>{{ __('Riprova a donare') }}
                         </a>
                     @else

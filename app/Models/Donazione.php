@@ -59,6 +59,7 @@ class Donazione extends Model implements Pagabile
         'no_precompilata',
         'rimborsata_il',
         'ricorrenza_id',
+        'raccolta_id',
     ];
 
     protected function casts(): array
@@ -100,6 +101,14 @@ class Donazione extends Model implements Pagabile
     public function ricorrenza(): BelongsTo
     {
         return $this->belongsTo(DonazioneRicorrente::class, 'ricorrenza_id');
+    }
+
+    /**
+     * @return BelongsTo<RaccoltaFondi, $this>
+     */
+    public function raccolta(): BelongsTo
+    {
+        return $this->belongsTo(RaccoltaFondi::class, 'raccolta_id');
     }
 
     /**

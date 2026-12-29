@@ -1501,12 +1501,15 @@ CREATE TABLE `donazioni` (
   `ricorrenza_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `raccolta_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_donazioni_assoc_stato` (`associazione_id`,`stato`),
   KEY `idx_donazioni_assoc_pagata` (`associazione_id`,`pagata_at`),
   KEY `donazioni_associazione_id_index` (`associazione_id`),
   KEY `donazioni_ricorrenza_id_foreign` (`ricorrenza_id`),
+  KEY `donazioni_raccolta_id_foreign` (`raccolta_id`),
   CONSTRAINT `donazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `donazioni_raccolta_id_foreign` FOREIGN KEY (`raccolta_id`) REFERENCES `raccolte_fondi` (`id`) ON DELETE SET NULL,
   CONSTRAINT `donazioni_ricorrenza_id_foreign` FOREIGN KEY (`ricorrenza_id`) REFERENCES `donazioni_ricorrenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -3672,6 +3675,9 @@ CREATE TABLE `raccolte_fondi` (
   `depositata_il` date DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `pubblica` tinyint(1) NOT NULL DEFAULT '0',
+  `testo` text COLLATE utf8mb4_unicode_ci,
+  `obiettivo` decimal(10,2) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `raccolte_fondi_associazione_id_foreign` (`associazione_id`),
   CONSTRAINT `raccolte_fondi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
@@ -5887,6 +5893,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_060001_add_oidc_to_sessioni_staff_table', 1),
 ('2026_12_31_070001_create_richieste_segreteria_tables', 1),
 ('2026_12_31_080001_create_passaggi_consegne_tables', 1),
-('2026_12_31_090001_add_contattato_to_soci_table', 1);
+('2026_12_31_090001_add_contattato_to_soci_table', 1),
+('2026_12_31_100001_add_pagina_to_raccolte_fondi_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

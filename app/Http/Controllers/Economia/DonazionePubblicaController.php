@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\DonazioneRicorrente;
 use App\Models\PaymentGatewaySetting;
+use App\Models\RaccoltaFondi;
 use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Pagamenti\PaymentService;
 use App\Support\RitornoSito;
@@ -17,7 +18,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Donazioni online dal mini-sito pubblico /a/{slug}/dona (f.15 del
@@ -39,9 +42,43 @@ class DonazionePubblicaController extends Controller
      */
     public function show(Request $request, Associazione $associazione): View
     {
+        return view('pubblico.dona.show', $this->datiModulo($request, $associazione) + [
+            'raccolta' => null,
+            'raccolte' => RaccoltaFondi::query()->forAssociazione($associazione->id)->aperte()->orderBy('al')->orderBy('nome')->get(),
+        ]);
+    }
+
+    /** Pagina di una raccolta fondi: obiettivo, quanto manca e donazione. I nomi di chi dona non ci sono mai. */
+    public function raccolta(Request $request, Associazione $associazione, string $raccolta): View
+    {
+        $modello = $this->raccoltaSulSito($associazione, $raccolta);
+
+        return view('pubblico.dona.raccolta', $this->datiModulo($request, $associazione) + [
+            'raccolta' => $modello,
+            'raccolto' => $modello->raccolto(),
+        ]);
+    }
+
+    public function fotoRaccolta(Associazione $associazione, string $raccolta): StreamedResponse
+    {
+        $foto = $this->raccoltaSulSito($associazione, $raccolta)->getFirstMedia(RaccoltaFondi::COLLEZIONE_FOTO);
+        abort_if($foto === null, 404);
+
+        return Storage::disk($foto->disk)->response($foto->getPathRelativeToRoot(), $foto->file_name, ['Content-Type' => $foto->mime_type]);
+    }
+
+    /** Dell'associazione nell'indirizzo, anche per chi è collegato allo staff di un'altra. */
+    private function raccoltaSulSito(Associazione $associazione, string $id): RaccoltaFondi
+    {
+        return RaccoltaFondi::query()->forAssociazione($associazione->id)->where('pubblica', true)->findOrFail($id);
+    }
+
+    /** @return array<string, mixed> */
+    private function datiModulo(Request $request, Associazione $associazione): array
+    {
         $config = PaymentGatewaySetting::forTenant($associazione->id);
 
-        return view('pubblico.dona.show', [
+        return [
             'associazione' => $associazione,
             'hasStripe' => $config !== null && $config->isStripeOperational(),
             'ricorrenti' => $config !== null && $config->accettaDonazioniRicorrenti(),
@@ -49,7 +86,7 @@ class DonazionePubblicaController extends Controller
             'hasSatispay' => $config !== null && $config->isSatispayOperational(),
             'importoMinimo' => DonaRequest::IMPORTO_MINIMO,
             'ritorno' => RitornoSito::richiesto($associazione, old('ritorno', $request->query('ritorno'))),
-        ]);
+        ];
     }
 
     /**
@@ -61,7 +98,11 @@ class DonazionePubblicaController extends Controller
         $config = PaymentGatewaySetting::forTenant($associazione->id);
         $gateway = (string) $request->input('gateway');
         $ritorno = array_filter(['ritorno' => RitornoSito::richiesto($associazione, $request->input('ritorno'))]);
-        $modulo = route('pubblico.dona.show', ['associazione' => $associazione->slug] + $ritorno);
+        $raccolta = $request->filled('raccolta') ? $this->raccoltaSulSito($associazione, (string) $request->input('raccolta')) : null;
+        $modulo = $this->urlModulo($associazione, $raccolta, $ritorno);
+        if ($raccolta !== null && ! $raccolta->aperta()) {
+            return redirect()->to($modulo)->with('checkout_error', __('Questa raccolta non accetta donazioni in questo momento.'));
+        }
 
         $gatewayOperativo = $config !== null && match ($gateway) {
             'stripe' => $config->isStripeOperational(),
@@ -76,12 +117,13 @@ class DonazionePubblicaController extends Controller
         }
 
         if ($request->filled('frequenza')) {
-            return $this->ricorrente($request, $associazione, $gateway === 'stripe' && $config->accettaDonazioniRicorrenti(), $modulo, $ritorno);
+            return $this->ricorrente($request, $associazione, $raccolta === null && $gateway === 'stripe' && $config->accettaDonazioniRicorrenti(), $modulo, $ritorno);
         }
 
         $donazione = Donazione::create([
             ...$request->datiDonazione(),
             'associazione_id' => $associazione->id,
+            'raccolta_id' => $raccolta?->id,
         ]);
 
         // URL di ritorno firmati: la firma copre anche l'esito e la pagina del
@@ -113,6 +155,14 @@ class DonazionePubblicaController extends Controller
         return redirect()->to($modulo)
             ->with('checkout_error', __('Errore nella creazione del pagamento. Riprova.'))
             ->withInput();
+    }
+
+    /** @param  array<string, string>  $ritorno */
+    private function urlModulo(Associazione $associazione, ?RaccoltaFondi $raccolta, array $ritorno): string
+    {
+        return $raccolta === null
+            ? route('pubblico.dona.show', ['associazione' => $associazione->slug] + $ritorno)
+            : route('pubblico.raccolte.show', ['associazione' => $associazione->slug, 'raccolta' => $raccolta->id] + $ritorno);
     }
 
     /**
@@ -203,7 +253,7 @@ class DonazionePubblicaController extends Controller
             'donazione' => $donazione,
             'annullata' => $request->query('esito') === 'cancel',
             'sito' => RitornoSito::per($associazione, $request->query('ritorno')),
-            'ritorno' => RitornoSito::richiesto($associazione, $request->query('ritorno')),
+            'urlModulo' => $this->urlModulo($associazione, $donazione->raccolta?->pubblica ? $donazione->raccolta : null, array_filter(['ritorno' => RitornoSito::richiesto($associazione, $request->query('ritorno'))])),
         ]);
     }
 }

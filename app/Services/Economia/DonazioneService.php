@@ -107,6 +107,8 @@ class DonazioneService
                 'descrizione' => 'Rimborso donazione del '.$bloccata->pagata_at?->format('d/m/Y').' di '.$bloccata->nomePubblico(),
                 'metodo' => $bloccata->gateway,
                 'registrato_da' => $utenteId,
+                // Nel rendiconto della raccolta dove sta l'incasso, che la segreteria può aver spostato
+                'raccolta_id' => $bloccata->movimento()->withoutGlobalScope('sede')->value('raccolta_id'),
             ]);
         });
     }

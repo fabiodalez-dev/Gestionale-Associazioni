@@ -7,11 +7,14 @@ use App\Models\Associazione;
 use App\Models\Movimento;
 use App\Models\RaccoltaFondi;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 
 /**
@@ -49,6 +52,8 @@ class RaccoltaFondiController extends Controller
 
         return view('economia.raccolte.show', [
             'raccolta' => $raccolta,
+            'associazione' => Associazione::query()->findOrFail($raccolta->associazione_id),
+            'raccolto' => $raccolta->raccolto(),
             'movimenti' => $raccolta->movimenti()->orderBy('data')->get(),
             // Le spese possono precedere la raccolta e gli incassi arrivare dopo
             'candidati' => Movimento::query()->whereNull('raccolta_id')
@@ -64,6 +69,36 @@ class RaccoltaFondiController extends Controller
         $raccolta->update($this->valida($request));
 
         return redirect()->route('raccolte.show', $raccolta)->with('success', 'Raccolta salvata.');
+    }
+
+    /** Pagina sul sito: testo, obiettivo e foto. */
+    public function pagina(Request $request, RaccoltaFondi $raccolta): RedirectResponse
+    {
+        $this->authorize('update', $raccolta);
+
+        $dati = $request->validate([
+            'pubblica' => ['boolean'],
+            'testo' => ['nullable', 'string', 'max:5000', 'required_if_accepted:pubblica'],
+            'obiettivo' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
+            'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240', function (string $campo, mixed $valore, \Closure $rifiuta): void {
+                // La vedono tutti: se non si riesce a togliere dove è stata scattata, non si pubblica
+                if ($valore instanceof UploadedFile && ! RiduciImmagine::ripulisci($valore)) {
+                    $rifiuta('Questa foto non si riesce a preparare per il sito: salvala più piccola, come JPEG o PNG, e riprova.');
+                }
+            }],
+            'togli_foto' => ['boolean'],
+        ], ['testo.required_if_accepted' => 'Scrivi a che cosa servono i soldi: è la prima cosa che chi dona vuole sapere.']);
+        $raccolta->update(['pubblica' => $request->boolean('pubblica'), 'testo' => $dati['testo'] ?? null, 'obiettivo' => $dati['obiettivo'] ?? null]);
+
+        $foto = $request->file('foto');
+        if ($foto instanceof UploadedFile) {
+            $raccolta->addMedia($foto)->usingName('Foto della raccolta')
+                ->usingFileName(NomeFileSicuro::per($foto, 'foto-', NomeFileSicuro::IMMAGINI, 'jpg'))->toMediaCollection(RaccoltaFondi::COLLEZIONE_FOTO);
+        } elseif ($request->boolean('togli_foto')) {
+            $raccolta->clearMediaCollection(RaccoltaFondi::COLLEZIONE_FOTO);
+        }
+
+        return redirect()->route('raccolte.show', $raccolta)->with('success', $raccolta->pubblica ? 'La pagina è sul sito.' : 'Pagina salvata: non è sul sito.');
     }
 
     public function destroy(RaccoltaFondi $raccolta): RedirectResponse

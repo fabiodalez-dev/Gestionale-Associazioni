@@ -52,6 +52,7 @@
 </div></div>
 
 @can('update', $raccolta)
+    @include('economia.raccolte._pagina')
     <div class="card mb-4"><div class="card-body"><h2 class="h5">Dati e relazione</h2><form method="POST" action="{{ route('raccolte.update', $raccolta) }}">@method('PUT')@include('economia.raccolte._form')</form></div></div>
 @endcan
 @include('allegati._elenco', ['tipo' => 'raccolte', 'modello' => $raccolta])

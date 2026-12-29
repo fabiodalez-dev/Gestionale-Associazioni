@@ -298,6 +298,7 @@ class PrimaNotaService
                 'categoria_id' => $this->categoria($donazione->associazione_id, self::CATEGORIA_DONAZIONI, CategoriaMovimento::TIPO_ENTRATA)?->id,
                 'descrizione' => 'Donazione — '.$donazione->nomePubblico(),
                 'metodo' => $donazione->gateway,
+                'raccolta_id' => $donazione->raccolta_id,
             ]);
         } catch (\Throwable $e) {
             $this->rilanciaConflitto($e);

@@ -7,6 +7,7 @@ use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Mansione;
+use App\Models\RaccoltaFondi;
 use App\Services\Asd\IscrizioneCorsoOnline;
 use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
@@ -96,6 +97,10 @@ class SitemapController extends Controller
         }
         foreach ($corsi as $corso) {
             $this->url($xml, route('pubblico.corsi.show', [$slug, $corso->id]), $corso->updated_at ?? $lastmod, 'weekly', '0.7');
+        }
+
+        foreach (RaccoltaFondi::allTenants()->where('associazione_id', $associazione->id)->aperte()->get(['id', 'updated_at']) as $raccolta) {
+            $this->url($xml, route('pubblico.raccolte.show', [$slug, $raccolta->id]), $raccolta->updated_at ?? $lastmod, 'daily', '0.6');
         }
 
         $eventi = $this->eventi($associazione)

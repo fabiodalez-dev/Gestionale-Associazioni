@@ -45,6 +45,7 @@ class DonaRequest extends FormRequest
             'frequenza' => ['nullable', Rule::in(array_keys(DonazioneRicorrente::FREQUENZE))],
             'donatore_codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale'],
             'no_precompilata' => ['nullable', 'boolean'],
+            'raccolta' => ['nullable', 'uuid'],
         ];
     }
 

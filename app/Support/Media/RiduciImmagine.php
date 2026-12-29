@@ -74,6 +74,20 @@ final class RiduciImmagine
     }
 
     /**
+     * Per le immagini che vede chiunque: applica() e poi controlla che i
+     * metadati non ci siano più.
+     */
+    public static function ripulisci(UploadedFile $file): bool
+    {
+        self::applica($file);
+        $percorso = $file->getRealPath();
+        $info = is_string($percorso) ? @getimagesize($percorso) : false;
+        $formato = $info !== false ? (self::FORMATI[$info['mime']] ?? null) : null;
+
+        return $formato !== null && ! self::oltreIlLimite($file) && ! self::haMetadati((string) $percorso, $formato);
+    }
+
+    /**
      * @return bool true se il file è stato riscritto
      */
     public static function applica(UploadedFile|string $file): bool

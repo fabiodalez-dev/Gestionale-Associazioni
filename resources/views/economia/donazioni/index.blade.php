@@ -27,6 +27,9 @@
             <div class="col-6 col-md-4"><label class="form-label" for="importo">Importo *</label><input type="number" step="0.01" min="0.01" class="form-control" id="importo" name="importo" required value="{{ old('importo') }}"></div>
             <div class="col-6 col-md-4"><label class="form-label" for="pagata_at">Data *</label><input type="date" class="form-control" id="pagata_at" name="pagata_at" required value="{{ old('pagata_at', today()->toDateString()) }}"></div>
             <div class="col-md-4"><label class="form-label" for="gateway">Metodo *</label><select class="form-select" id="gateway" name="gateway">@foreach (\App\Http\Controllers\Economia\DonazioneAdminController::METODI as $codice => $nome)<option value="{{ $codice }}" @selected(old('gateway') === $codice)>{{ $nome }}</option>@endforeach</select></div>
+            @if ($raccolte->isNotEmpty())
+                <div class="col-md-4"><label class="form-label" for="raccolta_id">Raccolta fondi</label><select class="form-select" id="raccolta_id" name="raccolta_id"><option value="">Nessuna</option>@foreach ($raccolte as $r)<option value="{{ $r->id }}" @selected(old('raccolta_id') === $r->id)>{{ $r->nome }}</option>@endforeach</select></div>
+            @endif
             <div class="col-12">
                 <div class="form-check"><input type="checkbox" class="form-check-input" id="no_precompilata" name="no_precompilata" value="1" @checked(old('no_precompilata'))><label class="form-check-label" for="no_precompilata">Il donatore non vuole la comunicazione per il 730 precompilato</label></div>
                 <div class="form-check"><input type="checkbox" class="form-check-input" id="anonimo" name="anonimo" value="1" @checked(old('anonimo'))><label class="form-check-label" for="anonimo">Non mostrare il nome in pubblico</label></div>

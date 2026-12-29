@@ -1073,5 +1073,14 @@
     "Quota e pagamenti": "Fee and payments",
     "Corsi, eventi e attività": "Courses, events and activities",
     "Documenti e certificati": "Documents and certificates",
-    "I miei dati": "My details"
+    "I miei dati": "My details",
+    "Raccolte fondi in corso": "Current fundraisers",
+    "fino al :data": "until :data",
+    "raccolti su :obiettivo": "raised of :obiettivo",
+    "raccolti finora": "raised so far",
+    "Quanto è stato raccolto": "How much has been raised",
+    "Si può donare fino al :data.": "Donations are open until :data.",
+    "Si può donare dal :data.": "Donations open on :data.",
+    "Raccolta chiusa il :data. Grazie a chi ha partecipato.": "This fundraiser closed on :data. Thank you to everyone who took part.",
+    "Questa raccolta non accetta donazioni in questo momento.": "This fundraiser is not accepting donations at the moment."
 }

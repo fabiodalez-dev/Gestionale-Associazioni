@@ -166,6 +166,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::post('/raccolte-fondi', [RaccoltaFondiController::class, 'store'])->name('raccolte.store');
     Route::get('/raccolte-fondi/{raccolta}', [RaccoltaFondiController::class, 'show'])->name('raccolte.show');
     Route::put('/raccolte-fondi/{raccolta}', [RaccoltaFondiController::class, 'update'])->name('raccolte.update');
+    Route::put('/raccolte-fondi/{raccolta}/pagina', [RaccoltaFondiController::class, 'pagina'])->name('raccolte.pagina');
     Route::delete('/raccolte-fondi/{raccolta}', [RaccoltaFondiController::class, 'destroy'])->name('raccolte.destroy');
     Route::post('/raccolte-fondi/{raccolta}/movimenti', [RaccoltaFondiController::class, 'collega'])->name('raccolte.collega');
     Route::delete('/raccolte-fondi/{raccolta}/movimenti/{movimento}', [RaccoltaFondiController::class, 'scollega'])->name('raccolte.scollega');
@@ -249,6 +250,10 @@ Route::prefix('a/{associazione:slug}')
         Route::post('/dona', [DonazionePubblicaController::class, 'store'])
             ->middleware([ProtectAgainstSpam::class, 'throttle:10,1'])
             ->name('dona.store');
+
+        // Raccolte fondi con la loro pagina
+        Route::get('/raccolte/{raccolta}', [DonazionePubblicaController::class, 'raccolta'])->name('raccolte.show');
+        Route::get('/raccolte/{raccolta}/foto', [DonazionePubblicaController::class, 'fotoRaccolta'])->name('raccolte.foto');
 
         Route::get('/dona/{donazione}/esito', [DonazionePubblicaController::class, 'esito'])->name('dona.esito');
     });

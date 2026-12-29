@@ -404,7 +404,7 @@ final class RotteMobileDati
         MovimentoRicorrente::withoutGlobalScopes()->create(['associazione_id' => $id, 'tipo' => 'uscita', 'descrizione' => 'Affitto della sala prove in via dei Mille', 'importo' => 350, 'metodo' => 'bonifico', 'ogni_mesi' => 1, 'giorno' => 31, 'prossima' => today()->addMonthNoOverflow()->endOfMonth()->toDateString()]);
 
         // Raccolta fondi, rimborso, distinta SEPA e donazione ricorrente
-        RaccoltaFondi::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Cena di beneficenza di Natale', 'dal' => today()->subDays(20), 'al' => today()->subDays(20)]);
+        RaccoltaFondi::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Cena di beneficenza di Natale', 'dal' => today()->subDays(20), 'al' => today()->addDays(20), 'pubblica' => true, 'testo' => 'Il ricavato paga il riscaldamento della sala prove.', 'obiettivo' => 1500]);
         RimborsoSpese::withoutGlobalScopes()->create([
             'associazione_id' => $id,
             'socio_id' => $socio->id,

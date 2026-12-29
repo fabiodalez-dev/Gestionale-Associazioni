@@ -7,6 +7,7 @@ use App\Http\Controllers\Economia\DonazioneAdminController;
 use App\Models\CategoriaMovimento;
 use App\Models\Conto;
 use App\Models\Donazione;
+use App\Models\RaccoltaFondi;
 use App\Models\RigaBanca;
 use App\Models\Utente;
 use App\Services\Banca\AbbinamentoBanca;
@@ -47,6 +48,7 @@ class EstrattoBancaController extends Controller
             'conteggi' => RigaBanca::query()->toBase()->selectRaw('stato, count(*) as totale')->groupBy('stato')->pluck('totale', 'stato'),
             'proposte' => $stato === RigaBanca::STATO_NUOVA ? $this->abbinamento->proposte(collect($righe->items())) : [],
             'donatori' => $stato === RigaBanca::STATO_NUOVA && Gate::allows('create', Donazione::class) ? $this->abbinamento->donatori(collect($righe->items())) : [],
+            'raccolte' => RaccoltaFondi::query()->orderByDesc('al')->limit(50)->get(['id', 'nome']),
             'categorie' => CategoriaMovimento::query()->orderBy('nome')->get(['id', 'nome', 'tipo']),
         ]);
     }
@@ -117,7 +119,8 @@ class EstrattoBancaController extends Controller
         $this->authorize('update', $riga);
         $this->authorize('create', Donazione::class);
 
-        $dati = $request->validate(...DonazioneAdminController::regoleDonatore($request));
+        [$regole, $messaggi, $nomi] = DonazioneAdminController::regoleDonatore($request);
+        $dati = $request->validate($regole + DonazioneAdminController::regolaRaccolta(), $messaggi, $nomi + ['raccolta_id' => 'raccolta fondi']);
         $this->abbinamento->creaDonazione($riga, $dati, $request->boolean('ricevuta'));
 
         return back()->with('success', 'Donazione registrata, anche in prima nota.');

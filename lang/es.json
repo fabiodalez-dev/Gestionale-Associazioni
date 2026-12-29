@@ -1064,5 +1064,14 @@
     "Quota e pagamenti": "Cuota y pagos",
     "Corsi, eventi e attività": "Cursos, eventos y actividades",
     "Documenti e certificati": "Documentos y certificados",
-    "I miei dati": "Mis datos"
+    "I miei dati": "Mis datos",
+    "Raccolte fondi in corso": "Recaudaciones en curso",
+    "fino al :data": "hasta el :data",
+    "raccolti su :obiettivo": "recaudados de :obiettivo",
+    "raccolti finora": "recaudados hasta ahora",
+    "Quanto è stato raccolto": "Cuánto se ha recaudado",
+    "Si può donare fino al :data.": "Se puede donar hasta el :data.",
+    "Si può donare dal :data.": "Se puede donar a partir del :data.",
+    "Raccolta chiusa il :data. Grazie a chi ha partecipato.": "Recaudación cerrada el :data. Gracias a quienes han participado.",
+    "Questa raccolta non accetta donazioni in questo momento.": "Esta recaudación no acepta donaciones en este momento."
 }

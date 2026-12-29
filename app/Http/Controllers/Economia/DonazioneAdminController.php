@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Models\DonazioneRicorrente;
+use App\Models\RaccoltaFondi;
 use App\Notifications\Economia\RiepilogoDonazioniNotification;
 use App\Services\Economia\DonazioneService;
 use App\Services\Economia\DonazioniRicorrenti;
@@ -53,6 +54,7 @@ class DonazioneAdminController extends Controller
             'numeroPagate' => Donazione::query()->pagate()->whereNull('rimborsata_il')->count(),
             'filtroStato' => $stato,
             'recapiti' => $request->user()?->vedeRecapiti() === true,
+            'raccolte' => RaccoltaFondi::query()->orderByDesc('al')->limit(50)->get(['id', 'nome']),
             'ricorrenti' => DonazioneRicorrente::query()->where('stato', DonazioneRicorrente::STATO_ATTIVA)->withCount('donazioni')->orderBy('created_at')->get(),
         ]);
     }
@@ -66,10 +68,20 @@ class DonazioneAdminController extends Controller
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'pagata_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'gateway' => ['required', Rule::in(array_keys(self::METODI))],
-        ], $messaggi, $nomi + ['gateway' => 'metodo', 'pagata_at' => 'data']);
+        ] + self::regolaRaccolta(), $messaggi, $nomi + ['raccolta_id' => 'raccolta fondi', 'gateway' => 'metodo', 'pagata_at' => 'data']);
         $donazioni->registraPagata($dati + ['associazione_id' => $this->associazione()->id], $request->boolean('ricevuta'));
 
         return redirect()->route('donazioni.index')->with('success', 'Donazione registrata, anche in prima nota.');
+    }
+
+    /**
+     * Raccolta fondi in cui entra la donazione: facoltativa, dell'associazione aperta.
+     *
+     * @return array{raccolta_id: list<mixed>}
+     */
+    public static function regolaRaccolta(): array
+    {
+        return ['raccolta_id' => ['nullable', 'uuid', Rule::exists('raccolte_fondi', 'id')->where('associazione_id', session('associazione_id'))]];
     }
 
     /**

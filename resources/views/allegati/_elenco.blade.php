@@ -43,7 +43,7 @@
                     <input type="file" name="file" id="allegato-file" class="form-control form-control-sm @error('file') is-invalid @enderror" required>
                     @error('file')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     @include('partials.scatta-foto', ['per' => 'allegato-file'])
-                    <div class="form-text">PDF, documenti, fogli di calcolo, immagini o ZIP, fino a 20 MB.</div>
+                    <div class="form-text">PDF, documenti, fogli di calcolo, immagini, email (.eml) o ZIP, fino a 20 MB.</div>
                 </div>
                 <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-upload me-1"></i>Carica</button>
             </form>

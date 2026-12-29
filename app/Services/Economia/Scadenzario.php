@@ -21,6 +21,7 @@ use App\Models\PolizzaVolontari;
 use App\Models\PraticaRegistro;
 use App\Models\Quota;
 use App\Models\RaccoltaFondi;
+use App\Models\RegistrazioneProtocollo;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
@@ -65,6 +66,7 @@ class Scadenzario
         'convenzione' => [['percent', 'primary', 'Convenzione'], [Convenzione::class]],
         'ricorrente' => [['arrow-repeat', 'secondary', 'Movimento ricorrente'], [MovimentoRicorrente::class]],
         'consultazione' => [['journal-bookmark', 'info', 'Consultazione libri'], [RichiestaConsultazione::class]],
+        'protocollo' => [['envelope-paper', 'warning', 'Protocollo'], [RegistrazioneProtocollo::class]],
         'attrezzatura' => [['tools', 'secondary', 'Mezzi e attrezzature'], [ControlloAttrezzatura::class]],
     ];
 

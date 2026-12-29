@@ -134,6 +134,16 @@ class Progetto extends Model implements HasMedia
     }
 
     /**
+     * Corrispondenza sul progetto: si mostra solo a chi può leggere il protocollo.
+     *
+     * @return HasMany<RegistrazioneProtocollo, $this>
+     */
+    public function protocolli(): HasMany
+    {
+        return $this->hasMany(RegistrazioneProtocollo::class, 'progetto_id');
+    }
+
+    /**
      * @return HasMany<Evento, $this>
      */
     public function eventi(): HasMany

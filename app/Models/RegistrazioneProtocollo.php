@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Spatie\MediaLibrary\HasMedia;
 
@@ -15,7 +18,7 @@ use Spatie\MediaLibrary\HasMedia;
  * Documento registrato nel protocollo. Il numero riparte ogni anno e una
  * registrazione non si elimina: si annulla, e il numero resta.
  */
-class RegistrazioneProtocollo extends Model implements HasMedia
+class RegistrazioneProtocollo extends Model implements HaScadenze, HasMedia
 {
     use BelongsToAssociazione;
     use HaAllegati;
@@ -38,6 +41,11 @@ class RegistrazioneProtocollo extends Model implements HasMedia
         'corrispondente',
         'oggetto',
         'riferimento',
+        'identificativo_messaggio',
+        'precedente_id',
+        'progetto_id',
+        'scadenza_il',
+        'evasa_il',
         'annullata_il',
         'motivo_annullo',
         'registrata_da',
@@ -50,6 +58,8 @@ class RegistrazioneProtocollo extends Model implements HasMedia
             'numero' => 'integer',
             'data' => 'date',
             'annullata_il' => 'datetime',
+            'scadenza_il' => 'date',
+            'evasa_il' => 'datetime',
         ];
     }
 
@@ -59,6 +69,85 @@ class RegistrazioneProtocollo extends Model implements HasMedia
     public function registrata(): BelongsTo
     {
         return $this->belongsTo(Utente::class, 'registrata_da');
+    }
+
+    /**
+     * La registrazione a cui questa risponde o fa seguito.
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function precedente(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'precedente_id');
+    }
+
+    /** @return HasMany<self, $this> */
+    public function seguiti(): HasMany
+    {
+        return $this->hasMany(self::class, 'precedente_id')->orderBy('anno')->orderBy('numero');
+    }
+
+    /** @return BelongsTo<Progetto, $this> */
+    public function progetto(): BelongsTo
+    {
+        return $this->belongsTo(Progetto::class, 'progetto_id');
+    }
+
+    /**
+     * Con un termine ancora aperto. Lo chiude solo una registrazione valida di
+     * verso opposto: un sollecito allo stesso ente non è una risposta.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeDaRiscontrare(Builder $query): void
+    {
+        $query->whereNotNull('scadenza_il')->whereNull('evasa_il')->whereNull('annullata_il')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('protocollo as seguito')->whereColumn('seguito.precedente_id', 'protocollo.id')
+                ->whereNull('seguito.annullata_il')->whereColumn('seguito.verso', '!=', 'protocollo.verso'));
+    }
+
+    /** Come lo scope, sulle registrazioni già lette con i loro seguiti. */
+    public function isDaRiscontrare(): bool
+    {
+        return $this->scadenza_il !== null && $this->evasa_il === null && $this->annullata_il === null
+            && ! $this->seguiti->contains(fn (self $s): bool => $s->annullata_il === null && $s->verso !== $this->verso);
+    }
+
+    public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
+    {
+        return self::query()->daRiscontrare()
+            ->whereDate('scadenza_il', '>=', Carbon::parse($dal)->toDateString())->whereDate('scadenza_il', '<=', Carbon::parse($al)->toDateString())->get()
+            ->map(fn (self $r) => [
+                'titolo' => 'Risposta al protocollo '.$r->numero_completo,
+                'dettaglio' => $r->corrispondente.': '.$r->oggetto,
+                'data' => $r->scadenza_il,
+                'url' => route('protocollo.index', ['anno' => $r->anno, 'cerca' => $r->numero_completo]),
+            ])->values()->all();
+    }
+
+    /**
+     * «0012/2026» in anno e numero, null se non è un numero di protocollo.
+     *
+     * @return array{anno: int, numero: int}|null
+     */
+    public static function daNumero(string $testo): ?array
+    {
+        return preg_match('/^\s*0*(\d{1,9})\s*\/\s*(\d{4})\s*$/', $testo, $m) === 1 ? ['anno' => (int) $m[2], 'numero' => (int) $m[1]] : null;
+    }
+
+    /** L'identificativo di un messaggio senza parentesi angolari, uguale per la PEC e per le sue ricevute. */
+    public static function identificativo(?string $valore): ?string
+    {
+        $valore = trim((string) preg_replace('/[\x00-\x20\x7F<>]+/', '', (string) $valore));
+
+        return $valore === '' ? null : mb_substr($valore, 0, 255);
+    }
+
+    /** La registrazione valida dello stesso messaggio, se c'è già. */
+    public static function conIdentificativo(?string $identificativo): ?self
+    {
+        return $identificativo === null ? null
+            : self::query()->where('identificativo_messaggio', $identificativo)->whereNull('annullata_il')->oldest()->first();
     }
 
     /**

@@ -71,6 +71,8 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::get('/', [ProtocolloController::class, 'index'])->name('index');
         Route::post('/', [ProtocolloController::class, 'store'])->name('store');
         Route::get('/pdf', [ProtocolloController::class, 'pdf'])->name('pdf');
+        Route::post('/leggi-email', [ProtocolloController::class, 'leggiEmail'])->name('leggi-email');
+        Route::put('/{registrazione}/collegamenti', [ProtocolloController::class, 'collega'])->name('collega');
         Route::post('/{registrazione}/annulla', [ProtocolloController::class, 'annulla'])->name('annulla');
     });
 

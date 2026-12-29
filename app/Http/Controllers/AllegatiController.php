@@ -64,7 +64,7 @@ class AllegatiController extends Controller
         'interventi-attrezzatura' => [InterventoAttrezzatura::class, 'Intervento', 'attrezzature.show'],
     ];
 
-    public const ESTENSIONI = 'pdf,doc,docx,odt,xls,xlsx,ods,ppt,pptx,odp,txt,csv,jpg,jpeg,png,webp,zip';
+    public const ESTENSIONI = 'pdf,doc,docx,odt,xls,xlsx,ods,ppt,pptx,odp,txt,csv,jpg,jpeg,png,webp,zip,eml';
 
     public function index(string $tipo, string $id): View
     {

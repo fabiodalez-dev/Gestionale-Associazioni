@@ -232,6 +232,21 @@
         </div>
     </div>
 </div>
+@can('viewAny', \App\Models\RegistrazioneProtocollo::class)
+    @php
+        $protocolli = $progetto->protocolli()->orderByDesc('anno')->orderByDesc('numero')->limit(50)->get();
+    @endphp
+    @if ($protocolli->isNotEmpty())
+        <div class="row mt-4"><div class="col-lg-8"><div class="card">
+            <div class="card-header fw-semibold"><i class="bi bi-envelope-paper me-1"></i>Protocollo</div>
+            <ul class="list-group list-group-flush">
+                @foreach ($protocolli as $r)
+                    <li @class(['list-group-item', 'text-decoration-line-through text-muted' => $r->annullata_il])><a href="{{ route('protocollo.index', ['anno' => $r->anno, 'cerca' => $r->numero_completo]) }}">{{ $r->numero_completo }}</a> {{ $r->data->format('d/m/Y') }}, {{ $r->corrispondente }}: {{ $r->oggetto }}</li>
+                @endforeach
+            </ul>
+        </div></div></div>
+    @endif
+@endcan
 <div class="row mt-4"><div class="col-lg-8">
     @include('allegati._elenco', ['tipo' => 'progetti', 'modello' => $progetto])
 </div></div>

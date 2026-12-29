@@ -7,11 +7,8 @@ use App\Http\Requests\FrontendPubblico\IscrizioneSocioRequest;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\RichiestaIscrizione;
-use App\Models\Utente;
-use App\Notifications\Iscrizioni\ConfermaEmailIscrizioneNotification;
-use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
-use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
 use App\Services\Asd\AllegatiIscrizione;
+use App\Services\Iscrizioni\AvvisiIscrizione;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
 use App\Support\PaginaIncorporata;
@@ -21,9 +18,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Str;
 
 /**
  * Iscrizione socio dal mini-sito pubblico: /a/{slug}/iscriviti
@@ -47,6 +41,7 @@ class IscrizioneController extends Controller
     public function __construct(
         private readonly FormIscrizioneService $form,
         private readonly AllegatiIscrizione $allegati,
+        private readonly AvvisiIscrizione $avvisi,
     ) {}
 
     /** Pagine dopo l'invio e dopo il clic sul link, uguali per chiunque le apra. */
@@ -168,8 +163,7 @@ class IscrizioneController extends Controller
                 ->withErrors(['iscrizione' => $e->getMessage()]);
         }
 
-        $this->notificaAdmin($richiesta);
-        $this->confermaRichiedente($richiesta, $account);
+        $this->avvisi->ricevuta($richiesta, $account);
 
         if ($richiesta->isApprovata()) {
             // Modalità diretta con account: già collegato al nuovo socio
@@ -203,18 +197,7 @@ class IscrizioneController extends Controller
         }
 
         if ($pendente !== null) {
-            try {
-                Notification::route('mail', $pendente->email)->notify(new ConfermaEmailIscrizioneNotification(
-                    $associazione,
-                    $this->form->linkConferma($pendente, $associazione, RitornoSito::richiesto($associazione, $request->input('ritorno'))),
-                    Str::limit(trim((string) ($dati['nome'] ?? '')), 50, ''),
-                ));
-            } catch (\Throwable $e) {
-                Log::error('Iscrizione ospite: email di conferma non inviata', [
-                    'associazione_id' => $associazione->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+            $this->avvisi->conferma($pendente, $associazione, $this->form->linkConferma($pendente, $associazione, RitornoSito::richiesto($associazione, $request->input('ritorno'))));
         }
 
         return $this->versoEsito($associazione, 'inviata', $request->input('ritorno'))
@@ -253,8 +236,7 @@ class IscrizioneController extends Controller
                 ->withErrors(['iscrizione' => $e->getMessage()]);
         }
 
-        $this->notificaAdmin($richiesta);
-        $this->confermaRichiedente($richiesta, null);
+        $this->avvisi->ricevuta($richiesta);
 
         return $this->versoEsito($associazione, $richiesta->isApprovata() ? 'attiva' : 'ricevuta', $request->query('ritorno'));
     }
@@ -269,65 +251,5 @@ class IscrizioneController extends Controller
             ->where('account_id', $account->id)
             ->latest()
             ->first();
-    }
-
-    /**
-     * Notifica gli admin attivi del tenant della nuova richiesta
-     * (PIANO-ISCRIZIONI §Notifiche, RichiestaIscrizioneRicevutaNotification).
-     * Best-effort, FUORI dalla transazione di FormIscrizioneService::salva():
-     * se l'invio fallisce la richiesta dell'utente NON deve fallire.
-     */
-    protected function notificaAdmin(RichiestaIscrizione $richiesta): void
-    {
-        try {
-            $admins = Utente::query()
-                ->where('associazione_id', $richiesta->associazione_id)
-                ->where('ruolo', Utente::RUOLO_ADMIN_ASSOCIAZIONE)
-                ->where('attivo', true)
-                ->get();
-
-            if ($admins->isNotEmpty()) {
-                Notification::send($admins, new RichiestaIscrizioneRicevutaNotification($richiesta));
-            }
-        } catch (\Throwable $e) {
-            Log::error('Iscrizione: notifica admin fallita', [
-                'richiesta_id' => $richiesta->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
-    }
-
-    /**
-     * Conferma immediata "richiesta ricevuta" al richiedente con il
-     * riepilogo dei dati inviati (f.19 PIANO-VITA-SOCIALE): all'Account
-     * autenticato oppure, per gli ospiti, via mail all'indirizzo del
-     * socio preiscritto. Best-effort: un errore di invio non deve mai
-     * far fallire la richiesta.
-     */
-    protected function confermaRichiedente(RichiestaIscrizione $richiesta, ?Account $account): void
-    {
-        try {
-            if ($account !== null) {
-                $account->notify(new ConfermaRichiestaInviataNotification($richiesta));
-
-                return;
-            }
-
-            $email = $richiesta->socio()
-                ->withoutGlobalScope('associazione')
-                ->withTrashed()
-                ->first()
-                ?->email;
-
-            if (filled($email)) {
-                Notification::route('mail', $email)
-                    ->notify(new ConfermaRichiestaInviataNotification($richiesta));
-            }
-        } catch (\Throwable $e) {
-            Log::error('Iscrizione: conferma al richiedente fallita', [
-                'richiesta_id' => $richiesta->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
     }
 }

@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests\ApiV1;
 
+use App\Http\Requests\ApiV1\Concerns\CorpoJson;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\Rule;
 
 /**
@@ -19,6 +19,8 @@ use Illuminate\Validation\Rule;
  */
 class UpdateSocioApiRequest extends FormRequest
 {
+    use CorpoJson;
+
     /** Stati ammessi dall'API legacy. */
     public const STATI = ['Attivo', 'Sospeso', 'Radiato', 'Deceduto', 'Trasferito'];
 
@@ -34,29 +36,11 @@ class UpdateSocioApiRequest extends FormRequest
     }
 
     /**
-     * Parsing esplicito del body raw per distinguere empty_body da invalid_json.
-     *
      * @return array<string, mixed>
      */
     public function validationData(): array
     {
-        $raw = trim((string) $this->getContent());
-
-        if ($raw === '') {
-            throw new HttpResponseException($this->errore('empty_body', 'Body JSON mancante.'));
-        }
-
-        $decoded = json_decode($raw, true);
-
-        if (! is_array($decoded)) {
-            throw new HttpResponseException($this->errore('invalid_json', 'Body JSON non valido.'));
-        }
-
-        if ($decoded === []) {
-            throw new HttpResponseException($this->errore('empty_body', 'Body JSON vuoto.'));
-        }
-
-        return $decoded;
+        return $this->corpoJson($this);
     }
 
     /**
@@ -107,14 +91,5 @@ class UpdateSocioApiRequest extends FormRequest
         throw new HttpResponseException(
             $this->errore('invalid_field', "Valore non valido per il campo '{$campo}': ".$errori->first($campo))
         );
-    }
-
-    private function errore(string $code, string $message): JsonResponse
-    {
-        return response()->json([
-            'success' => false,
-            'error' => $message,
-            'code' => $code,
-        ], 400);
     }
 }

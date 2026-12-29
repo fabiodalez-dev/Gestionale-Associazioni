@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\Utente;
+use App\Services\Struttura\QuadroAssociazioni;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class TenantSwitchRequest extends FormRequest
 {
@@ -25,6 +27,8 @@ class TenantSwitchRequest extends FormRequest
         return [
             // Vuoto = vista globale (nessun tenant selezionato)
             'associazione_id' => ['nullable', 'uuid'],
+            // Dal quadro delle associazioni: la pagina del numero scelto
+            'verso' => ['nullable', 'string', Rule::in(array_keys(QuadroAssociazioni::VOCI))],
         ];
     }
 

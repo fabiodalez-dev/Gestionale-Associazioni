@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\TenantSwitchRequest;
 use App\Models\Associazione;
+use App\Services\Struttura\QuadroAssociazioni;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -43,7 +44,7 @@ class TenantSwitchController extends Controller
         ]);
 
         return redirect()
-            ->route('dashboard')
+            ->route(QuadroAssociazioni::VOCI[$request->validated('verso')][1] ?? 'dashboard')
             ->with('success', 'Stai operando su: '.$associazione->nome);
     }
 }

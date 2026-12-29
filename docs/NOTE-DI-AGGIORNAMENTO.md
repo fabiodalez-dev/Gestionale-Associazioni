@@ -2,6 +2,20 @@
 
 Che cosa controllare dopo l'aggiornamento a ogni versione, dalla più recente. Le note dell'ultima sono nel [README](../README.md#aggiornamenti); le novità complete nel [CHANGELOG](../CHANGELOG.md).
 
+## Aggiornare alla 0.20.0
+
+È una versione funzionale, con 10 migration che aggiungono tabelle e colonne o convertono i permessi delle chiavi API; variabili di configurazione nuove, tutte facoltative. Prima di aggiornare, tieni presente che:
+
+- **chiavi API con «Accesso totale» (`*`)**: possono usare da subito anche i nuovi indirizzi, cioè donazioni, prenotazioni, risposte ai moduli, note, attività, protocollo e PDF di tessere e ricevute. Dopo l'aggiornamento rivedile in «API» e lascia solo ciò che serve. Le altre chiavi si convertono da sole e fanno quello che facevano prima;
+- **assemblee**: di quelle ancora da tenere i soci convocati leggono anche le descrizioni dei punti all'ordine del giorno. Controlla che non ci siano appunti interni;
+- **«Scrivi agli iscritti»** manda avvisi di servizio: li riceve anche chi ha rifiutato le comunicazioni. Non usarlo per le promozioni;
+- **richieste dei soci, soci che non si vedono e raccolte sul sito** nascono spenti. Chi può vedere e risponde alle richieste si sceglie nei ruoli: all'inizio il permesso ce l'ha chi già cura i soci;
+- **tessere in scadenza**: i numeri possono cambiare, perché ora contano solo i soci attivi che non hanno ancora rinnovato, con i giorni di preavviso scelti dall'associazione;
+- **dietro un reverse proxy** (Docker, Nginx, Traefik, un tunnel) scrivi `TRUSTED_PROXIES` nel file `.env`: [come fare](INSTALLER.md#dietro-un-reverse-proxy);
+- **un plugin che si dichiara solo per la 0.19** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.20.
+
+L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
+
 ## Aggiornare alla 0.19.0
 
 È una versione funzionale, con 8 migration che aggiungono solo tabelle e colonne; le variabili di configurazione nuove riguardano solo l'SSO e sono facoltative. Corregge anche il passaggio ai pagamenti online, che in Chrome poteva bloccarsi, e aggiorna librerie con segnalazioni di sicurezza: conviene non rimandarla. Prima di aggiornare, tieni presente che:

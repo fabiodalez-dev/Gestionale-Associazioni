@@ -67,6 +67,10 @@ final class PermessiApi
         'moduli.risposte' => ['nome' => 'Moduli online', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco dei moduli e risposte ricevute, con i dati personali', 'proprietario' => 'comunicazione.update'],
         ]],
+        'attivita' => ['nome' => 'Attività della segreteria', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco di attività e promemoria interni', 'proprietario' => 'attivita.gestire'],
+            self::SCRITTURA => ['descrizione' => 'Nuove attività, modifica e completamento', 'proprietario' => 'attivita.gestire'],
+        ]],
         'azioni-esterne' => ['nome' => 'Azioni esterne', 'azioni' => [
             self::SCRITTURA => ['descrizione' => 'Verifica il gettone di un\'azione esterna', 'proprietario' => null],
         ]],

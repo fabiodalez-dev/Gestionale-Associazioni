@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
+use App\Http\Controllers\Api\V1\AttivitaApiController;
 use App\Http\Controllers\Api\V1\AzioneEsternaApiController;
 use App\Http\Controllers\Api\V1\DonazioneApiController;
 use App\Http\Controllers\Api\V1\HealthApiController;
@@ -135,6 +136,15 @@ Route::get('/associazioni', [AssociazioneApiController::class, 'index'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':associazioni:read'])
     ->name('api.v1.associazioni.index');
 
+// Attività della segreteria (#329)
+Route::get('/attivita', [AttivitaApiController::class, 'index'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':attivita:read'])
+    ->name('api.v1.attivita.index');
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':attivita:write'])->group(function () use ($uuidPattern) {
+    Route::post('/attivita', [AttivitaApiController::class, 'store'])->name('api.v1.attivita.store');
+    Route::put('/attivita/{id}', [AttivitaApiController::class, 'update'])->where('id', $uuidPattern)->name('api.v1.attivita.update');
+});
+
 // Gettone delle azioni esterne
 Route::post('/azioni-esterne/verifica', [AzioneEsternaApiController::class, 'verifica'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':azioni-esterne:write'])
@@ -149,5 +159,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|attivita|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

@@ -14,6 +14,7 @@ use App\Http\Controllers\Struttura\ModuliController;
 use App\Http\Controllers\Struttura\ModuloIscrizioneController;
 use App\Http\Controllers\Struttura\PreiscrizioneController;
 use App\Http\Controllers\Struttura\PrivacyPolicyController;
+use App\Http\Controllers\Struttura\QuadroAssociazioniController;
 use App\Http\Controllers\Struttura\RuoliController;
 use App\Http\Controllers\Struttura\SedeController;
 use App\Http\Controllers\Struttura\ServiziEsterniController;
@@ -71,6 +72,8 @@ foreach (['google' => AccessoGoogleController::class, 'oidc' => AccessoOidcContr
 Route::middleware(['auth'])->group(function () {
     // Gestione associazioni — SOLO super_admin (policy), nessun middleware tenant
     Route::get('/associazioni', [AssociazioneController::class, 'index'])->name('associazioni.index');
+    Route::get('/associazioni/quadro', [QuadroAssociazioniController::class, 'index'])->name('associazioni.quadro');
+    Route::get('/associazioni/quadro.csv', [QuadroAssociazioniController::class, 'csv'])->name('associazioni.quadro.csv');
     Route::get('/associazioni/importa', [ImportaAssociazioneController::class, 'index'])->name('associazioni.importa');
     Route::post('/associazioni/importa', [ImportaAssociazioneController::class, 'carica'])->name('associazioni.importa.carica');
     Route::post('/associazioni/importa/avvia', [ImportaAssociazioneController::class, 'avvia'])->name('associazioni.importa.avvia');

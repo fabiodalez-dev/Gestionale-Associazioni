@@ -22,6 +22,7 @@
                 @if ($piattaforma['richieste'] > 0)<span class="badge bg-danger">{{ $piattaforma['richieste'] }}</span>@endif
             </a>
         @endif
+        <a href="{{ route('associazioni.quadro') }}" class="btn btn-outline-secondary">Quadro</a>
         <a href="{{ route('associazioni.importa') }}" class="btn btn-outline-secondary">Importa</a>
         @if ($tagServono)<a href="{{ route('associazioni.tag.index') }}" class="btn btn-outline-secondary">Tag</a>@endif
         <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalAssociazione" id="btnNuovaAssociazione">

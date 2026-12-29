@@ -24,6 +24,7 @@ class InviaCampagnaRinnoviRequest extends FormRequest
         return [
             'socio_ids' => ['required', 'array', 'min:1'],
             'socio_ids.*' => ['uuid'],
+            'anno' => ['nullable', 'integer', 'between:2000,2100'],
         ];
     }
 

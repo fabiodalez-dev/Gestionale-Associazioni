@@ -10,11 +10,22 @@
         </div>
         <div class="btn-toolbar gap-2">
             @if (auth()->user()?->can('create', \App\Models\Lettera::class) && auth()->user()->can('create', \App\Models\Tessera::class))
-                <a href="{{ route('lettere.index', ['rinnovi' => 1]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
+                <a href="{{ route('lettere.index', ['rinnovi' => 1, 'anno' => $anno]) }}" class="btn btn-outline-secondary"><i class="bi bi-envelope-paper me-1"></i>Lettere su carta</a>
             @endif
             <a href="{{ route('tessere.index') }}" class="btn btn-outline-secondary"><i class="bi bi-card-heading me-1"></i>Tessere</a>
         </div>
     </div>
+
+    @if (count($anni) > 1)
+        <ul class="nav nav-pills mb-3" aria-label="Anno della campagna">
+            @foreach ($anni as $a)
+                <li class="nav-item">
+                    <a class="nav-link {{ $a === $anno ? 'active' : '' }}" @if ($a === $anno) aria-current="page" @endif href="{{ route('campagna-rinnovi.index', ['anno' => $a]) }}">{{ ucfirst($annoSociale->nome()) }} {{ $annoSociale->etichetta($a) }}</a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
+    @error('anno')<div class="alert alert-danger" role="alert">{{ $message }}</div>@enderror
 
     {{-- Contatori --}}
     <div class="row g-3 mb-4">
@@ -59,9 +70,24 @@
                 Tutti i soci attivi hanno già la tessera {{ $etichettaAnno }}. Nessun rinnovo da sollecitare.
             </div>
         </div>
+        @if ($inScadenza > 0)
+            <div class="alert alert-info mt-3" role="status" data-testid="tessere-in-scadenza">
+                {{ $inScadenza === 1 ? 'Un socio ha' : $inScadenza.' soci hanno' }} {{ $anno === $annoSociale->inCorso() ? 'già questa tessera, ma scade' : 'una tessera che scade' }} entro {{ $giorniScadenza === 1 ? 'un giorno' : $giorniScadenza.' giorni' }}.
+                @if (auth()->user()?->isSuperAdmin() || auth()->user()?->can('soci.view'))
+                    <a class="alert-link" href="{{ \App\Services\Rinnovi\TessereInScadenza::elenco() }}">Vedi chi sono</a>.
+                @endif
+                @if ($daProlungare > 0)
+                    <br>{{ $daProlungare === 1 ? 'Una tessera finisce' : $daProlungare.' tessere finiscono' }} prima {{ $annoSociale->sociale() ? "dell'anno sociale" : 'della stagione' }}: succede se è cambiata la data di inizio. Si portano alla data giusta da <strong>Impostazioni → Tesseramento</strong>.
+                @endif
+                @if ($emessePrima > 0)
+                    <br>{{ $emessePrima === 1 ? 'Una tessera è stata emessa' : $emessePrima.' tessere sono state emesse' }} prima dell'inizio dell'anno sociale {{ $etichettaAnno }}: succede se è cambiata la data di inizio. In <strong>Impostazioni → Tesseramento</strong> si sceglie per che anno valgono.
+                @endif
+            </div>
+        @endif
     @else
         <form method="POST" action="{{ route('campagna-rinnovi.invia') }}" id="campagnaForm">
             @csrf
+            <input type="hidden" name="anno" value="{{ $anno }}">
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div class="form-check mb-0">

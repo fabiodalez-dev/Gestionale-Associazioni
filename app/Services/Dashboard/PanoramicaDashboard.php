@@ -11,6 +11,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Asd\PanoramicaAsd;
+use App\Services\Rinnovi\TessereInScadenza;
 use App\Services\Tessere\AnnoSociale;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -173,17 +174,19 @@ class PanoramicaDashboard
     }
 
     /**
-     * Tessere scadute da poco o in scadenza nei prossimi 30 giorni.
+     * Tessere scadute da poco o in scadenza nei giorni di preavviso, senza chi ha già rinnovato.
      *
      * @return Collection<int, Tessera>
      */
     private function rinnovi(Carbon $oggi): Collection
     {
-        return Tessera::query()
+        $giorni = TessereInScadenza::giorni(TessereInScadenza::associazioneCorrente());
+
+        return TessereInScadenza::nonRinnovate(Tessera::query())
             ->with(['socio' => fn ($q) => $q->with('categoriaSocio:id,nome')])
             ->whereHas('socio', fn ($q) => $q->where('stato', 'Attivo'))
             ->whereIn('stato', ['Attiva', 'Scaduta'])
-            ->whereBetween('data_scadenza', [$oggi->copy()->subDays(30), $oggi->copy()->addDays(30)->endOfDay()])
+            ->whereBetween('data_scadenza', [$oggi->copy()->subDays(30), $oggi->copy()->addDays($giorni)->endOfDay()])
             ->orderBy('data_scadenza')
             ->limit(5)
             ->get();

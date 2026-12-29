@@ -4,6 +4,14 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Campagna rinnovi per l'anno dopo** (#336): negli ultimi mesi, o con le quote già aperte, si sceglie l'anno; quando per quello in corso non resta nessuno e la fine è vicina, la pagina propone da sola il successivo. Vale anche per le lettere su carta.
+
+### Correzioni
+
+- **Tessere in scadenza: numeri che non tornavano** (#336): campanella, dashboard ed elenco dei soci usano lo stesso criterio. Contano i soci attivi che non hanno ancora rinnovato, con i giorni di preavviso scelti dall'associazione al posto dei 30 fissi, e il numero apre proprio quell'elenco.
+
 ## [0.19.0] - 2026-12-29
 
 Rimborsi ai volontari completi, estratto conto collegato a conti, rimborsi e donazioni, dati dei partecipanti negli eventi, pagine pubbliche dentro il sito dell'associazione, canale Telegram e accesso degli operatori con un provider SSO. 8 migration che aggiungono solo tabelle e colonne; le variabili di configurazione nuove riguardano solo l'SSO, sono facoltative e si compilano da «Impostazioni di sistema», tranne `OIDC_LOGIN_HOST_PRIVATI`.

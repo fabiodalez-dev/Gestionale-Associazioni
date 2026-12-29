@@ -1427,10 +1427,13 @@ class VitaSociTest extends TestCase
         $this->assertSame(0, PromemoriaInviato::allTenants()->where('socio_id', $lucia->id)->count());
         Notification::assertSentToTimes($ritardatario, PromemoriaRinnovoNotification::class, 3);
 
-        // 10 dicembre: la campagna rinnovi del pannello lavora sull'anno solare
-        // corrente (2026), quindi a dicembre non serve per il 2027
+        // 10 dicembre: per il 2026 non resta nessuno, la campagna propone il 2027 (#336)
         Carbon::setTestNow('2026-12-10 10:00:00');
         $this->comeAdmin()->get(route('campagna-rinnovi.index'))
+            ->assertOk()
+            ->assertViewHas('anno', 2027)
+            ->assertViewHas('contatori', fn (array $c) => $c['da_rinnovare'] > 0);
+        $this->comeAdmin()->get(route('campagna-rinnovi.index', ['anno' => 2026]))
             ->assertOk()
             ->assertViewHas('anno', 2026)
             ->assertViewHas('contatori', fn (array $c) => $c['da_rinnovare'] === 0);

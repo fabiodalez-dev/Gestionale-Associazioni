@@ -36,12 +36,13 @@ class LetteraController extends Controller
 {
     public function __construct(private readonly LettereService $lettere) {}
 
-    public function index(Request $request): View
+    public function index(Request $request, CampagnaRinnoviService $campagna): View
     {
         Gate::authorize('viewAny', Lettera::class);
         $riunione = $this->riunione($request->query('riunione'));
         $anno = $this->annoSolleciti($request->query('solleciti'));
         $rinnovi = $request->boolean('rinnovi') && Gate::allows('create', Tessera::class) ? AnnoSociale::per($this->associazione()) : null;
+        $annoRinnovi = $rinnovi !== null ? $campagna->annoScelto($this->associazione(), $request->query('anno')) : 0;
 
         $annoScritto = $anno !== null ? AnnoSociale::per($this->associazione())->scritto($anno) : null;
 
@@ -53,17 +54,18 @@ class LetteraController extends Controller
             'riunione' => $riunione,
             'solleciti' => $anno,
             'annoSolleciti' => $annoScritto,
-            'rinnovi' => $rinnovi?->etichetta($rinnovi->corrente()),
+            'rinnovi' => $rinnovi?->etichetta($annoRinnovi),
+            'annoRinnovi' => $annoRinnovi,
             'oggetto' => match (true) {
                 $riunione !== null => 'Convocazione: '.$riunione->titolo,
                 $anno !== null => "Quota associativa {$annoScritto}",
-                $rinnovi !== null => 'Rinnovo tesseramento '.$rinnovi->etichetta($rinnovi->corrente()),
+                $rinnovi !== null => 'Rinnovo tesseramento '.$rinnovi->etichetta($annoRinnovi),
                 default => '',
             },
             'testo' => match (true) {
                 $riunione !== null => $this->testoConvocazione($riunione),
                 $anno !== null => "Gentile {NOME} {COGNOME},\n\ndai nostri registri la quota associativa {$annoScritto} di {IMPORTO} risulta ancora da versare.{$bonifico}\nSe hai già pagato, ignora questa lettera.\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
-                $rinnovi !== null => "Gentile {NOME} {COGNOME},\n\nè tempo di rinnovare il tesseramento per ".$rinnovi->conArticolo($rinnovi->corrente()).".\nLa quota è di {IMPORTO}.{$bonifico}\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
+                $rinnovi !== null => "Gentile {NOME} {COGNOME},\n\nè tempo di rinnovare il tesseramento per ".$rinnovi->conArticolo($annoRinnovi).".\nLa quota è di {IMPORTO}.{$bonifico}\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
                 default => "Gentile {NOME} {COGNOME},\n\n\n\nCordiali saluti\n{NOME_ASSOCIAZIONE}",
             },
         ]);
@@ -78,6 +80,7 @@ class LetteraController extends Controller
             'riunione_id' => ['nullable', 'uuid'],
             'solleciti' => ['nullable', 'integer', 'between:2000,2100'],
             'rinnovi' => ['nullable', 'boolean'],
+            'anno' => ['nullable', 'integer', 'between:2000,2100'],
         ]);
         $associazione = $this->associazione();
         $soloSenzaEmail = $request->boolean('solo_senza_email');
@@ -97,7 +100,10 @@ class LetteraController extends Controller
         } elseif ($request->boolean('rinnovi')) {
             // Crea le quote dell'anno: stesso permesso della campagna via email
             Gate::authorize('create', Tessera::class);
-            $anno = AnnoSociale::per($associazione)->corrente();
+            $anno = (int) ($dati['anno'] ?? AnnoSociale::per($associazione)->inCorso());
+            if (! in_array($anno, $campagna->anni($associazione), true)) {
+                throw ValidationException::withMessages(['chi' => 'Per quest\'anno la campagna non è disponibile: riaprila e scegli di nuovo.']);
+            }
             $daRinnovare = $campagna->sociDaRinnovare($associazione, $anno);
             [$soci, $importi, $quote] = $this->lettere->daRinnovare($daRinnovare, $anno, $soloSenzaEmail);
             if ($soci->isEmpty() && $daRinnovare->isNotEmpty()) {

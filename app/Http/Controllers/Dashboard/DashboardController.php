@@ -13,13 +13,13 @@ use App\Models\Quota;
 use App\Models\RendicontoCassa;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
-use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Adempimenti\ControlloSoglie;
 use App\Services\Backup\ArchiviBackup;
 use App\Services\Backup\FuoriServer\CopiaFuoriServer;
 use App\Services\Dashboard\PanoramicaDashboard;
 use App\Services\Email\ControlloDominioPosta;
+use App\Services\Rinnovi\TessereInScadenza;
 use App\Services\Sistema\StatoCron;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\AccessoCheckin;
@@ -54,10 +54,8 @@ class DashboardController extends Controller
                 ->whereNotNull('data_pagamento')
                 ->where('anno', AnnoSociale::delTenant()->corrente())
                 ->count(),
-            'scadenze_imminenti' => Tessera::query()
-                ->where('stato', 'Attiva')
-                ->whereBetween('data_scadenza', [$oggi, $oggi->addDays(30)->endOfDay()])
-                ->count(),
+            'scadenze_imminenti' => TessereInScadenza::soci($tenant = TessereInScadenza::associazioneCorrente()),
+            'giorni_scadenze' => TessereInScadenza::giorni($tenant),
         ];
 
         // Null = riquadro nascosto a chi non ha niente a che fare con gli eventi

@@ -223,4 +223,16 @@ class HealthApiTest extends TestCase
             // Modalità ASD, fase 3: rifiuto e campo del carnet al check-in
             ->assertSee('carnet_senza_ingressi');
     }
+
+    public function test_dice_alla_credenziale_il_suo_identificativo(): void
+    {
+        $chiave = $this->chiave($this->associazione->id, []);
+        $token = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id])->createToken('n8n', ['soci:read']);
+
+        $this->getJson('/api/v1/health', ['X-API-Key' => $chiave])->assertOk()
+            ->assertJsonPath('credenziale', ['tipo' => 'chiave', 'id' => (string) ApiKey::query()->perChiave($chiave)->sole()->id]);
+        $this->getJson('/api/v1/health', ['Authorization' => 'Bearer '.$token->plainTextToken])->assertOk()
+            ->assertJsonPath('credenziale', ['tipo' => 'token', 'id' => (string) $token->accessToken->getKey()]);
+        $this->getJson('/api/v1/health')->assertOk()->assertJsonMissingPath('credenziale');
+    }
 }

@@ -3,6 +3,7 @@
 namespace App\Services\Accesso;
 
 use App\Services\ApiV1\WebhookInUscita;
+use App\Support\HostInterni;
 use Firebase\JWT\JWK;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\PendingRequest;
@@ -204,25 +205,7 @@ class ClienteOidc
     /** @return array<string, mixed>|null opzioni della connessione, null se l'indirizzo non è ammesso */
     private static function opzioni(string $url): ?array
     {
-        return self::internoAmmesso($url) ? [] : WebhookInUscita::connessione($url);
-    }
-
-    /** Host interni scritti nel .env da chi gestisce il server: `host` (porta 443) o `host:porta`. */
-    private static function internoAmmesso(string $url): bool
-    {
-        $parti = parse_url(Str::lower($url));
-        if (! is_array($parti) || ($parti['scheme'] ?? '') !== 'https' || isset($parti['user']) || ! isset($parti['host'])) {
-            return false;
-        }
-        $cercato = $parti['host'].':'.($parti['port'] ?? 443);
-        foreach (explode(',', Str::lower((string) config('services.oidc.host_privati'))) as $voce) {
-            $voce = trim($voce);
-            if ($voce !== '' && $cercato === (preg_match('/:\d+$/', $voce) === 1 ? $voce : $voce.':443')) {
-                return true;
-            }
-        }
-
-        return false;
+        return HostInterni::ammesso($url, config('services.oidc.host_privati')) ? [] : WebhookInUscita::connessione($url);
     }
 
     /** @return array<string, mixed> */

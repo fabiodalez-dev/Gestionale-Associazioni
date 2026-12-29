@@ -24,10 +24,10 @@ class SocioActivityLogger
 
     public const TIPO_CARICAMENTO_DOCUMENTO = 'Caricamento Documento';
 
-    public function log(Socio $socio, string $tipo, string $descrizione, ?array $dettagli = null): ?StoricoAttivitaSocio
+    public function log(Socio $socio, string $tipo, string $descrizione, ?array $dettagli = null, ?Utente $autore = null): ?StoricoAttivitaSocio
     {
         try {
-            $utente = auth()->user();
+            $utente = $autore ?? auth()->user();
 
             return StoricoAttivitaSocio::create([
                 'associazione_id' => $socio->associazione_id,

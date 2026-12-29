@@ -6,6 +6,7 @@ use App\Jobs\ConsegnaWebhook;
 use App\Models\Donazione;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
+use App\Services\Accesso\ClienteOidc;
 use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -58,6 +59,31 @@ class WebhookInUscitaTest extends TestCase
         $this->actingAs($this->creaUtenteSenzaPermessi());
         $this->get(route('webhook.index'))->assertForbidden();
         $this->put(route('webhook.update', $webhook), ['url' => 'https://hooks.example.com/y'] + $dati)->assertForbidden();
+    }
+
+    public function test_host_interno_ammesso_solo_dal_file_env(): void
+    {
+        $dati = ['nome' => 'n8n', 'eventi' => ['quota.pagata']];
+        $this->post(route('webhook.store'), ['url' => 'https://10.0.0.8:5678/webhook/x'] + $dati)->assertSessionHasErrors('url');
+
+        config(['services.webhook.host_privati' => ' N8N.lan , 10.0.0.8:5678']);
+        foreach (['https://n8n.lan/x' => true, 'https://n8n.lan:5678/x' => false, 'https://10.0.0.8:5678/x' => true, 'https://10.0.0.8/x' => false, 'http://n8n.lan/x' => false, 'https://a:b@n8n.lan/x' => false, 'https://altro.n8n.lan/x' => false, 'https://hooks.example.com/x' => true] as $url => $ammesso) {
+            $this->assertSame($ammesso, WebhookInUscita::ammesso($url), $url);
+            $this->assertSame($ammesso, WebhookInUscita::opzioni($url) !== null, $url);
+        }
+        $this->post(route('webhook.store'), ['url' => 'https://10.0.0.8:5678/webhook/x'] + $dati)->assertSessionHasNoErrors();
+        // L'accesso con OpenID Connect ha un elenco suo
+        $this->assertNull(WebhookInUscita::connessione('https://10.0.0.8:5678/x'));
+        $this->assertFalse(ClienteOidc::raggiungibile('https://10.0.0.8:5678/x'));
+
+        Http::fake(['10.0.0.8:5678/*' => Http::response('ok')]);
+        $this->post(route('webhook.prova', WebhookUscita::query()->sole()));
+        $this->assertSame('consegnata', WebhookConsegna::query()->sole()->stato);
+
+        // Tolto dal file, non si manda più niente
+        config(['services.webhook.host_privati' => '']);
+        $this->post(route('webhook.prova', WebhookUscita::query()->sole()));
+        Http::assertSentCount(1);
     }
 
     public function test_consegna_firmata_e_nuovi_tentativi(): void

@@ -32,6 +32,11 @@ return [
         'host_privati' => env('OIDC_LOGIN_HOST_PRIVATI'),
     ],
 
+    // Webhook e azioni esterne verso la rete interna (App\Services\ApiV1\WebhookInUscita)
+    'webhook' => [
+        'host_privati' => env('WEBHOOK_HOST_PRIVATI'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

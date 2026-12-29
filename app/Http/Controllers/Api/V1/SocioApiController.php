@@ -7,11 +7,15 @@ use App\Http\Controllers\Api\V1\Concerns\ApiV1Responses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiV1\UpdateSocioApiRequest;
 use App\Models\Socio;
+use App\Models\Utente;
+use App\Services\Soci\SocioActivityLogger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Spatie\Activitylog\Support\CauserResolver;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\Exceptions\InvalidFilterQuery;
@@ -130,7 +134,7 @@ class SocioApiController extends Controller
     /**
      * PUT /api/v1/soci/{id} — aggiornamento parziale (whitelist campi, permesso soci:write).
      */
-    public function update(UpdateSocioApiRequest $request, string $id): JsonResponse
+    public function update(UpdateSocioApiRequest $request, string $id, CauserResolver $causer, SocioActivityLogger $storico): JsonResponse
     {
         $client = $this->apiClient($request);
 
@@ -174,10 +178,17 @@ class SocioApiController extends Controller
         }
 
         try {
-            Socio::allTenants()
-                ->whereKey($socio->id)
-                ->when(! $client->isGlobale(), fn (Builder $q) => $q->where('associazione_id', $client->associazioneId))
-                ->update($aggiornamenti);
+            // Con il modello, non con una query: partono registro delle modifiche,
+            // webhook, telefono per la ricerca e gli effetti di un cambio di stato
+            $autore = $request->attributes->get('api_utente');
+            $autore = $autore instanceof Utente ? $autore : null;
+            $causer->withCauser($autore, fn () => DB::transaction(function () use ($socio, $aggiornamenti, $client, $storico, $autore): void {
+                $socio->fill($aggiornamenti);
+                if ($socio->isDirty()) {
+                    $socio->save();
+                    $storico->log($socio, SocioActivityLogger::TIPO_MODIFICA_ANAGRAFICA, 'L\'anagrafica del socio è stata aggiornata via API'.($client->credenziale === null ? '' : ' ('.$client->credenziale->etichetta().')').'.', autore: $autore);
+                }
+            }));
         } catch (QueryException $e) {
             if (str_contains($e->getMessage(), 'Duplicate entry') || str_contains($e->getMessage(), 'UNIQUE constraint failed')) {
                 return $this->apiError(409, 'duplicate_email', 'Email già presente per un altro socio.');

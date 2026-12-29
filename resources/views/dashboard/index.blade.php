@@ -129,7 +129,7 @@
                 @php
                     $frasi = [];
                     if ($p['vedi_tessere'] && $stats['scadenze_imminenti'] > 0) {
-                        $frasi[] = '<strong>'.$stats['scadenze_imminenti'].' '.($stats['scadenze_imminenti'] === 1 ? 'tessera in scadenza' : 'tessere in scadenza').'</strong> nei prossimi 30 giorni';
+                        $frasi[] = '<strong>'.$stats['scadenze_imminenti'].' '.($stats['scadenze_imminenti'] === 1 ? 'tessera in scadenza' : 'tessere in scadenza').'</strong> nei prossimi '.$stats['giorni_scadenze'].' giorni';
                     }
                     if (($p['richieste_in_attesa'] ?? 0) > 0) {
                         $frasi[] = '<strong>'.$p['richieste_in_attesa'].' '.($p['richieste_in_attesa'] === 1 ? 'richiesta di iscrizione' : 'richieste di iscrizione').'</strong> da approvare';
@@ -290,7 +290,7 @@
                 @endif
             </div>
             @if ($p['rinnovi']->isEmpty())
-                <div class="panel-empty"><i class="bi bi-check2-circle"></i>Nessuna tessera da rinnovare nei prossimi 30 giorni.</div>
+                <div class="panel-empty"><i class="bi bi-check2-circle"></i>Nessuna tessera da rinnovare nei prossimi {{ $stats['giorni_scadenze'] }} giorni.</div>
             @else
                 <ul class="panel-list">
                     @foreach ($p['rinnovi'] as $tessera)

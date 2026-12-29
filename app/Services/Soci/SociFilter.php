@@ -7,7 +7,7 @@ use App\Models\CategoriaSocio;
 use App\Models\GruppoDinamico;
 use App\Models\Socio;
 use App\Models\Tessera;
-use App\Settings\TesseramentoSettings;
+use App\Services\Rinnovi\TessereInScadenza;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -270,13 +270,9 @@ class SociFilter
             $query->whereHas('ultimaTessera', fn (Builder $t) => $t->where('template_tessera', $this->params['tessera_template']));
         }
 
-        $giorniNotifica = $this->associazione?->tesseramento()->giorni_notifica_scadenza ?? TesseramentoSettings::GIORNI_PREAVVISO_DEFAULT;
-
         if ($this->params['tessera_scadenza'] === 'in_scadenza') {
-            $limite = Carbon::today()->addDays($giorniNotifica)->toDateString();
-            $query->whereHas('ultimaTessera', function (Builder $t) use ($oggi, $limite) {
-                $t->whereNotNull('data_scadenza')->whereBetween('data_scadenza', [$oggi, $limite]);
-            });
+            // Lo stesso criterio della campanella e della dashboard (#336)
+            $query->whereHas('tessere', fn (Builder $t) => TessereInScadenza::filtra($t, TessereInScadenza::giorni($this->associazione)));
         } elseif ($this->params['tessera_scadenza'] === 'scadute') {
             $query->whereHas('ultimaTessera', function (Builder $t) use ($oggi) {
                 $t->whereNotNull('data_scadenza')->whereDate('data_scadenza', '<', $oggi);

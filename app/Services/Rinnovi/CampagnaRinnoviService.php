@@ -10,6 +10,8 @@ use App\Models\Tessera;
 use App\Services\Email\EmailService;
 use App\Services\Iscrizioni\AnnoProssimo;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -35,6 +37,62 @@ class CampagnaRinnoviService
     }
 
     /**
+     * Anni che la campagna può trattare: quello in corso e, negli ultimi mesi
+     * o con le quote già aperte, il successivo (#336).
+     *
+     * @return list<int>
+     */
+    public function anni(Associazione $associazione): array
+    {
+        return array_values(array_filter([AnnoSociale::per($associazione)->inCorso(), AnnoProssimo::sceglibile($associazione)]));
+    }
+
+    /**
+     * Anno da mostrare quando non è stato scelto. L'anno dopo si propone solo
+     * se in quello in corso non resta nessuno e la sua fine è vicina, o le
+     * quote nuove sono aperte: conta la fine dell'anno e non la scadenza delle
+     * tessere, che dopo un cambio della data di inizio possono finire prima.
+     */
+    public function annoProposto(Associazione $associazione): int
+    {
+        $annoSociale = AnnoSociale::per($associazione);
+        $inCorso = $annoSociale->inCorso();
+        $prossimo = AnnoProssimo::sceglibile($associazione);
+        if ($prossimo === null || $this->daRinnovare($associazione, $inCorso)->exists()) {
+            return $inCorso;
+        }
+        $avviso = OraItaliana::adesso()->addDays(TessereInScadenza::giorni($associazione))->toDateString();
+
+        return $avviso >= $annoSociale->fine($inCorso)->toDateString()
+            || Quota::allTenants()->associative()->where('associazione_id', $associazione->id)->where('anno', $prossimo)->exists()
+            ? $prossimo : $inCorso;
+    }
+
+    /** L'anno chiesto, se la campagna lo può trattare; altrimenti quello proposto. */
+    public function annoScelto(Associazione $associazione, mixed $richiesto): int
+    {
+        return is_numeric($richiesto) && in_array((int) $richiesto, $this->anni($associazione), true)
+            ? (int) $richiesto : $this->annoProposto($associazione);
+    }
+
+    /**
+     * @return Builder<Socio>
+     */
+    private function daRinnovare(Associazione $associazione, int $anno): Builder
+    {
+        return AnnoProssimo::escludi(Socio::query(), $anno)
+            ->forAssociazione($associazione->id)
+            ->where('stato', Socio::STATO_ATTIVO)
+            ->whereNotExists(function ($q) use ($associazione, $anno) {
+                $q->selectRaw('1')
+                    ->from('tessere')
+                    ->whereColumn('tessere.socio_id', 'soci.id')
+                    ->where('tessere.associazione_id', $associazione->id)
+                    ->where('tessere.anno_validita', $anno);
+            });
+    }
+
+    /**
      * Soci attivi del tenant senza tessera dell'anno, con stato campagna:
      * inviata (email accodata/inviata), pagata (quota anno pagata),
      * rinnovata (tessera anno emessa — di norma esce dalla lista). Chi è
@@ -45,16 +103,7 @@ class CampagnaRinnoviService
      */
     public function sociDaRinnovare(Associazione $associazione, int $anno): Collection
     {
-        $soci = AnnoProssimo::escludi(Socio::query(), $anno)
-            ->forAssociazione($associazione->id)
-            ->where('stato', Socio::STATO_ATTIVO)
-            ->whereNotExists(function ($q) use ($associazione, $anno) {
-                $q->selectRaw('1')
-                    ->from('tessere')
-                    ->whereColumn('tessere.socio_id', 'soci.id')
-                    ->where('tessere.associazione_id', $associazione->id)
-                    ->where('tessere.anno_validita', $anno);
-            })
+        $soci = $this->daRinnovare($associazione, $anno)
             ->with('tipoSocio')
             ->orderBy('cognome')
             ->orderBy('nome')

@@ -22,6 +22,7 @@
                 <p class="mb-0">A chi: i soci con la quota {{ $annoSolleciti }} da pagare. <a href="{{ route('lettere.index') }}">Scegli altri destinatari</a></p>
             @elseif ($rinnovi)
                 <input type="hidden" name="rinnovi" value="1">
+                <input type="hidden" name="anno" value="{{ $annoRinnovi }}">
                 <p class="mb-0">A chi: i soci attivi senza tessera per il {{ $rinnovi }}. A chi non ha ancora la quota viene creata ora, come con le email della campagna. <a href="{{ route('lettere.index') }}">Scegli altri destinatari</a></p>
             @else
                 @include('soci._destinatari')

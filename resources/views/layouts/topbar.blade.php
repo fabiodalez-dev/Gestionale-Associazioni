@@ -22,9 +22,11 @@
             }
         }
         if (\Illuminate\Support\Facades\Route::has('tessere.index') && ($utente->isSuperAdmin() || $utente->can('tessere.view'))) {
-            $n = \App\Models\Tessera::query()->where('stato', 'Attiva')->whereBetween('data_scadenza', [now()->startOfDay(), now()->addDays(30)->endOfDay()])->count();
+            $tenantScadenze = \App\Services\Rinnovi\TessereInScadenza::associazioneCorrente();
+            $giorniScadenze = \App\Services\Rinnovi\TessereInScadenza::giorni($tenantScadenze);
+            $n = \App\Services\Rinnovi\TessereInScadenza::soci($tenantScadenze);
             if ($n > 0) {
-                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'tessera in scadenza entro 30 giorni' : 'tessere in scadenza entro 30 giorni', 'icona' => 'bi-hourglass-split', 'tono' => 'tone-3', 'url' => route('campagna-rinnovi.index')]);
+                $daGestire->push(['n' => $n, 'testo' => ($n === 1 ? 'tessera' : 'tessere').' in scadenza entro '.($giorniScadenze === 1 ? 'un giorno' : $giorniScadenze.' giorni'), 'icona' => 'bi-hourglass-split', 'tono' => 'tone-3', 'url' => $utente->isSuperAdmin() || $utente->can('soci.view') ? \App\Services\Rinnovi\TessereInScadenza::elenco() : route('campagna-rinnovi.index')]);
             }
         }
         if (\Illuminate\Support\Facades\Route::has('quote.index') && ($utente->isSuperAdmin() || $utente->can('quote.view'))) {

@@ -6,8 +6,9 @@
     @php
         $perStato = \App\Models\Socio::query()->selectRaw('stato, count(*) as n')->groupBy('stato')->pluck('n', 'stato');
         $totaleSoci = (int) $perStato->sum();
-        $oggiSoci = now()->startOfDay();
-        $inScadenzaSoci = \App\Models\Tessera::query()->where('stato', 'Attiva')->whereBetween('data_scadenza', [$oggiSoci, $oggiSoci->copy()->addDays(30)->endOfDay()])->count();
+        $tenantScadenze = \App\Services\Rinnovi\TessereInScadenza::associazioneCorrente();
+        $giorniScadenze = \App\Services\Rinnovi\TessereInScadenza::giorni($tenantScadenze);
+        $inScadenzaSoci = \App\Services\Rinnovi\TessereInScadenza::soci($tenantScadenze);
         // Anno sociale: stagione sportiva per le ASD a stagione (issue #83)
         $annoSocialeSoci = \App\Services\Tessere\AnnoSociale::delTenant();
         $quoteAperte = \App\Models\Quota::query()->whereNull('data_pagamento')->where('anno', $annoSocialeSoci->corrente());
@@ -112,13 +113,9 @@
                 <span class="metric-chip"><i class="bi bi-clock-history"></i></span>
                 <span class="metric-label">Tessere in scadenza</span>
             </div>
-            <div class="metric-value">{{ $inScadenzaSoci }}<span class="metric-delta text-warning">30 gg</span></div>
+            <div class="metric-value">{{ $inScadenzaSoci }}<span class="metric-delta text-warning">{{ $giorniScadenze }} gg</span></div>
             <div class="metric-foot">
-                @if (\Illuminate\Support\Facades\Route::has('campagna-rinnovi.index'))
-                    <a href="{{ route('campagna-rinnovi.index') }}">Avvia i rinnovi</a>
-                @else
-                    nei prossimi 30 giorni
-                @endif
+                <a href="{{ \App\Services\Rinnovi\TessereInScadenza::elenco() }}">Vedi chi sono</a>
             </div>
         </div>
         <a class="metric-cell metric-info" href="{{ route('soci.index', ['status' => 'pending', 'tessera_stato' => 'all']) }}">

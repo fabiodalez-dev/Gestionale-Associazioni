@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Support\Media\TracciaGpx;
 use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,7 +55,7 @@ class Evento extends Model implements HasMedia
     /** Numero massimo di foto nella galleria (f.24). */
     public const GALLERIA_MAX_FOTO = 20;
 
-    /** PDF da leggere o scaricare nella pagina dell'evento (#291). */
+    /** PDF da leggere e tracce GPX da scaricare nella pagina dell'evento (#291, #324). */
     public const COLLEZIONE_DOCUMENTI = 'documenti';
 
     public const DOCUMENTI_MAX = 10;
@@ -82,6 +83,8 @@ class Evento extends Model implements HasMedia
         'data_evento',
         'data_fine',
         'luogo',
+        'latitudine',
+        'longitudine',
         'stato_pubblicazione',
         'capienza',
         'prezzo',
@@ -119,7 +122,7 @@ class Evento extends Model implements HasMedia
     ];
 
     /** Ciò che si vede su un calendario: se cambia, i calendari sostituiscono la voce. */
-    private const CAMPI_CALENDARIO = ['titolo', 'data_evento', 'data_fine', 'luogo', 'annullato_at'];
+    private const CAMPI_CALENDARIO = ['titolo', 'data_evento', 'data_fine', 'luogo', 'latitudine', 'longitudine', 'annullato_at'];
 
     protected static function booted(): void
     {
@@ -156,6 +159,8 @@ class Evento extends Model implements HasMedia
         return [
             'data_evento' => 'datetime',
             'data_fine' => 'datetime',
+            'latitudine' => 'decimal:6',
+            'longitudine' => 'decimal:6',
             'capienza' => 'integer',
             'prezzo' => 'decimal:2',
             'prezzo_senza_tariffe' => 'decimal:2',
@@ -209,6 +214,18 @@ class Evento extends Model implements HasMedia
         $chiede = $this->datiPartecipanti();
 
         return $chiede['raccogli'] || $chiede['telefono'] || $chiede['presa_visione'] !== '';
+    }
+
+    /** «45.464200, 9.190000», come le scrivono le mappe; null se il ritrovo non ha un punto. */
+    public function coordinate(): ?string
+    {
+        return $this->latitudine === null || $this->longitudine === null ? null : $this->latitudine.', '.$this->longitudine;
+    }
+
+    /** Link alla mappa: niente mappe incorporate, così nessuno riceve l'indirizzo di chi guarda la pagina. */
+    public function mappa(): ?string
+    {
+        return $this->coordinate() === null ? null : "https://www.openstreetmap.org/?mlat={$this->latitudine}&mlon={$this->longitudine}#map=16/{$this->latitudine}/{$this->longitudine}";
     }
 
     /** Il PDF da leggere prima di confermare la presa visione. */
@@ -548,7 +565,7 @@ class Evento extends Model implements HasMedia
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp'])
             ->onlyKeepLatest(self::GALLERIA_MAX_FOTO);
         // Stesso disco privato: li serve solo DocumentiEventoController
-        $this->addMediaCollection(self::COLLEZIONE_DOCUMENTI)->useDisk('media_private')->acceptsMimeTypes(['application/pdf']);
+        $this->addMediaCollection(self::COLLEZIONE_DOCUMENTI)->useDisk('media_private')->acceptsMimeTypes(['application/pdf', ...TracciaGpx::MIME]);
     }
 
     public function registerMediaConversions(?Media $media = null): void

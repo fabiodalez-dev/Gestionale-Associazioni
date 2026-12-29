@@ -116,6 +116,7 @@ class IcsService
             aggiornatoIl: $evento->updated_at,
             revisione: (int) $evento->revisione,
             annullata: $evento->isAnnullato(),
+            geo: $evento->coordinate() === null ? null : $evento->latitudine.';'.$evento->longitudine,
         );
     }
 
@@ -162,6 +163,11 @@ class IcsService
 
         if (filled($voce->luogo)) {
             $righe[] = 'LOCATION:'.$this->escape((string) $voce->luogo);
+        }
+
+        if ($voce->geo !== null) {
+            // Due numeri separati da «;»: qui il punto e virgola non si protegge
+            $righe[] = 'GEO:'.$voce->geo;
         }
 
         if (filled($voce->url)) {

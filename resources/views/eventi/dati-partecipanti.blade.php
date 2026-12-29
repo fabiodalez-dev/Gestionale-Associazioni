@@ -54,9 +54,15 @@
 
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 mb-2">
     <h2 class="h5 mb-0">Chi partecipa</h2>
-    @if ($prenotazioni->isNotEmpty())
-        <a href="{{ route('eventi.dati-partecipanti.export', $evento) }}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i>Esporta CSV</a>
-    @endif
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <form method="GET" action="{{ route('eventi.dati-partecipanti.foglio', $evento) }}" class="d-flex flex-wrap align-items-center gap-2">
+            <div class="form-check mb-0"><input type="checkbox" class="form-check-input" id="con_cf" name="con_cf" value="1"><label class="form-check-label small" for="con_cf">con il codice fiscale</label></div>
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-printer me-1"></i>Foglio per l'accompagnatore</button>
+        </form>
+        @if ($prenotazioni->isNotEmpty())
+            <a href="{{ route('eventi.dati-partecipanti.export', $evento) }}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i>Esporta CSV</a>
+        @endif
+    </div>
 </div>
 <p class="text-muted small">Senza le prenotazioni annullate o scadute; chi ha prenotato prima della scelta qui sopra non ha dati. @if ($mesi)Questi dati si possono cancellare {{ $mesi }} mesi dopo l'evento, da «Conservazione dei dati».@endif</p>
 <div class="card"><div class="table-responsive">

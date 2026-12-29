@@ -3459,6 +3459,7 @@ CREATE TABLE `prestiti_attrezzature` (
   `note` text COLLATE utf8mb4_unicode_ci,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `proroghe_socio` tinyint unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `idx_prestiti_attrezzatura_attivi` (`attrezzatura_id`,`restituito_at`),
   KEY `idx_prestiti_socio_data` (`socio_id`,`dal`),
@@ -4037,6 +4038,34 @@ CREATE TABLE `richieste_modifica_dati` (
   CONSTRAINT `richieste_modifica_dati_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `richieste_modifica_dati_gestita_da_foreign` FOREIGN KEY (`gestita_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `richieste_modifica_dati_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `richieste_prestito`;
+CREATE TABLE `richieste_prestito` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `attrezzatura_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_tutore` tinyint(1) NOT NULL DEFAULT '0',
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'attesa',
+  `nota` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `risposta` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `chiusa_il` datetime DEFAULT NULL,
+  `prestito_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `richieste_prestito_attrezzatura_id_foreign` (`attrezzatura_id`),
+  KEY `richieste_prestito_socio_id_foreign` (`socio_id`),
+  KEY `richieste_prestito_account_id_foreign` (`account_id`),
+  KEY `richieste_prestito_prestito_id_foreign` (`prestito_id`),
+  KEY `idx_richieste_prestito_stato` (`associazione_id`,`stato`),
+  CONSTRAINT `richieste_prestito_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_prestito_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_prestito_attrezzatura_id_foreign` FOREIGN KEY (`attrezzatura_id`) REFERENCES `attrezzature` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_prestito_prestito_id_foreign` FOREIGN KEY (`prestito_id`) REFERENCES `prestiti_attrezzature` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_prestito_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `richieste_recesso`;
@@ -5894,6 +5923,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_070001_create_richieste_segreteria_tables', 1),
 ('2026_12_31_080001_create_passaggi_consegne_tables', 1),
 ('2026_12_31_090001_add_contattato_to_soci_table', 1),
-('2026_12_31_100001_add_pagina_to_raccolte_fondi_table', 1);
+('2026_12_31_100001_add_pagina_to_raccolte_fondi_table', 1),
+('2026_12_31_110001_create_richieste_prestito_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

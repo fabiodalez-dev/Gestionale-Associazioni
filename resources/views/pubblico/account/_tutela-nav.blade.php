@@ -9,6 +9,9 @@
     @if ($tutela->socio->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\SegreteriaSettings::class)->attiva)
         <a href="{{ route('pubblico.account.tutele.segreteria', [$associazione->slug, $tutela]) }}">{{ __('Scrivi alla segreteria') }}</a>
     @endif
+    @if ($tutela->socio->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\PrestitiSettings::class)->attivi)
+        <a href="{{ route('pubblico.account.tutele.prestiti', [$associazione->slug, $tutela]) }}">{{ __('Prestiti') }}</a>
+    @endif
     @if ($associazione->asd()->attiva)
         <a href="{{ route('pubblico.account.tutele.convocazioni', [$associazione->slug, $tutela]) }}">{{ __('Convocazioni') }}</a>
     @endif

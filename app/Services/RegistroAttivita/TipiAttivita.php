@@ -114,6 +114,7 @@ use App\Models\RichiestaFirma;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaModificaDati;
+use App\Models\RichiestaPrestito;
 use App\Models\RichiestaRecesso;
 use App\Models\RichiestaSegreteria;
 use App\Models\RiduzioneQuota;
@@ -309,6 +310,7 @@ final class TipiAttivita
                 'Spazio' => new TipoAttivita(Spazio::class, Spazio::class, ['nome']),
                 'Prenotazione di uno spazio' => new TipoAttivita(PrenotazioneSpazio::class, PrenotazioneSpazio::class, ['titolo'], 'spazio'),
                 'Attrezzatura' => new TipoAttivita(Attrezzatura::class, Attrezzatura::class, ['nome'], rotta: 'attrezzature.show'),
+                'Prestito chiesto da un socio' => new TipoAttivita(RichiestaPrestito::class, PrestitoAttrezzatura::class, di: 'attrezzatura'),
                 'Prestito di attrezzatura' => new TipoAttivita(PrestitoAttrezzatura::class, PrestitoAttrezzatura::class, di: 'attrezzatura'),
                 'Controllo di un bene' => new TipoAttivita(ControlloAttrezzatura::class, ControlloAttrezzatura::class, ['tipo'], 'attrezzatura'),
                 'Intervento su un bene' => new TipoAttivita(InterventoAttrezzatura::class, InterventoAttrezzatura::class, ['descrizione'], 'attrezzatura'),

@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Novità
+
+- **Prestiti chiesti dall'area soci**: l'associazione sceglie le categorie dell'inventario da mostrare; i soci vedono foto e disponibilità, chiedono un prestito o si mettono in coda e, se nessuno aspetta, lo prorogano da soli. La segreteria approva, tiene da parte il pezzo e segna la consegna. Giorni, numero di prestiti, proroghe e blocco per chi è in ritardo si scelgono. Spento di base. Ogni bene può avere una foto. Unendo due schede dello stesso socio passano anche i prestiti di attrezzature.
+
 ## [0.20.0] - 2026-12-29
 
 API completa per i programmi esterni, protocollo con termini e PEC, riunioni a distanza, uscite, log di sicurezza e backup sotto controllo, richieste alla segreteria, passaggio di consegne del direttivo, raccolte fondi con obiettivo. 10 migration che aggiungono solo tabelle e colonne o convertono i permessi delle chiavi API; variabili di configurazione nuove, tutte facoltative (`TRUSTED_PROXIES`, `SECURITY_LOG_ENABLED`, `SECURITY_LOG_CHANNEL`, `WEBHOOK_HOST_PRIVATI`).

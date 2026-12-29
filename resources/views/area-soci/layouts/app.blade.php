@@ -55,6 +55,9 @@
                 $socioLayout?->partecipaAllaVitaSociale() && $associazione?->impostazioni(\App\Settings\SegreteriaSettings::class)->attiva
                     ? $voce('area-soci.segreteria', 'area-soci.segreteria*', 'bi-chat-left-text', 'Scrivi alla segreteria')
                     : null,
+                $socioLayout?->partecipaAllaVitaSociale() && $associazione?->impostazioni(\App\Settings\PrestitiSettings::class)->attivi
+                    ? $voce('area-soci.prestiti', 'area-soci.prestiti*', 'bi-arrow-left-right', 'Prestiti')
+                    : null,
                 $voce('area-soci.proposte', 'area-soci.proposte*', 'bi-lightbulb', 'Proposte'),
                 $socioLayout?->partecipaAllaVitaSociale()
                     ? $voce('area-soci.documenti', 'area-soci.documenti', 'bi-folder2-open', 'Documenti')

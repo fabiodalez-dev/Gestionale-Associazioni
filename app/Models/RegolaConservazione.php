@@ -70,6 +70,12 @@ class RegolaConservazione extends Model
             'cosa' => 'La richiesta si cancella tutta, con i messaggi delle due parti e gli allegati.',
             'minimo' => 3,
         ],
+        'richieste_prestito' => [
+            'nome' => 'Prestiti chiesti dai soci',
+            'da' => 'dalla consegna, dal rifiuto o dalla rinuncia',
+            'cosa' => 'Si cancella la richiesta con le note. Il prestito consegnato resta nello storico.',
+            'minimo' => 3,
+        ],
         'passaggi_consegne' => [
             'nome' => 'Passaggi di consegne chiusi',
             'da' => 'dalla chiusura',

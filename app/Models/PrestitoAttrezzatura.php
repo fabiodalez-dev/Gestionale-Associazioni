@@ -26,6 +26,8 @@ class PrestitoAttrezzatura extends Model
 
     protected $table = 'prestiti_attrezzature';
 
+    protected $attributes = ['proroghe_socio' => 0];
+
     protected $fillable = [
         'associazione_id',
         'attrezzatura_id',
@@ -41,6 +43,7 @@ class PrestitoAttrezzatura extends Model
     {
         return [
             'quantita' => 'integer',
+            'proroghe_socio' => 'integer',
             'dal' => 'date',
             'restituzione_prevista' => 'date',
             'restituito_at' => 'datetime',

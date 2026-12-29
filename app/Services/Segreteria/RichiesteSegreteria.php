@@ -2,19 +2,15 @@
 
 namespace App\Services\Segreteria;
 
-use App\Models\Account;
 use App\Models\MessaggioSegreteria;
 use App\Models\RichiestaSegreteria;
 use App\Models\Socio;
-use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Segreteria\MessaggioSegreteriaNotification;
 use App\Support\Media\CaricaAllegato;
-use App\Support\PerimetroSedi;
 use App\Support\SocioInPagina;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
@@ -94,7 +90,7 @@ class RichiesteSegreteria
 
             return $this->scrivi($richiesta, $utente->nome_completo, $testo, $file, $utente);
         });
-        $indirizzo = $this->indirizzo($richiesta);
+        $indirizzo = $richiesta->indirizzoRisposta();
         if ($indirizzo !== null) {
             Notification::route('mail', $indirizzo)->notify(new MessaggioSegreteriaNotification($richiesta, $messaggio->testo));
         }
@@ -118,52 +114,13 @@ class RichiesteSegreteria
             : ['stato' => RichiestaSegreteria::IN_CORSO, 'chiusa_il' => null]);
     }
 
-    /**
-     * Chi può occuparsene: attivo, con il permesso e con la sede di quel socio.
-     *
-     * @return Collection<int, Utente>
-     */
-    public function incaricabili(RichiestaSegreteria $richiesta): Collection
-    {
-        $sede = Socio::query()->withoutGlobalScopes()->whereKey($richiesta->socio_id)->value('sede_id');
-
-        return Utente::query()->withoutGlobalScopes()->where('associazione_id', $richiesta->associazione_id)->where('attivo', true)
-            ->orderBy('cognome')->orderBy('nome')->get()
-            ->filter(function (Utente $u) use ($sede): bool {
-                $sedi = PerimetroSedi::sediDi($u);
-
-                return $u->can('segreteria.update') && ($sedi === null || in_array($sede, $sedi, true));
-            })->values()->toBase();
-    }
-
     /** L'incaricato, o tutti quelli che possono occuparsene. */
     private function avvisaSegreteria(RichiestaSegreteria $richiesta): void
     {
-        $tutti = $this->incaricabili($richiesta);
+        $tutti = $richiesta->incaricabili('segreteria.update');
         $incaricato = $tutti->where('id', $richiesta->assegnata_a);
 
         Notification::send($incaricato->isNotEmpty() ? $incaricato : $tutti, new MessaggioSegreteriaNotification($richiesta));
-    }
-
-    /**
-     * Chi ha scritto come tutore riceve la risposta solo finché ha la tutela;
-     * il socio sul suo account, se è ancora il suo, o all'indirizzo della scheda.
-     */
-    private function indirizzo(RichiestaSegreteria $richiesta): ?string
-    {
-        $account = Account::query()->withoutGlobalScope('associazione')->find($richiesta->account_id);
-        if ($account !== null && (! $account->isAttivo() || ! $account->hasVerifiedEmail())) {
-            $account = null;
-        }
-        if ($richiesta->da_tutore) {
-            return $account !== null && Tutela::attivePer($account)->where('socio_id', $richiesta->socio_id)->exists() ? $account->email : null;
-        }
-        if ($account !== null && $account->socio_id === $richiesta->socio_id) {
-            return $account->email;
-        }
-        $socio = Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->find($richiesta->socio_id);
-
-        return $socio !== null && filled($socio->email) && ! $socio->emailNonFunziona() ? $socio->email : null;
     }
 
     private function scrivi(RichiestaSegreteria $richiesta, string $autore, string $testo, ?UploadedFile $file, ?Utente $utente = null): MessaggioSegreteria

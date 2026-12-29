@@ -8,7 +8,8 @@
             <h1 class="h2"><i class="bi bi-arrow-left-right me-2"></i>Prestiti</h1>
             <p class="text-muted mb-0">Prestiti di attrezzature ai soci</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('prestiti.richieste.index') }}" class="btn btn-outline-secondary">Chiesti dai soci @if ($richieste > 0)<span class="badge bg-warning">{{ $richieste }}</span>@endif</a>
             <a href="{{ route('attrezzature.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-box-seam me-1"></i>Inventario
             </a>

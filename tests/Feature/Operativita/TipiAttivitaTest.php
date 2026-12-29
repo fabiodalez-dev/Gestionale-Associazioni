@@ -64,7 +64,7 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/Operativita/RegistroModificheController.php' => Associazione::class,
         'Http/Controllers/Privacy/DatiPersonaliController.php' => Account::class,
         'Http/Controllers/Rinnovi/RinnovoAccountController.php' => Tutela::class,
-        'Http/Controllers/SpaziRisorse/PrestitoAttrezzaturaController.php' => PrestitoAttrezzatura::class,
+        'Services/SpaziRisorse/PrestitiSoci.php' => PrestitoAttrezzatura::class,
         'Http/Controllers/Struttura/AssociazioneController.php' => TagAssociazione::class,
         'Http/Controllers/Struttura/EsportazioneController.php' => Esportazione::class,
         'Http/Controllers/Struttura/SicurezzaStaffController.php' => Associazione::class,

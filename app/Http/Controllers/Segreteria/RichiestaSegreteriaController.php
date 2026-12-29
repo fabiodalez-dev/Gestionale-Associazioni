@@ -58,7 +58,7 @@ class RichiestaSegreteriaController extends Controller
 
         return view('segreteria.show', [
             'richiesta' => $richiesta->load(['socio' => fn ($q) => $q->withTrashed(), 'messaggi.media', 'incaricato']),
-            'incaricabili' => $this->richieste->incaricabili($richiesta),
+            'incaricabili' => $richiesta->incaricabili('segreteria.update'),
         ]);
     }
 
@@ -76,7 +76,7 @@ class RichiestaSegreteriaController extends Controller
     public function update(Request $request, RichiestaSegreteria $richiesta): RedirectResponse
     {
         $this->authorize('update', $richiesta);
-        $incaricabili = $this->richieste->incaricabili($richiesta);
+        $incaricabili = $richiesta->incaricabili('segreteria.update');
         $dati = $request->validate([
             'assegnata_a' => ['sometimes', 'nullable', Rule::in($incaricabili->pluck('id')->all())],
             'chiusa' => ['sometimes', 'boolean'],

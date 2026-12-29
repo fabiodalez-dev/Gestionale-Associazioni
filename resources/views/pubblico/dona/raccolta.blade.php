@@ -28,9 +28,9 @@
 
             <div class="card mb-4">
                 <div class="card-body">
-                    <p class="mb-2"><strong class="fs-4">{{ $euro($raccolto) }}</strong> {{ $parte !== null ? __('raccolti su :obiettivo', ['obiettivo' => $euro($obiettivo)]) : __('raccolti finora') }}</p>
+                    <p class="mb-2"><strong class="fs-4">{{ $euro($raccolto) }}</strong> {{ $parte !== null ? __('raccolti su :obiettivo', ['obiettivo' => $euro($obiettivo)]) : __('raccolti finora') }}@if ($parte !== null) ({{ $parte }}%)@endif</p>
                     @if ($parte !== null)
-                        <div class="progress mb-2" role="progressbar" aria-label="{{ __('Quanto è stato raccolto') }}" aria-valuenow="{{ min($parte, 100) }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ min($parte, 100) }}%">{{ $parte }}%</div></div>
+                        <div class="progress mb-2" role="progressbar" aria-label="{{ __('Quanto è stato raccolto') }}" aria-valuenow="{{ min($parte, 100) }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width: {{ min($parte, 100) }}%"></div></div>
                     @endif
                     <p class="text-muted small mb-0">
                         @if ($raccolta->aperta()) {{ __('Si può donare fino al :data.', ['data' => $raccolta->al->format('d/m/Y')]) }}

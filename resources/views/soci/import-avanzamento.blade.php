@@ -16,7 +16,7 @@
                 Se chiudi o ricarichi la pagina, l'import riprende da dove era arrivato.
             </p>
             <div class="progress mb-2" role="progressbar" aria-label="Avanzamento dell'import"
-                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $importazione->percentuale() }}" id="importBarra">
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $importazione->percentuale() }}" id="importBarra" style="height: 1.25rem">
                 <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: {{ $importazione->percentuale() }}%">{{ $importazione->percentuale() }}%</div>
             </div>
             <p class="small text-muted mb-0" id="importStato" aria-live="polite">

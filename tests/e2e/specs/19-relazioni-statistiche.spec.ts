@@ -38,6 +38,8 @@ test.describe('Relazioni e statistiche (Organizzazione 3 — E)', () => {
         // Crea un contatto di tipo "fornitore"
         await page.getByRole('button', { name: /Nuovo contatto/i }).click();
         const form = page.locator('#nuovoContatto');
+        // Durante l'apertura del riquadro un clic può andare perso
+        await expect(form).toHaveClass(/\bshow\b/);
         await form.locator('#nome-new').fill(nome);
         await form.locator('#tipo-new').selectOption('fornitore');
         await form.locator('#referente-new').fill('Mario Rossi');

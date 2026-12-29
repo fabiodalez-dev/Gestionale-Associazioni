@@ -56,7 +56,10 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':tessere:read'])
     Route::get('/tessere', [TesseraApiController::class, 'index'])->name('api.v1.tessere.index');
 });
 
-// Soci
+// Soci. Chi può solo modificarli legge gli identificativi da scrivere, non le schede
+Route::get('/soci/schema', [SocioApiController::class, 'schema'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:read,soci:write'])
+    ->name('api.v1.soci.schema');
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:read'])->group(function () use ($uuidPattern) {
     Route::get('/soci/search', [SocioApiController::class, 'search'])->name('api.v1.soci.search');
     Route::get('/soci/{id}', [SocioApiController::class, 'show'])

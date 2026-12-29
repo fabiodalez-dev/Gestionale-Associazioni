@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\V1\Concerns\ApiV1Responses;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiV1\Concerns\CorpoJson;
-use App\Models\Associazione;
 use App\Models\Consenso;
 use App\Models\RichiestaIscrizione;
 use App\Services\Iscrizioni\AvvisiIscrizione;
@@ -34,7 +33,7 @@ class IscrizioneApiController extends Controller
     /** GET /api/v1/iscrizioni/schema — campi, consensi e documenti del modulo. */
     public function schema(Request $request): JsonResponse
     {
-        $associazione = $this->associazione($request, $request->query('associazione_id'));
+        $associazione = $this->associazioneScelta($request, $request->query('associazione_id'));
 
         return $associazione instanceof JsonResponse ? $associazione
             : response()->json(['success' => true, 'schema' => $this->iscrizioni->schema($associazione)]);
@@ -101,7 +100,7 @@ class IscrizioneApiController extends Controller
     public function store(Request $request, AvvisiIscrizione $avvisi, DocumentiModulo $documenti): JsonResponse
     {
         $corpo = $this->iscrizioni->comeDalModulo($this->pulisci($this->corpoJson($request)));
-        $associazione = $this->associazione($request, $corpo['associazione_id'] ?? null);
+        $associazione = $this->associazioneScelta($request, $corpo['associazione_id'] ?? null);
         if ($associazione instanceof JsonResponse) {
             return $associazione;
         }
@@ -159,19 +158,6 @@ class IscrizioneApiController extends Controller
         $avvisi->ricevuta($richiesta);
 
         return response()->json(['success' => true, 'iscrizione' => $this->riga($richiesta->load('socio'), $this->apiClient($request)->isGlobale())], 201);
-    }
-
-    /** L'associazione della credenziale; con una globale va indicata. */
-    private function associazione(Request $request, mixed $id): Associazione|JsonResponse
-    {
-        $client = $this->apiClient($request);
-        if (! $client->isGlobale()) {
-            $id = $client->associazioneId;
-        } elseif (! is_string($id) || ! $this->isUuidLike($id)) {
-            return $this->apiError(400, 'missing_association', 'Con una credenziale globale serve associazione_id.');
-        }
-
-        return Associazione::query()->where('attiva', true)->find($id) ?? $this->apiError(404, 'not_found', 'Associazione non trovata.');
     }
 
     /** @return array<string, mixed> */

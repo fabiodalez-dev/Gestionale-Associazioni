@@ -5,7 +5,7 @@ Un'azione esterna è un pulsante del gestionale che chiama un tuo programma. Pu�
 ## Preparazione
 
 1. In **API REST → Azioni esterne** crea l'azione: nome, icona, dove compare, indirizzo `https`. Copia il segreto: si vede una volta sola.
-2. In **API REST → Chiavi API** crea una chiave per il programma, con i soli permessi che servono (per esempio `soci:read`).
+2. In **API REST → Chiavi API** crea una chiave per il programma, con «Azioni esterne, scrittura» (`azioni-esterne:write`) per verificare il gettone e gli altri permessi che servono (per esempio `soci:read`).
 3. Aggiungi il programma al registro dei trattamenti, se riceve dati dei soci.
 
 Gestisce le azioni chi ha il permesso di modifica del modulo «Chiavi API, webhook e azioni esterne» e vede tutte le sedi. Le usa chi può modificare i soci, solo per i soci che vede. La sola lettura non basta, perché il programma può cambiare dati.
@@ -65,7 +65,7 @@ curl -X POST https://gestionale.example.org/api/v1/azioni-esterne/verifica \
   -d '{"gettone": "…", "azione_id": "0199…"}'
 ```
 
-Basta una chiave valida dell'associazione, con qualsiasi permesso. Se il gettone è buono la risposta è `200`:
+Serve una chiave dell'associazione con il permesso `azioni-esterne:write`. Se il gettone è buono la risposta è `200`:
 
 ```json
 { "success": true, "chiamata_id": "0199…", "azione_id": "0199…", "associazione_id": "0198…", "operatore_id": "0198…", "origine": "elenco", "numero_soci": 2 }

@@ -349,7 +349,7 @@ class CarnetTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'api_key' => self::CHIAVE,
             'nome' => 'Scanner',
-            'permessi' => ['eventi:read', 'eventi:write'],
+            'permessi' => ['eventi:read', 'eventi.checkin:write'],
             'attiva' => true,
         ]);
         $carnet = $this->carnet(['ingressi_residui' => 1]);

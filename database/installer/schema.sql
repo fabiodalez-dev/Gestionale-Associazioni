@@ -5765,6 +5765,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_29_040001_create_prenotazione_partecipanti_table', 1),
 ('2026_12_29_050001_add_telegram_inviato_at_to_annunci_and_eventi_tables', 1),
 ('2026_12_30_010001_add_oidc_to_utenti_table', 1),
-('2026_12_30_020001_add_senza_password_to_utenti_table', 1);
+('2026_12_30_020001_add_senza_password_to_utenti_table', 1),
+('2026_12_31_010001_converti_permessi_api', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

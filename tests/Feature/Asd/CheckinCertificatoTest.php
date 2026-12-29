@@ -54,14 +54,14 @@ class CheckinCertificatoTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'api_key' => self::CHIAVE_EVENTI,
             'nome' => 'Scanner eventi',
-            'permessi' => ['eventi:read', 'eventi:write'],
+            'permessi' => ['eventi:read', 'eventi.checkin:write'],
             'attiva' => true,
         ]);
         ApiKey::create([
             'associazione_id' => $this->associazione->id,
             'api_key' => self::CHIAVE_SOCI,
             'nome' => 'Scanner con soci',
-            'permessi' => ['eventi:read', 'eventi:write', 'soci:read'],
+            'permessi' => ['eventi:read', 'eventi.checkin:write', 'soci:read'],
             'attiva' => true,
         ]);
     }

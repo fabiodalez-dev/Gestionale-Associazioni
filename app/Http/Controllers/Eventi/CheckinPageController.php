@@ -11,7 +11,7 @@ use Illuminate\Http\Response;
  * Pagina mobile standalone di check-in con scanner QR.
  *
  * Nessuna autenticazione di sessione: la pagina dialoga esclusivamente con
- * l'API REST /api/v1 tramite API key Bearer (permesso eventi:write).
+ * l'API REST /api/v1 tramite API key Bearer (permessi eventi:read ed eventi.checkin:write).
  *
  * Header di sicurezza dedicati (impostati qui e NON dal middleware globale
  * SecurityHeaders, escluso sulla rotta): la pagina richiede

@@ -56,7 +56,7 @@ class AzioniEsterneTest extends TestCase
 
     private function chiave(string $associazioneId, string $chiave = self::CHIAVE): void
     {
-        ApiKey::create(['associazione_id' => $associazioneId, 'api_key' => $chiave, 'nome' => 'Programma esterno', 'permessi' => ['soci:read'], 'attiva' => true]);
+        ApiKey::create(['associazione_id' => $associazioneId, 'api_key' => $chiave, 'nome' => 'Programma esterno', 'permessi' => ['soci:read', 'azioni-esterne:write'], 'attiva' => true]);
     }
 
     private function verifica(string $gettone, string $azioneId, string $chiave = self::CHIAVE): TestResponse

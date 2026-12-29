@@ -12,6 +12,8 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Backup nella pagina di salute** (#333): errore se manca un backup completo da più di tre giorni, avviso se l'ultimo o la copia esterna non sono riusciti o se l'archivio ha più di 48 ore. `/health/json` per il monitoraggio non apre più una sessione, limita i tentativi per IP e segue subito il token scritto in `HEALTH_SECRET_TOKEN` ([guida](docs/BACKUP.md#controllo-automatico)).
 - **Webhook: da dove viene la modifica** (#325): nel JSON c'è `origine` (`web`, `api` o `sistema`) e, per l'API, l'identificativo della chiave o del token. Un programma che legge e scrive riconosce le proprie modifiche e non entra in un giro infinito. `GET /api/v1/health` dice alla credenziale il suo identificativo.
 - **Webhook e azioni esterne verso la rete interna** (#325): con `WEBHOOK_HOST_PRIVATI` nel file `.env` si ammettono host scelti, per esempio n8n sullo stesso server. Vale per tutta l'installazione; vuota di base.
+- **Permessi dell'API per ogni tipo di dato** (#335): griglia con lettura e scrittura per ogni risorsa, nelle chiavi e nei token. I nomi dei partecipanti agli eventi, il check-in e la verifica delle azioni esterne hanno un permesso proprio. `eventi:write` diventa `eventi.checkin:write`; chiavi e token esistenti si convertono da soli e fanno quello che facevano prima. «Accesso totale» (`*`) comprende anche ciò che si aggiungerà in futuro.
+- **Chiavi API e token si modificano** (#335): nome, permessi e scadenza cambiano senza rifare il segreto. Un token lo modifica solo chi lo possiede e dura al massimo un anno dalla creazione.
 
 ### Correzioni
 

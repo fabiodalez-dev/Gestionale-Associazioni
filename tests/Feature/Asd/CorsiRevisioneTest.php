@@ -436,7 +436,7 @@ class CorsiRevisioneTest extends TestCase
         $chiave = 'sk_test_asd_revisione_0000000000000000000000000000000000001';
         ApiKey::create([
             'associazione_id' => $this->associazione->id, 'api_key' => $chiave, 'nome' => 'Scanner',
-            'permessi' => ['eventi:read', 'eventi:write'], 'attiva' => true,
+            'permessi' => ['eventi:read', 'eventi.checkin:write'], 'attiva' => true,
         ]);
         $socio = $this->socio('Api', 'Confermato');
         $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id]);

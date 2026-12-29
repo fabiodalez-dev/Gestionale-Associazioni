@@ -4,12 +4,15 @@ namespace App\Http\Controllers\ApiV1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiV1\StoreApiKeyRequest;
+use App\Http\Requests\ApiV1\StoreApiTokenRequest;
 use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Services\ApiV1\PermessiApi;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -50,7 +53,7 @@ class ApiKeyController extends Controller
 
         return view('api-v1.api-keys', [
             'chiavi' => $chiavi,
-            'permessiDisponibili' => StoreApiKeyRequest::PERMESSI,
+            'tokenGlobale' => StoreApiTokenRequest::globale($utente),
             'vistaGlobale' => $utente->isSuperAdmin() && $tenant === null,
             'tokens' => $utente->tokens()->orderByDesc('created_at')->get(),
         ]);
@@ -70,12 +73,6 @@ class ApiKeyController extends Controller
                 ->with('error', 'Seleziona un\'associazione prima di creare una chiave non globale.');
         }
 
-        $permessi = array_values(array_unique($request->validated('permessi') ?? []));
-
-        if ($permessi === []) {
-            $permessi = ['tessere:read'];
-        }
-
         // 256 bit esadecimali. In tabella finiscono solo hash sha256 e prefisso
         // (mutator di ApiKey): la chiave in chiaro si mostra una volta sola,
         // via flash, nella pagina di arrivo.
@@ -87,7 +84,7 @@ class ApiKeyController extends Controller
             'globale' => $isGlobale,
             'api_key' => $chiave,
             'nome' => $request->validated('nome'),
-            'permessi' => $permessi,
+            'permessi' => PermessiApi::ordina($request->validated('permessi')),
             'attiva' => true,
             'scadenza' => $request->validated('scadenza') ?: null,
         ]);
@@ -96,6 +93,38 @@ class ApiKeyController extends Controller
             ->route('api-keys.index')
             ->with('success', 'Chiave API creata con successo. Copiala ora: non sarà più visibile per intero.')
             ->with('nuova_chiave', $chiave);
+    }
+
+    public function edit(ApiKey $apiKey): View
+    {
+        $this->authorize('update', $apiKey);
+
+        return view('api-v1.modifica-credenziale', [
+            'titolo' => 'Modifica chiave API',
+            'azione' => route('api-keys.update', $apiKey),
+            'nome' => $apiKey->nome,
+            'campo' => 'permessi',
+            'selezionati' => $apiKey->permessi ?? [],
+            'globale' => $apiKey->isGlobale(),
+            'scadenza' => $apiKey->scadenza?->format('Y-m-d'),
+            'scadenzaMassima' => null,
+        ]);
+    }
+
+    /** Il segreto, l'associazione e l'ambito non cambiano mai: solo nome, permessi e scadenza. */
+    public function update(Request $request, ApiKey $apiKey): RedirectResponse
+    {
+        $this->authorize('update', $apiKey);
+        $dati = $request->validate([
+            'nome' => ['required', 'string', 'max:255'],
+            'scadenza' => ['nullable', 'date'],
+            'permessi' => ['required', 'array', 'min:1'],
+            'permessi.*' => ['string', Rule::in(PermessiApi::assegnabili($apiKey->isGlobale()))],
+        ], (new StoreApiKeyRequest)->messages());
+
+        $apiKey->update(['nome' => $dati['nome'], 'permessi' => PermessiApi::ordina($dati['permessi']), 'scadenza' => $dati['scadenza'] ?? null]);
+
+        return redirect()->route('api-keys.index')->with('success', 'Chiave API aggiornata. Vale subito, il segreto resta lo stesso.');
     }
 
     public function toggle(Request $request, ApiKey $apiKey): RedirectResponse

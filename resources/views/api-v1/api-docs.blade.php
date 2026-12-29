@@ -46,14 +46,12 @@
             <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>Permesso</th><th>Cosa abilita</th></tr></thead>
                 <tbody>
-                    <tr><td><code>tessere:read</code></td><td>GET /tessere, /tessere/{id}, /tessere/search</td></tr>
-                    <tr><td><code>soci:read</code></td><td>GET /soci, /soci/{id}, /soci/search</td></tr>
-                    <tr><td><code>soci:write</code></td><td>PUT /soci/{id}</td></tr>
-                    <tr><td><code>eventi:read</code></td><td>GET /eventi, /eventi/{id}</td></tr>
-                    <tr><td><code>eventi:write</code></td><td>POST /eventi/{id}/checkin</td></tr>
-                    <tr><td><code>quote:read</code></td><td>GET /quote, /quote/{socio_id}</td></tr>
-                    <tr><td><code>soci:*</code> / <code>tessere:*</code> / …</td><td>Wildcard di categoria (read + write)</td></tr>
-                    <tr><td><code>*</code></td><td>Accesso totale</td></tr>
+                    @foreach (\App\Services\ApiV1\PermessiApi::RISORSE as $risorsa => $voce)
+                        @foreach ($voce['azioni'] as $azione => $dati)
+                            <tr><td><code>{{ $risorsa }}:{{ $azione }}</code></td><td>{{ $voce['nome'] }}: {{ lcfirst($dati['descrizione']) }}</td></tr>
+                        @endforeach
+                    @endforeach
+                    <tr><td><code>*</code></td><td>Accesso totale, anche a ciò che si aggiungerà con i prossimi aggiornamenti</td></tr>
                 </tbody>
             </table>
         </div>
@@ -95,11 +93,11 @@
                     <tr><td><code>GET /soci/{id}</code></td><td>Dettaglio + tags + ultime 5 tessere</td><td></td></tr>
                     <tr><td><code>PUT /soci/{id}</code></td><td>Aggiornamento parziale</td><td>Whitelist: nome, cognome, email, telefono, indirizzo, citta, provincia, cap, stato, note</td></tr>
                     <tr><td><code>GET /eventi</code></td><td>Lista paginata</td><td><code>futuri=1</code>, <code>oggi=1</code></td></tr>
-                    <tr><td><code>GET /eventi/{id}</code></td><td>Dettaglio + partecipanti</td><td></td></tr>
+                    <tr><td><code>GET /eventi/{id}</code></td><td>Dettaglio</td><td>I <code>partecipanti</code> solo con <code>eventi.partecipanti:read</code></td></tr>
                     <tr><td><code>POST /eventi/{id}/checkin</code></td><td>Check-in socio</td><td>Body: <code>socio_id</code> | <code>tessera_id</code> | <code>numero_tessera</code> | <code>numero_socio</code> (idempotente)</td></tr>
                     <tr><td><code>GET /quote</code></td><td>Lista paginata</td><td><code>anno</code>, <code>stato</code></td></tr>
                     <tr><td><code>GET /quote/{socio_id}</code></td><td>Quote di un socio</td><td>Senza paginazione</td></tr>
-                    <tr><td><code>POST /azioni-esterne/verifica</code></td><td>Verifica il gettone di un'azione esterna</td><td>Body: <code>gettone</code>, <code>azione_id</code>. Vale una volta sola; basta una credenziale valida</td></tr>
+                    <tr><td><code>POST /azioni-esterne/verifica</code></td><td>Verifica il gettone di un'azione esterna</td><td>Body: <code>gettone</code>, <code>azione_id</code>. Vale una volta sola</td></tr>
                     <tr><td><code>GET /associazioni</code></td><td>Elenco associazioni attive</td><td><span class="badge bg-warning text-dark">Solo chiavi globali</span></td></tr>
                 </tbody>
             </table>
@@ -123,7 +121,7 @@
             <p>Con una credenziale valida si aggiungono:</p>
             <ul>
                 <li><code>associazione</code>: <code>id</code> e <code>nome</code> dell'associazione della credenziale (<code>null</code> per le chiavi e i token globali; omesso se la credenziale non può leggere alcuna risorsa);</li>
-                <li><code>moduli.risorse</code>: per <code>soci</code>, <code>tessere</code>, <code>quote</code> ed <code>eventi</code>, se la credenziale ha i permessi <code>read</code> e <code>write</code>;</li>
+                <li><code>moduli.risorse</code>: per ogni voce della tabella dei permessi, se la credenziale può leggere (<code>read</code>) e scrivere (<code>write</code>). <code>eventi.write</code> dice se può fare il check-in;</li>
                 <li><code>moduli.flag</code> (solo credenziali di un'associazione con almeno un permesso <code>read</code>): <code>frontend_pubblico</code>, <code>iscrizioni_aperte</code>, <code>rubrica</code>, <code>google_calendar</code>, gli interruttori già presenti nelle impostazioni dell'associazione;</li>
                 <li><code>credenziale</code>: <code>tipo</code> (<code>chiave</code> o <code>token</code>) e <code>id</code>, gli stessi che un webhook riporta quando la modifica è partita da qui.</li>
             </ul>
@@ -184,7 +182,7 @@ $data = json_decode(curl_exec($ch), true);</code></pre>
             <ol>
                 <li>Scansiona il QR: l'URL contiene l'UUID della tessera (ultimo segmento del percorso, <code>t</code>) e la firma (parametro <code>signature</code>).</li>
                 <li><strong>Verifica</strong> (senza autenticazione): <code>GET {{ $baseUrl }}/tessere/verify?tessera_id={t}&amp;signature={signature}</code> → campo <code>valid</code>. Il solo UUID non basta: senza firma valida la risposta è 403.</li>
-                <li><strong>Check-in evento</strong> (con API key, permesso <code>eventi:write</code>):
+                <li><strong>Check-in evento</strong> (con API key, permesso <code>eventi.checkin:write</code>):
                     <code>POST {{ $baseUrl }}/eventi/{evento_id}/checkin</code> con body <code>{"tessera_id": "{t}"}</code>.
                     La risposta include <code>already_checked_in</code> (il check-in è idempotente).
                     Con la modalità ASD attiva il certificato medico scaduto o mancante può rifiutare il check-in

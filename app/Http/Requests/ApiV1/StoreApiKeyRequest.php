@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ApiV1;
 
 use App\Models\ApiKey;
+use App\Services\ApiV1\PermessiApi;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,18 +12,6 @@ use Illuminate\Validation\Rule;
  */
 class StoreApiKeyRequest extends FormRequest
 {
-    /** Permessi assegnabili (catalogo legacy §1.4). */
-    public const PERMESSI = [
-        'tessere:read',
-        'tessere:write',
-        'soci:read',
-        'soci:write',
-        'eventi:read',
-        'eventi:write',
-        'quote:read',
-        '*',
-    ];
-
     public function authorize(): bool
     {
         return $this->user() !== null && $this->user()->can('create', ApiKey::class);
@@ -36,8 +25,8 @@ class StoreApiKeyRequest extends FormRequest
         return [
             'nome' => ['required', 'string', 'max:255'],
             'scadenza' => ['nullable', 'date'],
-            'permessi' => ['nullable', 'array'],
-            'permessi.*' => ['string', Rule::in(self::PERMESSI)],
+            'permessi' => ['required', 'array', 'min:1'],
+            'permessi.*' => ['string', Rule::in(PermessiApi::assegnabili($this->boolean('globale') && $this->user()?->isSuperAdmin() === true))],
             'globale' => ['nullable', 'boolean'],
         ];
     }
@@ -49,7 +38,8 @@ class StoreApiKeyRequest extends FormRequest
     {
         return [
             'nome.required' => 'Il nome della chiave è obbligatorio.',
-            'permessi.*.in' => 'Permesso non valido.',
+            'permessi.required' => 'Seleziona almeno un permesso.',
+            'permessi.*.in' => 'Permesso non valido per questa chiave.',
         ];
     }
 }

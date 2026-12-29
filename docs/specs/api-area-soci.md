@@ -74,7 +74,7 @@ Contesto multi-tenant: ogni dato applicativo è scopato da `associazione_id` (CH
 - `*` nel JSON = accesso totale.
 - Match diretto: `"soci:read"` ∈ permessi.
 - Wildcard di categoria: `"soci:*"` copre `soci:read` e `soci:write`.
-- Permessi definiti: `tessere:read`, `tessere:write` (riservato, nessun endpoint lo usa oggi), `soci:read`, `soci:write`, `eventi:read`, `eventi:write`, `quote:read`, `*`.
+- Permessi definiti: quelli di `App\Services\ApiV1\PermessiApi`, uno per risorsa e azione, più `*`. La pagina «API REST» del gestionale li elenca tutti.
 - Permesso mancante → 403 `permission_denied` con messaggio `"Permesso '{permission}' non concesso a questa API key."`.
 
 **Rate limiting**: ⚠️ **NON implementato** nel codice legacy (citato solo nel docblock del middleware). In Laravel è raccomandato aggiungerlo (vedi §9).
@@ -170,7 +170,7 @@ Stati socio (enum): `Attivo`, `Sospeso`, `Radiato`, `Deceduto`, `Trasferito`.
 
 Tabelle: `eventi` (id, titolo, descrizione, data_evento, luogo, associazione_id, …), `eventi_partecipanti` (id, associazione_id, evento_id, socio_id, stato_partecipazione, data_conferma), `soci`, `tessere`.
 
-**`POST /eventi/{id}/checkin`** — permesso `eventi:write`. Cuore dell'app di check-in QR.
+**`POST /eventi/{id}/checkin`** — permesso `eventi.checkin:write`. Cuore dell'app di check-in QR.
 1. `{id}` validato regex UUID-like → 400 `invalid_id`.
 2. Verifica evento esistente (scopato per chiavi non globali) → 404 `not_found`. ⚠️ Da qui in poi tutte le lookup usano `eventAssocId = evento.associazione_id` (l'associazione **dell'evento**, non quella della chiave) — rilevante per chiavi globali.
 3. **Identificazione del socio** dal body JSON, in ordine di priorità (il primo che risolve vince):

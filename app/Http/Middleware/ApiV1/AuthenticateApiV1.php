@@ -8,6 +8,7 @@ use App\Services\Accesso\LogSicurezza;
 use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\ApiV1\ApiClientContext;
 use App\Services\ApiV1\CredenzialeApi;
+use App\Services\ApiV1\PermessiApi;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -239,8 +240,8 @@ class AuthenticateApiV1
     }
 
     /**
-     * Permesso API (modulo:read|write) tradotto nel permesso del gestionale
-     * (modulo.view|update) e verificato sui ruoli del proprietario del token.
+     * Permesso API tradotto nel permesso del gestionale (lo dice PermessiApi)
+     * e verificato sui ruoli del proprietario del token.
      * Pubblico perché GET /health riporta lo stesso accesso effettivo.
      */
     public static function proprietarioHaPermesso(Utente $utente, string $permesso): bool
@@ -249,8 +250,10 @@ class AuthenticateApiV1
             return true;
         }
 
-        [$modulo, $azione] = array_pad(explode(':', $permesso, 2), 2, 'read');
-        $permessoGestionale = $modulo.'.'.($azione === 'read' ? 'view' : 'update');
+        $permessoGestionale = PermessiApi::delProprietario($permesso);
+        if (! is_string($permessoGestionale)) {
+            return $permessoGestionale === null;
+        }
 
         try {
             return $utente->hasPermissionTo($permessoGestionale);
@@ -258,7 +261,7 @@ class AuthenticateApiV1
             // Permessi non seedati (ambienti legacy): stesso fallback per ruolo
             // delle Policy web (AuthorizesModulePermissions::allowed), non un
             // via libera per chiunque abbia un token
-            return in_array($utente->ruolo, self::RUOLI_FALLBACK[$modulo] ?? [], true);
+            return in_array($utente->ruolo, self::RUOLI_FALLBACK[strtok($permessoGestionale, '.')] ?? [], true);
         } catch (\Throwable $e) {
             // Qualsiasi altro errore nella verifica: si nega
             report($e);

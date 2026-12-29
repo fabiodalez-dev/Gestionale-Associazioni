@@ -1,0 +1,122 @@
+<?php
+
+namespace App\Services\ApiV1;
+
+use App\Http\Middleware\ApiV1\AuthenticateApiV1;
+use App\Models\Utente;
+
+/**
+ * Catalogo dei permessi dell'API v1 (#335): una voce per risorsa, con lettura
+ * e scrittura separate. Ogni rotta /api/v1 usa uno di questi permessi e ogni
+ * permesso ha almeno una rotta: lo controlla PermessiApiTest.
+ *
+ * «proprietario» è il permesso del gestionale che deve avere chi possiede un
+ * token personale; null se basta un token valido.
+ */
+final class PermessiApi
+{
+    public const LETTURA = 'read';
+
+    public const SCRITTURA = 'write';
+
+    public const TUTTO = '*';
+
+    /** Solo per credenziali globali, che restano verificate anche nel controller. */
+    public const ASSOCIAZIONI = 'associazioni:read';
+
+    /**
+     * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: ?string}>}>
+     */
+    public const RISORSE = [
+        'soci' => ['nome' => 'Soci', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco, ricerca e scheda, compreso il campo Note', 'proprietario' => 'soci.view'],
+            self::SCRITTURA => ['descrizione' => 'Modifica dell\'anagrafica e dello stato', 'proprietario' => 'soci.update'],
+        ]],
+        'tessere' => ['nome' => 'Tessere', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco, ricerca e dettaglio', 'proprietario' => 'tessere.view'],
+        ]],
+        'quote' => ['nome' => 'Quote', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco e quote di un socio', 'proprietario' => 'quote.view'],
+        ]],
+        'eventi' => ['nome' => 'Eventi', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco e dettaglio, con il solo numero dei partecipanti', 'proprietario' => 'eventi.view'],
+        ]],
+        'eventi.partecipanti' => ['nome' => 'Partecipanti agli eventi', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Nomi e numeri di socio nel dettaglio dell\'evento', 'proprietario' => 'eventi.view'],
+        ]],
+        'eventi.checkin' => ['nome' => 'Check-in agli eventi', 'azioni' => [
+            self::SCRITTURA => ['descrizione' => 'Registra l\'ingresso di un socio', 'proprietario' => 'eventi.update'],
+        ]],
+        'azioni-esterne' => ['nome' => 'Azioni esterne', 'azioni' => [
+            self::SCRITTURA => ['descrizione' => 'Verifica il gettone di un\'azione esterna', 'proprietario' => null],
+        ]],
+        'associazioni' => ['nome' => 'Associazioni', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco delle associazioni, solo con una credenziale globale', 'proprietario' => null],
+        ]],
+    ];
+
+    /** @return list<string> */
+    public static function tutti(): array
+    {
+        $permessi = [];
+        foreach (self::RISORSE as $risorsa => $voce) {
+            foreach (array_keys($voce['azioni']) as $azione) {
+                $permessi[] = $risorsa.':'.$azione;
+            }
+        }
+
+        return $permessi;
+    }
+
+    /**
+     * Quelli che si possono scegliere, compreso l'accesso totale.
+     *
+     * @return list<string>
+     */
+    public static function assegnabili(bool $globale): array
+    {
+        return [...array_filter(self::tutti(), fn (string $p): bool => $globale || $p !== self::ASSOCIAZIONI), self::TUTTO];
+    }
+
+    /**
+     * Con l'accesso totale le altre voci non dicono niente di più.
+     *
+     * @param  array<int, string>  $scelti
+     * @return list<string>
+     */
+    public static function ordina(array $scelti): array
+    {
+        return in_array(self::TUTTO, $scelti, true) ? [self::TUTTO] : array_values(array_intersect(self::tutti(), $scelti));
+    }
+
+    /** Il permesso del gestionale chiesto a chi possiede il token: false se il permesso API non esiste, null se non serve. */
+    public static function delProprietario(string $permesso): string|false|null
+    {
+        [$risorsa, $azione] = array_pad(explode(':', $permesso, 2), 2, '');
+        $voce = self::RISORSE[$risorsa]['azioni'][$azione] ?? null;
+
+        return $voce === null ? false : $voce['proprietario'];
+    }
+
+    /**
+     * Che cosa può fare davvero la credenziale, per GET /health. «eventi.write»
+     * dice ancora se si può fare il check-in, come prima dei permessi separati.
+     *
+     * @return array<string, array{read: bool, write: bool}>
+     */
+    public static function accesso(ApiClientContext $client, ?Utente $proprietario = null): array
+    {
+        $tutti = self::tutti();
+        $concesso = fn (string $permesso): bool => in_array($permesso, $tutti, true)
+            && $client->hasPermesso($permesso)
+            && ($permesso !== self::ASSOCIAZIONI || $client->isGlobale())
+            && ($proprietario === null || AuthenticateApiV1::proprietarioHaPermesso($proprietario, $permesso));
+        $accesso = [];
+        foreach (array_keys(self::RISORSE) as $risorsa) {
+            $accesso[$risorsa] = ['read' => $concesso($risorsa.':read'), 'write' => $concesso($risorsa.':write')];
+        }
+        $accesso['eventi']['write'] = $accesso['eventi.checkin']['write'];
+
+        return $accesso;
+    }
+}

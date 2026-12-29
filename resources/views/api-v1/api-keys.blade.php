@@ -117,6 +117,7 @@
                                 </td>
                                 <td class="text-end">
                                     @can('update', $chiave)
+                                        <a href="{{ route('api-keys.edit', $chiave) }}" class="btn btn-sm btn-outline-secondary" title="Modifica" aria-label="Modifica {{ $chiave->nome }}"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                         <form method="POST" action="{{ route('api-keys.toggle', $chiave) }}" class="d-inline">
                                             @csrf
                                             @method('PATCH')
@@ -193,6 +194,7 @@
                                     @endif
                                 </td>
                                 <td class="text-end">
+                                    <a href="{{ route('api-tokens.edit', $token->id) }}" class="btn btn-sm btn-outline-secondary" title="Modifica" aria-label="Modifica {{ $token->name }}"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                     <form method="POST" action="{{ route('api-tokens.destroy', $token->id) }}" class="d-inline"
                                           data-conferma="Revocare questo token?">
                                         @csrf
@@ -216,7 +218,7 @@
 
     {{-- Modal creazione chiave API --}}
     <div class="modal fade" id="apiKeyModal" tabindex="-1" aria-labelledby="apiKeyModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <form method="POST" action="{{ route('api-keys.store') }}" class="modal-content">
                 @csrf
                 <div class="modal-header">
@@ -240,22 +242,7 @@
                         </div>
                     @endif
 
-                    <div class="mb-3">
-                        <label class="form-label">Permessi</label>
-                        @foreach ($permessiDisponibili as $permesso)
-                            <div class="form-check">
-                                <input class="form-check-input permesso-check" type="checkbox" name="permessi[]"
-                                       value="{{ $permesso }}" id="permesso-{{ $loop->index }}"
-                                       @checked($permesso === 'tessere:read')>
-                                <label class="form-check-label" for="permesso-{{ $loop->index }}">
-                                    <code>{{ $permesso }}</code>
-                                    @if ($permesso === '*')
-                                        <span class="text-muted">(accesso totale)</span>
-                                    @endif
-                                </label>
-                            </div>
-                        @endforeach
-                    </div>
+                    @include('api-v1._permessi', ['campo' => 'permessi', 'prefisso' => 'permesso', 'selezionati' => old('permessi', []), 'globale' => false, 'mostraAssociazioni' => auth()->user()->isSuperAdmin()])
 
                     <div class="mb-3">
                         <label for="apiKeyScadenza" class="form-label">Scadenza (opzionale)</label>
@@ -273,7 +260,7 @@
 
     {{-- Modal creazione token Sanctum --}}
     <div class="modal fade" id="apiTokenModal" tabindex="-1" aria-labelledby="apiTokenModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <form method="POST" action="{{ route('api-tokens.store') }}" class="modal-content">
                 @csrf
                 <div class="modal-header">
@@ -286,16 +273,7 @@
                         <input type="text" class="form-control" id="apiTokenNome" name="nome" required maxlength="255"
                                placeholder="Es. Script sincronizzazione">
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label">Permessi (abilities) <span class="text-danger">*</span></label>
-                        @foreach ($permessiDisponibili as $permesso)
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="abilities[]"
-                                       value="{{ $permesso }}" id="ability-{{ $loop->index }}">
-                                <label class="form-check-label" for="ability-{{ $loop->index }}"><code>{{ $permesso }}</code></label>
-                            </div>
-                        @endforeach
-                    </div>
+                    @include('api-v1._permessi', ['campo' => 'abilities', 'prefisso' => 'ability', 'selezionati' => old('abilities', []), 'globale' => $tokenGlobale, 'mostraAssociazioni' => $tokenGlobale])
                     <div class="mb-3">
                         <label for="apiTokenScadenza" class="form-label">Scadenza (opzionale)</label>
                         <input type="date" class="form-control" id="apiTokenScadenza" name="scadenza">
@@ -320,18 +298,6 @@
     if (globaleSwitch) {
         globaleSwitch.addEventListener('change', function () {
             document.getElementById('apiKeyGlobaleWarning').classList.toggle('d-none', !this.checked);
-        });
-    }
-
-    // Selezionando '*' tutte le altre checkbox vengono selezionate e disabilitate
-    const checks = Array.from(document.querySelectorAll('.permesso-check'));
-    const wildcard = checks.find((c) => c.value === '*');
-    if (wildcard) {
-        wildcard.addEventListener('change', function () {
-            checks.filter((c) => c !== wildcard).forEach((c) => {
-                c.checked = this.checked ? true : c.checked;
-                c.disabled = this.checked;
-            });
         });
     }
 </script>

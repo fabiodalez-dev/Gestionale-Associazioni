@@ -38,7 +38,7 @@ class CheckinApiTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'api_key' => $this->chiaveScoped,
             'nome' => 'Chiave check-in test',
-            'permessi' => ['eventi:read', 'eventi:write'],
+            'permessi' => ['eventi:read', 'eventi.partecipanti:read', 'eventi.checkin:write'],
             'attiva' => true,
         ]);
 

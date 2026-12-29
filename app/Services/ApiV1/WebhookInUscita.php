@@ -4,12 +4,15 @@ namespace App\Services\ApiV1;
 
 use App\Jobs\ConsegnaWebhook;
 use App\Models\Associazione;
+use App\Models\Cessazione;
 use App\Models\Donazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
+use App\Models\RispostaModulo;
 use App\Models\Socio;
+use App\Models\Tessera;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Rules\HostSmtpPubblico;
@@ -34,9 +37,9 @@ class WebhookInUscita
 
     public function modificato(Model $modello, bool $creato): void
     {
-        $evento = $this->evento($modello, $creato);
+        $eventi = $this->eventi($modello, $creato);
         $associazioneId = (string) $modello->getAttribute('associazione_id');
-        if ($evento === null || $associazioneId === '') {
+        if ($eventi === [] || $associazioneId === '') {
             return;
         }
 
@@ -44,13 +47,16 @@ class WebhookInUscita
         /** @var array<string, list<string>> $webhook */
         $webhook = Cache::rememberForever('webhook-uscita:'.$associazioneId, fn () => WebhookUscita::allTenants()
             ->where('associazione_id', $associazioneId)->where('attivo', true)->get()->mapWithKeys(fn (WebhookUscita $w) => [$w->id => $w->eventi])->all());
-        $interessati = array_keys(array_filter($webhook, fn (array $eventi) => in_array($evento, $eventi, true)));
+        $interessati = array_filter(array_map(fn (array $scelti): array => array_intersect($eventi, $scelti), $webhook));
         // Di un'associazione disattivata non esce niente
         if ($interessati === [] || ! Associazione::query()->whereKey($associazioneId)->where('attiva', true)->exists()) {
             return;
         }
-        foreach ($interessati as $id) {
-            $this->accoda($associazioneId, $id, $evento, $this->dati($modello));
+        $dati = $this->dati($modello);
+        foreach ($interessati as $id => $suoi) {
+            foreach ($suoi as $evento) {
+                $this->accoda($associazioneId, $id, $evento, $dati);
+            }
         }
     }
 
@@ -155,19 +161,28 @@ class WebhookInUscita
         return ['origine' => 'api'] + ($client->credenziale === null ? [] : ['credenziale' => ['tipo' => $client->credenziale->tipo, 'id' => $client->credenziale->id]]);
     }
 
-    private function evento(Model $modello, bool $creato): ?string
+    /** @return list<string> */
+    private function eventi(Model $modello, bool $creato): array
     {
         $diventato = fn (string $campo, string $valore) => $modello->getAttribute($campo) === $valore && ($creato || $modello->wasChanged($campo));
 
-        return match (true) {
-            $modello instanceof Socio => $creato ? 'socio.creato' : (array_diff(array_keys($modello->getChanges()), self::CAMPI_TECNICI) !== [] ? 'socio.aggiornato' : null),
-            $modello instanceof RichiestaIscrizione => $creato ? 'iscrizione.ricevuta' : null,
-            $modello instanceof Prenotazione => $creato ? 'prenotazione.creata' : null,
-            $modello instanceof Quota => $modello->data_pagamento !== null && ($creato || ($modello->wasChanged('data_pagamento') && ($modello->getPrevious()['data_pagamento'] ?? null) === null)) ? 'quota.pagata' : null,
-            $modello instanceof Donazione => $diventato('stato', Donazione::STATO_PAGATA) ? 'donazione.ricevuta' : null,
-            $modello instanceof Evento => $diventato('stato_pubblicazione', Evento::STATO_PUBBLICATO) ? 'evento.pubblicato' : null,
-            default => null,
-        };
+        return array_values(array_filter(match (true) {
+            // Con l'iscrizione diretta la domanda nasce già approvata: due eventi
+            $modello instanceof RichiestaIscrizione => [
+                $creato ? 'iscrizione.ricevuta' : null,
+                $diventato('stato', RichiestaIscrizione::STATO_APPROVATA) ? 'iscrizione.approvata' : null,
+                $diventato('stato', RichiestaIscrizione::STATO_RIFIUTATA) && $modello->motivo_rifiuto !== RichiestaIscrizione::MOTIVO_SOSTITUITA ? 'iscrizione.rifiutata' : null,
+            ],
+            $modello instanceof Prenotazione => [$creato ? 'prenotazione.creata' : null, ! $creato && $diventato('stato', Prenotazione::STATO_ANNULLATA) ? 'prenotazione.annullata' : null],
+            $modello instanceof Cessazione => [$creato ? 'socio.cessato' : null],
+            $modello instanceof Tessera => [$creato ? 'tessera.emessa' : null],
+            $modello instanceof RispostaModulo => [$creato ? 'modulo.risposta_ricevuta' : null],
+            $modello instanceof Socio => [$creato ? 'socio.creato' : (array_diff(array_keys($modello->getChanges()), self::CAMPI_TECNICI) !== [] ? 'socio.aggiornato' : null)],
+            $modello instanceof Quota => [$modello->data_pagamento !== null && ($creato || ($modello->wasChanged('data_pagamento') && ($modello->getPrevious()['data_pagamento'] ?? null) === null)) ? 'quota.pagata' : null],
+            $modello instanceof Donazione => [$diventato('stato', Donazione::STATO_PAGATA) ? 'donazione.ricevuta' : null],
+            $modello instanceof Evento => [$diventato('stato_pubblicazione', Evento::STATO_PUBBLICATO) ? 'evento.pubblicato' : null],
+            default => [],
+        }));
     }
 
     /**
@@ -183,20 +198,24 @@ class WebhookInUscita
             $modello instanceof Prenotazione => ['evento_id', 'stato', 'posti'],
             $modello instanceof Quota => ['socio_id', 'anno', 'importo', 'data_pagamento', 'metodo_pagamento'],
             $modello instanceof Donazione => $modello->anonimo ? ['importo'] : ['importo', 'donatore_nome', 'donatore_email'],
+            // Mai il motivo: si legge dal gestionale, da chi può
+            $modello instanceof Cessazione => ['socio_id', 'tipo', 'data'],
+            $modello instanceof Tessera => ['socio_id', 'numero_tessera', 'anno_validita', 'data_scadenza'],
+            $modello instanceof RispostaModulo => ['modulo_id', 'socio_id'],
             $modello instanceof Evento => ['titolo', 'data_evento', 'luogo'],
             default => [],
         };
 
         $dati = ['id' => $modello->getKey()];
         if ($modello instanceof RichiestaIscrizione) {
-            return $dati + array_intersect_key($modello->dati_form ?? [], ['nome' => true, 'cognome' => true, 'email' => true]);
+            return $dati + ['stato' => $modello->stato, 'socio_id' => $modello->socio_id] + array_intersect_key($modello->dati_form ?? [], ['nome' => true, 'cognome' => true, 'email' => true]);
         }
         foreach ($campi as $campo) {
             $valore = $modello->getAttribute($campo);
             if ($campo === 'data_evento' && $valore instanceof \DateTimeInterface) {
                 $valore = OraItaliana::istante($valore);
             }
-            $dati[$campo] = $valore instanceof \DateTimeInterface ? $valore->format($campo === 'data_pagamento' ? 'Y-m-d' : 'c') : $valore;
+            $dati[$campo] = $valore instanceof \DateTimeInterface ? $valore->format(in_array($campo, ['data_pagamento', 'data', 'data_scadenza'], true) ? 'Y-m-d' : 'c') : $valore;
         }
 
         return $dati;

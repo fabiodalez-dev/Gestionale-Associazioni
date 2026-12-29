@@ -22,7 +22,7 @@ class WebhookUscita extends Model
     public const EVENTI = [
         'socio.creato' => 'Nuovo socio',
         'socio.aggiornato' => 'Socio modificato',
-        'iscrizione.ricevuta' => 'Richiesta di iscrizione dal sito',
+        'iscrizione.ricevuta' => 'Richiesta di iscrizione dal sito o dall\'API',
         'quota.pagata' => 'Quota pagata',
         'donazione.ricevuta' => 'Donazione ricevuta',
         'prenotazione.creata' => 'Prenotazione a un evento',

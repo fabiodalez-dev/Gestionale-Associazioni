@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
 use App\Http\Controllers\Api\V1\AzioneEsternaApiController;
 use App\Http\Controllers\Api\V1\HealthApiController;
+use App\Http\Controllers\Api\V1\IscrizioneApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
 use App\Http\Controllers\Api\V1\TesseraApiController;
@@ -69,6 +70,21 @@ Route::put('/soci/{id}', [SocioApiController::class, 'update'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:write'])
     ->name('api.v1.soci.update');
 
+// Domande di iscrizione (#325). Chi può solo inviarle legge lo schema, non le domande degli altri
+Route::get('/iscrizioni/schema', [IscrizioneApiController::class, 'schema'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':iscrizioni:read,iscrizioni:write'])
+    ->name('api.v1.iscrizioni.schema');
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':iscrizioni:read'])->group(function () use ($uuidPattern) {
+    Route::get('/iscrizioni/{id}', [IscrizioneApiController::class, 'show'])
+        ->where('id', $uuidPattern)
+        ->name('api.v1.iscrizioni.show');
+    Route::get('/iscrizioni', [IscrizioneApiController::class, 'index'])->name('api.v1.iscrizioni.index');
+});
+
+Route::post('/iscrizioni', [IscrizioneApiController::class, 'store'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':iscrizioni:write'])
+    ->name('api.v1.iscrizioni.store');
+
 // Quote (sola lettura)
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote:read'])->group(function () use ($uuidPattern) {
     Route::get('/quote/{socio_id}', [QuotaApiController::class, 'perSocio'])
@@ -96,5 +112,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|quote|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

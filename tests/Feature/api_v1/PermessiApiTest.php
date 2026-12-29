@@ -59,7 +59,10 @@ class PermessiApiTest extends TestCase
             $permessi = [];
             foreach ($rotta->gatherMiddleware() as $m) {
                 if (is_string($m) && str_starts_with($m, AuthenticateApiV1::class.':')) {
-                    $permessi[] = substr($m, strlen(AuthenticateApiV1::class) + 1);
+                    // Dopo la virgola c'è il permesso che basta al posto del primo
+                    $scelte = explode(',', substr($m, strlen(AuthenticateApiV1::class) + 1));
+                    $this->assertSame([], array_diff($scelte, PermessiApi::tutti()), $rotta->uri());
+                    $permessi[] = $scelte[0];
                 }
             }
             $dove = implode('|', $rotta->methods()).' '.$rotta->uri();

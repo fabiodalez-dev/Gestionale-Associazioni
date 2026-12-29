@@ -78,6 +78,14 @@ class DocumentiModulo
         return $percorso === null ? null : (hash_file('sha256', $percorso) ?: null);
     }
 
+    /** Lo Statuto da accettare c'è, ma con il mini-sito spento nessuno lo può aprire. */
+    public function statutoNonApribile(Associazione $associazione): bool
+    {
+        $impostazioni = $associazione->impostazioni(ModuliSettings::class);
+
+        return $impostazioni->accetta_statuto && $impostazioni->documento_statuto !== null && ! $associazione->isVisibilePubblicamente();
+    }
+
     /**
      * Aggiunge all'email i link dei documenti e, a chi ha già confermato
      * l'indirizzo, i PDF. Se lo Statuto non è più quello accettato, lo dice.

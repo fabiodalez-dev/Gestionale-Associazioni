@@ -37,6 +37,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Uso: ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:read'])
  * (il throttle va PRIMA, così anche i tentativi falliti sono limitati).
+ * Con due permessi (':iscrizioni:read,iscrizioni:write') basta averne uno.
  * Il contesto autenticato è in $request->attributes->get('api_client').
  *
  * Modalità facoltativa (AuthenticateApiV1::class.':opzionale', issue #75):
@@ -49,7 +50,7 @@ class AuthenticateApiV1
 {
     /**
      * Ruoli ammessi per modulo quando i permessi spatie non sono seedati:
-     * gli stessi delle Policy web (SocioPolicy ricade su admin/operatore,
+     * gli stessi delle Policy web (SocioPolicy e RichiestaIscrizionePolicy ricadono su admin/operatore,
      * QuotaPolicy e TesseraPolicy non hanno fallback). Gli admin passano
      * comunque prima della verifica.
      *
@@ -57,12 +58,13 @@ class AuthenticateApiV1
      */
     private const RUOLI_FALLBACK = [
         'soci' => [Utente::RUOLO_OPERATORE],
+        'iscrizioni' => [Utente::RUOLO_OPERATORE],
     ];
 
     /** Parametro del middleware che rende facoltativa l'autenticazione. */
     public const OPZIONALE = 'opzionale';
 
-    public function handle(Request $request, Closure $next, ?string $permesso = null): Response
+    public function handle(Request $request, Closure $next, ?string $permesso = null, ?string $oppure = null): Response
     {
         $bearer = $request->bearerToken();
         $headerKey = $request->header('X-API-Key');
@@ -86,7 +88,7 @@ class AuthenticateApiV1
 
         // Bearer nel formato Sanctum ({id}|{token}): personal access token
         if (is_string($bearer) && $bearer !== '' && str_contains($bearer, '|')) {
-            return $this->autenticaSanctum($request, $next, $bearer, $permesso);
+            return $this->autenticaSanctum($request, $next, $bearer, $permesso, $oppure);
         }
 
         // Altrimenti chiave legacy (Bearer o X-API-Key), cercata per hash.
@@ -98,10 +100,10 @@ class AuthenticateApiV1
             return $this->error(401, 'auth_invalid', 'API key non valida.');
         }
 
-        return $this->autenticaApiKey($request, $next, $legacyKey, $permesso);
+        return $this->autenticaApiKey($request, $next, $legacyKey, $permesso, $oppure);
     }
 
-    private function autenticaApiKey(Request $request, Closure $next, string $token, ?string $permesso): Response
+    private function autenticaApiKey(Request $request, Closure $next, string $token, ?string $permesso, ?string $oppure): Response
     {
         /** @var ApiKey|null $apiKey */
         $apiKey = ApiKey::query()->with('associazione:id,nome,attiva')->perChiave($token)->first();
@@ -137,6 +139,10 @@ class AuthenticateApiV1
             credenziale: new CredenzialeApi(CredenzialeApi::CHIAVE, (string) $apiKey->id, (string) $apiKey->nome),
         );
 
+        if ($oppure !== null && ! $context->hasPermesso((string) $permesso) && $context->hasPermesso($oppure)) {
+            $permesso = $oppure;
+        }
+
         if ($permesso !== null && ! $context->hasPermesso($permesso)) {
             return $this->error(403, 'permission_denied', "Permesso '{$permesso}' non concesso a questa API key.");
         }
@@ -158,7 +164,7 @@ class AuthenticateApiV1
      * Autenticazione con token Sanctum: oltre alle abilities del token
      * verifica che il proprietario abbia davvero il permesso richiesto.
      */
-    private function autenticaSanctum(Request $request, Closure $next, string $bearer, ?string $permesso): Response
+    private function autenticaSanctum(Request $request, Closure $next, string $bearer, ?string $permesso, ?string $oppure): Response
     {
         $accessToken = PersonalAccessToken::findToken($bearer);
 
@@ -213,6 +219,10 @@ class AuthenticateApiV1
             globale: $utente->isSuperAdmin() && empty($utente->associazione_id),
             credenziale: new CredenzialeApi(CredenzialeApi::TOKEN, (string) $accessToken->getKey(), (string) $accessToken->name),
         );
+
+        if ($oppure !== null && ! $context->hasPermesso((string) $permesso) && $context->hasPermesso($oppure)) {
+            $permesso = $oppure;
+        }
 
         if ($permesso !== null && ! $context->hasPermesso($permesso)) {
             return $this->error(403, 'permission_denied', "Permesso '{$permesso}' non concesso a questo token.");

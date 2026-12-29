@@ -109,6 +109,11 @@ class FormIscrizioneService
         'iscritto_con' => 'Iscritto insieme a',
     ];
 
+    /** Origine dei consensi: dove è stata compilata la domanda. */
+    public const ORIGINE_MODULO = 'iscrizione_online';
+
+    public const ORIGINE_API = 'api';
+
     /** Validità del link di conferma inviato agli ospiti, in ore. */
     public const ORE_VALIDITA_CONFERMA = 48;
 
@@ -245,13 +250,44 @@ class FormIscrizioneService
 
             // Codice "porta un amico" catturato all'invio del modulo: il link può
             // essere aperto da un altro dispositivo, senza la sessione di allora
-            if (blank($richiesta->referral_codice) && filled($pendente->referral_codice)
-                && Socio::withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('codice_referral', $pendente->referral_codice)->exists()) {
-                $richiesta->forceFill(['referral_codice' => $pendente->referral_codice])->saveQuietly();
-            }
+            $this->registraReferral($richiesta, $associazione, $pendente->referral_codice);
 
             return $richiesta;
         });
+    }
+
+    /**
+     * Domanda dall'API con l'email già verificata altrove (#325): nasce subito
+     * in attesa della delibera. Mai con l'iscrizione diretta, che creerebbe un
+     * socio attivo e la sua quota senza che nessuno abbia confermato l'email.
+     *
+     * @param  array<string, mixed>  $dati  input validato con rules(ospite: true)
+     *
+     * @throws IscrizioneException
+     */
+    public function salvaVerificata(array $dati, Associazione $associazione, ?string $ip, ?string $referral): RichiestaIscrizione
+    {
+        if ($associazione->isIscrizioneDiretta()) {
+            throw IscrizioneException::confermaNonValida();
+        }
+        // Prende il posto della domanda fatta da un familiare solo chi ha
+        // dimostrato di possedere l'email aprendo il link
+        if ($this->domandaFamiliarePendente($associazione, (string) ($dati['email'] ?? '')) !== null) {
+            throw IscrizioneException::richiestaGiaInAttesa();
+        }
+        $dati['documenti'] = app(DocumentiModulo::class)->istantanea($associazione);
+        $richiesta = $this->salva(null, $dati, $associazione, $ip);
+        $this->registraReferral($richiesta, $associazione, $referral);
+
+        return $richiesta;
+    }
+
+    private function registraReferral(RichiestaIscrizione $richiesta, Associazione $associazione, ?string $codice): void
+    {
+        if (blank($richiesta->referral_codice) && filled($codice)
+            && Socio::withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('codice_referral', $codice)->exists()) {
+            $richiesta->forceFill(['referral_codice' => $codice])->saveQuietly();
+        }
     }
 
     /**
@@ -540,7 +576,11 @@ class FormIscrizioneService
 
             // L'ospite ha letto i documenti all'invio, non al clic sul link
             $documenti = $account === null ? (array) ($dati['documenti'] ?? []) : app(DocumentiModulo::class)->istantanea($associazione);
-            unset($dati['documenti'], $dati[RegistroConsensi::CAMPO_DOCUMENTI]);
+            // Dall'API l'IP è quello di un altro programma: vale solo quello
+            // indicato, altrimenti resta vuoto
+            $origine = ($dati['origine'] ?? null) === self::ORIGINE_API ? self::ORIGINE_API : self::ORIGINE_MODULO;
+            $ip ??= $origine === self::ORIGINE_API ? null : request()->ip();
+            unset($dati['documenti'], $dati['origine'], $dati[RegistroConsensi::CAMPO_DOCUMENTI]);
 
             if ($domandaFamiliare !== null) {
                 $this->sostituisciDomandaFamiliare($domandaFamiliare);
@@ -565,16 +605,15 @@ class FormIscrizioneService
             $this->salvaValoriCampiPersonalizzati($schema, $socio, $dati);
 
             if ($allegati !== null) {
-                app(AllegatiIscrizione::class)->registra($socio, $allegati, 'iscrizione_online');
+                app(AllegatiIscrizione::class)->registra($socio, $allegati, self::ORIGINE_MODULO);
             }
 
             StoricoAttivitaSocio::create([
                 'associazione_id' => $associazione->id,
                 'socio_id' => $socio->id,
                 'tipo_attivita' => 'Iscrizione',
-                'descrizione' => $diretta
-                    ? 'Iscrizione diretta dal form pubblico del sito.'
-                    : 'Richiesta di iscrizione inviata dal form pubblico del sito.',
+                'descrizione' => ($diretta ? 'Iscrizione diretta ' : 'Richiesta di iscrizione inviata ')
+                    .($origine === self::ORIGINE_API ? 'via API.' : 'dal form pubblico del sito.'),
                 'data_attivita' => now(),
             ]);
 
@@ -592,7 +631,7 @@ class FormIscrizioneService
             ]);
 
             app(RegistroConsensi::class)->registra(
-                $associazione, $socio, (array) ($dati['consensi'] ?? []), 'iscrizione_online', $ip ?? request()->ip(),
+                $associazione, $socio, (array) ($dati['consensi'] ?? []), $origine, $ip,
                 // Chi ha un account ha letto l'informativa registrandosi, non qui
                 $account === null ? $documenti : array_diff_key($documenti, ['informativa' => true])
             );
@@ -611,7 +650,7 @@ class FormIscrizioneService
             }
 
             // Modalità ASD/SSD (fase 8): familiari iscritti con lo stesso modulo
-            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $ip ?? request()->ip(), $documenti);
+            $this->iscriviFamiliari($associazione, $socio, $dati, $allegati, $ip, $documenti);
 
             return $richiesta;
         });

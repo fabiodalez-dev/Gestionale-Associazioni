@@ -64,12 +64,12 @@
             <table class="table table-sm mb-0" data-no-schede>
                 <thead><tr><th>HTTP</th><th>Codici</th></tr></thead>
                 <tbody>
-                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>carnet_senza_ingressi</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code>, <code>missing_gettone</code></td></tr>
+                    <tr><td>400</td><td><code>invalid_tessera_id</code>, <code>missing_query</code>, <code>invalid_id</code>, <code>missing_socio</code>, <code>socio_not_active</code>, <code>certificato_non_valido</code>, <code>checkin_non_consentito</code>, <code>carnet_senza_ingressi</code>, <code>invalid_stato</code>, <code>empty_body</code>, <code>no_valid_fields</code>, <code>invalid_json</code>, <code>invalid_filter</code>, <code>missing_gettone</code>, <code>invalid_field</code> (con tutti gli errori in <code>campi</code>), <code>unexpected_field</code>, <code>missing_association</code></td></tr>
                     <tr><td>401</td><td><code>auth_missing</code>, <code>auth_invalid</code></td></tr>
                     <tr><td>403</td><td><code>key_disabled</code>, <code>association_disabled</code>, <code>key_expired</code>, <code>permission_denied</code>, <code>global_only</code>, <code>two_factor_required</code>, <code>gettone_non_valido</code>, <code>gettone_usato</code>, <code>gettone_scaduto</code></td></tr>
                     <tr><td>404</td><td><code>not_found</code>, <code>tessera_not_found</code>, <code>socio_not_found</code></td></tr>
                     <tr><td>405</td><td><code>method_not_allowed</code></td></tr>
-                    <tr><td>409</td><td><code>duplicate_email</code></td></tr>
+                    <tr><td>409</td><td><code>duplicate_email</code>, <code>registration_closed</code>, <code>web_form_required</code>, <code>site_disabled</code>, <code>schema_changed</code>, <code>confirmation_required</code>, <code>already_present</code></td></tr>
                     <tr><td>429</td><td><code>rate_limited</code></td></tr>
                     <tr><td>500</td><td><code>db_error</code></td></tr>
                 </tbody>
@@ -92,6 +92,10 @@
                     <tr><td><code>GET /soci/search?q=</code></td><td>Ricerca (max 50)</td><td>q min 2 caratteri</td></tr>
                     <tr><td><code>GET /soci/{id}</code></td><td>Dettaglio + tags + ultime 5 tessere</td><td></td></tr>
                     <tr><td><code>PUT /soci/{id}</code></td><td>Aggiornamento parziale</td><td>Whitelist: nome, cognome, email, telefono, indirizzo, citta, provincia, cap, stato, note</td></tr>
+                    <tr><td><code>GET /iscrizioni/schema</code></td><td>Campi, consensi e documenti del modulo</td><td>Basta anche il solo <code>iscrizioni:write</code>. <code>informativa_url</code> è l'informativa da mostrare; <code>versione</code> cambia con consensi e documenti. Tipi di socio e sedi sono solo informativi: li assegna la segreteria. Con una chiave globale serve <code>associazione_id</code></td></tr>
+                    <tr><td><code>GET /iscrizioni</code></td><td>Domande di iscrizione, dalla più recente</td><td><code>stato</code> (<code>in_attesa</code>, <code>approvata</code>, <code>rifiutata</code>)</td></tr>
+                    <tr><td><code>GET /iscrizioni/{id}</code></td><td>Dettaglio con i dati inviati e i consensi</td><td><code>dati_form</code> è vuoto dopo la pulizia chiesta dalle regole di conservazione</td></tr>
+                    <tr><td><code>POST /iscrizioni</code></td><td>Nuova domanda</td><td>Solo i campi di <code>/iscrizioni/schema</code>, con <code>privacy: true</code>. Di base chi si iscrive riceve l'email con il link di conferma (202) e la domanda nasce al clic. <code>conferma_email: false</code> se l'email è già verificata, solo con la preiscrizione (201). Facoltativi <code>ip_richiedente</code>, <code>referral_codice</code> e <code>versione</code>: con quella letta dallo schema, se nel frattempo i testi sono cambiati la domanda è rifiutata (409)</td></tr>
                     <tr><td><code>GET /eventi</code></td><td>Lista paginata</td><td><code>futuri=1</code>, <code>oggi=1</code></td></tr>
                     <tr><td><code>GET /eventi/{id}</code></td><td>Dettaglio</td><td>I <code>partecipanti</code> solo con <code>eventi.partecipanti:read</code></td></tr>
                     <tr><td><code>POST /eventi/{id}/checkin</code></td><td>Check-in socio</td><td>Body: <code>socio_id</code> | <code>tessera_id</code> | <code>numero_tessera</code> | <code>numero_socio</code> (idempotente)</td></tr>

@@ -18,9 +18,11 @@ use App\Services\Struttura\ElezioneNonValidaException;
 use App\Services\Struttura\ElezioniService;
 use App\Services\Struttura\VotoAssembleaService;
 use App\Services\Struttura\VotoNonValidoException;
+use App\Support\Media\PdfNelBrowser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Assemblee nell'area soci (issues #6, #7 e #8): le assemblee in cui il socio
@@ -52,6 +54,7 @@ class AssembleeController extends Controller
                 ->where('data_ora', '>=', now()->subDays(30)))
             ->with([
                 'riunione.spazio',
+                'riunione.media',
                 'riunione.elezioni.candidature' => fn ($q) => $q->whereNull('ritirata_at'),
                 'riunione.elezioni.candidature.socio:id,nome,cognome',
             ])
@@ -201,6 +204,14 @@ class AssembleeController extends Controller
             'elezioni' => $elezioni,
             'opzioni' => VotoRiunione::OPZIONI,
         ]);
+    }
+
+    /** Un PDF mostrato ai convocati: si ricontrolla tutto a ogni apertura. */
+    public function documento(Request $request, Riunione $riunione, int $media): StreamedResponse
+    {
+        abort_unless(RiunionePartecipante::query()->where('riunione_id', $riunione->id)->where('socio_id', $request->user('socio')->id)->exists(), 404);
+
+        return PdfNelBrowser::rispondi($riunione->documentiPartecipanti()->firstWhere('id', $media) ?? abort(404));
     }
 
     public function presenza(Request $request, Riunione $riunione): RedirectResponse

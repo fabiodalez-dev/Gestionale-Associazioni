@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Riunione di un organo sociale (f.17 del piano "Organizzazione 3"): ordine
@@ -83,7 +85,15 @@ class Riunione extends Model implements HasMedia
         'due_terzi' => 'Due terzi dei presenti',
     ];
 
+    /** Allegato PDF che i convocati aprono dall'area soci: di norma no, tra gli allegati ci sono le deleghe firmate. */
+    public const PER_I_PARTECIPANTI = 'visibile_partecipanti';
+
     protected $table = 'riunioni';
+
+    /** @var list<string> i collegamenti delle videoconferenze possono contenere la password */
+    protected array $activityLogExcept = ['url_remoto'];
+
+    protected $hidden = ['url_remoto'];
 
     protected $fillable = [
         'associazione_id',
@@ -100,6 +110,7 @@ class Riunione extends Model implements HasMedia
         'voto_online',
         'partecipazione_remota',
         'luogo',
+        'url_remoto',
         'spazio_id',
         'odg',
         'stato',
@@ -162,6 +173,24 @@ class Riunione extends Model implements HasMedia
         }
 
         return self::QUORUM_PREDEFINITI[$this->organo][$seconda ? 1 : 0];
+    }
+
+    /** La videoconferenza, finché la riunione è da tenere. */
+    public function collegamentoRemoto(): ?string
+    {
+        return $this->stato === self::STATO_PIANIFICATA ? $this->url_remoto : null;
+    }
+
+    /**
+     * I PDF che la segreteria mostra ai convocati dell'assemblea.
+     *
+     * @return Collection<int, Media>
+     */
+    public function documentiPartecipanti(): Collection
+    {
+        return ! $this->isAssemblea() || $this->stato === self::STATO_ANNULLATA
+            ? collect()
+            : $this->getMedia(self::COLLEZIONE_ALLEGATI)->filter(fn (Media $m): bool => $m->mime_type === 'application/pdf' && $m->getCustomProperty(self::PER_I_PARTECIPANTI) === true)->values()->toBase();
     }
 
     /**

@@ -53,6 +53,8 @@
                     </ol>
                 @endif
 
+                @include('area-soci._assemblea-materiali')
+
                 {{-- Elezioni (issue #9) --}}
                 @foreach ($riunione->elezioni as $elezione)
                     @php

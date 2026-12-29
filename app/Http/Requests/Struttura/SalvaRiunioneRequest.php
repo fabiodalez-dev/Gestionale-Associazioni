@@ -129,6 +129,11 @@ class SalvaRiunioneRequest extends FormRequest
             'voto_online' => ['boolean'],
             'partecipazione_remota' => ['boolean'],
             'luogo' => ['nullable', 'string', 'max:200'],
+            'url_remoto' => ['nullable', 'url:https', 'max:500', function (string $campo, mixed $valore, \Closure $errore): void {
+                if (is_string($valore) && (parse_url($valore, PHP_URL_USER) !== null || parse_url($valore, PHP_URL_PASS) !== null)) {
+                    $errore('Il collegamento non può contenere nome utente e password prima del sito.');
+                }
+            }],
             'spazio_id' => [
                 'nullable',
                 'uuid',

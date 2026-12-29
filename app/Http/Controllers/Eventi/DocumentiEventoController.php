@@ -2,20 +2,18 @@
 
 namespace App\Http\Controllers\Eventi;
 
-use App\Http\Controllers\AllegatiController;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Support\Media\CaricaAllegato;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\PdfNelBrowser;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -66,37 +64,18 @@ class DocumentiEventoController extends Controller
     {
         $this->authorize('view', $evento);
 
-        return $this->pdf($this->documento($evento, $media));
+        return PdfNelBrowser::rispondi($this->documento($evento, $media));
     }
 
     public function apriPubblico(Associazione $associazione, Evento $evento, int $media): StreamedResponse
     {
         abort_if($evento->associazione_id !== $associazione->id || $evento->stato_pubblicazione !== Evento::STATO_PUBBLICATO, 404);
 
-        return $this->pdf($this->documento($evento, $media));
+        return PdfNelBrowser::rispondi($this->documento($evento, $media));
     }
 
     private function documento(Evento $evento, int $id): Media
     {
         return $evento->getMedia(Evento::COLLEZIONE_DOCUMENTI)->firstWhere('id', $id) ?? abort(404);
-    }
-
-    /** Nel browser, senza script: come i documenti della pagina Trasparenza. */
-    private function pdf(Media $documento): StreamedResponse
-    {
-        $nome = AllegatiController::nomeAllegato($documento);
-        // La riga può restare senza file, per esempio dopo un ripristino
-        $flusso = rescue(fn () => Storage::disk($documento->disk)->readStream($documento->getPathRelativeToRoot()), report: false);
-        abort_unless(is_resource($flusso), 404);
-
-        return response()->stream(function () use ($flusso): void {
-            fpassthru($flusso);
-            fclose($flusso);
-        }, 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => HeaderUtils::makeDisposition('inline', $nome, 'documento.pdf'),
-            'X-Content-Type-Options' => 'nosniff',
-            'Content-Security-Policy' => "script-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
-        ]);
     }
 }

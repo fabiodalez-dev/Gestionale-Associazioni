@@ -134,6 +134,13 @@
     <div class="form-text mt-2">Predefiniti: ordinaria con maggioranza assoluta in prima e qualunque numero in seconda; straordinaria con tre quarti in prima e maggioranza assoluta in seconda. Adeguali al tuo statuto.</div>
 </fieldset>
 
+<div class="mb-3">
+    <label class="form-label" for="riunioneRemoto">Collegamento alla videoconferenza</label>
+    <input type="url" name="url_remoto" id="riunioneRemoto" class="form-control @error('url_remoto') is-invalid @enderror" value="{{ old('url_remoto', $riunione?->url_remoto) }}" maxlength="500" placeholder="https://…">
+    @error('url_remoto')<div class="invalid-feedback">{{ $message }}</div>@enderror
+    <div class="form-text">Va nell'email di convocazione e, per le assemblee, in area soci ai soli convocati. Quello già spedito non si ritira: usa una stanza diversa per ogni riunione, o la sala d'attesa.</div>
+</div>
+
 <div class="mb-2">
     <label class="form-label d-flex justify-content-between align-items-center">
         <span>Ordine del giorno</span>
@@ -171,6 +178,7 @@
             </div>
         @endforeach
     </div>
+    <div class="form-text">In assemblea i soci convocati leggono in area soci anche le descrizioni.</div>
     @error('odg.*.punto')<div class="text-danger small">{{ $message }}</div>@enderror
 </div>
 

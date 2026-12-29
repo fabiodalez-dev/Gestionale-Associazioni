@@ -20,6 +20,15 @@
                     </a>
                     <span class="d-flex align-items-center gap-2 text-nowrap">
                         <span class="small text-muted">{{ $allegato->human_readable_size }} · {{ $allegato->created_at?->format('d/m/Y') }}</span>
+                        @if ($modello instanceof \App\Models\Riunione && $modello->isAssemblea() && $allegato->mime_type === 'application/pdf' && auth()->user()?->can('update', $modello))
+                            @php $visibile = $allegato->getCustomProperty(\App\Models\Riunione::PER_I_PARTECIPANTI) === true; @endphp
+                            <form method="POST" action="{{ route('riunioni.documenti.mostra', [$modello, $allegato->id]) }}" @unless ($visibile) data-conferma="Mostrare questo documento a tutti i convocati in area soci?" @endunless>
+                                @csrf
+                                @method('PUT')
+                                <input type="hidden" name="visibile" value="{{ $visibile ? 0 : 1 }}">
+                                <button class="btn btn-sm btn-outline-{{ $visibile ? 'success' : 'secondary' }}"><i class="bi bi-{{ $visibile ? 'eye' : 'eye-slash' }} me-1"></i>{{ $visibile ? 'Lo vedono i convocati' : 'Mostra ai convocati' }}</button>
+                            </form>
+                        @endif
                         @if (! $bloccati && ! \App\Http\Controllers\AllegatiController::daConservare($allegato) && auth()->user()?->can('update', $modello))
                             <form method="POST" action="{{ route('allegati.destroy', [$tipo, $modello->getKey(), $allegato->id]) }}" data-conferma="Eliminare questo allegato?">
                                 @csrf

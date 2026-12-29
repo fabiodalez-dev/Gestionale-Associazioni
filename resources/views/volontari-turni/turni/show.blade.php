@@ -18,7 +18,8 @@
                 @if ($turno->auto_conferma)<span class="badge bg-info text-dark">Auto-conferma</span>@endif
             </p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            @include('email._scrivi-iscritti', ['tipo' => 'turno', 'record' => $turno])
             <a href="{{ route('turni.edit', $turno) }}" class="btn btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Modifica</a>
             <a href="{{ route('turni.index') }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Turni</a>
             <form method="POST" action="{{ route('turni.destroy', $turno) }}" data-conferma="Eliminare il turno?">

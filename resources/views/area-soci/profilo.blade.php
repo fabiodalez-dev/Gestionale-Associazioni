@@ -86,6 +86,7 @@
                                     <label class="form-check-label" for="email_opt_out">
                                         Non desidero ricevere comunicazioni email dall'associazione
                                     </label>
+                                    <div class="form-text">Gli avvisi su corsi, eventi, squadre e turni a cui sei iscritto arrivano lo stesso.</div>
                                 </div>
                             </div>
                         </div>

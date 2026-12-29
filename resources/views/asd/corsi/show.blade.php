@@ -30,7 +30,8 @@
             <span class="badge {{ $corso->stato === \App\Models\Corso::STATO_ATTIVO ? 'bg-success' : 'bg-secondary' }} ms-1">{{ $corso->etichettaStato() }}</span>
         </div>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+        @include('email._scrivi-iscritti', ['tipo' => 'corso', 'record' => $corso])
         @if ($puoModificare)
             <a href="{{ route('corsi.attestati.index', $corso) }}" class="btn btn-outline-primary"><i class="bi bi-award me-1"></i>Attestati</a>
             <a href="{{ route('corsi.edit', $corso) }}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>Modifica</a>

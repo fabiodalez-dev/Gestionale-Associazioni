@@ -28,6 +28,7 @@
             </p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
+            @include('email._scrivi-iscritti', ['tipo' => 'evento', 'record' => $evento])
             {{-- Check-in kiosk fullscreen (f.21 piano "Gestione 2" — modulo membri) --}}
             @if (\Illuminate\Support\Facades\Route::has('checkin-kiosk.show'))
                 <a href="{{ route('checkin-kiosk.show', $evento) }}" class="btn btn-outline-primary"

@@ -39,32 +39,45 @@ class InvioComunicazioni
      */
     public function accoda(Associazione $associazione, string $oggetto, string $corpo, string $tipo, ?string $filtro, ?array $sedi = null, ?string $batch = null): int
     {
-        $destinatari = $this->recipients->recipients($associazione->id, $tipo, $filtro, $sedi);
+        $destinatari = $this->recipients->destinatari($associazione->id, $tipo, $filtro, $sedi);
+        $servizio = RecipientSelector::diServizio($tipo);
         $batch ??= (string) Str::uuid();
         // L'app lavora in UTC: dopo mezzanotte la data italiana è già quella del giorno dopo
         $adesso = now(ComunicazioneProgrammata::FUSO);
         $date = ['ANNO' => $adesso->format('Y'), 'DATA_CORRENTE' => $adesso->format('d/m/Y')];
 
-        DB::transaction(function () use ($destinatari, $associazione, $oggetto, $corpo, $batch, $date): void {
-            foreach ($destinatari as $socio) {
-                $valori = EmailPlaceholders::buildValues($associazione, $socio, $date);
-                $email = $this->layout->wrap(EmailPlaceholders::render($corpo, $valori), $associazione, $socio);
+        return DB::transaction(function () use ($destinatari, $servizio, $associazione, $oggetto, $corpo, $batch, $date): int {
+            $scritte = [];
+            foreach ($destinatari as $persona) {
+                $socio = $persona['socio'];
+                $valori = EmailPlaceholders::buildValues($associazione, $socio, $date + ($socio !== null ? [] : [
+                    'NOME' => $persona['nome'], 'COGNOME' => $persona['cognome'], 'EMAIL' => $persona['email'], 'NUMERO_SOCIO' => '', 'DATA_ISCRIZIONE' => '', 'LINK_DISISCRIZIONE' => '',
+                ]));
+                // Da un avviso di servizio non ci si disiscrive
+                $email = $this->layout->wrap(EmailPlaceholders::render($corpo, $valori), $associazione, $servizio ? null : $socio);
                 EmailTroppoLunga::controlla($email);
+                $titolo = EmailPlaceholders::render($oggetto, $valori);
+                // Due fratelli nello stesso corso: al genitore una volta sola, se il testo non cambia
+                $impronta = hash('sha256', mb_strtolower($persona['email'])."\n".$titolo."\n".$email);
+                if ($servizio && isset($scritte[$impronta])) {
+                    continue;
+                }
+                $scritte[$impronta] = true;
 
                 $this->emailService->queueEmail(
                     $associazione->id,
-                    $socio->email,
-                    trim($socio->nome.' '.$socio->cognome),
-                    EmailPlaceholders::render($oggetto, $valori),
+                    $persona['email'],
+                    trim($persona['nome'].' '.$persona['cognome']),
+                    $titolo,
                     $email,
-                    $socio->id,
+                    $socio?->id,
                     $batch,
                     'comunicazione' // fisso, anche per comunicazioni libere (come il legacy)
                 );
             }
-        });
 
-        return $destinatari->count();
+            return count($scritte);
+        });
     }
 
     /**
@@ -167,7 +180,9 @@ class InvioComunicazioni
             return 'La posta (SMTP) non è configurata.';
         }
         if ($riga->destinazione() === null) {
-            return 'La categoria, la sede, il tag o il gruppo scelto non esiste più.';
+            return RecipientSelector::diServizio($riga->recipient_type)
+                ? 'Il corso, l\'evento, la squadra o il turno scelto non esiste più.'
+                : 'La categoria, la sede, il tag o il gruppo scelto non esiste più.';
         }
 
         try {
@@ -177,7 +192,11 @@ class InvioComunicazioni
             return $e->getMessage();
         }
 
-        return $quante === 0 ? 'Nessun socio attivo da raggiungere: servono un\'email che funziona e il consenso alle comunicazioni.' : $quante;
+        return match (true) {
+            $quante !== 0 => $quante,
+            RecipientSelector::diServizio($riga->recipient_type) => 'Nessun iscritto da raggiungere: serve un\'email che funziona.',
+            default => 'Nessun socio attivo da raggiungere: servono un\'email che funziona e il consenso alle comunicazioni.',
+        };
     }
 
     /** @return int|string quante email, o perché non è partita */

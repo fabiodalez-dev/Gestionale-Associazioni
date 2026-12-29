@@ -4,10 +4,10 @@ namespace App\Http\Requests\Email;
 
 use App\Models\ComunicazioneProgrammata;
 use App\Models\EmailQueue;
-use App\Services\Email\DestinatariIscritti;
 use App\Services\Email\EmailHtmlSanitizer;
 use App\Services\Email\EmailTroppoLunga;
 use App\Services\Email\RecipientSelector;
+use App\Services\EventiVita\SociLontani;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -34,10 +34,11 @@ class StoreComunicazioneRequest extends FormRequest
             'recipient_filter_id' => [
                 Rule::requiredIf(fn () => in_array($this->input('recipient_type'), array_diff(RecipientSelector::tipi(), ['all']), true)),
                 'nullable',
-                'uuid',
+                // Per chi non si vede il filtro è il numero di mesi
+                Rule::when($this->input('recipient_type') !== SociLontani::DESTINATARI, ['uuid']),
                 function (string $campo, mixed $id, Closure $errore): void {
                     $tipo = $this->input('recipient_type');
-                    if (is_string($tipo) && RecipientSelector::diServizio($tipo) && DestinatariIscritti::scelto($tipo, $id) === null) {
+                    if (is_string($tipo) && RecipientSelector::daPrescegliere($tipo) && RecipientSelector::prescelti($tipo, $id) === null) {
                         $errore('Quello che hai scelto non esiste più o non puoi vederlo.');
                     }
                 },

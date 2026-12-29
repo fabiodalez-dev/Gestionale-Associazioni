@@ -182,7 +182,7 @@ class InvioComunicazioni
         if ($riga->destinazione() === null) {
             return RecipientSelector::diServizio($riga->recipient_type)
                 ? 'Il corso, l\'evento, la squadra o il turno scelto non esiste più.'
-                : 'La categoria, la sede, il tag o il gruppo scelto non esiste più.';
+                : 'La categoria, la sede, il tag, il gruppo o l\'elenco scelto non esiste più.';
         }
 
         try {

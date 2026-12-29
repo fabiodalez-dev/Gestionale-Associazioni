@@ -13,7 +13,6 @@ use App\Models\EmailTemplate;
 use App\Models\GruppoDinamico;
 use App\Models\Sede;
 use App\Models\Tag;
-use App\Services\Email\DestinatariIscritti;
 use App\Services\Email\EmailHtmlSanitizer;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
@@ -42,7 +41,7 @@ class ComunicazioniController extends Controller
 
         $associazione = $this->associazione();
         // Dal pulsante «Scrivi agli iscritti», dall'invio da modificare o dal modulo tornato con un errore
-        $iscritti = DestinatariIscritti::scelto(old('recipient_type', $programmata->recipient_type ?? request()->query('a')), old('recipient_filter_id', $programmata->recipient_filter_id ?? request()->query('id')));
+        $iscritti = RecipientSelector::prescelti(old('recipient_type', $programmata->recipient_type ?? request()->query('a')), old('recipient_filter_id', $programmata->recipient_filter_id ?? request()->query('id')));
 
         return view('email.comunicazioni', [
             'programmata' => $programmata,
@@ -74,7 +73,7 @@ class ComunicazioniController extends Controller
         if (! in_array($type, RecipientSelector::tipi(), true)) {
             $type = 'all';
         }
-        if (RecipientSelector::diServizio($type) && DestinatariIscritti::scelto($type, $request->query('recipient_filter_id')) === null) {
+        if (RecipientSelector::daPrescegliere($type) && RecipientSelector::prescelti($type, $request->query('recipient_filter_id')) === null) {
             return response()->json(['success' => true, 'count' => 0]);
         }
 

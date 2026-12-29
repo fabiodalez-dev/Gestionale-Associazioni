@@ -208,6 +208,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         return [
             'data_nascita' => 'date',
             'data_iscrizione' => 'date',
+            'contattato_il' => 'datetime',
             'privacy_consenso' => 'boolean',
             'email_opt_out' => 'boolean',
             'email_errori' => 'integer',

@@ -4758,6 +4758,8 @@ CREATE TABLE `soci` (
   `cessazione_da_registrare` tinyint(1) NOT NULL DEFAULT '0',
   `aspetto` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `ammesso_per_anno` smallint unsigned DEFAULT NULL,
+  `contattato_il` datetime DEFAULT NULL,
+  `contattato_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `soci_associazione_id_numero_socio_unique` (`associazione_id`,`numero_socio`),
   UNIQUE KEY `soci_associazione_id_email_unique` (`associazione_id`,`email`),
@@ -5884,6 +5886,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_050001_add_coordinate_to_eventi_table', 1),
 ('2026_12_31_060001_add_oidc_to_sessioni_staff_table', 1),
 ('2026_12_31_070001_create_richieste_segreteria_tables', 1),
-('2026_12_31_080001_create_passaggi_consegne_tables', 1);
+('2026_12_31_080001_create_passaggi_consegne_tables', 1),
+('2026_12_31_090001_add_contattato_to_soci_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

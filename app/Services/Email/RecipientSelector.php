@@ -2,8 +2,10 @@
 
 namespace App\Services\Email;
 
+use App\Models\Associazione;
 use App\Models\GruppoDinamico;
 use App\Models\Socio;
+use App\Services\EventiVita\SociLontani;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -13,7 +15,7 @@ use Illuminate\Database\Eloquent\Collection;
  * Regola di eleggibilità comune (come legacy):
  * - email presente, stato 'Attivo', non opt-out.
  *
- * Tipi di filtro: all | category | section | tag | gruppo.
+ * Tipi di filtro: all | category | section | tag | gruppo | lontani (chi non si vede da N mesi).
  * Gli iscritti a un corso, un evento, una squadra o un turno hanno regole loro:
  * vedi DestinatariIscritti.
  * Il filtro 'gruppo' (incompleto nel legacy: inviava a tutti) applica davvero
@@ -28,7 +30,7 @@ class RecipientSelector
     /** @return list<string> anche gli iscritti a un corso, un evento, una squadra o un turno */
     public static function tipi(): array
     {
-        return [...self::TYPES, ...array_keys(DestinatariIscritti::TIPI)];
+        return [...self::TYPES, SociLontani::DESTINATARI, ...array_keys(DestinatariIscritti::TIPI)];
     }
 
     /** Un avviso su qualcosa a cui la persona è iscritta: non dipende dal consenso alle comunicazioni. */
@@ -38,13 +40,31 @@ class RecipientSelector
     }
 
     /**
+     * Destinatari scelti in un'altra pagina, se chi è collegato può vederli.
+     *
+     * @return array{tipo: string, id: string, nome: string, etichetta: string}|null
+     */
+    public static function prescelti(mixed $tipo, mixed $id): ?array
+    {
+        return $tipo === SociLontani::DESTINATARI
+            ? SociLontani::destinatari($id, Associazione::query()->find(session('associazione_id')))
+            : DestinatariIscritti::scelto($tipo, $id);
+    }
+
+    /** Vanno riletti al momento dell'invio: possono non esserci più, o non essere visibili. */
+    public static function daPrescegliere(string $tipo): bool
+    {
+        return $tipo === SociLontani::DESTINATARI || self::diServizio($tipo);
+    }
+
+    /**
      * @param  list<string>|null  $sedi  solo i soci di queste sedi (invii programmati: il comando non ha un utente collegato)
      * @return Collection<int, Socio>
      */
     public function recipients(string $associazioneId, string $type, ?string $filterId = null, ?array $sedi = null): Collection
     {
         return $this->query($associazioneId, $type, $filterId, $sedi)
-            ->get(['id', 'associazione_id', 'email', 'nome', 'cognome', 'numero_socio', 'data_iscrizione', 'email_opt_out_token']);
+            ->get(['soci.id', 'soci.associazione_id', 'email', 'nome', 'cognome', 'numero_socio', 'data_iscrizione', 'email_opt_out_token']);
     }
 
     /**
@@ -105,6 +125,11 @@ class RecipientSelector
 
             case 'gruppo':
                 $this->applyGruppoDinamico($query, $associazioneId, $filterId);
+                break;
+
+            case SociLontani::DESTINATARI:
+                $mesi = SociLontani::mesi($filterId);
+                $mesi === null ? $query->whereRaw('1 = 0') : SociLontani::contattati(SociLontani::filtra($query, $associazioneId, $mesi), $mesi, false);
                 break;
 
             case 'all':

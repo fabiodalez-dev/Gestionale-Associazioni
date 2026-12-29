@@ -3547,10 +3547,19 @@ CREATE TABLE `protocollo` (
   `registrata_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `precedente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `scadenza_il` date DEFAULT NULL,
+  `evasa_il` datetime DEFAULT NULL,
+  `identificativo_messaggio` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `protocollo_associazione_id_anno_numero_unique` (`associazione_id`,`anno`,`numero`),
   KEY `protocollo_registrata_da_foreign` (`registrata_da`),
+  KEY `protocollo_precedente_id_foreign` (`precedente_id`),
+  KEY `protocollo_progetto_id_foreign` (`progetto_id`),
   CONSTRAINT `protocollo_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `protocollo_precedente_id_foreign` FOREIGN KEY (`precedente_id`) REFERENCES `protocollo` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `protocollo_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `protocollo_registrata_da_foreign` FOREIGN KEY (`registrata_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -5768,6 +5777,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_30_010001_add_oidc_to_utenti_table', 1),
 ('2026_12_30_020001_add_senza_password_to_utenti_table', 1),
 ('2026_12_31_010001_converti_permessi_api', 1),
-('2026_12_31_020001_add_autore_etichetta_to_note_socio_table', 1);
+('2026_12_31_020001_add_autore_etichetta_to_note_socio_table', 1),
+('2026_12_31_030001_add_termini_e_collegamenti_to_protocollo_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

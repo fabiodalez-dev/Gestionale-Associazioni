@@ -1,9 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Spatie\Health\Http\Controllers\HealthCheckJsonResultsController;
 use Spatie\Health\Http\Controllers\HealthCheckResultsController;
-use Spatie\Health\Http\Middleware\RequiresSecretToken;
 
 /*
 |--------------------------------------------------------------------------
@@ -14,9 +12,8 @@ use Spatie\Health\Http\Middleware\RequiresSecretToken;
 |                  scheduler, spazio disco, debug mode). Riservata al
 |                  super_admin; ?fresh per rieseguire i check al volo.
 | /health/json   → stesso contenuto in JSON, pensata per i sistemi di
-|                  uptime monitoring esterni: protetta dall'header
-|                  X-Secret-Token (env HEALTH_SECRET_TOKEN) invece che
-|                  dalla sessione.
+|                  uptime monitoring esterni, senza sessione: è in
+|                  routes/salute.php.
 |
 | Il liveness check "minimale" senza auth resta il nativo /up
 | (bootstrap/app.php).
@@ -26,11 +23,3 @@ use Spatie\Health\Http\Middleware\RequiresSecretToken;
 Route::middleware(['auth', 'role:super_admin'])->group(function () {
     Route::get('/health', HealthCheckResultsController::class)->name('health');
 });
-
-// Registrata solo se il token è configurato: senza token il middleware
-// del pacchetto lascerebbe passare chiunque.
-if (config('health.secret_token')) {
-    Route::middleware([RequiresSecretToken::class])->group(function () {
-        Route::get('/health/json', HealthCheckJsonResultsController::class)->name('health.json');
-    });
-}

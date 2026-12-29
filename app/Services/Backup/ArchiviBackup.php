@@ -64,16 +64,25 @@ class ArchiviBackup
         return $storia;
     }
 
+    /** Quando è stato fatto l'archivio completo più recente ancora sul server. */
+    public function ultimoCompleto(): ?CarbonImmutable
+    {
+        foreach ($this->elenco() as $archivio) {
+            if ($archivio['completo']) {
+                return $archivio['data'];
+            }
+        }
+
+        return null;
+    }
+
     /** Che cosa dire in dashboard se manca un backup completo recente, null se è tutto a posto. */
     public function avviso(): ?string
     {
         $limite = now()->subDays(self::GIORNI);
-        foreach ($this->elenco() as $archivio) {
-            if ($archivio['completo']) {
-                return $archivio['data']->lt($limite)
-                    ? 'L\'ultimo backup completo riuscito è del '.$archivio['data']->timezone('Europe/Rome')->format('d/m/Y').'.'
-                    : null;
-            }
+        $ultimo = $this->ultimoCompleto();
+        if ($ultimo !== null) {
+            return $ultimo->lt($limite) ? 'L\'ultimo backup completo riuscito è del '.$ultimo->timezone('Europe/Rome')->format('d/m/Y').'.' : null;
         }
 
         // Appena installato si lascia il tempo di fare il primo

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Backup\ArchiviBackup;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\MassPrunable;
@@ -39,6 +40,18 @@ class EsecuzioneBackup extends Model
     public function scopeInAttesa(Builder $query): Builder
     {
         return $query->whereIn('stato', [self::IN_CODA, self::IN_CORSO]);
+    }
+
+    /**
+     * Quelli di tutto l'archivio: prima di un aggiornamento si salva il solo
+     * database, che non dice com'è andato l'ultimo backup completo.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeCompleti(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNull('file')->orWhere('file', 'not like', '%-'.ArchiviBackup::SOLO_DATABASE.'.zip'));
     }
 
     /** @return Builder<static> */

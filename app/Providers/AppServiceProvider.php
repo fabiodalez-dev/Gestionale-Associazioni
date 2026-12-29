@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Health\BackupCheck;
 use App\Health\IntegritaDatiCheck;
 use App\Health\JobFallitiCheck;
 use App\Health\PluginCheck;
@@ -36,11 +37,14 @@ use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
 use App\Support\ModalitaAsdAttiva;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Backup\Events\BackupHasFailed;
@@ -165,6 +169,9 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerHealthChecks(): void
     {
+        // Conta anche i token sbagliati, a parte dalle altre rotte
+        RateLimiter::for('salute', fn (Request $request) => Limit::perMinute(30)->by('salute|'.$request->ip()));
+
         $checks = [
             DatabaseCheck::new(),
             QueueCheck::new()->failWhenHealthJobTakesLongerThanMinutes(10),
@@ -178,6 +185,7 @@ class AppServiceProvider extends ServiceProvider
             RiferimentiOrfaniCheck::new()->label('Riferimenti a dati eliminati'),
             IntegritaDatiCheck::new()->label('Integrità dei dati'),
             PluginCheck::new()->label('Plugin'),
+            BackupCheck::new()->label('Backup'),
         ];
 
         if ($this->app->environment('production')) {

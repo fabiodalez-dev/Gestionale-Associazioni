@@ -41,7 +41,7 @@ final class RotteMobile
         '#^install(/|$)#' => 'installer',
         '#^_debugbar(/|$)#' => 'strumento di sviluppo',
         '#^webhooks/#' => 'notifica di un servizio esterno',
-        '#^(up|health|storage/\{path\})$#' => 'endpoint tecnico',
+        '#^(up|health(/json)?|storage/\{path\})$#' => 'endpoint tecnico',
         '#kiosk#' => 'kiosk a schermo intero',
         '#(^|/)(export|esporta-csv|excel|pdf|report-pdf|download|ricevuta|file|foto|stampa|tessere-stampa-massiva|dati-personali|attestato-volontariato|nota-spese|foglio-presenze\.pdf|biglietto\.pdf)(/|$)#' => 'export, PDF o download',
         '#\.(ics|pdf|json|csv)$#' => 'export, PDF o download',

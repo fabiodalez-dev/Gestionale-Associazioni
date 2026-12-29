@@ -9,6 +9,8 @@ use App\Models\ModuloOnline;
 use App\Models\Socio;
 use App\Services\Moduli\RaccoltaRisposte;
 use App\Support\LegameSessione;
+use App\Support\PaginaIncorporata;
+use App\Support\RitornoSito;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,12 +22,19 @@ class ModuloPubblicoController extends Controller
     {
         // L'id come testo: chi è entrato nel gestionale di un'altra associazione vede comunque la pagina
         $modulo = $this->modulo($request, $associazione, $modulo);
-        $socio = $this->socio($request, $associazione);
+        $incorporato = PaginaIncorporata::origine($request) !== null;
+        $socio = $incorporato ? null : $this->socio($request, $associazione);
+        $entrato = $request->user('account') !== null || $request->user('socio') !== null;
 
         return view('pubblico.modulo', [
             'associazione' => $associazione,
             'modulo' => $modulo,
             'socio' => $socio,
+            // Nel sito dell'associazione si compila solo se il browser manda la sessione, e mai da collegati
+            'paginaIntera' => $incorporato && ($entrato || ! PaginaIncorporata::conSessione($request))
+                ? route('pubblico.moduli.show', ['associazione' => $associazione->slug, 'modulo' => $modulo->id] + PaginaIncorporata::versoIntera($request, $associazione))
+                : null,
+            'sito' => $incorporato ? null : RitornoSito::per($associazione, $request->query('ritorno')),
             'soloSoci' => $modulo->accesso === ModuloOnline::SOCI && $socio === null,
             'chiuso' => $modulo->chiusoPerche($socio),
         ]);
@@ -34,11 +43,17 @@ class ModuloPubblicoController extends Controller
     public function store(Request $request, Associazione $associazione, string $modulo, RaccoltaRisposte $risposte): RedirectResponse
     {
         $modulo = $this->modulo($request, $associazione, $modulo);
-        $socio = $this->socio($request, $associazione);
+        // Dal sito dell'associazione la risposta non si collega a nessuno
+        $socio = PaginaIncorporata::origine($request) !== null ? null : $this->socio($request, $associazione);
         abort_if($modulo->accesso === ModuloOnline::SOCI && $socio === null, 403);
         $risposte->invia($modulo, $socio, $request);
 
-        return redirect()->route('pubblico.moduli.show', array_filter([$associazione->slug, $modulo->id, 'invito' => $request->query('invito')]))
+        return redirect()->route('pubblico.moduli.show', array_filter([
+            'associazione' => $associazione->slug,
+            'modulo' => $modulo->id,
+            'invito' => $request->query('invito'),
+            'ritorno' => RitornoSito::richiesto($associazione, $request->query('ritorno')),
+        ]) + PaginaIncorporata::restaDentro($request, $associazione))
             ->with('success', __('Risposta inviata. Grazie!'));
     }
 
@@ -47,6 +62,10 @@ class ModuloPubblicoController extends Controller
         $modulo = ModuloOnline::query()->withoutGlobalScopes()->where('associazione_id', $associazione->id)->where('pubblicato', true)->findOrFail($id);
         // Senza il codice del link non si dice nemmeno che il modulo esiste
         abort_if($modulo->accesso === ModuloOnline::INVITO && ! hash_equals($modulo->invito, $request->string('invito')->toString()), 404);
+        // Gli altri restano chiusi: il link con l'invito è un segreto, quelli per i soci vogliono l'accesso
+        if ($modulo->accesso === ModuloOnline::PUBBLICO) {
+            PaginaIncorporata::attiva($request, $associazione);
+        }
 
         return $modulo;
     }

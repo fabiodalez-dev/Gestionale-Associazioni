@@ -35,6 +35,10 @@ final class PermessiApi
             self::LETTURA => ['descrizione' => 'Elenco, ricerca e scheda, compreso il campo Note', 'proprietario' => 'soci.view'],
             self::SCRITTURA => ['descrizione' => 'Modifica dell\'anagrafica e dello stato', 'proprietario' => 'soci.update'],
         ]],
+        'soci.note' => ['nome' => 'Note interne dei soci', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Appunti della segreteria nella scheda del socio', 'proprietario' => 'soci.view'],
+            self::SCRITTURA => ['descrizione' => 'Aggiunta di una nota', 'proprietario' => 'soci.update'],
+        ]],
         'iscrizioni' => ['nome' => 'Domande di iscrizione', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Campi del modulo, elenco e dettaglio con i dati inviati e i consensi', 'proprietario' => 'iscrizioni.view'],
             self::SCRITTURA => ['descrizione' => 'Campi del modulo e invio di nuove domande', 'proprietario' => 'iscrizioni.update'],

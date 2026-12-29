@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\DonazioneApiController;
 use App\Http\Controllers\Api\V1\HealthApiController;
 use App\Http\Controllers\Api\V1\IscrizioneApiController;
 use App\Http\Controllers\Api\V1\ModuloApiController;
+use App\Http\Controllers\Api\V1\NotaSocioApiController;
 use App\Http\Controllers\Api\V1\PrenotazioneApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
@@ -75,6 +76,16 @@ Route::put('/soci/{id}', [SocioApiController::class, 'update'])
     ->where('id', $uuidPattern)
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:write'])
     ->name('api.v1.soci.update');
+
+// Note interne sulla scheda (#327)
+Route::get('/soci/{id}/note', [NotaSocioApiController::class, 'index'])
+    ->where('id', $uuidPattern)
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci.note:read'])
+    ->name('api.v1.soci.note.index');
+Route::post('/soci/{id}/note', [NotaSocioApiController::class, 'store'])
+    ->where('id', $uuidPattern)
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci.note:write'])
+    ->name('api.v1.soci.note.store');
 
 // Domande di iscrizione (#325). Chi può solo inviarle legge lo schema, non le domande degli altri
 Route::get('/iscrizioni/schema', [IscrizioneApiController::class, 'schema'])

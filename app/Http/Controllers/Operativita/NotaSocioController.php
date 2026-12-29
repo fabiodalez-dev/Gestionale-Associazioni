@@ -22,6 +22,10 @@ class NotaSocioController extends Controller
     public function store(StoreNotaSocioRequest $request, Socio $socio): RedirectResponse
     {
         $this->authorize('create', NotaSocio::class);
+        if (! $socio->accettaNote()) {
+            return redirect()->route('soci.show', ['socio' => $socio, 'tab' => 'note'])
+                ->with('error', 'I dati di questo socio sono stati ridotti per le regole di conservazione: non si aggiungono note.');
+        }
 
         NotaSocio::create([
             'associazione_id' => $socio->associazione_id,

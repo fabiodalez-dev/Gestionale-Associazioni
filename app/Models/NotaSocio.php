@@ -35,6 +35,7 @@ class NotaSocio extends Model
         'associazione_id',
         'socio_id',
         'autore_id',
+        'autore_etichetta',
         'testo',
         'fissata',
     ];
@@ -63,6 +64,21 @@ class NotaSocio extends Model
     public function socio(): BelongsTo
     {
         return $this->belongsTo(Socio::class, 'socio_id');
+    }
+
+    /**
+     * Chi l'ha scritta: l'operatore, la chiave API, o tutti e due per un token
+     * personale, perché non sembri scritta a mano. Null se l'utente non c'è più.
+     */
+    public function nomeAutore(): ?string
+    {
+        $nome = trim((string) $this->autore?->nome_completo);
+
+        return match (true) {
+            $this->autore_etichetta === null => $nome ?: null,
+            $nome === '' => ucfirst($this->autore_etichetta),
+            default => $nome.' ('.$this->autore_etichetta.')',
+        };
     }
 
     /**

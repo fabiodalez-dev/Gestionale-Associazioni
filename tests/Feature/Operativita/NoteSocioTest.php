@@ -139,6 +139,35 @@ class NoteSocioTest extends TestCase
         $this->assertDatabaseHas('note_socio', ['id' => $nota->id]);
     }
 
+    public function test_con_i_dati_ridotti_non_si_aggiungono_note(): void
+    {
+        $this->socio->forceFill(['stato' => Socio::STATO_RADIATO, 'dati_ridotti_il' => now()])->saveQuietly();
+
+        $this->actingAs($this->admin)->post("/soci/{$this->socio->id}/note", ['testo' => 'Tardi'])
+            ->assertRedirect("/soci/{$this->socio->id}?tab=note")->assertSessionHas('error');
+        $this->assertDatabaseCount('note_socio', 0);
+        $this->actingAs($this->admin)->get("/soci/{$this->socio->id}?tab=note")->assertOk()->assertDontSee('nota_testo');
+
+        // Se rientra i dati si raccolgono di nuovo
+        $this->socio->refresh()->update(['stato' => Socio::STATO_ATTIVO]);
+        $this->assertTrue($this->socio->accettaNote());
+        $this->actingAs($this->admin)->post("/soci/{$this->socio->id}/note", ['testo' => 'Rientrato'])->assertSessionHas('success');
+    }
+
+    public function test_la_scheda_dice_chi_ha_scritto_la_nota(): void
+    {
+        $this->admin->forceFill(['nome' => 'Rita', 'cognome' => 'Blu'])->save();
+        $nota = fn (?string $autore, ?string $etichetta): NotaSocio => NotaSocio::factory()->create(['socio_id' => $this->socio->id, 'autore_id' => $autore, 'autore_etichetta' => $etichetta]);
+
+        $this->assertSame('Rita Blu', $nota($this->admin->id, null)->nomeAutore());
+        $this->assertSame('Rita Blu (token «n8n»)', $nota($this->admin->id, 'token «n8n»')->nomeAutore());
+        $this->assertSame('Chiave API «Sito»', $nota(null, 'chiave API «Sito»')->nomeAutore());
+        $this->assertNull($nota(null, null)->nomeAutore());
+
+        $this->actingAs($this->admin)->get("/soci/{$this->socio->id}?tab=note")->assertOk()
+            ->assertSee('Rita Blu (token «n8n»)')->assertSee('Chiave API «Sito»')->assertSee('Utente eliminato');
+    }
+
     public function test_richiede_autenticazione(): void
     {
         $this->post("/soci/{$this->socio->id}/note", ['testo' => 'x'])->assertRedirect('/login');

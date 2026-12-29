@@ -11,7 +11,7 @@
     $canNote = auth()->user()?->can('create', \App\Models\NotaSocio::class) ?? false;
 @endphp
 
-@if ($canNote)
+@if ($canNote && $socio->accettaNote())
     <form method="POST" action="{{ route('soci.note.store', $socio) }}" class="mb-4">
         @csrf
         <div class="row g-2 align-items-end">
@@ -50,7 +50,7 @@
                         <span style="white-space: pre-line">{{ $nota->testo }}</span>
                         <div class="text-muted small mt-1">
                             {{ $nota->created_at?->format('d/m/Y H:i') }}
-                            — {{ $nota->autore?->nome_completo ?? $nota->autore?->email ?? 'Utente eliminato' }}
+                            — {{ $nota->nomeAutore() ?? $nota->autore?->email ?? 'Utente eliminato' }}
                         </div>
                     </div>
                     @if ($canNote)

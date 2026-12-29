@@ -771,6 +771,12 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         return $this->belongsTo(Nucleo::class, 'nucleo_id');
     }
 
+    /** Dopo la riduzione dei dati la pulizia non ripassa: una nota nuova resterebbe per sempre. */
+    public function accettaNote(): bool
+    {
+        return $this->dati_ridotti_il === null;
+    }
+
     /**
      * Note interne degli admin sulla scheda socio (f.3 — piano "Gestione 2").
      * Nome distinto dalla colonna `note` (campo testo legacy).

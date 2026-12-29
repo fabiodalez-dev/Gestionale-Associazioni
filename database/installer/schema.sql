@@ -2872,6 +2872,7 @@ CREATE TABLE `note_socio` (
   `fissata` tinyint(1) NOT NULL DEFAULT '0',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `autore_etichetta` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_note_socio_socio_fissata` (`socio_id`,`fissata`),
   KEY `note_socio_autore_id_foreign` (`autore_id`),
@@ -5766,6 +5767,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_29_050001_add_telegram_inviato_at_to_annunci_and_eventi_tables', 1),
 ('2026_12_30_010001_add_oidc_to_utenti_table', 1),
 ('2026_12_30_020001_add_senza_password_to_utenti_table', 1),
-('2026_12_31_010001_converti_permessi_api', 1);
+('2026_12_31_010001_converti_permessi_api', 1),
+('2026_12_31_020001_add_autore_etichetta_to_note_socio_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

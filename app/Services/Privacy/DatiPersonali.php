@@ -23,6 +23,7 @@ use App\Models\Istruttore;
 use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
 use App\Models\MovimentoIngresso;
+use App\Models\NotaSocio;
 use App\Models\PagamentoCumulativo;
 use App\Models\Prenotazione;
 use App\Models\PrenotazionePartecipante;
@@ -183,10 +184,10 @@ class DatiPersonali
             'storico_attivita' => $this->righe($socio->storicoAttivita()->orderBy('data_attivita')->get()),
             'note_interne' => collect(filled($socio->note) ? [['tipo' => 'Nota in anagrafica', 'testo' => $socio->note, 'autore' => null, 'scritta_il' => null]] : [])
                 ->merge($socio->noteInterne()->withoutGlobalScopes()->with('autore:id,nome,cognome')->orderBy('created_at')->get()
-                    ->map(fn (Model $n) => [
+                    ->map(fn (NotaSocio $n) => [
                         'tipo' => 'Nota della segreteria',
                         'testo' => $n->getAttribute('testo'),
-                        'autore' => $n->getRelation('autore')?->nome_completo,
+                        'autore' => $n->nomeAutore(),
                         'scritta_il' => $n->getAttribute('created_at')?->toIso8601String(),
                     ]))
                 ->values()->all(),

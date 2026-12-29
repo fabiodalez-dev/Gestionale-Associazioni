@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Storage;
  * - accessi: solo i tentativi falliti oltre 90 giorni (login e logout
  *   restano: sono la traccia degli accessi riusciti dell'audit);
  * - dispositivi dello staff (sessioni_staff) non usati da oltre 12 mesi;
+ * - log di sicurezza (se acceso): dopo 7 giorni il file si mette da parte e
+ *   dopo altri 7 si cancella;
  * - file temporanei oltre 7 giorni: import di anagrafica-pro rimasti in
  *   anteprima senza essere applicati, file dell'import soci caricati e mai
  *   confermati (tranne quelli delle importazioni a blocchi ancora in corso)
@@ -38,6 +40,8 @@ class LogPulisci extends Command
     public const GIORNI_ACCESSI_FALLITI = 90;
 
     public const GIORNI_FILE_TEMPORANEI = 7;
+
+    private const GIORNI_LOG_SICUREZZA = 7;
 
     /** Usata da queue:prune-failed in routes/console.php. */
     public const ORE_JOB_FALLITI = 168;
@@ -58,9 +62,28 @@ class LogPulisci extends Command
         $this->info('email_log: '.$this->pulisciEmailLog().' righe archiviate nei conteggi mensili e cancellate (oltre '.self::MESI_EMAIL_LOG.' mesi)');
         $this->info('accessi: '.$this->pulisciAccessiFalliti().' tentativi falliti cancellati (oltre '.self::GIORNI_ACCESSI_FALLITI.' giorni)');
         $this->info('sessioni_staff: '.DB::table('sessioni_staff')->where('ultimo_uso_at', '<', now()->subMonths(SessioniStaff::MESI))->delete().' accessi da dispositivi cancellati (oltre '.SessioniStaff::MESI.' mesi)');
+        $this->info('log di sicurezza: '.($this->giraLogSicurezza() ? 'file messo da parte' : 'niente da fare'));
         $this->info('file temporanei: '.$this->pulisciFileTemporanei().' file cancellati (oltre '.self::GIORNI_FILE_TEMPORANEI.' giorni)');
 
         return self::SUCCESS;
+    }
+
+    /** Contiene indirizzi IP: non deve crescere per sempre dove manca logrotate. Fail2ban passa da solo al file nuovo. */
+    private function giraLogSicurezza(): bool
+    {
+        $file = (string) config('logging.channels.sicurezza.path');
+        $vecchio = $file.'.1';
+        $limite = now()->subDays(self::GIORNI_LOG_SICUREZZA);
+        if (is_file($vecchio) && filemtime($vecchio) < $limite->getTimestamp()) {
+            File::delete($vecchio);
+        }
+        // La data della prima riga dice da quanto tempo si scrive in questo file
+        $inizio = is_file($file) ? (string) @file_get_contents($file, length: 40) : '';
+        if (preg_match('/^\[(\d{4}-\d{2}-\d{2}T[\d:]{8}[+-]\d{2}:\d{2})\]/', $inizio, $data) !== 1 || Carbon::parse($data[1])->gt($limite)) {
+            return false;
+        }
+
+        return @rename($file, $vecchio);
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Models\Utente;
+use App\Services\Accesso\LogSicurezza;
 use App\Services\Accesso\SoloSso;
 use App\Support\LimiteAccessi;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -16,11 +17,13 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Contracts\FailedPasswordConfirmationResponse;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Responses\FailedPasswordConfirmationResponse as RispostaConfermaFallita;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -45,6 +48,16 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Recupero password: un'email inesistente riceve la stessa risposta di una valida,
         // per non rivelare quali indirizzi hanno un account. Il throttle resta un errore.
+        // Password sbagliata nella pagina di conferma: la risposta di Fortify, più la riga nel log di sicurezza
+        $this->app->singleton(FailedPasswordConfirmationResponse::class, fn () => new class extends RispostaConfermaFallita
+        {
+            public function toResponse($request)
+            {
+                LogSicurezza::scrivi('conferma_identita_fallita', 'web');
+
+                return parent::toResponse($request);
+            }
+        });
         $this->app->singleton(FailedPasswordResetLinkRequestResponse::class, fn ($app, array $params = []) => new class($params['status'] ?? '') implements FailedPasswordResetLinkRequestResponse
         {
             public function __construct(private string $status) {}

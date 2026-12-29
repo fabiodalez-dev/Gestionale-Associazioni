@@ -129,8 +129,8 @@ class WebhookInUscitaTest extends TestCase
         $this->get(route('webhook.show', $webhook))->assertSee('Il server ha risposto 302.')->assertSee('Riprova');
         $this->post(route('webhook.riprova', [$webhook, $fallita]))->assertSessionHasNoErrors();
         $this->post(route('webhook.riprova', [$webhook, $consegna]))->assertNotFound();
-        $this->post(route('webhook.prova', $webhook))->assertSessionHasNoErrors();
-        Queue::assertPushed(ConsegnaWebhook::class, 3);
+        // La prova parte subito, senza coda
+        Queue::assertPushed(ConsegnaWebhook::class, 2);
     }
 
     public function test_con_coda_sincrona_un_errore_permette_di_riprovare_a_mano(): void

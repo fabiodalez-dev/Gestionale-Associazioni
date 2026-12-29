@@ -27,13 +27,25 @@
         </div>
     </form>
     <div class="d-flex flex-wrap gap-2 mt-3">
-        <form method="POST" action="{{ route('webhook.prova', $webhook) }}">@csrf<button type="submit" class="btn btn-sm btn-outline-primary">Manda una prova</button></form>
         <form method="POST" action="{{ route('webhook.segreto', $webhook) }}" data-conferma="Creare un nuovo segreto? Quello attuale smette di valere subito.">@csrf<button type="submit" class="btn btn-sm btn-outline-secondary">Nuovo segreto</button></form>
         @can('delete', $webhook)<form method="POST" action="{{ route('webhook.destroy', $webhook) }}" class="d-inline" data-conferma="Eliminare il webhook e le sue consegne?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger">Elimina</button></form>@endcan
     </div>
 </div></div>
 <div class="card mb-4"><div class="card-body">
-    <h2 class="h5">Consegne degli ultimi 30 giorni</h2>
+    <h2 class="h5">Prova</h2>
+    <form method="POST" action="{{ route('webhook.prova', $webhook) }}">
+        @csrf
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4"><label class="form-label" for="evento">Che cosa mandare</label><select class="form-select" id="evento" name="evento"><option value="prova">Messaggio di prova</option>@foreach (\App\Models\WebhookUscita::EVENTI as $codice => $nome)<option value="{{ $codice }}" @selected(old('evento') === $codice)>{{ $nome }} ({{ $codice }})</option>@endforeach</select></div>
+            <div class="col-md-6"><label class="form-label" for="url_prova">Indirizzo di prova</label><input type="url" class="form-control @error('url_prova') is-invalid @enderror" id="url_prova" name="url_prova" value="{{ old('url_prova') }}" maxlength="500" placeholder="https://…/webhook-test/…" aria-describedby="aiuto-prova">@error('url_prova')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+            <div class="col-md-2"><button type="submit" class="btn btn-outline-primary w-100">Manda</button></div>
+        </div>
+        <div class="form-text" id="aiuto-prova">Il messaggio di prova va all'indirizzo salvato, se non ne indichi un altro. Gli eventi hanno dati inventati e <code>"prova": true</code>, e vanno solo all'indirizzo di prova, che non si salva. La firma è quella di questo webhook.</div>
+    </form>
+</div></div>
+<div class="card mb-4"><div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h2 class="h5 mb-0">Consegne degli ultimi 30 giorni</h2>
+        @if ($daRiprovare > 0 && $webhook->attivo)<form method="POST" action="{{ route('webhook.riprova-tutte', $webhook) }}">@csrf<button type="submit" class="btn btn-sm btn-outline-primary">Riprova le non riuscite ({{ min($daRiprovare, \App\Services\ApiV1\WebhookInUscita::MASSIMO_RIPROVE) }})</button></form>@endif</div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Quando</th><th>Evento</th><th>Esito</th><th></th></tr></thead>
     <tbody>

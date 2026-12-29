@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\WebhookConsegna;
+use App\Models\WebhookUscita;
 use App\Services\ApiV1\InvioFirmato;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -22,6 +23,12 @@ class ConsegnaWebhook implements ShouldQueue
     public int $tries = 5;
 
     public function __construct(public string $consegnaId) {}
+
+    /** Chiave della pausa di un minuto quando il server non risponde. */
+    public static function muto(WebhookUscita $webhook): string
+    {
+        return 'webhook-muto:'.$webhook->id.':'.md5($webhook->url);
+    }
 
     public function handle(): void
     {
@@ -44,7 +51,7 @@ class ConsegnaWebhook implements ShouldQueue
 
         // Le consegne usano la coda delle email: se il server non risponde, per
         // un minuto non lo si richiama e le altre vanno al prossimo tentativo
-        $muto = 'webhook-muto:'.$webhook->id.':'.md5($webhook->url);
+        $muto = self::muto($webhook);
         [$risposta, $errore] = Cache::has($muto)
             ? [null, InvioFirmato::MUTO]
             : InvioFirmato::manda($webhook->url, $webhook->segreto, $consegna->id, $consegna->evento, $consegna->contenuto);

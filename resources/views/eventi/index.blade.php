@@ -130,6 +130,7 @@
                                             <a href="{{ route('eventi.attestati.index', $evento) }}" class="btn btn-outline-primary" title="Attestati di partecipazione">
                                                 <i class="bi bi-award"></i>
                                             </a>
+                                            @include('api-v1._avvia-azioni', ['azioni' => $azioniEsterne, 'da' => 'evento', 'risorsa' => $evento, 'su' => 'questo evento', 'soloIcona' => true])
                                         @endcan
                                         <a href="{{ route('eventi.prenotazioni.index', $evento) }}" class="btn btn-outline-primary" title="Prenotazioni frontend">
                                             <i class="bi bi-ticket-perforated"></i>

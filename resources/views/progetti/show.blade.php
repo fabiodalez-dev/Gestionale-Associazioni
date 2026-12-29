@@ -30,6 +30,7 @@
             <a href="{{ route('progetti.edit', $progetto) }}" class="btn btn-outline-primary">
                 <i class="bi bi-pencil me-1"></i>Modifica
             </a>
+            @include('api-v1._avvia-azioni', ['azioni' => $azioniEsterne, 'da' => 'progetto', 'risorsa' => $progetto, 'su' => 'questo progetto'])
         @endcan
         @can('delete', $progetto)
             <form method="POST" action="{{ route('progetti.destroy', $progetto) }}"

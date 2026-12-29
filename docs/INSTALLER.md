@@ -52,3 +52,14 @@ L'esito va in `storage/app/schema-allineato.json` (`versione`, `data`, `esito`).
 - `tests/Feature/Installer/InstallaSchemaMysqlTest.php`: iniezione reale su MySQL, `migrate` senza nulla da fare, creazione admin, reinstallazione con tabella estranea. Si attiva con `INSTALLER_TEST_MYSQL_DSN`.
 - `tests/Feature/Installer/AllineamentoSchemaMysqlTest.php`: colonna e tabella cancellate a mano ricreate identiche, dati intatti, idempotenza, lock occupato, riparazione dal middleware. Si attiva con `INSTALLER_TEST_MYSQL_DSN`.
 - Prova manuale del wizard nel browser su un database inesistente creato dal wizard (MySQL 9.6), più `InstallaSchemaMysqlTest` eseguito anche contro MariaDB 12.3.
+
+## Dietro un reverse proxy
+
+Con Nginx, Caddy, Traefik, Docker o un tunnel davanti al gestionale, PHP riceve la richiesta dal proxy: senza altre indicazioni l'IP è quello del proxy e l'HTTPS non si vede.
+
+1. Nel file `.env` scrivi `TRUSTED_PROXIES` con l'indirizzo o la rete del proxy, per esempio `127.0.0.1` oppure `172.18.0.0/16`, e controlla che `APP_URL` inizi con `https://` e che `SESSION_SECURE_COOKIE` sia `true`: l'installer li ricava dalla richiesta e senza il proxy attendibile li scrive per l'HTTP.
+2. Se la configurazione è in cache, esegui `php artisan config:clear`.
+3. Il proxy deve conservare l'`Host` originale e riscrivere sempre `X-Forwarded-For` e `X-Forwarded-Proto`. In Nginx: `proxy_set_header Host $http_host;` (con `$host` si perde la porta, e i link firmati non valgono se il sito non sta sulla 443), `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, `proxy_set_header X-Forwarded-Proto $scheme;`. `X-Forwarded-Host` non viene letto.
+4. La porta interna deve essere raggiungibile solo dal proxy.
+
+In «Impostazioni di sistema → Sistema» si vedono l'IP riconosciuto, se la richiesta risulta in HTTPS e i proxy attendibili.

@@ -438,6 +438,11 @@ class ImpostazioniSistemaController extends Controller
         }
         if (! str_starts_with((string) config('app.url'), 'https://') && app()->isProduction()) {
             $avvisi[] = 'APP_URL non usa HTTPS: in produzione i link nelle email devono essere https.';
+        } elseif (app()->isProduction() && ! request()->isSecure()) {
+            $avvisi[] = 'Il sito è in HTTPS ma al gestionale questa richiesta arriva in HTTP: inviti e link di conferma possono non funzionare. Se davanti c\'è un reverse proxy, scrivi il suo indirizzo in TRUSTED_PROXIES nel file .env.';
+        }
+        if (config('trustedproxy.scartati') !== []) {
+            $avvisi[] = 'TRUSTED_PROXIES contiene voci non valide, che non vengono usate: '.implode(', ', (array) config('trustedproxy.scartati')).'. Servono indirizzi o reti precise, senza «*».';
         }
 
         return $avvisi;
@@ -469,6 +474,10 @@ class ImpostazioniSistemaController extends Controller
                 'Sessioni' => config('session.driver'),
                 'Cache' => config('cache.default'),
                 'Fuso orario' => config('app.timezone'),
+                // Se l'IP è quello del proxy, TRUSTED_PROXIES manca o è sbagliato
+                'IP di questa richiesta' => (string) request()->ip(),
+                'Richiesta in HTTPS' => request()->isSecure() ? 'sì' : 'no',
+                'Proxy attendibili' => implode(', ', (array) config('trustedproxy.proxies')) ?: 'nessuno',
             ],
             'estensioni' => collect(['pdo_mysql', 'openssl', 'mbstring', 'intl', 'gd', 'exif', 'zip', 'curl', 'bcmath'])
                 ->mapWithKeys(fn (string $e) => [$e => extension_loaded($e)])->all(),

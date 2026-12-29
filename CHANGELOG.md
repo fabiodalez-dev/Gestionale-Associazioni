@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Campagna rinnovi per l'anno dopo** (#336): negli ultimi mesi, o con le quote già aperte, si sceglie l'anno; quando per quello in corso non resta nessuno e la fine è vicina, la pagina propone da sola il successivo. Vale anche per le lettere su carta.
+- **Installazioni dietro un reverse proxy** (#330): con `TRUSTED_PROXIES` nel file `.env` il gestionale riconosce l'IP vero dei visitatori e l'HTTPS, così inviti e link di conferma funzionano e i limiti di accesso non valgono per tutti insieme. Vuota di base; «*» e reti troppo ampie si scartano. «Impostazioni di sistema» mostra IP, HTTPS e avvisi.
 
 ### Correzioni
 

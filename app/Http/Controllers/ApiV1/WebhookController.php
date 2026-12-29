@@ -42,7 +42,7 @@ class WebhookController extends Controller
     {
         $this->authorize('update', $webhook);
 
-        return view('api-v1.webhook-dettaglio', ['webhook' => $webhook, 'consegne' => $webhook->consegne()->orderByDesc('created_at')->paginate(25)]);
+        return view('api-v1.webhook-dettaglio', ['webhook' => $webhook, 'consegne' => $webhook->consegne()->orderByDesc('created_at')->paginate(25), 'daRiprovare' => $webhook->consegne()->daRiprovare()->count()]);
     }
 
     public function update(Request $request, WebhookUscita $webhook): RedirectResponse
@@ -75,13 +75,36 @@ class WebhookController extends Controller
         return redirect()->route('webhook.show', $webhook)->with('segreto', $segreto);
     }
 
-    public function prova(WebhookUscita $webhook, WebhookInUscita $servizio): RedirectResponse
+    /** Un evento simulato va solo a un indirizzo di prova: a quello vero farebbe partire il lavoro vero. */
+    public function prova(Request $request, WebhookUscita $webhook, WebhookInUscita $servizio): RedirectResponse
     {
         $this->authorize('update', $webhook);
 
-        $servizio->accoda($webhook->associazione_id, $webhook->id, 'prova', ['messaggio' => 'Prova dal gestionale']);
+        $dati = $request->validate([
+            'evento' => ['sometimes', 'required', 'string', Rule::in(['prova', ...array_keys(WebhookUscita::EVENTI)])],
+            'url_prova' => [Rule::requiredIf($request->input('evento', 'prova') !== 'prova'), 'nullable', 'url:https', 'max:500', $this->indirizzoAmmesso(...)],
+        ], ['url_prova.required' => 'Per simulare un evento serve un indirizzo di prova.', 'url_prova.url' => 'Serve un indirizzo che inizia con https://.'], ['url_prova' => 'indirizzo di prova']);
+        $url = $dati['url_prova'] ?? null;
+        $ferma = match (true) {
+            ! $webhook->associazione?->attiva => 'L\'associazione è disattivata: non parte niente.',
+            $url === null && ! $webhook->attivo => 'Il webhook è spento: accendilo o indica un indirizzo di prova.',
+            default => null,
+        };
+        $esito = $ferma === null ? $servizio->prova($webhook, $dati['evento'] ?? 'prova', $url) : ['codice' => null, 'errore' => $ferma];
 
-        return redirect()->route('webhook.show', $webhook)->with('success', 'Prova in partenza: tra poco vedi qui l\'esito.');
+        return redirect()->route('webhook.show', $webhook)->withInput($request->only('evento', 'url_prova'))
+            ->with($esito['errore'] === null ? 'success' : 'error', $esito['errore'] ?? 'Prova consegnata: il server ha risposto '.$esito['codice'].'.');
+    }
+
+    public function riprovaTutte(WebhookUscita $webhook, WebhookInUscita $servizio): RedirectResponse
+    {
+        $this->authorize('update', $webhook);
+        if (! $webhook->attivo) {
+            return redirect()->route('webhook.show', $webhook)->with('error', 'Il webhook è spento: accendilo prima di riprovare.');
+        }
+        $rimesse = $servizio->riprovaTutte($webhook);
+
+        return redirect()->route('webhook.show', $webhook)->with('success', $rimesse === 0 ? 'Niente da riprovare.' : 'Nuovo tentativo in partenza. Consegne: '.$rimesse.'.');
     }
 
     public function riprova(WebhookUscita $webhook, WebhookConsegna $consegna): RedirectResponse
@@ -95,6 +118,13 @@ class WebhookController extends Controller
         return redirect()->route('webhook.show', $webhook)->with('success', 'Nuovo tentativo in partenza.');
     }
 
+    private function indirizzoAmmesso(string $campo, mixed $valore, \Closure $errore): void
+    {
+        if (! WebhookInUscita::ammesso((string) $valore)) {
+            $errore('Serve un indirizzo pubblico, raggiungibile da internet.');
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -102,11 +132,7 @@ class WebhookController extends Controller
     {
         return $request->validate([
             'nome' => ['required', 'string', 'max:100'],
-            'url' => ['required', 'url:https', 'max:500', function (string $campo, mixed $valore, \Closure $errore) use ($attivo): void {
-                if ($attivo && ! WebhookInUscita::ammesso((string) $valore)) {
-                    $errore('Serve un indirizzo pubblico, raggiungibile da internet.');
-                }
-            }],
+            'url' => ['required', 'url:https', 'max:500', ...($attivo ? [$this->indirizzoAmmesso(...)] : [])],
             'eventi' => ['required', 'array', 'min:1'],
             'eventi.*' => ['string', 'distinct', Rule::in(array_keys(WebhookUscita::EVENTI))],
         ], ['eventi.required' => 'Scegli almeno un evento.', 'url.url' => 'Serve un indirizzo che inizia con https://.'], ['url' => 'indirizzo']);

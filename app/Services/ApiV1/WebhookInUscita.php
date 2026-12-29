@@ -21,6 +21,7 @@ use App\Support\HostInterni;
 use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * Traduce le modifiche ai dati negli eventi dei webhook e accoda le consegne.
@@ -29,6 +30,9 @@ class WebhookInUscita
 {
     /** Campi che cambiano con accessi e invii automatici, non con una modifica del socio */
     private const CAMPI_TECNICI = ['updated_at', 'password_hash', 'password_reset_token', 'password_reset_expires', 'rinnovo_token', 'rinnovo_token_expires', 'email_opt_out_token', 'remember_token'];
+
+    /** La coda è la stessa delle email. */
+    public const MASSIMO_RIPROVE = 100;
 
     public static function dimentica(string $associazioneId): void
     {
@@ -69,10 +73,60 @@ class WebhookInUscita
             'associazione_id' => $associazioneId,
             'webhook_id' => $webhookId,
             'evento' => $evento,
-            'contenuto' => json_encode(['evento' => $evento, 'creato_il' => now()->toIso8601String(), 'associazione_id' => $associazioneId] + $this->origine() + ['dati' => $dati], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            'contenuto' => $this->contenuto($associazioneId, $evento, $dati),
         ]);
         // Se la transazione in corso si annulla, spariscono consegna e avviso
         ConsegnaWebhook::dispatch($consegna->id)->afterCommit();
+    }
+
+    /** @param  array<string, mixed>  $dati */
+    private function contenuto(string $associazioneId, string $evento, array $dati, bool $prova = false): string
+    {
+        return json_encode(['evento' => $evento, 'creato_il' => now()->toIso8601String(), 'associazione_id' => $associazioneId] + $this->origine() + ($prova ? ['prova' => true] : []) + ['dati' => $dati], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Prova immediata, senza coda né nuovi tentativi. Un invio a un altro
+     * indirizzo non si registra: «Riprova» lo manderebbe a quello vero.
+     *
+     * @param  string  $evento  «prova» o uno degli eventi, con dati inventati
+     * @return array{codice: int|null, errore: string|null}
+     */
+    public function prova(WebhookUscita $webhook, string $evento, ?string $url = null): array
+    {
+        $contenuto = $this->contenuto($webhook->associazione_id, $evento, $evento === 'prova' ? ['messaggio' => 'Prova dal gestionale'] : $this->dati(EsempiWebhook::modello($evento)), true);
+        if ($url !== null) {
+            [$risposta, $errore] = InvioFirmato::manda($url, $webhook->segreto, (string) Str::uuid(), $evento, $contenuto);
+
+            return ['codice' => $risposta?->status(), 'errore' => $errore];
+        }
+
+        $consegna = WebhookConsegna::create(['associazione_id' => $webhook->associazione_id, 'webhook_id' => $webhook->id, 'evento' => $evento, 'contenuto' => $contenuto]);
+        [$risposta, $errore] = InvioFirmato::manda($webhook->url, $webhook->segreto, $consegna->id, $evento, $contenuto);
+        $consegna->update(['stato' => $errore === null ? 'consegnata' : 'fallita', 'tentativi' => 1, 'codice_http' => $risposta?->status(), 'errore' => $errore]);
+
+        return ['codice' => $risposta?->status(), 'errore' => $errore];
+    }
+
+    /**
+     * Rimanda subito le consegne non riuscite: le fallite e quelle che
+     * aspettano il prossimo tentativo, che può essere tra 6 ore. Prima le meno
+     * recenti: chi legge riceve gli eventi in ordine, e quelle che falliscono
+     * di nuovo passano in fondo.
+     */
+    public function riprovaTutte(WebhookUscita $webhook): int
+    {
+        Cache::forget(ConsegnaWebhook::muto($webhook));
+        $rimesse = 0;
+        foreach ($webhook->consegne()->daRiprovare()->orderBy('updated_at')->orderBy('id')->limit(self::MASSIMO_RIPROVE)->pluck('id') as $id) {
+            // Con la stessa condizione: un doppio clic non la accoda due volte
+            if ($webhook->consegne()->daRiprovare()->whereKey($id)->update(['stato' => 'in_attesa', 'updated_at' => now()]) === 1) {
+                ConsegnaWebhook::dispatch($id);
+                $rimesse++;
+            }
+        }
+
+        return $rimesse;
     }
 
     /**

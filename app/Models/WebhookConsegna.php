@@ -57,6 +57,18 @@ class WebhookConsegna extends Model
     }
 
     /**
+     * Non riuscite, prove escluse. Quelle in attesa solo se hanno già fallito
+     * una volta e nessuno le sta mandando in questo momento.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeDaRiprovare(Builder $query): void
+    {
+        $query->where('evento', '!=', 'prova')->where(fn (Builder $q) => $q->where('stato', 'fallita')
+            ->orWhere(fn (Builder $q) => $q->where('stato', 'in_attesa')->where('tentativi', '>=', 1)->where('updated_at', '<', now()->subMinute())));
+    }
+
+    /**
      * @return Builder<static>
      */
     public function prunable(): Builder

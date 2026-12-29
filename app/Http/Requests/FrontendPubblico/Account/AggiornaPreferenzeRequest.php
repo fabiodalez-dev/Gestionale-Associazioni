@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\FrontendPubblico\Account;
 
+use App\Services\FrontendPubblico\LinguaSito;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Preferenze json dell'account: newsletter, promemoria eventi, marketing.
@@ -25,6 +27,7 @@ class AggiornaPreferenzeRequest extends FormRequest
             'newsletter' => ['nullable', 'boolean'],
             'promemoria_eventi' => ['nullable', 'boolean'],
             'marketing' => ['nullable', 'boolean'],
+            'lingua' => ['nullable', Rule::in(array_keys(LinguaSito::offerte($this->user('account')->associazione)))],
         ];
     }
 

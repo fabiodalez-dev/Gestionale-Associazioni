@@ -40,16 +40,19 @@ class PromemoriaRinnovoNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $scadenza = $this->tessera->data_scadenza->format('d/m/Y');
-        $associazione = $this->tessera->associazione->nome ?? 'la tua associazione';
+        $associazione = $this->tessera->associazione->nome ?? __('la tua associazione');
         $giorni = max(0, (int) now()->startOfDay()->diffInDays($this->tessera->data_scadenza->startOfDay(), false));
+        $dati = ['numero' => $this->tessera->numero_tessera, 'associazione' => $associazione, 'scadenza' => $scadenza, 'giorni' => $giorni];
 
         return (new MailMessage)
-            ->subject("La tua tessera scade il {$scadenza} — rinnova ora")
-            ->greeting('Ciao '.($notifiable instanceof Socio ? $notifiable->nome : ''))
-            ->line("La tua tessera n. {$this->tessera->numero_tessera} di {$associazione} scade il {$scadenza}".($giorni > 0 ? " (tra {$giorni} giorni)." : '.'))
-            ->line('Per non perdere i vantaggi del tesseramento, rinnova la tua iscrizione: puoi farlo online dalla tua area soci oppure contattando la segreteria.')
-            ->line("Grazie da {$associazione}.")
-            ->salutation('A presto!');
+            ->subject(__('La tua tessera scade il :scadenza — rinnova ora', $dati))
+            ->greeting(__('Ciao :nome', ['nome' => $notifiable instanceof Socio ? $notifiable->nome : '']))
+            ->line($giorni > 0
+                ? __('La tua tessera n. :numero di :associazione scade il :scadenza (tra :giorni giorni).', $dati)
+                : __('La tua tessera n. :numero di :associazione scade il :scadenza.', $dati))
+            ->line(__('Per non perdere i vantaggi del tesseramento, rinnova la tua iscrizione: puoi farlo online dalla tua area soci oppure contattando la segreteria.'))
+            ->line(__('Grazie da :associazione.', $dati))
+            ->salutation(__('A presto!'));
     }
 
     /**

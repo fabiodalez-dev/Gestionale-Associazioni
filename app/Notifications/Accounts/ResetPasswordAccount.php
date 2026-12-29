@@ -44,13 +44,13 @@ class ResetPasswordAccount extends Notification implements ShouldQueue
         $scadenza = (int) config('auth.passwords.accounts.expire', 60);
 
         $message = (new MailMessage)
-            ->subject('Reimposta la tua password — '.($associazione->nome ?? 'Eventi'))
-            ->greeting('Ciao '.$notifiable->nome.',')
-            ->line('abbiamo ricevuto una richiesta di reimpostazione della password per il tuo account.')
-            ->action('Reimposta password', $url)
-            ->line("Il link è valido per {$scadenza} minuti.")
-            ->line('Se non hai richiesto tu la reimpostazione, ignora questa email: la tua password resterà invariata.')
-            ->salutation('A presto!');
+            ->subject(__('Reimposta la tua password — :associazione', ['associazione' => $associazione->nome ?? __('Eventi')]))
+            ->greeting(__('Ciao :nome,', ['nome' => $notifiable->nome]))
+            ->line(__('abbiamo ricevuto una richiesta di reimpostazione della password per il tuo account.'))
+            ->action(__('Reimposta password'), $url)
+            ->line(__('Il link è valido per :minuti minuti.', ['minuti' => $scadenza]))
+            ->line(__('Se non hai richiesto tu la reimpostazione, ignora questa email: la tua password resterà invariata.'))
+            ->salutation(__('A presto!'));
 
         return TenantNotificationMailer::applica($message, $associazione);
     }

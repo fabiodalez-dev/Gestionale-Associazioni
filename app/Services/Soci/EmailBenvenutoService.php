@@ -64,12 +64,13 @@ class EmailBenvenutoService
             // stessa sintassi di EmailPlaceholders usata da comunicazioni e coda.
             // L'oggetto è testo semplice: le entità vengono decodificate.
             $valori = EmailPlaceholders::buildValues($associazione, $socio);
+            $testo = $template->nella($socio->preferredLocale());
             $oggetto = html_entity_decode(
-                EmailPlaceholders::render(strtr((string) $template->oggetto, $placeholders), $valori),
+                EmailPlaceholders::render(strtr($testo['oggetto'], $placeholders), $valori),
                 ENT_QUOTES | ENT_HTML5,
                 'UTF-8'
             );
-            $corpo = EmailPlaceholders::render(strtr((string) $template->corpo_html, $placeholders), $valori);
+            $corpo = EmailPlaceholders::render(strtr($testo['corpo_html'], $placeholders), $valori);
 
             EmailQueue::create([
                 'associazione_id' => $associazione->id,

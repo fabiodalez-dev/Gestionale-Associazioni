@@ -13,6 +13,7 @@ use App\Services\Tessere\AnnoSociale;
 use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Traits\Localizable;
 
 /**
  * Campagna rinnovi {anno} (f.2 del piano Vita sociale).
@@ -26,6 +27,8 @@ use Illuminate\Support\Collection;
  */
 class CampagnaRinnoviService
 {
+    use Localizable;
+
     public function __construct(
         private readonly RinnovoService $rinnovi,
         private readonly EmailService $email,
@@ -186,13 +189,17 @@ class CampagnaRinnoviService
             }
 
             $link = route('pagamento.show', ['token' => $quota->payment_token]);
+            [$oggetto, $corpo] = $this->withLocale($socio->preferredLocale(), fn (): array => [
+                __('Rinnovo tesseramento :anno — :associazione', ['anno' => AnnoSociale::per($associazione)->etichetta($anno), 'associazione' => $associazione->nome]),
+                $this->bodyEmail($associazione, $socio, $quota, $anno, $link),
+            ]);
 
             $this->email->queueEmail(
                 $associazione->id,
                 (string) $socio->email,
                 $socio->nome_completo,
-                'Rinnovo tesseramento '.AnnoSociale::per($associazione)->etichetta($anno)." — {$associazione->nome}",
-                $this->bodyEmail($associazione, $socio, $quota, $anno, $link),
+                $oggetto,
+                $corpo,
                 $socio->id,
                 null,
                 $this->templateCodice($anno)
@@ -226,15 +233,16 @@ class CampagnaRinnoviService
     {
         $importo = number_format((float) $quota->importo, 2, ',', '.');
         $scadenza = $quota->data_scadenza->format('d/m/Y');
-        // "l'anno 2026" o, per le ASD a stagione, "la stagione 2026/27"
         $annoSociale = AnnoSociale::per($associazione);
+        // "l'anno 2026" o, per le ASD a stagione, "la stagione 2026/27": nelle altre lingue solo l'anno
+        $anni = app()->isLocale('it') ? $annoSociale->conArticolo($anno) : $annoSociale->etichetta($anno);
 
-        return '<p>Ciao '.e($socio->nome).',</p>'
-            .'<p>è tempo di rinnovare il tuo tesseramento a <strong>'.e($associazione->nome).'</strong> per <strong>'.e($annoSociale->conArticolo($anno)).'</strong>.</p>'
-            .'<p>Quota di rinnovo: <strong>&euro; '.$importo.'</strong> — da pagare entro il <strong>'.$scadenza.'</strong>.</p>'
-            .'<p><a href="'.e($link).'" style="display:inline-block;padding:10px 18px;background:#0D9488;color:#fff;border-radius:6px;text-decoration:none;">Rinnova ora online</a></p>'
-            .'<p>Oppure copia questo link nel browser:<br>'.e($link).'</p>'
-            .'<p>Al pagamento la tua tessera '.e($annoSociale->etichetta($anno)).' sarà emessa automaticamente.</p>'
-            .'<p>Grazie,<br>'.e($associazione->nome).'</p>';
+        return '<p>'.__('Ciao :nome,', ['nome' => e($socio->nome)]).'</p>'
+            .'<p>'.__('è tempo di rinnovare il tuo tesseramento a :associazione per :anno.', ['associazione' => '<strong>'.e($associazione->nome).'</strong>', 'anno' => '<strong>'.e($anni).'</strong>']).'</p>'
+            .'<p>'.__('Quota di rinnovo: :importo — da pagare entro il :data.', ['importo' => '<strong>&euro; '.$importo.'</strong>', 'data' => '<strong>'.$scadenza.'</strong>']).'</p>'
+            .'<p><a href="'.e($link).'" style="display:inline-block;padding:10px 18px;background:#0D9488;color:#fff;border-radius:6px;text-decoration:none;">'.__('Rinnova ora online').'</a></p>'
+            .'<p>'.__('Oppure copia questo link nel browser:').'<br>'.e($link).'</p>'
+            .'<p>'.__('Al pagamento la tua tessera :anno sarà emessa automaticamente.', ['anno' => e($annoSociale->etichetta($anno))]).'</p>'
+            .'<p>'.__('Grazie,').'<br>'.e($associazione->nome).'</p>';
     }
 }

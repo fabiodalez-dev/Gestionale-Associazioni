@@ -34,5 +34,5 @@
 ------------------------------
 (c) {{ $annoCorrente }} {{ $brandNome }}
 @if (!empty($unsubscribeUrl))
-Disiscriviti dalle email: {{ $unsubscribeUrl }}
+{{ __('Disiscriviti dalle email') }}: {{ $unsubscribeUrl }}
 @endif

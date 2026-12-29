@@ -51,16 +51,16 @@ class PagamentoQuotaNotification extends Notification implements ShouldQueue
     {
         $importo = number_format((float) $this->quota->importo, 2, ',', '.');
         $dataPagamento = $this->quota->data_pagamento?->format('d/m/Y') ?? now()->format('d/m/Y');
-        $associazione = $this->quota->associazione->nome ?? 'la tua associazione';
+        $associazione = $this->quota->associazione->nome ?? __('la tua associazione');
 
         $message = (new MailMessage)
-            ->subject("Conferma pagamento quota {$this->quota->annoScritto()}")
-            ->greeting('Ciao '.($notifiable instanceof Socio ? $notifiable->nome : ''))
-            ->line("Abbiamo registrato il pagamento della tua quota \"{$this->quota->tipo}\" per l'anno {$this->quota->annoScritto()}.")
-            ->line("Importo: € {$importo}")
-            ->line("Data pagamento: {$dataPagamento}")
-            ->line("Grazie da {$associazione}.")
-            ->salutation('A presto!');
+            ->subject(__('Conferma pagamento quota :anno', ['anno' => $this->quota->annoScritto()]))
+            ->greeting(__('Ciao :nome', ['nome' => $notifiable instanceof Socio ? $notifiable->nome : '']))
+            ->line(__('Abbiamo registrato il pagamento della tua quota ":tipo" per l\'anno :anno.', ['tipo' => $this->quota->tipo, 'anno' => $this->quota->annoScritto()]))
+            ->line(__('Importo: € :importo', ['importo' => $importo]))
+            ->line(__('Data pagamento: :data', ['data' => $dataPagamento]))
+            ->line(__('Grazie da :associazione.', ['associazione' => $associazione]))
+            ->salutation(__('A presto!'));
 
         return TenantNotificationMailer::applica(
             $message,

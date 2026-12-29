@@ -168,11 +168,11 @@ class RichiesteIscrizioneAdminTest extends TestCase
     {
         $richiesta = $this->creaRichiestaPendente();
 
-        // L'email per l'esito si legge dentro la transazione: un errore annulla
+        // I dati per scrivere l'esito si leggono dentro la transazione: un errore annulla
         // tutto, invece di dare un 500 su un'approvazione già confermata
         $servizio = new class(app(PaymentService::class)) extends ApprovazioneIscrizioneService
         {
-            protected function emailSocio(?string $socioId): ?string
+            protected function richiedente(?string $socioId): ?Socio
             {
                 throw new \RuntimeException('Connessione persa');
             }

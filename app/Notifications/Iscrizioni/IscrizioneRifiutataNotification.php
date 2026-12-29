@@ -41,29 +41,29 @@ class IscrizioneRifiutataNotification extends Notification implements ShouldQueu
         // Account: nome dell'account; ospite (invio on-demand): nome dal modulo
         $nome = trim((string) ($notifiable->nome ?? $this->richiesta->dati_form['nome'] ?? ''));
 
+        $nomeAssociazione = $associazione->nome ?? 'Associazione';
+
         $message = (new MailMessage)
-            ->subject('Richiesta di iscrizione non approvata — '.($associazione->nome ?? 'Associazione'))
-            ->greeting('Ciao'.($nome !== '' ? ' '.$nome : '').',')
-            ->line('la tua richiesta di iscrizione a "'
-                .($associazione->nome ?? 'Associazione')
-                .'" non è stata approvata.');
+            ->subject(__('Richiesta di iscrizione non approvata — :associazione', ['associazione' => $nomeAssociazione]))
+            ->greeting($nome !== '' ? __('Ciao :nome,', ['nome' => $nome]) : __('Ciao,'))
+            ->line(__('la tua richiesta di iscrizione a ":associazione" non è stata approvata.', ['associazione' => $nomeAssociazione]));
 
         if (filled($this->richiesta->motivo_rifiuto)) {
-            $message->line('Motivo: '.$this->richiesta->motivo_rifiuto.'.');
+            $message->line(__('Motivo: :motivo.', ['motivo' => $this->richiesta->motivo_rifiuto]));
         }
 
         $ricorso = $this->richiesta->linkRicorso();
         if ($ricorso !== null) {
-            $message->line('Entro il '.$this->richiesta->ricorso_entro?->format('d/m/Y').' puoi chiedere che sulla tua domanda decida l\'assemblea dei soci.')
-                ->action('Chiedi il riesame', $ricorso);
+            $message->line(__('Entro il :data puoi chiedere che sulla tua domanda decida l\'assemblea dei soci.', ['data' => $this->richiesta->ricorso_entro?->format('d/m/Y')]))
+                ->action(__('Chiedi il riesame'), $ricorso);
         }
 
         return TenantNotificationMailer::applica(
             $message
                 ->line($this->richiesta->socio_id === null
-                    ? 'Puoi inviare una nuova richiesta dal sito oppure contattare direttamente l\'associazione.'
-                    : 'Per chiarimenti, o per presentare una nuova domanda, contatta l\'associazione.')
-                ->salutation('A presto!'),
+                    ? __('Puoi inviare una nuova richiesta dal sito oppure contattare direttamente l\'associazione.')
+                    : __('Per chiarimenti, o per presentare una nuova domanda, contatta l\'associazione.'))
+                ->salutation(__('A presto!')),
             $associazione
         );
     }

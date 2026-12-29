@@ -50,17 +50,17 @@ class ConfermaRichiestaInviataNotification extends Notification implements Shoul
             : (string) ($socio->nome ?? '');
 
         $message = (new MailMessage)
-            ->subject('Richiesta di iscrizione ricevuta — '.$nomeAssociazione)
-            ->greeting('Ciao'.($nome !== '' ? ' '.$nome : '').',')
-            ->line('abbiamo ricevuto la tua richiesta di iscrizione a "'.$nomeAssociazione.'".');
+            ->subject(__('Richiesta di iscrizione ricevuta — :associazione', ['associazione' => $nomeAssociazione]))
+            ->greeting($nome !== '' ? __('Ciao :nome,', ['nome' => $nome]) : __('Ciao,'))
+            ->line(__('abbiamo ricevuto la tua richiesta di iscrizione a ":associazione".', ['associazione' => $nomeAssociazione]));
 
         if ($this->richiesta->isApprovata()) {
-            $message->line('La tua iscrizione è già attiva: benvenuto/a tra i soci!');
+            $message->line(__('La tua iscrizione è già attiva: benvenuto/a tra i soci!'));
         } else {
-            $message->line('L\'associazione la valuterà al più presto: riceverai una risposta via email.');
+            $message->line(__('L\'associazione la valuterà al più presto: riceverai una risposta via email.'));
         }
 
-        $message->line('Riepilogo dei dati inviati:');
+        $message->line(__('Riepilogo dei dati inviati:'));
 
         foreach ($this->riepilogo() as $riga) {
             $message->line('• '.$riga);
@@ -72,7 +72,7 @@ class ConfermaRichiestaInviataNotification extends Notification implements Shoul
         }
 
         return TenantNotificationMailer::applica(
-            $message->salutation('A presto!'),
+            $message->salutation(__('A presto!')),
             $associazione
         );
     }
@@ -103,7 +103,7 @@ class ConfermaRichiestaInviataNotification extends Notification implements Shoul
         $socio = $this->socio();
 
         if ($socio !== null) {
-            $righe[] = 'Nome: '.trim(($socio->nome ?? '').' '.($socio->cognome ?? ''));
+            $righe[] = __('Nome').': '.trim(($socio->nome ?? '').' '.($socio->cognome ?? ''));
 
             if (filled($socio->email)) {
                 $righe[] = 'Email: '.$socio->email;
@@ -123,7 +123,7 @@ class ConfermaRichiestaInviataNotification extends Notification implements Shoul
             $label = FormIscrizioneService::LABELS[$campo]
                 ?? ucfirst(str_replace('_', ' ', (string) $campo));
 
-            $righe[] = $label.': '.$valore;
+            $righe[] = __($label).': '.$valore;
         }
 
         return $righe;

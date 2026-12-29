@@ -1700,6 +1700,7 @@ CREATE TABLE `email_templates` (
   `attivo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `traduzioni` json DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_template` (`associazione_id`,`codice`),
   KEY `email_templates_associazione_id_index` (`associazione_id`),
@@ -4890,6 +4891,7 @@ CREATE TABLE `soci` (
   `ammesso_per_anno` smallint unsigned DEFAULT NULL,
   `contattato_il` datetime DEFAULT NULL,
   `contattato_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `lingua` varchar(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `soci_associazione_id_numero_socio_unique` (`associazione_id`,`numero_socio`),
   UNIQUE KEY `soci_associazione_id_email_unique` (`associazione_id`,`email`),
@@ -6021,6 +6023,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_100001_add_pagina_to_raccolte_fondi_table', 1),
 ('2026_12_31_110001_create_richieste_prestito_table', 1),
 ('2026_12_31_120001_create_appuntamenti_tables', 1),
-('2026_12_31_130001_create_passaggi_auto_tables', 1);
+('2026_12_31_130001_create_passaggi_auto_tables', 1),
+('2026_12_31_140001_add_lingua_to_soci_and_email_templates', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -71,14 +71,14 @@ abstract class PrenotazioneNotification extends Notification implements ShouldQu
 
     protected function titoloEvento(): string
     {
-        return $this->evento()->titolo ?? 'Evento';
+        return $this->evento()->titolo ?? __('Evento');
     }
 
     protected function dataEvento(): string
     {
         $data = $this->evento()?->data_evento;
 
-        return $data !== null ? $data->format('d/m/Y H:i') : 'data da definire';
+        return $data !== null ? $data->format('d/m/Y H:i') : __('data da definire');
     }
 
     /**
@@ -91,9 +91,20 @@ abstract class PrenotazioneNotification extends Notification implements ShouldQu
 
         $message = (new MailMessage)
             ->subject($subject)
-            ->greeting('Ciao '.$nome.',');
+            ->greeting(__('Ciao :nome,', ['nome' => $nome]));
 
         return TenantNotificationMailer::applica($message, $this->associazione());
+    }
+
+    /**
+     * Valori da mettere nelle frasi tradotte.
+     *
+     * @param  array<string, mixed>  $altri
+     * @return array<string, mixed>
+     */
+    protected function dati(array $altri = []): array
+    {
+        return ['codice' => $this->prenotazione->codice, 'titolo' => $this->titoloEvento(), 'data' => $this->dataEvento(), 'posti' => $this->prenotazione->posti] + $altri;
     }
 
     /**

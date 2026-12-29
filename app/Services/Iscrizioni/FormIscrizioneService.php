@@ -13,6 +13,7 @@ use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Asd\AllegatiIscrizione;
+use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Moduli\DocumentiModulo;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Moduli\RegoleCampo;
@@ -155,6 +156,8 @@ class FormIscrizioneService
         // (null) non vengono salvati da nessuna parte
         [$dati, $campiAllegati] = AllegatiIscrizione::separa($dati);
         $dati['documenti'] = app(DocumentiModulo::class)->istantanea($associazione);
+        // Il link di conferma può essere aperto in un altro browser
+        $dati['lingua'] = LinguaSito::delModulo($associazione);
 
         $email = (string) ($dati['email'] ?? '');
 
@@ -580,7 +583,8 @@ class FormIscrizioneService
             // indicato, altrimenti resta vuoto
             $origine = ($dati['origine'] ?? null) === self::ORIGINE_API ? self::ORIGINE_API : self::ORIGINE_MODULO;
             $ip ??= $origine === self::ORIGINE_API ? null : request()->ip();
-            unset($dati['documenti'], $dati['origine'], $dati[RegistroConsensi::CAMPO_DOCUMENTI]);
+            $lingua = $account === null ? ($dati['lingua'] ?? null) : LinguaSito::delModulo($associazione);
+            unset($dati['documenti'], $dati['origine'], $dati['lingua'], $dati[RegistroConsensi::CAMPO_DOCUMENTI]);
 
             if ($domandaFamiliare !== null) {
                 $this->sostituisciDomandaFamiliare($domandaFamiliare);
@@ -599,6 +603,7 @@ class FormIscrizioneService
                     // Account: privacy accettata alla registrazione.
                     // Ospite: consenso esplicito richiesto dal form (checkbox required).
                     'privacy_consenso' => true,
+                    'lingua' => $lingua,
                 ]
             ));
 
@@ -773,6 +778,7 @@ class FormIscrizioneService
                 'stato' => Socio::STATO_IN_ATTESA,
                 // Informativa accettata da chi compila solo per i minorenni, come tutore
                 'privacy_consenso' => $minore,
+                'lingua' => $principale->lingua,
                 'nucleo_id' => $nucleoId,
             ]));
 

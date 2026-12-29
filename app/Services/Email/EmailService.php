@@ -289,9 +289,9 @@ class EmailService
      * NULL se il template non esiste o non è attivo.
      *
      * @param  array<string, string>  $placeholders
-     * @return array{subject: string, body: string}|null
+     * @return array{subject: string, body: string, lingua: string}|null
      */
-    public function renderTemplate(string $associazioneId, string $codice, array $placeholders): ?array
+    public function renderTemplate(string $associazioneId, string $codice, array $placeholders, string $lingua = 'it'): ?array
     {
         $template = $this->getTemplate($associazioneId, $codice);
 
@@ -299,9 +299,12 @@ class EmailService
             return null;
         }
 
+        $testo = $template->nella($lingua);
+
         return [
-            'subject' => EmailPlaceholders::render($template->oggetto, $placeholders),
-            'body' => EmailPlaceholders::render($template->corpo_html, $placeholders),
+            'subject' => EmailPlaceholders::render($testo['oggetto'], $placeholders),
+            'body' => EmailPlaceholders::render($testo['corpo_html'], $placeholders),
+            'lingua' => $testo['lingua'],
         ];
     }
 

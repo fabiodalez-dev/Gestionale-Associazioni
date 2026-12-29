@@ -1,6 +1,6 @@
 {{-- Layout base email-safe (porting di templates/email_base.html del legacy) --}}
 <!DOCTYPE html>
-<html lang="it">
+<html lang="{{ app()->getLocale() }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -46,7 +46,7 @@ body { margin: 0; padding: 0; width: 100% !important; background-color: #f4f4f4;
             <p style="margin:0 0 8px 0;">&copy; {{ $anno }} {{ $associazioneNome }}</p>
             @if (!empty($unsubscribeUrl))
             <p style="margin:0;">
-                <a href="{{ $unsubscribeUrl }}" style="color:#999999; text-decoration:underline;">Disiscriviti dalle email</a>
+                <a href="{{ $unsubscribeUrl }}" style="color:#999999; text-decoration:underline;">{{ __('Disiscriviti dalle email') }}</a>
             </p>
             @endif
         </td>

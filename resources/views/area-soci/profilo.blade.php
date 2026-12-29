@@ -79,6 +79,18 @@
                                 <input type="text" class="form-control @error('cap') is-invalid @enderror" id="cap" name="cap" data-indirizzo="cap" data-indirizzi-url="{{ url('area-soci/indirizzi') }}" value="{{ old('cap', $socio->cap) }}" maxlength="5" inputmode="numeric">
                                 @error('cap')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
+                            @if ($lingue !== [])
+                                <div class="col-md-6">
+                                    <label for="lingua" class="form-label">Lingua delle email</label>
+                                    <select class="form-select @error('lingua') is-invalid @enderror" id="lingua" name="lingua">
+                                        @foreach ($lingue as $sigla => $nome)
+                                            <option value="{{ $sigla }}" lang="{{ $sigla }}" @selected(old('lingua', $socio->preferredLocale()) === $sigla)>{{ $nome }}</option>
+                                        @endforeach
+                                    </select>
+                                    @error('lingua')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    <div class="form-text">Vale per le email automatiche: benvenuto, quote, ricevute, tessera, prenotazioni. Gli altri messaggi restano nella lingua in cui li scrive l'associazione.</div>
+                                </div>
+                            @endif
                             <div class="col-12">
                                 <div class="form-check">
                                     <input type="hidden" name="email_opt_out" value="0">

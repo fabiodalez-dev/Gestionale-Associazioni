@@ -112,6 +112,22 @@ class DefaultEmailTemplates
         ];
     }
 
+    /** Modelli che partono da soli verso i soci: gli unici che hanno una lingua. */
+    public const TRADUCIBILI = ['benvenuto', 'scadenza_tessera', 'scadenza_quota', 'rinnovo_tessera', 'invio_tessera'];
+
+    /**
+     * Traduzione del predefinito (lang/xx/modelli_email.php), null se non c'è.
+     *
+     * @return array{oggetto: string, corpo_html: string}|null
+     */
+    public static function tradotto(string $codice, string $lingua): ?array
+    {
+        // Senza ripiego: per una lingua che non c'è vale l'italiano, non l'inglese
+        $testo = $lingua === 'it' ? null : app('translator')->get('modelli_email.'.$codice, [], $lingua, false);
+
+        return is_array($testo) ? $testo : null;
+    }
+
     /**
      * Impronta di un template: sha256 di nome|oggetto|corpo_html.
      *

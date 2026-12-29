@@ -42,6 +42,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::put('/email/templates/{codice}/ripristina-predefinito', [EmailTemplateController::class, 'ripristinaPredefinito'])
         ->where('codice', '[a-z0-9_]+')
         ->name('email-templates.ripristina-predefinito');
+    Route::delete('/email/templates/{codice}/traduzioni/{lingua}', [EmailTemplateController::class, 'togliTraduzione'])
+        ->where('codice', '[a-z0-9_]+')
+        ->name('email-templates.traduzione.togli');
 
     // Coda di invio
     Route::get('/email/coda', [EmailCodaController::class, 'index'])->name('email-coda.index');

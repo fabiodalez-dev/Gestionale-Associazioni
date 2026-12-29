@@ -14,24 +14,19 @@ class InApprovazioneNotification extends PrenotazioneNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
-        $posti = (int) $this->prenotazione->posti;
-
-        $message = $this->baseMail($notifiable, 'Richiesta di prenotazione ricevuta — '.$this->titoloEvento())
-            ->line('abbiamo ricevuto la tua richiesta di prenotazione '
-                .$this->prenotazione->codice.' per "'.$this->titoloEvento()
-                .'" del '.$this->dataEvento()
-                ." ({$posti} ".($posti === 1 ? 'posto' : 'posti').').')
-            ->line('Questo evento richiede l\'approvazione dell\'associazione: '
-                .'i tuoi posti sono riservati e riceverai un\'email con l\'esito.');
+        $message = $this->baseMail($notifiable, __('Richiesta di prenotazione ricevuta — :titolo', $this->dati()))
+            ->line((int) $this->prenotazione->posti === 1
+                ? __('abbiamo ricevuto la tua richiesta di prenotazione :codice per ":titolo" del :data (1 posto).', $this->dati())
+                : __('abbiamo ricevuto la tua richiesta di prenotazione :codice per ":titolo" del :data (:posti posti).', $this->dati()))
+            ->line(__('Questo evento richiede l\'approvazione dell\'associazione: i tuoi posti sono riservati e riceverai un\'email con l\'esito.'));
 
         if ((float) $this->prenotazione->importo_totale > 0) {
-            $message->line('Se la richiesta verrà approvata ti invieremo il link '
-                .'per completare il pagamento.');
+            $message->line(__('Se la richiesta verrà approvata ti invieremo il link per completare il pagamento.'));
         }
 
         return $message
-            ->action('Vedi la tua prenotazione', $this->urlDettaglio())
-            ->salutation('A presto!');
+            ->action(__('Vedi la tua prenotazione'), $this->urlDettaglio())
+            ->salutation(__('A presto!'));
     }
 
     /**

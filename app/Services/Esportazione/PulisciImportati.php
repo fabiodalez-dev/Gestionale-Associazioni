@@ -5,6 +5,7 @@ namespace App\Services\Esportazione;
 use App\Http\Controllers\Struttura\ConfigurazioniController;
 use App\Http\Controllers\Struttura\ModuliController;
 use App\Services\Email\EmailHtmlSanitizer;
+use App\Services\FrontendPubblico\LinguaSito;
 use Mews\Purifier\Facades\Purifier;
 
 /**
@@ -51,7 +52,25 @@ class PulisciImportati
             $riga['payload'] = json_encode(is_string($html) ? Purifier::clean($html, ['HTML.Allowed' => ModuliController::INTRO_HTML_ALLOWED]) : null, JSON_THROW_ON_ERROR);
         }
 
+        if ($tabella === 'email_templates' && isset($riga['traduzioni'])) {
+            $riga['traduzioni'] = $this->traduzioni($riga['traduzioni']);
+        }
+
         return $riga;
+    }
+
+    /** Traduzioni di un modello di email: solo lingue e testi conosciuti, con il filtro delle email. L'editor riparte dall'HTML. */
+    private function traduzioni(mixed $valore): ?string
+    {
+        $dati = is_string($valore) ? json_decode($valore, true) : null;
+        $pulite = [];
+        foreach (is_array($dati) ? array_intersect_key($dati, LinguaSito::LINGUE) : [] as $lingua => $testo) {
+            if (is_array($testo) && is_string($testo['oggetto'] ?? null) && is_string($testo['corpo_html'] ?? null)) {
+                $pulite[$lingua] = ['oggetto' => $testo['oggetto'], 'corpo_html' => $this->email->clean($testo['corpo_html']), 'corpo_json' => null];
+            }
+        }
+
+        return $pulite === [] ? null : json_encode($pulite, JSON_THROW_ON_ERROR);
     }
 
     private function linkAttivo(string $valore): bool

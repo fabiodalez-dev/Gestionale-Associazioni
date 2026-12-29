@@ -41,6 +41,19 @@
                     </label>
                 </div>
 
+                @if ($lingue !== [])
+                    <div class="mb-4">
+                        <label class="form-label" for="lingua">{{ __('Lingua delle email') }}</label>
+                        <select class="form-select @error('lingua') is-invalid @enderror" id="lingua" name="lingua">
+                            @foreach ($lingue as $sigla => $nome)
+                                <option value="{{ $sigla }}" lang="{{ $sigla }}" @selected(old('lingua', $account->preferredLocale()) === $sigla)>{{ $nome }}</option>
+                            @endforeach
+                        </select>
+                        @error('lingua')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <div class="form-text">{{ __('Vale per le email automatiche: benvenuto, quote, ricevute, tessera, prenotazioni. Gli altri messaggi restano nella lingua in cui li scrive l\'associazione.') }}</div>
+                    </div>
+                @endif
+
                 <button type="submit" class="btn btn-primary">{{ __('Salva preferenze') }}</button>
             </form>
         </div>

@@ -27,7 +27,29 @@
     @endforeach
 </ul>
 
-@if ($current && ($nuovoPredefinito ?? null) !== null)
+@if ($current && $lingue !== [])
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="btn-group" role="group" aria-label="Lingua del testo">
+        @foreach ($lingue as $sigla => $nomeLingua)
+            <a class="btn btn-sm {{ $sigla === $lingua ? 'btn-primary' : 'btn-outline-secondary' }}" @if ($sigla === $lingua) aria-current="true" @endif
+               href="{{ route('email-templates.index', ['t' => $current->codice] + ($sigla === 'it' ? [] : ['lingua' => $sigla])) }}">{{ $nomeLingua }}</a>
+        @endforeach
+    </div>
+    @if ($lingua !== 'it' && $traduzionePropria)
+        @can('update', $current)
+            <form method="POST" action="{{ route('email-templates.traduzione.togli', ['codice' => $current->codice, 'lingua' => $lingua]) }}" data-conferma="Togliere questa traduzione?">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Togli la traduzione</button>
+            </form>
+        @endcan
+    @elseif ($lingua !== 'it')
+        <span class="small text-muted">{{ $testo['lingua'] === 'it' ? 'Manca la traduzione: a chi ha scelto questa lingua parte il testo italiano, che trovi qui sotto da tradurre.' : 'Questa è la traduzione del programma. Se la cambi e la salvi, parte la tua.' }}</span>
+    @endif
+</div>
+@endif
+
+@if ($current && $lingua === 'it' && ($nuovoPredefinito ?? null) !== null)
 <div class="alert alert-info" id="aggiornamento-predefinito">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
         <div>
@@ -57,26 +79,29 @@
 <form method="POST" action="{{ route('email-templates.update', ['codice' => $current->codice]) }}" id="templateForm">
     @csrf
     @method('PUT')
+    @if ($lingua !== 'it')<input type="hidden" name="lingua" value="{{ $lingua }}">@endif
     <input type="hidden" name="corpo_html" id="corpo_html">
     <input type="hidden" name="corpo_json" id="corpo_json">
 
     <div class="card mb-3">
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-md-7">
+                <div class="col-md">
                     <label class="form-label" for="oggetto">Oggetto *</label>
                     <input type="text" class="form-control @error('oggetto') is-invalid @enderror" id="oggetto" name="oggetto"
-                           value="{{ old('oggetto', $current->oggetto) }}" required maxlength="500">
+                           value="{{ old('oggetto', $testo['oggetto']) }}" required maxlength="500">
                     @error('oggetto')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     <div class="form-text">Placeholder validi: @foreach ($placeholders as $p)<code>{{ '{'.$p.'}' }}</code>@if (! $loop->last) @endif @endforeach</div>
                 </div>
-                <div class="col-md-2">
+                <div class="col-md-auto">
+                    @if ($lingua === 'it')
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" role="switch" id="attivo" name="attivo" value="1" @checked(old('attivo', $current->attivo))>
                         <label class="form-check-label" for="attivo">Attivo</label>
                     </div>
+                    @endif
                 </div>
-                <div class="col-md-3 text-md-end">
+                <div class="col-md-auto text-md-end">
                     <div class="btn-group">
                         <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">
                             <i class="bi bi-braces me-1"></i>Inserisci Placeholder
@@ -95,7 +120,7 @@
         </div>
     </div>
 
-    <div id="gjs-editor">{!! old('corpo_html', $current->corpo_html) !!}</div>
+    <div id="gjs-editor">{!! old('corpo_html', $testo['corpo_html']) !!}</div>
 
     <div class="my-3">
         <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Salva template</button>
@@ -123,8 +148,8 @@
 <script src="{{ asset('assets/vendor/grapesjs/grapes.min.js') }}"></script>
 <script src="{{ asset('assets/vendor/grapesjs/grapesjs-preset-newsletter.min.js') }}"></script>
 <script @cspNonce>
-const corpoJson = @json($current?->corpo_json);
-const corpoHtml = @json(old('corpo_html', $current?->corpo_html ?? ''));
+const corpoJson = @json($corpoJson);
+const corpoHtml = @json(old('corpo_html', $testo['corpo_html'] ?? ''));
 
 const emailCanvasCss = `
     body {

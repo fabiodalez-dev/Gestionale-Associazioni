@@ -5,12 +5,14 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
 use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\ModalitaAsdAttiva;
 use App\Support\Telefono;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,7 +36,7 @@ use Spatie\PersonalDataExport\PersonalDataSelection;
  * Socio dell'associazione. Funziona anche da Authenticatable per la guard 'socio'
  * (area soci: login via email + password_hash, NULL = nessun accesso).
  */
-class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
+class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePreference, HasMedia
 {
     use BelongsToAssociazione;
     use HasDefaultActivityLog;
@@ -148,6 +150,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
         'privacy_consenso',
         'email_opt_out',
         'email_opt_out_token',
+        'lingua',
         'tipo_socio_id',
         'categoria_socio_id',
         'nucleo_id',
@@ -184,6 +187,12 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasMedia
     public function riceveEmail(): bool
     {
         return filled($this->email) && ! $this->email_opt_out && ! $this->emailNonFunziona();
+    }
+
+    /** Lingua delle email automatiche. */
+    public function preferredLocale(): string
+    {
+        return LinguaSito::perEmail($this->associazione, $this->lingua);
     }
 
     /** @param  Builder<self>  $query */

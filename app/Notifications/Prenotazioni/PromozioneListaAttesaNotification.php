@@ -15,28 +15,27 @@ class PromozioneListaAttesaNotification extends PrenotazioneNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
-        $message = $this->baseMail($notifiable, 'Posti liberati: sei stato promosso! — '.$this->titoloEvento())
-            ->line('buone notizie: si sono liberati posti per "'.$this->titoloEvento()
-                .'" del '.$this->dataEvento().' e la tua prenotazione '
-                .$this->prenotazione->codice.' è stata promossa dalla lista d\'attesa.');
+        $message = $this->baseMail($notifiable, __('Posti liberati: sei stato promosso! — :titolo', $this->dati()))
+            ->line(__('buone notizie: si sono liberati posti per ":titolo" del :data e la tua prenotazione :codice è stata promossa dalla lista d\'attesa.', $this->dati()));
 
         if ($this->prenotazione->stato === Prenotazione::STATO_IN_ATTESA_PAGAMENTO) {
             $importo = number_format($this->prenotazione->importoDovuto(), 2, ',', '.');
             $scadenza = $this->prenotazione->scadenza_pagamento_at?->format('d/m/Y H:i');
 
             $message
-                ->line("Per confermare i posti completa il pagamento di € {$importo}"
-                    .($scadenza !== null ? " entro il {$scadenza} (hai 24 ore)" : '').'.')
-                ->action('Paga ora', $this->urlPagamento())
-                ->line('Se non paghi entro la scadenza i posti verranno liberati per il prossimo in coda.');
+                ->line($scadenza === null
+                    ? __('Per confermare i posti completa il pagamento di € :importo.', ['importo' => $importo])
+                    : __('Per confermare i posti completa il pagamento di € :importo entro il :scadenza (hai 24 ore).', ['importo' => $importo, 'scadenza' => $scadenza]))
+                ->action(__('Paga ora'), $this->urlPagamento())
+                ->line(__('Se non paghi entro la scadenza i posti verranno liberati per il prossimo in coda.'));
         } else {
             $message
-                ->line('La prenotazione è confermata: non devi fare altro.')
-                ->action('Vedi la prenotazione', $this->urlDettaglio())
-                ->line('Presenta il QR code del biglietto all\'ingresso per il check-in.');
+                ->line(__('La prenotazione è confermata: non devi fare altro.'))
+                ->action(__('Vedi la prenotazione'), $this->urlDettaglio())
+                ->line(__('Presenta il QR code del biglietto all\'ingresso per il check-in.'));
         }
 
-        return $message->salutation('A presto!');
+        return $message->salutation(__('A presto!'));
     }
 
     /**

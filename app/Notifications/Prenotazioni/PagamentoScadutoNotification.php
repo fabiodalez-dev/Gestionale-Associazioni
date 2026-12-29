@@ -12,12 +12,10 @@ class PagamentoScadutoNotification extends PrenotazioneNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->baseMail($notifiable, 'Prenotazione scaduta — '.$this->titoloEvento())
-            ->line('il pagamento della prenotazione '.$this->prenotazione->codice
-                .' per "'.$this->titoloEvento().'" del '.$this->dataEvento()
-                .' non è arrivato in tempo: la prenotazione è scaduta e i posti sono stati liberati.')
-            ->line('Se sei ancora interessato puoi prenotare di nuovo dal sito (posti permettendo).')
-            ->salutation('A presto!');
+        return $this->baseMail($notifiable, __('Prenotazione scaduta — :titolo', $this->dati()))
+            ->line(__('il pagamento della prenotazione :codice per ":titolo" del :data non è arrivato in tempo: la prenotazione è scaduta e i posti sono stati liberati.', $this->dati()))
+            ->line(__('Se sei ancora interessato puoi prenotare di nuovo dal sito (posti permettendo).'))
+            ->salutation(__('A presto!'));
     }
 
     /**

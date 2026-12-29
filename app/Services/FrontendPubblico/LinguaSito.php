@@ -30,6 +30,18 @@ class LinguaSito
         return $lingue === [] ? [] : ['it' => 'Italiano'] + $lingue;
     }
 
+    /** Lingua delle email a una persona: la sua, finché l'associazione la offre; altrimenti l'italiano. */
+    public static function perEmail(?Associazione $associazione, ?string $lingua): string
+    {
+        return $associazione !== null && $lingua !== null && isset(self::offerte($associazione)[$lingua]) ? $lingua : 'it';
+    }
+
+    /** Lingua in cui si sta compilando un modulo del sito; null se c'è solo l'italiano. */
+    public static function delModulo(Associazione $associazione): ?string
+    {
+        return isset(self::offerte($associazione)[app()->getLocale()]) ? app()->getLocale() : null;
+    }
+
     public function applica(Request $request, Associazione $associazione): void
     {
         $offerte = self::offerte($associazione);

@@ -106,10 +106,10 @@ class DocumentiModulo
         }
 
         foreach ($documenti as $titolo => $documento) {
-            $messaggio->line($titolo.(isset($allegati[$documento->id]) ? ' (anche in allegato)' : '').': '.$this->link($associazione, $documento));
+            $messaggio->line(__($titolo).(isset($allegati[$documento->id]) ? ' '.__('(anche in allegato)') : '').': '.$this->link($associazione, $documento));
         }
         if (isset($documenti['Statuto']) && $accettato?->documento_impronta !== null && $accettato->documento_impronta !== $this->impronta($documenti['Statuto'])) {
-            $messaggio->line('Lo Statuto è cambiato dopo l\'invio della tua richiesta: hai accettato la versione precedente ('.$accettato->documento_nome.'), questa è quella attuale.');
+            $messaggio->line(__('Lo Statuto è cambiato dopo l\'invio della tua richiesta: hai accettato la versione precedente (:nome), questa è quella attuale.', ['nome' => $accettato->documento_nome]));
         }
 
         return $messaggio;

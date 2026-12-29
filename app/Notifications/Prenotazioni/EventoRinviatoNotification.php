@@ -13,24 +13,24 @@ class EventoRinviatoNotification extends PrenotazioneNotification
     public function toMail(object $notifiable): MailMessage
     {
         $evento = $this->evento();
-        $messaggio = $this->baseMail($notifiable, 'Nuova data — '.$this->titoloEvento())
-            ->line('"'.$this->titoloEvento().'", che hai prenotato con il codice '.$this->prenotazione->codice.', è stato rinviato.')
-            ->line('Data di prima: '.($evento?->rinviato_dal?->format('d/m/Y H:i') ?? '—').'.')
-            ->line('Nuova data: '.$this->dataEvento().'.');
+        $messaggio = $this->baseMail($notifiable, __('Nuova data — :titolo', $this->dati()))
+            ->line(__('":titolo", che hai prenotato con il codice :codice, è stato rinviato.', $this->dati()))
+            ->line(__('Data di prima: :data.', ['data' => $evento?->rinviato_dal?->format('d/m/Y H:i') ?? '—']))
+            ->line(__('Nuova data: :data.', $this->dati()));
         if (filled($evento?->avviso_cambio)) {
             $messaggio->line($evento->avviso_cambio);
         }
         // Un secondo rinvio, o l'annullo, possono arrivare prima dell'invio
         if ($evento === null || ! $evento->rinvioAperto()) {
-            return $messaggio->salutation('A presto!');
+            return $messaggio->salutation(__('A presto!'));
         }
 
         return $messaggio
-            ->line('Facci sapere entro il '.$evento->rinvio_entro?->format('d/m/Y').' se puoi venire. Se non rispondi la prenotazione resta valida per la nuova data.')
-            ->action('Conferma o rinuncia', RinvioPubblicoController::url($this->prenotazione, $evento))
-            ->line('Se rinunci, ciò che hai già pagato ti verrà restituito dall\'associazione.')
-            ->line('Il link è personale: chi lo apre può rispondere al posto tuo.')
-            ->salutation('A presto!');
+            ->line(__('Facci sapere entro il :data se puoi venire. Se non rispondi la prenotazione resta valida per la nuova data.', ['data' => $evento->rinvio_entro?->format('d/m/Y')]))
+            ->action(__('Conferma o rinuncia'), RinvioPubblicoController::url($this->prenotazione, $evento))
+            ->line(__('Se rinunci, ciò che hai già pagato ti verrà restituito dall\'associazione.'))
+            ->line(__('Il link è personale: chi lo apre può rispondere al posto tuo.'))
+            ->salutation(__('A presto!'));
     }
 
     /** Nell'anteprima delle email l'evento di esempio non è nel database. */

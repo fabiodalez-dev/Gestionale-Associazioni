@@ -40,13 +40,13 @@ class ConfermaEmailIscrizioneNotification extends Notification implements Should
 
         $message = (new MailMessage)
             // Oggetto fisso: nessun testo scritto nel modulo pubblico
-            ->subject('Conferma la tua richiesta di iscrizione — '.$nomeAssociazione)
-            ->greeting('Ciao'.($this->nome !== '' ? ' '.$this->nome : '').',')
-            ->line('per inviare la tua richiesta di iscrizione a "'.$nomeAssociazione.'" conferma che questo indirizzo email è tuo.')
-            ->action('Conferma la richiesta', $this->url)
-            ->line('Il link vale '.FormIscrizioneService::ORE_VALIDITA_CONFERMA.' ore: senza conferma la richiesta non viene inviata.')
-            ->line('Se non hai chiesto tu l\'iscrizione, ignora questa email: non succede nulla.')
-            ->salutation('A presto!');
+            ->subject(__('Conferma la tua richiesta di iscrizione — :associazione', ['associazione' => $nomeAssociazione]))
+            ->greeting($this->nome !== '' ? __('Ciao :nome,', ['nome' => $this->nome]) : __('Ciao,'))
+            ->line(__('per inviare la tua richiesta di iscrizione a ":associazione" conferma che questo indirizzo email è tuo.', ['associazione' => $nomeAssociazione]))
+            ->action(__('Conferma la richiesta'), $this->url)
+            ->line(__('Il link vale :ore ore: senza conferma la richiesta non viene inviata.', ['ore' => FormIscrizioneService::ORE_VALIDITA_CONFERMA]))
+            ->line(__('Se non hai chiesto tu l\'iscrizione, ignora questa email: non succede nulla.'))
+            ->salutation(__('A presto!'));
 
         // Solo i link: l'indirizzo non è ancora confermato, i PDF arrivano dopo il clic
         app(DocumentiModulo::class)->nellEmail($message, $this->associazione, allega: false);

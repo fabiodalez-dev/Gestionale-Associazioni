@@ -30,11 +30,12 @@
                 <p>L'indirizzo <strong>{{ $socio->email }}</strong> risulta già disiscritto dalle comunicazioni email.</p>
             @elseif ($state === 'done')
                 <h2>Disiscrizione avvenuta</h2>
-                <p>L'indirizzo <strong>{{ $socio->email }}</strong> non riceverà più comunicazioni email da {{ $associazioneNome }}.</p>
+                <p>L'indirizzo <strong>{{ $socio->email }}</strong> non riceverà più comunicazioni email da {{ $associazioneNome }}, salvo gli avvisi su corsi, eventi, squadre e turni a cui sei iscritto.</p>
                 <p class="muted">Per riattivare le comunicazioni contatta direttamente l'associazione.</p>
             @else
                 <h2>Conferma disiscrizione</h2>
                 <p>Vuoi davvero disiscrivere l'indirizzo <strong>{{ $socio->email }}</strong> dalle comunicazioni email di {{ $associazioneNome }}?</p>
+                <p class="muted">Gli avvisi su corsi, eventi, squadre e turni a cui sei iscritto arrivano lo stesso.</p>
                 <form method="POST" action="{{ route('email.unsubscribe.confirm', ['socio' => $socio->id, 'token' => $socio->email_opt_out_token]) }}">
                     @csrf
                     <input type="hidden" name="confirm_unsubscribe" value="1">

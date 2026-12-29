@@ -27,6 +27,7 @@
             </p>
         </div>
         <div class="d-flex gap-2 flex-wrap">
+            @include('email._scrivi-iscritti', ['tipo' => 'evento', 'record' => $evento])
             <a href="{{ route('eventi.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1"></i>Eventi
             </a>

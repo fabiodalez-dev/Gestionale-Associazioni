@@ -4,9 +4,11 @@ namespace App\Http\Requests\Email;
 
 use App\Models\ComunicazioneProgrammata;
 use App\Models\EmailQueue;
+use App\Services\Email\DestinatariIscritti;
 use App\Services\Email\EmailHtmlSanitizer;
 use App\Services\Email\EmailTroppoLunga;
 use App\Services\Email\RecipientSelector;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -28,11 +30,17 @@ class StoreComunicazioneRequest extends FormRequest
             'subject' => ['required', 'string', 'max:500'],
             'corpo_html' => ['required', 'string'],
             'invia_dal' => ComunicazioneProgrammata::regoleOrario(),
-            'recipient_type' => ['required', Rule::in(RecipientSelector::TYPES)],
+            'recipient_type' => ['required', Rule::in(RecipientSelector::tipi())],
             'recipient_filter_id' => [
-                Rule::requiredIf(fn () => in_array($this->input('recipient_type'), ['category', 'section', 'tag', 'gruppo'], true)),
+                Rule::requiredIf(fn () => in_array($this->input('recipient_type'), array_diff(RecipientSelector::tipi(), ['all']), true)),
                 'nullable',
                 'uuid',
+                function (string $campo, mixed $id, Closure $errore): void {
+                    $tipo = $this->input('recipient_type');
+                    if (is_string($tipo) && RecipientSelector::diServizio($tipo) && DestinatariIscritti::scelto($tipo, $id) === null) {
+                        $errore('Quello che hai scelto non esiste più o non puoi vederlo.');
+                    }
+                },
             ],
         ];
     }

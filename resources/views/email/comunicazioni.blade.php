@@ -56,7 +56,7 @@
             </div>
 
             <div class="row g-3 mt-1 align-items-end">
-                @php($tipoScelto = old('recipient_type', $programmata->recipient_type ?? 'all'))
+                @php($tipoScelto = old('recipient_type', $programmata->recipient_type ?? $iscritti['tipo'] ?? 'all'))
                 <div class="col-md-4">
                     <label class="form-label" for="recipient_type">Destinatari</label>
                     <select class="form-select" id="recipient_type" name="recipient_type">
@@ -65,6 +65,9 @@
                         <option value="section" @selected($tipoScelto === 'section')>Per sede</option>
                         <option value="tag" @selected($tipoScelto === 'tag')>Per tag</option>
                         <option value="gruppo" @selected($tipoScelto === 'gruppo')>Per gruppo dinamico</option>
+                        @if ($iscritti !== null)
+                            <option value="{{ $iscritti['tipo'] }}" @selected($tipoScelto === $iscritti['tipo'])>{{ $iscritti['etichetta'] }}</option>
+                        @endif
                     </select>
                 </div>
                 <div class="col-md-4" id="filterWrap" style="display:none;">
@@ -79,6 +82,13 @@
                     </span>
                 </div>
             </div>
+
+            @if ($iscritti !== null)
+                <div class="alert alert-info mt-3 mb-0" id="avvisoServizio">
+                    <strong>{{ $iscritti['etichetta'] }}: {{ $iscritti['nome'] }}.</strong>
+                    È un avviso di servizio, non una newsletter: arriva anche a chi ha rifiutato le comunicazioni dell'associazione, quindi usalo solo per cose che riguardano questa iscrizione. Per i minorenni va a chi ne ha la tutela.@if ($iscritti['tipo'] === 'evento') Raggiunge anche chi ha prenotato dal sito senza essere socio.@endif
+                </div>
+            @endif
 
             <div class="mt-3">
                 <div class="btn-group">
@@ -157,6 +167,8 @@ const filterOptions = {
     tag: @json($tags->map(fn ($t) => ['id' => $t->id, 'label' => $t->nome_tag])->values()),
     gruppo: @json($gruppi->map(fn ($g) => ['id' => $g->id, 'label' => $g->nome_gruppo])->values())
 };
+const iscritti = @json($iscritti);
+if (iscritti) { filterOptions[iscritti.tipo] = [{ id: iscritti.id, label: iscritti.nome }]; }
 
 const emailCanvasCss = `
     body {
@@ -216,11 +228,12 @@ document.querySelectorAll('.placeholder-item').forEach(function (item) {
 const typeSelect = document.getElementById('recipient_type');
 const filterWrap = document.getElementById('filterWrap');
 const filterSelect = document.getElementById('recipient_filter_id');
-let filtroScelto = @json(old('recipient_filter_id', $programmata?->recipient_filter_id));
+let filtroScelto = @json(old('recipient_filter_id', $programmata->recipient_filter_id ?? $iscritti['id'] ?? null));
 
 function refreshFilterOptions() {
     const type = typeSelect.value;
     const options = filterOptions[type];
+    document.getElementById('avvisoServizio')?.classList.toggle('d-none', type !== iscritti?.tipo);
     filterSelect.replaceChildren();
     if (!options) {
         filterWrap.style.display = 'none';

@@ -13,12 +13,14 @@ use App\Models\EmailTemplate;
 use App\Models\GruppoDinamico;
 use App\Models\Sede;
 use App\Models\Tag;
+use App\Services\Email\DestinatariIscritti;
 use App\Services\Email\EmailHtmlSanitizer;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
 use App\Services\Email\InvioComunicazioni;
 use App\Services\Email\RecipientSelector;
 use App\Services\RegistroAttivita\Annota;
+use App\Support\PerimetroSedi;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +41,8 @@ class ComunicazioniController extends Controller
         Gate::authorize('viewAny', EmailQueue::class);
 
         $associazione = $this->associazione();
+        // Dal pulsante «Scrivi agli iscritti», dall'invio da modificare o dal modulo tornato con un errore
+        $iscritti = DestinatariIscritti::scelto(old('recipient_type', $programmata->recipient_type ?? request()->query('a')), old('recipient_filter_id', $programmata->recipient_filter_id ?? request()->query('id')));
 
         return view('email.comunicazioni', [
             'programmata' => $programmata,
@@ -50,7 +54,10 @@ class ComunicazioniController extends Controller
             'tags' => Tag::query()->orderBy('nome_tag')->get(),
             'gruppi' => GruppoDinamico::query()->orderBy('nome_gruppo')->get(),
             'placeholders' => EmailPlaceholders::forCodice('comunicazione'),
-            'recipientCount' => $this->recipients->count($associazione->id, 'all'),
+            'iscritti' => $iscritti,
+            'recipientCount' => $iscritti === null
+                ? $this->recipients->count($associazione->id, 'all')
+                : $this->recipients->count($associazione->id, $iscritti['tipo'], $iscritti['id'], PerimetroSedi::sedi()),
             'recentBatches' => $this->recentBatches(),
         ]);
     }
@@ -64,14 +71,18 @@ class ComunicazioniController extends Controller
 
         $type = (string) $request->query('recipient_type', 'all');
 
-        if (! in_array($type, RecipientSelector::TYPES, true)) {
+        if (! in_array($type, RecipientSelector::tipi(), true)) {
             $type = 'all';
+        }
+        if (RecipientSelector::diServizio($type) && DestinatariIscritti::scelto($type, $request->query('recipient_filter_id')) === null) {
+            return response()->json(['success' => true, 'count' => 0]);
         }
 
         $count = $this->recipients->count(
             (string) session('associazione_id'),
             $type,
-            $request->query('recipient_filter_id')
+            $request->query('recipient_filter_id'),
+            PerimetroSedi::sedi(),
         );
 
         return response()->json(['success' => true, 'count' => $count]);
@@ -103,7 +114,8 @@ class ComunicazioniController extends Controller
             $data['subject'],
             $sanitizer->clean($data['corpo_html']),
             $data['recipient_type'],
-            $data['recipient_filter_id'] ?? null
+            $data['recipient_filter_id'] ?? null,
+            PerimetroSedi::sedi(),
         );
 
         if ($accodate === 0) {

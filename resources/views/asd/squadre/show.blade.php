@@ -7,6 +7,7 @@
     <a class="small" href="{{ route('squadre.index') }}"><i class="bi bi-arrow-left me-1"></i>Squadre</a>
     <h1 class="h2">{{ $squadra->nome }} @unless ($squadra->attiva)<span class="badge bg-secondary">Non attiva</span>@endunless</h1>
     <p class="text-muted mb-0">{{ implode(' · ', array_filter([$squadra->disciplina, $squadra->categoria])) }}</p>
+    <div class="mt-2">@include('email._scrivi-iscritti', ['tipo' => 'squadra', 'record' => $squadra])</div>
 </div>
     @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 

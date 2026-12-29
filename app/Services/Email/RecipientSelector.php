@@ -14,12 +14,28 @@ use Illuminate\Database\Eloquent\Collection;
  * - email presente, stato 'Attivo', non opt-out.
  *
  * Tipi di filtro: all | category | section | tag | gruppo.
+ * Gli iscritti a un corso, un evento, una squadra o un turno hanno regole loro:
+ * vedi DestinatariIscritti.
  * Il filtro 'gruppo' (incompleto nel legacy: inviava a tutti) applica davvero
  * i filtri_json del gruppo dinamico (chiavi note: stato, citta).
  */
 class RecipientSelector
 {
     public const TYPES = ['all', 'category', 'section', 'tag', 'gruppo'];
+
+    public function __construct(private readonly DestinatariIscritti $iscritti) {}
+
+    /** @return list<string> anche gli iscritti a un corso, un evento, una squadra o un turno */
+    public static function tipi(): array
+    {
+        return [...self::TYPES, ...array_keys(DestinatariIscritti::TIPI)];
+    }
+
+    /** Un avviso su qualcosa a cui la persona è iscritta: non dipende dal consenso alle comunicazioni. */
+    public static function diServizio(string $tipo): bool
+    {
+        return isset(DestinatariIscritti::TIPI[$tipo]);
+    }
 
     /**
      * @param  list<string>|null  $sedi  solo i soci di queste sedi (invii programmati: il comando non ha un utente collegato)
@@ -31,10 +47,26 @@ class RecipientSelector
             ->get(['id', 'associazione_id', 'email', 'nome', 'cognome', 'numero_socio', 'data_iscrizione', 'email_opt_out_token']);
     }
 
+    /**
+     * Una voce per email da scrivere, di qualunque tipo.
+     *
+     * @param  list<string>|null  $sedi
+     * @return list<array{email: string, nome: string, cognome: string, socio: ?Socio}>
+     */
+    public function destinatari(string $associazioneId, string $type, ?string $filterId = null, ?array $sedi = null): array
+    {
+        return self::diServizio($type)
+            ? $this->iscritti->elenco($associazioneId, $type, $filterId, $sedi)
+            : array_values($this->recipients($associazioneId, $type, $filterId, $sedi)
+                ->map(fn (Socio $s): array => ['email' => (string) $s->email, 'nome' => $s->nome, 'cognome' => $s->cognome, 'socio' => $s])->all());
+    }
+
     /** @param  list<string>|null  $sedi */
     public function count(string $associazioneId, string $type, ?string $filterId = null, ?array $sedi = null): int
     {
-        return $this->query($associazioneId, $type, $filterId, $sedi)->count();
+        return self::diServizio($type)
+            ? count($this->iscritti->elenco($associazioneId, $type, $filterId, $sedi))
+            : $this->query($associazioneId, $type, $filterId, $sedi)->count();
     }
 
     /**

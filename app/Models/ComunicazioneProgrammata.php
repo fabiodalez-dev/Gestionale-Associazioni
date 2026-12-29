@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Services\Email\DestinatariIscritti;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
@@ -99,14 +101,16 @@ class ComunicazioneProgrammata extends Model
         return $this->tipo === self::TIPO_NEWSLETTER;
     }
 
-    /** A chi è destinata, in chiaro; null se la categoria, la sede, il tag o il gruppo non esiste più. */
+    /** A chi è destinata, in chiaro; null se ciò che si era scelto non esiste più. */
     public function destinazione(): ?string
     {
-        if (! isset(self::FILTRI[$this->recipient_type])) {
+        $filtri = self::FILTRI + DestinatariIscritti::TIPI;
+        if (! isset($filtri[$this->recipient_type])) {
             return 'Tutti i soci attivi';
         }
-        [$modello, $colonna, $etichetta] = self::FILTRI[$this->recipient_type];
-        $nome = $modello::query()->withoutGlobalScopes()->where('associazione_id', $this->associazione_id)->whereKey($this->recipient_filter_id)->value($colonna);
+        [$modello, $colonna, $etichetta] = $filtri[$this->recipient_type];
+        $nome = $modello::query()->withoutGlobalScopes()->where('associazione_id', $this->associazione_id)->whereKey($this->recipient_filter_id)
+            ->when(in_array(SoftDeletes::class, class_uses_recursive($modello), true), fn ($q) => $q->whereNull('deleted_at'))->value($colonna);
 
         return $nome === null ? null : "{$etichetta}: {$nome}";
     }

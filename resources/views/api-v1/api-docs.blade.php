@@ -109,6 +109,9 @@
                     <tr><td><code>GET /prenotazioni</code>, <code>GET /prenotazioni/{id}</code></td><td>Prenotazioni agli eventi; nel dettaglio tariffe e partecipanti</td><td><code>evento_id</code>, <code>stato</code>. Con un token i <code>partecipanti</code> escono solo se chi lo possiede può modificare l'evento</td></tr>
                     <tr><td><code>GET /moduli</code></td><td>Moduli online con le domande e il numero di risposte</td><td></td></tr>
                     <tr><td><code>GET /moduli/{id}/risposte</code>, <code>GET /moduli/{id}/risposte/{risposta_id}</code></td><td>Risposte a un modulo</td><td>Solo quelle ancora conservate</td></tr>
+                    <tr><td><code>GET /attivita</code></td><td>Attività e promemoria della segreteria</td><td><code>stato</code> (<code>aperta</code>, <code>completata</code>), <code>assegnatario_id</code>, <code>scadenza</code></td></tr>
+                    <tr><td><code>POST /attivita</code></td><td>Nuova attività</td><td>Body: <code>titolo</code>, <code>descrizione</code>, <code>scadenza</code>, <code>assegnatario_id</code>, <code>socio_id</code> oppure <code>evento_id</code>. Con <code>non_duplicare: true</code>, se ce n'è già una aperta con lo stesso titolo e collegamento risponde con quella (200). L'email di promemoria parte la mattina del giorno di scadenza, solo a chi è assegnata</td></tr>
+                    <tr><td><code>PUT /attivita/{id}</code></td><td>Aggiornamento parziale</td><td><code>stato: completata</code> la chiude, <code>aperta</code> la riapre</td></tr>
                     <tr><td><code>POST /azioni-esterne/verifica</code></td><td>Verifica il gettone di un'azione esterna</td><td>Body: <code>gettone</code>, <code>azione_id</code>. Vale una volta sola</td></tr>
                     <tr><td><code>GET /associazioni</code></td><td>Elenco associazioni attive</td><td><span class="badge bg-warning text-dark">Solo chiavi globali</span></td></tr>
                 </tbody>

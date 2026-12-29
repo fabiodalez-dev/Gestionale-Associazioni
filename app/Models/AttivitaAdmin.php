@@ -102,11 +102,12 @@ class AttivitaAdmin extends Model
      * A chi si può assegnare: utenti che entrano ancora e vedono le attività
      * (non il revisore). Utente non ha lo scope dell'associazione.
      *
+     * @param  string|null  $associazione  di base quella della sessione, che nell'API non c'è
      * @return Collection<int, Utente>
      */
-    public static function assegnatari(): Collection
+    public static function assegnatari(?string $associazione = null): Collection
     {
-        $associazione = static::currentAssociazioneId();
+        $associazione ??= static::currentAssociazioneId();
 
         return Utente::query()->conAccesso()->with(['permissions', 'roles.permissions'])
             ->when($associazione !== null, fn ($q) => $q->where('associazione_id', $associazione))

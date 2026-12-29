@@ -60,6 +60,7 @@ class AuthenticateApiV1
     private const RUOLI_FALLBACK = [
         'soci' => [Utente::RUOLO_OPERATORE],
         'iscrizioni' => [Utente::RUOLO_OPERATORE],
+        'attivita' => Utente::RUOLI,
     ];
 
     /** Parametro del middleware che rende facoltativa l'autenticazione. */

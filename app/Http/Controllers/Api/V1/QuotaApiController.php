@@ -4,13 +4,19 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Data\ApiV1\QuotaData;
 use App\Http\Controllers\Api\V1\Concerns\ApiV1Responses;
+use App\Http\Controllers\Api\V1\Concerns\FileApi;
 use App\Http\Controllers\Controller;
 use App\Models\Quota;
+use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Services\ApiV1\ApiClientContext;
+use App\Services\Asd\NotaFiscaleRicevuta;
+use App\Services\Pagamenti\RicevutaService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\Exceptions\InvalidFilterQuery;
@@ -23,6 +29,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 class QuotaApiController extends Controller
 {
     use ApiV1Responses;
+    use FileApi;
 
     /** Stati filtro ammessi (parità legacy). */
     private const STATI = [Quota::STATO_PAGATA, Quota::STATO_DA_PAGARE, Quota::STATO_SCADUTA, Quota::STATO_IN_SCADENZA];
@@ -78,8 +85,7 @@ class QuotaApiController extends Controller
     public function dettaglio(Request $request, string $id): JsonResponse
     {
         $client = $this->apiClient($request);
-        $quota = Quota::allTenants()->whereKey($id)
-            ->when(! $client->isGlobale(), fn (Builder $q) => $q->where('quote.associazione_id', $client->associazioneId))
+        $quota = $this->quota($client, $id)
             ->with(['socio' => fn ($q) => $q->withoutGlobalScope('associazione'), 'associazione:id,nome'])->first();
         if ($quota === null) {
             return $this->apiError(404, 'not_found', 'Quota non trovata.');
@@ -89,6 +95,47 @@ class QuotaApiController extends Controller
             'socio_id' => $quota->socio_id,
             'metodo_pagamento' => $quota->metodo_pagamento,
         ]]);
+    }
+
+    /**
+     * GET /api/v1/quote/dettaglio/{id}/ricevuta.pdf — solo una ricevuta già
+     * emessa: emetterla da qui consumerebbe un numero e, se si arriva prima
+     * del pagamento appena registrato, il socio non riceverebbe l'email.
+     */
+    public function ricevuta(Request $request, RicevutaService $ricevute, NotaFiscaleRicevuta $fisco, string $id): JsonResponse|Response
+    {
+        $quota = $this->quota($this->apiClient($request), $id)->first();
+        if ($quota === null) {
+            return $this->apiError(404, 'not_found', 'Quota non trovata.');
+        }
+        if (! $quota->isPagata()) {
+            return $this->apiError(409, 'quota_not_paid', 'La quota non è pagata.');
+        }
+        $ricevuta = Ricevuta::allTenants()->where('quota_id', $quota->id)->first();
+        if ($ricevuta === null) {
+            return $this->apiError(409, 'receipt_not_issued', 'La ricevuta non è ancora stata emessa: riprova tra qualche secondo.');
+        }
+        // I testi per la segreteria contengono il nome di chi ha pagato: qui solo i codici
+        $mancanti = array_keys($fisco->completaDetrazione($ricevuta));
+        if ($mancanti !== [] && ! $request->boolean('senza_detrazione')) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Alla ricevuta manca un dato per la nota sulla detrazione. Con senza_detrazione=1 si scarica senza la nota.',
+                'code' => 'missing_fiscal_data',
+                'mancanti' => $mancanti,
+            ], 409);
+        }
+        $this->registraScarico($request, $ricevuta, 'Ricevuta scaricata');
+
+        return response($ricevute->pdfContent($ricevuta), 200, $this->intestazioniFile('application/pdf')
+            + ['Content-Disposition' => 'attachment; filename="'.$ricevute->nomeFile($ricevuta).'"']);
+    }
+
+    /** @return Builder<Quota> */
+    private function quota(ApiClientContext $client, string $id): Builder
+    {
+        return Quota::allTenants()->whereKey($id)
+            ->when(! $client->isGlobale(), fn (Builder $q) => $q->where('quote.associazione_id', $client->associazioneId));
     }
 
     /**

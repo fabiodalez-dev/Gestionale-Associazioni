@@ -74,6 +74,30 @@ class ModuloOnline extends Model
         return $this->hasMany(RispostaModulo::class, 'modulo_id');
     }
 
+    /**
+     * Quelle da cancellare. Vale il termine accettato con la risposta; se il
+     * modulo ora ne ha uno più corto, quello. Senza lo scope dell'associazione.
+     *
+     * @return HasMany<RispostaModulo, $this>
+     */
+    public function risposteScadute(): HasMany
+    {
+        return $this->risposte()->withoutGlobalScopes()
+            ->where(fn ($q) => $q->where('elimina_il', '<=', now())->orWhere('created_at', '<', now()->subDays($this->giorni_conservazione)));
+    }
+
+    /**
+     * Le altre: la pulizia passa una volta al giorno, ma una risposta scaduta
+     * non deve uscire già prima.
+     *
+     * @return HasMany<RispostaModulo, $this>
+     */
+    public function risposteConservate(): HasMany
+    {
+        return $this->risposte()->withoutGlobalScopes()
+            ->where('elimina_il', '>', now())->where('created_at', '>=', now()->subDays($this->giorni_conservazione));
+    }
+
     /** L'ora italiana scritta, come aperto_dal e aperto_al. */
     public static function adesso(): CarbonImmutable
     {

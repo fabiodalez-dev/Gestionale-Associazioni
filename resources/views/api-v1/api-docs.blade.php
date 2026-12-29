@@ -69,7 +69,7 @@
                     <tr><td>403</td><td><code>key_disabled</code>, <code>association_disabled</code>, <code>key_expired</code>, <code>permission_denied</code>, <code>global_only</code>, <code>two_factor_required</code>, <code>gettone_non_valido</code>, <code>gettone_usato</code>, <code>gettone_scaduto</code></td></tr>
                     <tr><td>404</td><td><code>not_found</code>, <code>tessera_not_found</code>, <code>socio_not_found</code></td></tr>
                     <tr><td>405</td><td><code>method_not_allowed</code></td></tr>
-                    <tr><td>409</td><td><code>duplicate_email</code>, <code>duplicate_codice_fiscale</code>, <code>registration_closed</code>, <code>web_form_required</code>, <code>site_disabled</code>, <code>schema_changed</code>, <code>confirmation_required</code>, <code>already_present</code>, <code>duplicate_protocollo</code>, <code>protocollo_annullato</code></td></tr>
+                    <tr><td>409</td><td><code>duplicate_email</code>, <code>duplicate_codice_fiscale</code>, <code>registration_closed</code>, <code>web_form_required</code>, <code>site_disabled</code>, <code>schema_changed</code>, <code>confirmation_required</code>, <code>already_present</code>, <code>duplicate_protocollo</code>, <code>quota_not_paid</code>, <code>receipt_not_issued</code>, <code>missing_fiscal_data</code>, <code>protocollo_annullato</code></td></tr>
                     <tr><td>429</td><td><code>rate_limited</code></td></tr>
                     <tr><td>500</td><td><code>db_error</code></td></tr>
                 </tbody>
@@ -88,6 +88,7 @@
                     <tr><td><code>GET /tessere</code></td><td>Lista paginata</td><td><code>page</code>, <code>limit</code> (1-100), <code>anno</code>, <code>stato</code></td></tr>
                     <tr><td><code>GET /tessere/search?q=</code></td><td>Ricerca (max 50)</td><td>q min 1 carattere</td></tr>
                     <tr><td><code>GET /tessere/{id}</code></td><td>Dettaglio</td><td>404 se di altro tenant</td></tr>
+                    <tr><td><code>GET /tessere/{id}/pdf</code></td><td>PDF della tessera</td><td><code>formato</code> (<code>a4</code>, <code>cr80</code>, <code>a4-10</code>); di base quello che riceve il socio. Si rigenera ogni volta con i dati di oggi</td></tr>
                     <tr><td><code>GET /soci</code></td><td>Lista paginata</td><td><code>stato</code> whitelist</td></tr>
                     <tr><td><code>GET /soci/search?q=</code></td><td>Ricerca (max 50)</td><td>q min 2 caratteri</td></tr>
                     <tr><td><code>GET /soci/schema</code></td><td>Identificativi da usare nel <code>PUT</code>: tipi, categorie, sedi, tag e campi personalizzati, anche quelli senza valore</td><td>Basta anche il solo <code>soci:write</code>. Con una chiave globale serve <code>associazione_id</code></td></tr>
@@ -105,10 +106,12 @@
                     <tr><td><code>GET /quote</code></td><td>Lista paginata</td><td><code>anno</code>, <code>stato</code></td></tr>
                     <tr><td><code>GET /quote/{socio_id}</code></td><td>Quote di un socio</td><td>Senza paginazione</td></tr>
                     <tr><td><code>GET /quote/dettaglio/{id}</code></td><td>Una quota</td><td></td></tr>
+                    <tr><td><code>GET /quote/dettaglio/{id}/ricevuta.pdf</code></td><td>PDF della ricevuta, solo se già emessa</td><td>Altrimenti 409: <code>quota_not_paid</code>, <code>receipt_not_issued</code> (dopo un pagamento appena registrato riprova tra qualche secondo) o <code>missing_fiscal_data</code>, con l'elenco in <code>mancanti</code>; <code>senza_detrazione=1</code> la scarica senza la nota</td></tr>
                     <tr><td><code>GET /donazioni</code>, <code>GET /donazioni/{id}</code></td><td>Donazioni, dalla più recente</td><td><code>stato</code>. Di quelle anonime il donatore è <code>null</code>; con un token, email e codice fiscale solo a chi li vede nel gestionale</td></tr>
                     <tr><td><code>GET /prenotazioni</code>, <code>GET /prenotazioni/{id}</code></td><td>Prenotazioni agli eventi; nel dettaglio tariffe e partecipanti</td><td><code>evento_id</code>, <code>stato</code>. Con un token i <code>partecipanti</code> escono solo se chi lo possiede può modificare l'evento</td></tr>
                     <tr><td><code>GET /moduli</code></td><td>Moduli online con le domande e il numero di risposte</td><td></td></tr>
                     <tr><td><code>GET /moduli/{id}/risposte</code>, <code>GET /moduli/{id}/risposte/{risposta_id}</code></td><td>Risposte a un modulo</td><td>Solo quelle ancora conservate</td></tr>
+                    <tr><td><code>GET /moduli/{id}/risposte/{risposta_id}/allegati/{allegato_id}</code></td><td>File caricato o immagine di una firma</td><td>L'elenco è in <code>allegati</code>, nella risposta</td></tr>
                     <tr><td><code>GET /attivita</code></td><td>Attività e promemoria della segreteria</td><td><code>stato</code> (<code>aperta</code>, <code>completata</code>), <code>assegnatario_id</code>, <code>scadenza</code></td></tr>
                     <tr><td><code>POST /attivita</code></td><td>Nuova attività</td><td>Body: <code>titolo</code>, <code>descrizione</code>, <code>scadenza</code>, <code>assegnatario_id</code>, <code>socio_id</code> oppure <code>evento_id</code>. Con <code>non_duplicare: true</code>, se ce n'è già una aperta con lo stesso titolo e collegamento risponde con quella (200). L'email di promemoria parte la mattina del giorno di scadenza, solo a chi è assegnata</td></tr>
                     <tr><td><code>PUT /attivita/{id}</code></td><td>Aggiornamento parziale</td><td><code>stato: completata</code> la chiude, <code>aperta</code> la riapre</td></tr>

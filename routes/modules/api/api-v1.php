@@ -62,6 +62,14 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':tessere:read'])
     Route::get('/tessere', [TesseraApiController::class, 'index'])->name('api.v1.tessere.index');
 });
 
+// PDF di tessere e ricevute (#332)
+Route::get('/tessere/{id}/pdf', [TesseraApiController::class, 'pdf'])->where('id', $uuidPattern)
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':tessere.pdf:read'])
+    ->name('api.v1.tessere.pdf');
+Route::get('/quote/dettaglio/{id}/ricevuta.pdf', [QuotaApiController::class, 'ricevuta'])->where('id', $uuidPattern)
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote.ricevute:read'])
+    ->name('api.v1.quote.ricevuta');
+
 // Soci. Chi può solo modificarli legge gli identificativi da scrivere, non le schede
 Route::get('/soci/schema', [SocioApiController::class, 'schema'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':soci:read,soci:write'])
@@ -129,6 +137,7 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':prenotazioni:re
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':moduli.risposte:read'])->group(function () use ($uuidPattern) {
     Route::get('/moduli', [ModuloApiController::class, 'index'])->name('api.v1.moduli.index');
     Route::get('/moduli/{id}/risposte', [ModuloApiController::class, 'risposte'])->where('id', $uuidPattern)->name('api.v1.moduli.risposte');
+    Route::get('/moduli/{id}/risposte/{risposta}/allegati/{allegato}', [ModuloApiController::class, 'allegato'])->where(['id' => $uuidPattern, 'risposta' => $uuidPattern, 'allegato' => '[0-9]{1,18}'])->name('api.v1.moduli.risposta.allegato');
     Route::get('/moduli/{id}/risposte/{risposta}', [ModuloApiController::class, 'risposta'])->where(['id' => $uuidPattern, 'risposta' => $uuidPattern])->name('api.v1.moduli.risposta');
 });
 

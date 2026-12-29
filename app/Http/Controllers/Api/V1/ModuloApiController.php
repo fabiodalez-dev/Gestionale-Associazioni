@@ -2,19 +2,24 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Controllers\AllegatiController;
 use App\Http\Controllers\Api\V1\Concerns\ElencoApi;
+use App\Http\Controllers\Api\V1\Concerns\FileApi;
 use App\Http\Controllers\Controller;
 use App\Models\ModuloOnline;
 use App\Models\RispostaModulo;
 use Dedoc\Scramble\Attributes\QueryParameter;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** REST API v1 — moduli online e risposte, in sola lettura (permesso moduli.risposte:read, #325). */
 class ModuloApiController extends Controller
 {
     use ElencoApi;
+    use FileApi;
 
     /**
      * GET /api/v1/moduli — lista paginata con le domande e il numero di risposte.
@@ -26,14 +31,14 @@ class ModuloApiController extends Controller
     #[QueryParameter('limit', 'Voci per pagina, da 1 a 100', type: 'int')]
     public function index(Request $request): JsonResponse
     {
-        return $this->elenco($request, 'moduli', ModuloOnline::allTenants()->withCount(['risposte' => fn (Builder $q) => $this->conservate($q)]), fn (ModuloOnline $m): array => [
+        return $this->elenco($request, 'moduli', ModuloOnline::allTenants(), fn (ModuloOnline $m): array => [
             'id' => $m->id,
             'associazione_id' => $m->associazione_id,
             'titolo' => $m->titolo,
             'accesso' => $m->accesso,
             'pubblicato' => (bool) $m->pubblicato,
             'campi' => array_map(fn (array $c): array => ['id' => $c['id'], 'etichetta' => $c['etichetta'], 'tipo' => $c['tipo'], 'obbligatorio' => (bool) $c['obbligatorio']], $m->campi ?? []),
-            'risposte' => (int) $m->getAttribute('risposte_count'),
+            'risposte' => $m->risposteConservate()->count(),
             'created_at' => $m->created_at?->toIso8601String(),
         ]);
     }
@@ -41,43 +46,52 @@ class ModuloApiController extends Controller
     /**
      * GET /api/v1/moduli/{id}/risposte — lista paginata delle risposte ancora conservate.
      *
-     * @response array{success: bool, total: int, page: int, limit: int, risposte: list<array{id: string, modulo_id: string, socio_id: string|null, dati: list<array{id: string, etichetta: string, tipo: string, valore: mixed}>, elimina_il: string, created_at: string|null}>}
+     * @response array{success: bool, total: int, page: int, limit: int, risposte: list<array{id: string, modulo_id: string, socio_id: string|null, dati: list<array{id: string, etichetta: string, tipo: string, valore: mixed}>, allegati: list<array{id: int, campo: string|null, nome: string, tipo: string|null, dimensione: int}>, elimina_il: string, created_at: string|null}>}
      */
     #[QueryParameter('page', 'Pagina, da 1', type: 'int')]
     #[QueryParameter('limit', 'Voci per pagina, da 1 a 100', type: 'int')]
     public function risposte(Request $request, string $id): JsonResponse
     {
-        $modulo = $this->visibili(ModuloOnline::allTenants(), $this->apiClient($request))->whereKey($id)->first();
+        $modulo = $this->modulo($request, $id);
 
         return $modulo === null ? $this->apiError(404, 'not_found', 'Modulo non trovato.')
-            : $this->elenco($request, 'risposte', $this->conservate(RispostaModulo::allTenants())->where('modulo_id', $modulo->id), $this->riga(...));
+            : $this->elenco($request, 'risposte', $modulo->risposteConservate()->with('media')->getQuery(), $this->riga(...));
     }
 
     /**
      * GET /api/v1/moduli/{id}/risposte/{risposta}
      *
-     * @response array{success: bool, risposta: array{id: string, modulo_id: string, socio_id: string|null, dati: list<array{id: string, etichetta: string, tipo: string, valore: mixed}>, elimina_il: string, created_at: string|null}}
+     * @response array{success: bool, risposta: array{id: string, modulo_id: string, socio_id: string|null, dati: list<array{id: string, etichetta: string, tipo: string, valore: mixed}>, allegati: list<array{id: int, campo: string|null, nome: string, tipo: string|null, dimensione: int}>, elimina_il: string, created_at: string|null}}
      */
     public function risposta(Request $request, string $id, string $risposta): JsonResponse
     {
-        $trovata = $this->conservate($this->visibili(RispostaModulo::allTenants(), $this->apiClient($request)))
-            ->where('modulo_id', $id)->whereKey($risposta)->first();
+        $trovata = $this->modulo($request, $id)?->risposteConservate()->whereKey($risposta)->first();
 
         return $trovata === null ? $this->apiError(404, 'not_found', 'Risposta non trovata o non più conservata.')
             : response()->json(['success' => true, 'risposta' => $this->riga($trovata)]);
     }
 
-    /**
-     * La pulizia passa una volta al giorno: una risposta scaduta non esce già prima.
-     *
-     * @template T of \Illuminate\Database\Eloquent\Model
-     *
-     * @param  Builder<T>  $query
-     * @return Builder<T>
-     */
-    private function conservate(Builder $query): Builder
+    /** GET /api/v1/moduli/{id}/risposte/{risposta}/allegati/{allegato} — file caricato o immagine di una firma. */
+    public function allegato(Request $request, string $id, string $risposta, int $allegato): JsonResponse|StreamedResponse
     {
-        return $query->withoutGlobalScope('associazione')->where('elimina_il', '>', now());
+        $trovata = $this->modulo($request, $id)?->risposteConservate()->whereKey($risposta)->first();
+        $media = $trovata?->getMedia(RispostaModulo::COLLEZIONE_ALLEGATI)->firstWhere('id', $allegato);
+        // Controllato prima: a risposta iniziata si potrebbe solo mandare un file vuoto
+        if ($trovata === null || $media === null || ! Storage::disk($media->disk)->exists($media->getPathRelativeToRoot())) {
+            return $this->apiError(404, 'not_found', 'Allegato non trovato o non più conservato.');
+        }
+        $this->registraScarico($request, $trovata, 'Allegato di una risposta a un modulo scaricato');
+
+        return response()->streamDownload(function () use ($media): void {
+            $stream = $media->stream();
+            fpassthru($stream);
+            fclose($stream);
+        }, AllegatiController::nomeAllegato($media), $this->intestazioniFile($media->mime_type ?: 'application/octet-stream'));
+    }
+
+    private function modulo(Request $request, string $id): ?ModuloOnline
+    {
+        return $this->visibili(ModuloOnline::allTenants(), $this->apiClient($request))->whereKey($id)->first();
     }
 
     /**
@@ -97,6 +111,9 @@ class ModuloApiController extends Controller
             'modulo_id' => $risposta->modulo_id,
             'socio_id' => $risposta->socio_id,
             'dati' => $dati,
+            'allegati' => $risposta->getMedia(RispostaModulo::COLLEZIONE_ALLEGATI)->map(fn (Media $m): array => [
+                'id' => $m->id, 'campo' => $m->getCustomProperty('campo'), 'nome' => AllegatiController::nomeAllegato($m), 'tipo' => $m->mime_type, 'dimensione' => (int) $m->size,
+            ])->values()->all(),
             'elimina_il' => $risposta->elimina_il->toIso8601String(),
             'created_at' => $risposta->created_at?->toIso8601String(),
         ];

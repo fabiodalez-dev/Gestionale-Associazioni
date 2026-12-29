@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Data\ApiV1\TesseraListItemData;
 use App\Http\Controllers\Api\V1\Concerns\ApiV1Responses;
+use App\Http\Controllers\Api\V1\Concerns\FileApi;
 use App\Http\Controllers\Controller;
 use App\Models\Tessera;
+use App\Services\Tessere\FormatoStampaTessera;
+use App\Services\Tessere\TesseraPdfRenderer;
 use App\Services\Tessere\TesseraQrService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +18,7 @@ use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\Exceptions\InvalidFilterQuery;
 use Spatie\QueryBuilder\Exceptions\InvalidSortQuery;
 use Spatie\QueryBuilder\QueryBuilder;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * REST API v1 — tessere (sola lettura, permesso tessere:read).
@@ -28,6 +32,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 class TesseraApiController extends Controller
 {
     use ApiV1Responses;
+    use FileApi;
 
     /**
      * GET /api/v1/tessere/verify?tessera_id={uuid}&signature={firma} — verifica
@@ -122,6 +127,32 @@ class TesseraApiController extends Controller
                 ->map(fn (Tessera $t) => TesseraListItemData::fromTessera($t, $client->isGlobale()))
                 ->values(),
         ]);
+    }
+
+    /**
+     * GET /api/v1/tessere/{id}/pdf — di base come la riceve il socio, o nel
+     * ?formato= chiesto (a4, cr80, a4-10). Si rigenera con i dati di oggi.
+     */
+    public function pdf(Request $request, TesseraPdfRenderer $pdf, string $id): JsonResponse|Response
+    {
+        $formato = $request->query('formato');
+        $scelto = is_string($formato) ? FormatoStampaTessera::tryFrom($formato) : null;
+        if ($formato !== null && $scelto === null) {
+            return $this->apiError(400, 'invalid_formato', 'Formato non valido. Ammessi: '.implode(', ', array_column(FormatoStampaTessera::cases(), 'value')).'.');
+        }
+        $client = $this->apiClient($request);
+        $tessera = Tessera::allTenants()->with($this->relazioni(false))
+            ->when(! $client->isGlobale(), fn (Builder $q) => $q->where('tessere.associazione_id', $client->associazioneId))->find($id);
+        if ($tessera?->socio === null) {
+            return $this->apiError(404, 'not_found', 'Tessera non trovata.');
+        }
+        $this->registraScarico($request, $tessera, 'Tessera scaricata');
+        // Con l'anno: in un archivio quella nuova non copre quella dell'anno prima
+        $nome = 'tessera_'.(preg_replace('/[^A-Za-z0-9_-]+/', '-', $tessera->numero_tessera) ?: $tessera->id).'_'.$tessera->anno_validita.'.pdf';
+        $risposta = $pdf->render($tessera, $scelto ?? $pdf->formatoPerIlSocio($tessera), true, $nome);
+        $risposta->headers->add($this->intestazioniFile('application/pdf'));
+
+        return $risposta;
     }
 
     /**

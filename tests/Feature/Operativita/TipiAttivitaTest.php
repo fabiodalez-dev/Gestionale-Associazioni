@@ -54,6 +54,7 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/Accounts/TutelaAdminController.php' => Tutela::class,
         'Http/Controllers/Adempimenti/SinistroController.php' => Sinistro::class,
         'Http/Controllers/AllegatiController.php' => Sinistro::class,
+        'Http/Controllers/Api/V1/Concerns/FileApi.php' => Ricevuta::class,
         'Http/Controllers/ApiV1/ApiTokenController.php' => Utente::class,
         'Http/Controllers/AreaSoci/IstruttoreController.php' => Evento::class,
         'Http/Controllers/Asd/PaganteRicevutaController.php' => Ricevuta::class,

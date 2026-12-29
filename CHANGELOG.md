@@ -7,6 +7,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 ### Novità
 
 - **Prestiti chiesti dall'area soci**: l'associazione sceglie le categorie dell'inventario da mostrare; i soci vedono foto e disponibilità, chiedono un prestito o si mettono in coda e, se nessuno aspetta, lo prorogano da soli. La segreteria approva, tiene da parte il pezzo e segna la consegna. Giorni, numero di prestiti, proroghe e blocco per chi è in ritardo si scelgono. Spento di base. Ogni bene può avere una foto. Unendo due schede dello stesso socio passano anche i prestiti di attrezzature.
+- **Appuntamenti con la segreteria**: si scrivono i giorni e gli orari in cui si riceve, anche per sede, e i soci prendono o disdicono un appuntamento dalle loro pagine. I giorni di chiusura non compaiono. Il socio riceve la conferma con il file per il calendario e un promemoria il giorno prima; la segreteria vede l'agenda e può annullare con un messaggio. Spento di base.
 
 ## [0.20.0] - 2026-12-29
 

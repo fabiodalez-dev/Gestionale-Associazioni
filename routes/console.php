@@ -312,6 +312,11 @@ Schedule::command('turni:promemoria')
     ->dailyAt('17:00')
     ->withoutOverlapping();
 
+// Appuntamenti con la segreteria: il giorno prima
+Schedule::command('appuntamenti:promemoria')
+    ->dailyAt('16:30')
+    ->withoutOverlapping();
+
 Schedule::command('prestiti:promemoria')
     ->dailyAt('09:00')
     ->withoutOverlapping();

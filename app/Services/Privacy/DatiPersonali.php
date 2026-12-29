@@ -5,6 +5,7 @@ namespace App\Services\Privacy;
 use App\Models\Abilitazione;
 use App\Models\Accesso;
 use App\Models\Account;
+use App\Models\Appuntamento;
 use App\Models\AttestatoPartecipazione;
 use App\Models\CandidatoSeduta;
 use App\Models\CandidaturaVolontario;
@@ -184,6 +185,7 @@ class DatiPersonali
                 ->map(fn (ScambioTurno $s) => $this->riga($s, ['ruolo' => $s->sostituto_id === $socio->id ? 'sostituto' : 'cercava un sostituto', 'turno' => $s->assegnazione?->turno?->titolo, 'data' => $s->assegnazione?->turno?->data->toDateString()], ['sostituto_id', 'assegnazione_id', 'con_assegnazione_id']))->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),
             'prestiti_attrezzature' => $this->righe($socio->prestitiAttrezzature()->get()),
+            'appuntamenti' => $this->chiesteDalSocio(Appuntamento::query(), 'socio_id', $socio->id, ['motivo', 'messaggio']),
             'prestiti_chiesti' => $this->chiesteDalSocio(RichiestaPrestito::query(), 'socio_id', $socio->id, ['nota', 'risposta'], ['prestito_id']),
             'viaggi_con_i_mezzi' => ViaggioMezzo::query()->withoutGlobalScopes()->with(['attrezzatura' => fn ($q) => $q->withoutGlobalScopes(), 'progetto' => fn ($q) => $q->withoutGlobalScopes()])
                 ->where('socio_id', $socio->id)->orderBy('partito_il')->get()
@@ -308,6 +310,7 @@ class DatiPersonali
             'richieste_iscrizione' => $this->domandeIscrizione('account_id', $account->id),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
             'richieste_alla_segreteria' => $this->richiesteSegreteria('account_id', $account->id),
+            'appuntamenti' => $this->chiesteDalSocio(Appuntamento::query(), 'account_id', $account->id, ['motivo', 'messaggio']),
             'prestiti_chiesti' => $this->chiesteDalSocio(RichiestaPrestito::query(), 'account_id', $account->id, ['nota', 'risposta'], ['prestito_id']),
             'prese_visione' => $this->preseVisione('account_id', $account->id),
             'richieste_di_recesso' => $this->recessi('account_id', $account->id),

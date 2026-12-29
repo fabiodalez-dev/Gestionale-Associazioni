@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Membri\AppuntamentiController;
 use App\Http\Controllers\Membri\DocumentiSociController;
 use App\Http\Controllers\Membri\PrestitiController;
 use App\Http\Controllers\Membri\RecessoController;
@@ -42,6 +43,11 @@ $pagineDeiSoci = function (): void {
     Route::post('/segreteria/{richiesta}', [SegreteriaController::class, 'rispondi'])
         ->whereUuid('richiesta')->middleware('throttle:10,1')->name('segreteria.rispondi');
     Route::get('/segreteria/{messaggio}/file', [SegreteriaController::class, 'file'])->whereUuid('messaggio')->name('segreteria.file');
+    Route::get('/appuntamenti', [AppuntamentiController::class, 'index'])->name('appuntamenti');
+    Route::post('/appuntamenti', [AppuntamentiController::class, 'store'])->middleware('throttle:20,1')->name('appuntamenti.store');
+    Route::delete('/appuntamenti/{appuntamento}', [AppuntamentiController::class, 'disdici'])->whereUuid('appuntamento')->name('appuntamenti.disdici');
+    Route::get('/appuntamenti/{appuntamento}/calendario.ics', [AppuntamentiController::class, 'calendario'])
+        ->whereUuid('appuntamento')->name('appuntamenti.calendario');
     Route::get('/prestiti', [PrestitiController::class, 'index'])->name('prestiti');
     Route::post('/prestiti', [PrestitiController::class, 'store'])->middleware('throttle:20,1')->name('prestiti.store');
     Route::delete('/prestiti/richieste/{richiesta}', [PrestitiController::class, 'rinuncia'])->whereUuid('richiesta')->name('prestiti.rinuncia');

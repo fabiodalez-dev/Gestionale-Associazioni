@@ -258,6 +258,33 @@ CREATE TABLE `api_keys` (
   CONSTRAINT `api_keys_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `appuntamenti`;
+CREATE TABLE `appuntamenti` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_tutore` tinyint(1) NOT NULL DEFAULT '0',
+  `inizio` datetime NOT NULL,
+  `fine` datetime NOT NULL,
+  `motivo` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `disdetto_il` datetime DEFAULT NULL,
+  `messaggio` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `promemoria_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `appuntamenti_sede_id_foreign` (`sede_id`),
+  KEY `appuntamenti_socio_id_foreign` (`socio_id`),
+  KEY `appuntamenti_account_id_foreign` (`account_id`),
+  KEY `idx_appuntamenti_inizio` (`associazione_id`,`inizio`),
+  CONSTRAINT `appuntamenti_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `appuntamenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `appuntamenti_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `appuntamenti_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `articoli_materiale`;
 CREATE TABLE `articoli_materiale` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1871,6 +1898,24 @@ CREATE TABLE `failed_jobs` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `failed_jobs_uuid_unique` (`uuid`),
   KEY `failed_jobs_connection_queue_failed_at_index` (`connection`,`queue`,`failed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `fasce_appuntamento`;
+CREATE TABLE `fasce_appuntamento` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `giorno` tinyint unsigned NOT NULL,
+  `dalle` varchar(5) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `alle` varchar(5) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `durata` smallint unsigned NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fasce_appuntamento_associazione_id_foreign` (`associazione_id`),
+  KEY `fasce_appuntamento_sede_id_foreign` (`sede_id`),
+  CONSTRAINT `fasce_appuntamento_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fasce_appuntamento_sede_id_foreign` FOREIGN KEY (`sede_id`) REFERENCES `sedi` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `fatture_emesse`;
@@ -5924,6 +5969,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_080001_create_passaggi_consegne_tables', 1),
 ('2026_12_31_090001_add_contattato_to_soci_table', 1),
 ('2026_12_31_100001_add_pagina_to_raccolte_fondi_table', 1),
-('2026_12_31_110001_create_richieste_prestito_table', 1);
+('2026_12_31_110001_create_richieste_prestito_table', 1),
+('2026_12_31_120001_create_appuntamenti_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -452,6 +452,13 @@
                     </a>
                 </li>
                 @endcan
+                @can('viewAny', \App\Models\RichiestaSegreteria::class)
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('appuntamenti.*') ? 'active' : '' }}" href="{{ $nav('appuntamenti.index') }}">
+                        <i class="bi bi-calendar-check"></i>Appuntamenti
+                    </a>
+                </li>
+                @endcan
                 @can('viewAny', \App\Models\RichiestaConsultazione::class)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('consultazioni.*') ? 'active' : '' }}" href="{{ $nav('consultazioni.index') }}">

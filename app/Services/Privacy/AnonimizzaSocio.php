@@ -3,6 +3,7 @@
 namespace App\Services\Privacy;
 
 use App\Models\Abilitazione;
+use App\Models\Appuntamento;
 use App\Models\CalendarioFeedToken;
 use App\Models\CandidatoSeduta;
 use App\Models\CandidaturaVolontario;
@@ -57,6 +58,7 @@ class AnonimizzaSocio
         RubricaScheda::class, DiscussioneProfilo::class, DiscussioneIscrizione::class, IscrizionePush::class, SchedaMinore::class, MovimentoIngresso::class,
         PromemoriaInviato::class, RichiestaModificaDati::class, FirmaModulo::class, Tutela::class, CandidaturaVolontario::class, RichiestaConsultazione::class,
         RichiestaPrestito::class,
+        Appuntamento::class,
     ];
 
     /** Righe con file da togliere dal disco: si eliminano una alla volta. */

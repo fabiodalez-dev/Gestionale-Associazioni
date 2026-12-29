@@ -171,7 +171,7 @@ class ComunicazioniProgrammateTest extends EmailTestCase
         $this->travelTo('2027-03-10 08:01:00');
         $this->giro();
         $this->assertSame(ComunicazioneProgrammata::STATO_NON_INVIATA, $conGruppo->fresh()->stato);
-        $this->actingAs($this->admin)->get(route('programmate.index'))->assertSee('Non inviata')->assertSee('il gruppo scelto non esiste più');
+        $this->actingAs($this->admin)->get(route('programmate.index'))->assertSee('Non inviata')->assertSee('il gruppo o l\'elenco scelto non esiste più');
 
         // Nessuno da raggiungere, poi senza SMTP
         Socio::query()->update(['email_opt_out' => true]);

@@ -83,7 +83,7 @@
                 </div>
             </div>
 
-            @if ($iscritti !== null)
+            @if ($iscritti !== null && \App\Services\Email\RecipientSelector::diServizio($iscritti['tipo']))
                 <div class="alert alert-info mt-3 mb-0" id="avvisoServizio">
                     <strong>{{ $iscritti['etichetta'] }}: {{ $iscritti['nome'] }}.</strong>
                     È un avviso di servizio, non una newsletter: arriva anche a chi ha rifiutato le comunicazioni dell'associazione, quindi usalo solo per cose che riguardano questa iscrizione. Per i minorenni va a chi ne ha la tutela.@if ($iscritti['tipo'] === 'evento') Raggiunge anche chi ha prenotato dal sito senza essere socio.@endif

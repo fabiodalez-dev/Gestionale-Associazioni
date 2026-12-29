@@ -163,6 +163,13 @@
                         <i class="bi bi-people"></i>Soci
                     </a>
                 </li>
+                @if ($can('struttura.update') || \App\Services\EventiVita\SociLontani::attivo($associazioneCorrente))
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('soci-lontani.*') ? 'active' : '' }}" href="{{ $nav('soci-lontani.index') }}">
+                        <i class="bi bi-person-dash"></i>Non si vedono
+                    </a>
+                </li>
+                @endif
                 @if ($can('iscrizioni.view'))
                 @php
                     // Richieste di iscrizione dal form pubblico in attesa di esito

@@ -99,6 +99,7 @@ use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
 use App\Settings\RecessoSettings;
 use App\Settings\TelegramSettings;
+use App\Settings\VitaSocialeSettings;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
@@ -373,6 +374,7 @@ final class RotteMobileDati
         RichiestaInteressato::withoutGlobalScopes()->create(['associazione_id' => $id, 'tipo' => 'accesso', 'richiedente' => 'Persona con un nome piuttosto lungo', 'ricevuta_il' => today()->subDays(5)]);
         RichiestaConsultazione::withoutGlobalScopes()->create(['associazione_id' => $id, 'socio_id' => $socio->id, 'richiedente' => 'Socio Mobile', 'libro' => 'assemblee', 'dettagli' => 'Le assemblee degli ultimi due anni', 'entro_il' => today()->addDays(10)]);
         $segreteria = RichiestaSegreteria::withoutGlobalScopes()->create(['associazione_id' => $id, 'socio_id' => $socio->id, 'richiedente' => 'Socio Mobile', 'argomento' => 'documenti', 'oggetto' => 'Certificato per la palestra comunale', 'ultimo_messaggio_il' => now()]);
+        $tenant->impostazioni(VitaSocialeSettings::class)->aggiorna(['soci_lontani' => true]);
         $consegne = PassaggioConsegne::withoutGlobalScopes()->create(['associazione_id' => $id, 'persona' => 'Socio Mobile', 'incarico' => 'Tesoriere', 'data' => now()]);
         VocePassaggioConsegne::withoutGlobalScopes()->create(['associazione_id' => $id, 'passaggio_id' => $consegne->id, 'tipo' => VocePassaggioConsegne::ALTRO, 'titolo' => 'Chiavi, timbri, libri sociali e documenti su carta']);
         MessaggioSegreteria::withoutGlobalScopes()->create(['associazione_id' => $id, 'richiesta_id' => $segreteria->id, 'dalla_segreteria' => false, 'autore' => 'Socio Mobile', 'testo' => 'Mi serve una dichiarazione di iscrizione per la palestra.']);

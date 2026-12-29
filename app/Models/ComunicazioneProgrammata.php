@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\Email\DestinatariIscritti;
+use App\Services\EventiVita\SociLontani;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -104,6 +105,11 @@ class ComunicazioneProgrammata extends Model
     /** A chi è destinata, in chiaro; null se ciò che si era scelto non esiste più. */
     public function destinazione(): ?string
     {
+        if ($this->recipient_type === SociLontani::DESTINATARI) {
+            $associazione = Associazione::query()->find($this->associazione_id);
+
+            return SociLontani::attivo($associazione) && SociLontani::mesi($this->recipient_filter_id) !== null ? "Soci che non si vedono da {$this->recipient_filter_id} mesi" : null;
+        }
         $filtri = self::FILTRI + DestinatariIscritti::TIPI;
         if (! isset($filtri[$this->recipient_type])) {
             return 'Tutti i soci attivi';

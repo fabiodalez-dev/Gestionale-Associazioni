@@ -6,6 +6,9 @@
     @if ($tutela->socio->partecipaAllaVitaSociale())
         <a href="{{ route('pubblico.account.tutele.documenti', [$associazione->slug, $tutela]) }}">{{ __('Documenti') }}</a>
     @endif
+    @if ($tutela->socio->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\SegreteriaSettings::class)->attiva)
+        <a href="{{ route('pubblico.account.tutele.segreteria', [$associazione->slug, $tutela]) }}">{{ __('Scrivi alla segreteria') }}</a>
+    @endif
     @if ($associazione->asd()->attiva)
         <a href="{{ route('pubblico.account.tutele.convocazioni', [$associazione->slug, $tutela]) }}">{{ __('Convocazioni') }}</a>
     @endif

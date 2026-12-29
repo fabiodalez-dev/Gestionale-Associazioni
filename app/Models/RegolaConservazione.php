@@ -64,6 +64,12 @@ class RegolaConservazione extends Model
             'cosa' => 'Restano le prenotazioni con posti, importi e presa visione. Si cancellano nome, codice fiscale e data di nascita scritti per ogni posto e il telefono lasciato per l\'uscita.',
             'minimo' => 1,
         ],
+        'richieste_segreteria' => [
+            'nome' => 'Richieste alla segreteria chiuse',
+            'da' => 'dalla chiusura',
+            'cosa' => 'La richiesta si cancella tutta, con i messaggi delle due parti e gli allegati.',
+            'minimo' => 3,
+        ],
         'candidature_volontari' => [
             'nome' => 'Candidature dei volontari chiuse',
             'da' => 'dalla decisione',

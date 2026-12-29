@@ -20,6 +20,9 @@
             @if (filled($associazione?->telefono))
                 <a class="btn btn-lg btn-primary" href="tel:{{ preg_replace('/[^+0-9]/', '', $associazione->telefono) }}"><i class="bi bi-telephone me-2" aria-hidden="true"></i>{{ $associazione->telefono }}</a>
             @endif
+            @if ($associazione?->impostazioni(\App\Settings\SegreteriaSettings::class)->attiva && auth('socio')->user()?->partecipaAllaVitaSociale())
+                <a class="btn btn-lg btn-outline-primary" href="{{ route('area-soci.segreteria') }}"><i class="bi bi-chat-left-text me-2" aria-hidden="true"></i>{{ __('Scrivi alla segreteria') }}</a>
+            @endif
             @if (filled($associazione?->email))
                 <a class="btn btn-lg btn-outline-secondary" href="mailto:{{ $associazione->email }}"><i class="bi bi-envelope me-2" aria-hidden="true"></i>{{ __('Scrivi una email') }}</a>
             @endif

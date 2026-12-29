@@ -32,6 +32,7 @@ use App\Models\Ricevuta;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaRecesso;
+use App\Models\RichiestaSegreteria;
 use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\ScambioTurno;
@@ -275,7 +276,7 @@ class MergeSociService
                 SchedaMinore::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
             }
 
-            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, Intervento::class, RispostaModulo::class, RichiestaInteressato::class, PagamentoCumulativo::class, PagamentoCumulativoRiga::class, CandidaturaVolontario::class, RichiestaConsultazione::class, RichiestaRecesso::class, ViaggioMezzo::class] as $modello) {
+            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, Intervento::class, RispostaModulo::class, RichiestaInteressato::class, PagamentoCumulativo::class, PagamentoCumulativoRiga::class, CandidaturaVolontario::class, RichiestaConsultazione::class, RichiestaRecesso::class, RichiestaSegreteria::class, ViaggioMezzo::class] as $modello) {
                 $modello::query()->withoutGlobalScopes()
                     ->where('associazione_id', $associazioneId)
                     ->where('socio_id', $duplicato->id)

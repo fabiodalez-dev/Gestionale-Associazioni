@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Membri\DocumentiSociController;
 use App\Http\Controllers\Membri\RecessoController;
+use App\Http\Controllers\Membri\SegreteriaController;
 use App\Http\Controllers\Membri\TestiSociController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
@@ -35,6 +36,11 @@ $pagineDeiSoci = function (): void {
         ->whereUuid('versione')->middleware('throttle:20,1')->name('testi.conferma');
     Route::post('/consensi', [TestiSociController::class, 'consenso'])
         ->middleware('throttle:20,1')->name('consensi.rispondi');
+    Route::get('/segreteria', [SegreteriaController::class, 'index'])->name('segreteria');
+    Route::post('/segreteria', [SegreteriaController::class, 'store'])->middleware('throttle:10,1')->name('segreteria.store');
+    Route::post('/segreteria/{richiesta}', [SegreteriaController::class, 'rispondi'])
+        ->whereUuid('richiesta')->middleware('throttle:10,1')->name('segreteria.rispondi');
+    Route::get('/segreteria/{messaggio}/file', [SegreteriaController::class, 'file'])->whereUuid('messaggio')->name('segreteria.file');
     Route::get('/recesso', [RecessoController::class, 'show'])->name('recesso');
     Route::post('/recesso', [RecessoController::class, 'store'])->middleware('throttle:10,1')->name('recesso.store');
     Route::delete('/recesso', [RecessoController::class, 'ritira'])->middleware('throttle:10,1')->name('recesso.ritira');

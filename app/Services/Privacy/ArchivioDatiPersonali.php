@@ -3,6 +3,8 @@
 namespace App\Services\Privacy;
 
 use App\Models\Account;
+use App\Models\MessaggioSegreteria;
+use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -51,6 +53,15 @@ class ArchivioDatiPersonali
                         $selezione->add('moduli/'.$risposta->id.'/'.$file->file_name, (string) file_get_contents($file->getPath()));
                     }
                 }
+            }
+        }
+
+        // Gli allegati dei messaggi alla segreteria: quelli scritti da chi ha la tutela solo nei suoi dati
+        $richieste = $titolare instanceof Socio ? ['socio_id' => $titolare->id, 'da_tutore' => false] : ['account_id' => $titolare->id];
+        foreach (MessaggioSegreteria::query()->withoutGlobalScopes()->with('media')->whereIn('richiesta_id', RichiestaSegreteria::query()->withoutGlobalScopes()->where($richieste)->select('id'))->get() as $messaggio) {
+            $file = $messaggio->allegato();
+            if ($file !== null && is_file($file->getPath())) {
+                $selezione->add(DatiPersonali::percorsoAllegato($messaggio, $file), (string) file_get_contents($file->getPath()));
             }
         }
     }

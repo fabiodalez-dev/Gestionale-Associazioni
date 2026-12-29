@@ -13,6 +13,7 @@ use App\Models\Prenotazione;
 use App\Models\RegolaConservazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
+use App\Models\RichiestaSegreteria;
 use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\ViaggioMezzo;
@@ -79,7 +80,7 @@ class Conservazione
                         $riga instanceof Socio => $this->soci->riduci($riga),
                         $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),
                         $riga instanceof Beneficiario, $riga instanceof ViaggioMezzo => $riga->riduci(),
-                        $riga instanceof CandidaturaVolontario => $riga->delete(),
+                        $riga instanceof CandidaturaVolontario, $riga instanceof RichiestaSegreteria => $riga->delete(),
                         $riga instanceof Evento => Prenotazione::togliPartecipanti(Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $riga->id)),
                         $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
                         default => null,
@@ -109,7 +110,7 @@ class Conservazione
             ->whereIn('categoria', array_keys(RegolaConservazione::CATEGORIE))->orderBy('categoria')->pluck('mesi', 'categoria')->all();
     }
 
-    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<Evento> */
+    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<RichiestaSegreteria>|Builder<Evento> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
         $limite = today()->subMonthsNoOverflow($mesi);
@@ -127,6 +128,8 @@ class Conservazione
                 ->whereDoesntHave('interventi', fn (Builder $q) => $q->withoutGlobalScopes()->whereDate('data', '>=', $limite->toDateString())),
             'candidature_volontari' => CandidaturaVolontario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->whereNotIn('stato', CandidaturaVolontario::APERTE)->where('decisa_il', '<', $limite),
+            'richieste_segreteria' => RichiestaSegreteria::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                ->where('stato', RichiestaSegreteria::CHIUSA)->where('chiusa_il', '<', $limite),
             'partecipanti_eventi' => Evento::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->whereRaw('COALESCE(data_fine, data_evento) < ?', [$limite->toDateString()])
                 ->whereHas('prenotazioni', fn (Builder $q) => $q->withoutGlobalScopes()->where(fn (Builder $p) => $p->whereNotNull('telefono')
@@ -215,6 +218,8 @@ class Conservazione
             // Chi cura la conservazione può non avere il permesso sulle schede: solo il codice
             $m instanceof Beneficiario => ['nome' => $m->codice, 'dettaglio' => 'registrato il '.$data($m->created_at)],
             $m instanceof CandidaturaVolontario => ['nome' => $m->nome_completo, 'dettaglio' => mb_strtolower(CandidaturaVolontario::STATI[$m->stato]).' il '.$data($m->decisa_il)],
+            // Chi cura la conservazione può non avere il permesso di leggerla: niente oggetto
+            $m instanceof RichiestaSegreteria => ['nome' => $m->richiedente, 'dettaglio' => 'chiusa il '.$data($m->chiusa_il)],
             $m instanceof Evento => ['nome' => $m->titolo, 'dettaglio' => 'evento del '.$data($m->data_evento)],
             $m instanceof ViaggioMezzo => ['nome' => $m->nomeAutista(), 'dettaglio' => $m->attrezzatura?->nome.', viaggio del '.$data($m->partito_il)],
             $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data($m->created_at) : 'ultimo accesso il '.$data($m->ultimo_accesso_at)],

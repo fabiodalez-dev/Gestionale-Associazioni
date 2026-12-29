@@ -5,7 +5,7 @@
 @section('content')
 <div class="pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2 mb-0">Azioni esterne</h1>
-    <p class="text-muted mb-0">Pulsanti che mandano una richiesta a un altro programma, con l'operatore e gli identificativi dei soci scelti. Il programma legge i dati con una sua chiave API: aggiungilo al registro dei trattamenti. Li usa chi può modificare i soci, solo per i soci che vede.</p>
+    <p class="text-muted mb-0">Pulsanti che mandano una richiesta a un altro programma, con l'operatore e gli identificativi dei soci scelti. Il programma legge i dati con una sua chiave API: aggiungilo al registro dei trattamenti. Li usa chi può modificare i soci, l'evento, la domanda o il progetto, solo per ciò che vede.</p>
 </div>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
     <thead><tr><th>Nome</th><th>Dove compare</th><th>Indirizzo</th><th>Stato</th></tr></thead>
@@ -33,7 +33,7 @@
         <thead><tr><th>Quando</th><th>Operatore</th><th>Azione</th><th>Da dove</th><th>Soci</th><th>Esito</th></tr></thead>
         <tbody>
             @forelse ($chiamate as $c)
-                <tr><td class="text-nowrap">{{ $c->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}</td><td>{{ $c->utente?->nome_completo ?? 'Utente eliminato' }}</td><td>{{ $c->azione_nome }}</td><td>{{ ['menu' => 'Menu', 'scheda' => 'Scheda', 'elenco' => 'Elenco'][$c->origine] ?? $c->origine }}</td><td>{{ $c->numero_soci }}</td>
+                <tr><td class="text-nowrap">{{ $c->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}</td><td>{{ $c->utente?->nome_completo ?? 'Utente eliminato' }}</td><td>{{ $c->azione_nome }}</td><td>{{ \App\Models\AzioneEsterna::ORIGINI[$c->origine] ?? $c->origine }}</td><td>{{ $c->numero_soci }}</td>
                     <td>{{ ['in_corso' => 'In corso', 'riuscita' => 'Riuscita', 'fallita' => 'Non riuscita'][$c->stato] ?? $c->stato }}@if ($c->errore)<div class="small text-muted">{{ $c->errore }}</div>@endif @if ($c->gettone_usato_il)<div class="small text-muted">Gettone verificato.</div>@endif</td></tr>
             @empty
                 <tr><td colspan="6" class="text-center text-muted py-4">Nessuna chiamata.</td></tr>

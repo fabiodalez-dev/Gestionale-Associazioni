@@ -5,15 +5,18 @@ namespace App\Http\Controllers\ApiV1;
 use App\Http\Controllers\Controller;
 use App\Models\AzioneEsterna;
 use App\Models\AzioneEsternaChiamata;
+use App\Models\RichiestaIscrizione;
 use App\Plugin\SociScelti;
 use App\Services\ApiV1\AzioniEsterne;
 use App\Services\ApiV1\WebhookInUscita;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -83,21 +86,30 @@ class AzioneEsternaController extends Controller
 
     public function avvia(Request $request, AzioneEsterna $azione, AzioniEsterne $servizio): RedirectResponse
     {
-        $this->authorize('avvia', $azione);
+        // Il permesso che serve dipende da dove si preme; un valore sbagliato si dice solo a chi può usarla
+        $da = is_string($request->input('da')) ? $request->input('da') : '';
+        $risorsa = isset(AzioneEsterna::RISORSE[$da]) ? $this->risorsa($request, $azione, $da) : null;
+        $this->authorize('avvia', [$azione, $da, $risorsa]);
 
         if (! $azione->attivo) {
             return back()->with('error', "L'azione «{$azione->nome}» è spenta.");
         }
-
-        $da = $request->validate(['da' => ['required', 'string', Rule::in($azione->posizioni)]], ['da.in' => 'Questa azione non è disponibile da qui.'])['da'];
-        $soci = $da === 'menu' ? [] : SociScelti::daRichiesta($request, $da === 'scheda' ? 1 : 500);
+        if (! in_array($da, $azione->posizioni, true)) {
+            throw ValidationException::withMessages(['da' => 'Questa azione non è disponibile da qui.']);
+        }
+        $soci = match (true) {
+            $da === 'menu' => [],
+            $risorsa instanceof RichiestaIscrizione => $risorsa->socio_id === null ? [] : [$risorsa->socio_id],
+            $risorsa !== null => [],
+            default => SociScelti::daRichiesta($request, $da === 'scheda' ? 1 : 500),
+        };
 
         $lock = Cache::lock('azione-esterna:'.$azione->id.':'.$request->user()->id, 30);
         if (! $lock->get()) {
             return back()->with('warning', 'La richiesta di prima è ancora in corso: aspetta qualche secondo.');
         }
         try {
-            $esito = $servizio->avvia($azione, $request->user(), $da, $soci);
+            $esito = $servizio->avvia($azione, $request->user(), $da, $soci, $risorsa);
         } finally {
             $lock->release();
         }
@@ -110,9 +122,24 @@ class AzioneEsternaController extends Controller
             'ritorno' => match ($da) {
                 'menu' => route('dashboard'),
                 'scheda' => route('soci.show', $soci[0]),
+                'evento' => route('eventi.index'),
+                'iscrizione' => route('richieste-iscrizione.index'),
+                'progetto' => route('progetti.show', $risorsa),
                 default => route('soci.index'),
             },
         ]);
+    }
+
+    /** Con gli scope del modello (associazione e sedi di chi preme); una domanda già decisa non c'è più. */
+    private function risorsa(Request $request, AzioneEsterna $azione, string $da): Model
+    {
+        $id = $request->validate(['risorsa_id' => ['required', 'uuid']])['risorsa_id'];
+        $query = AzioneEsterna::RISORSE[$da]::query()->where('associazione_id', $azione->associazione_id);
+        if ($da === 'iscrizione') {
+            $query->where('stato', RichiestaIscrizione::STATO_IN_ATTESA);
+        }
+
+        return $query->findOrFail($id);
     }
 
     /** L'indirizzo esterno è un collegamento: dopo un POST la CSP blocca i reindirizzamenti verso fuori. */

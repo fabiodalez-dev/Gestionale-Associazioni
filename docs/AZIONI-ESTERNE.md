@@ -1,6 +1,6 @@
 # Azioni esterne
 
-Un'azione esterna è un pulsante del gestionale che chiama un tuo programma. Può stare nel menu, nella scheda del socio o nell'elenco dei soci. Nel gestionale non gira codice tuo: il pulsante manda una richiesta firmata, il programma fa il suo lavoro e legge i dati con le [API](specs/api-area-soci.md).
+Un'azione esterna è un pulsante del gestionale che chiama un tuo programma. Può stare nel menu, nella scheda del socio, nell'elenco dei soci, su ogni evento, sulle domande di iscrizione in attesa o nella scheda di un progetto. Nel gestionale non gira codice tuo: il pulsante manda una richiesta firmata, il programma fa il suo lavoro e legge i dati con le [API](specs/api-area-soci.md).
 
 ## Preparazione
 
@@ -8,7 +8,7 @@ Un'azione esterna è un pulsante del gestionale che chiama un tuo programma. Pu�
 2. In **API REST → Chiavi API** crea una chiave per il programma, con «Azioni esterne, scrittura» (`azioni-esterne:write`) per verificare il gettone e gli altri permessi che servono (per esempio `soci:read`).
 3. Aggiungi il programma al registro dei trattamenti, se riceve dati dei soci.
 
-Gestisce le azioni chi ha il permesso di modifica del modulo «Chiavi API, webhook e azioni esterne» e vede tutte le sedi. Le usa chi può modificare i soci, solo per i soci che vede. La sola lettura non basta, perché il programma può cambiare dati.
+Gestisce le azioni chi ha il permesso di modifica del modulo «Chiavi API, webhook e azioni esterne» e vede tutte le sedi. Le usa chi può modificare i soci, solo per i soci che vede; su un evento, una domanda o un progetto chi può modificare quello. La sola lettura non basta, perché il programma può cambiare dati.
 
 ## La richiesta
 
@@ -30,12 +30,14 @@ Gestisce le azioni chi ha il permesso di modifica del modulo «Chiavi API, webho
   "operatore": { "id": "0198…", "nome": "Anna Bianchi", "sedi": null },
   "origine": "elenco",
   "soci": ["0198…", "0198…"],
+  "risorsa": null,
   "gettone": "…64 caratteri…",
   "gettone_scade_il": "2026-12-27T09:40:00+00:00"
 }
 ```
 
-- `origine`: `menu`, `scheda` o `elenco`. Dal menu `soci` è vuoto; dalla scheda ne contiene uno; dall'elenco fino a 500.
+- `origine`: `menu`, `scheda`, `elenco`, `evento`, `iscrizione` o `progetto`. Dalla scheda `soci` ne contiene uno; dall'elenco fino a 500; da una domanda di iscrizione quello del candidato; altrimenti è vuoto.
+- `risorsa`: da un evento, una domanda o un progetto dice quale, per esempio `{ "tipo": "progetto", "id": "0199…", "nome": "Doposcuola 2027" }`; altrimenti è `null`. Per una domanda non c'è il nome: i dati si leggono con `GET /api/v1/iscrizioni/{id}`. Un evento si legge con `GET /api/v1/eventi/{id}`.
 - `soci`: solo gli identificativi. I dati si leggono con `GET /api/v1/soci/{id}`.
 - `operatore.sedi`: `null` se l'operatore vede tutte le sedi, altrimenti gli identificativi delle sue. **La chiave API vede tutta l'associazione**: se il programma mostra dati all'operatore, rispetta questo limite.
 
@@ -95,4 +97,4 @@ Il gestionale non segue i reindirizzamenti e non riprova. Se non rispondi in tem
 
 ## Registro
 
-Nella pagina delle azioni restano per 90 giorni data, operatore, azione, numero dei soci ed esito. Non restano quali soci, il messaggio e l'indirizzo della risposta.
+Nella pagina delle azioni restano per 90 giorni data, operatore, azione, da dove è partita, numero dei soci ed esito. Non restano quali soci, il messaggio e l'indirizzo della risposta.

@@ -210,6 +210,9 @@
                                             <i class="bi bi-x-lg me-1"></i>Rifiuta
                                         </button>
                                     </div>
+                                    @can('gestisci', $richiesta)
+                                        <div class="d-flex flex-wrap justify-content-end gap-1 mt-1">@include('api-v1._avvia-azioni', ['azioni' => $azioniEsterne, 'da' => 'iscrizione', 'risorsa' => $richiesta, 'su' => 'questa domanda'])</div>
+                                    @endcan
                                     @if ($richiesta->isCartacea() && $richiesta->sedute->isEmpty())
                                         <form method="POST" action="{{ route('richieste-iscrizione.cartacee.togli', $richiesta) }}" data-conferma="Togliere questa domanda? La scheda resta «In Attesa».">
                                             @csrf @method('DELETE')

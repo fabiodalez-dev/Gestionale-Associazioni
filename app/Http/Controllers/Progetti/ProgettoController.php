@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Progetti\ProgettoRequest;
 use App\Models\Progetto;
 use App\Models\Utente;
+use App\Services\ApiV1\AzioniEsterne;
 use App\Services\Progetti\ProgettoReportService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -89,6 +90,7 @@ class ProgettoController extends Controller
 
         return view('progetti.show', [
             'progetto' => $progetto,
+            'azioniEsterne' => app(AzioniEsterne::class)->disponibili('progetto'),
             'rendiconto' => $this->report->rendiconto($progetto),
             'oreVolontariato' => $this->report->oreVolontariato($progetto),
         ]);

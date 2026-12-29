@@ -13,6 +13,7 @@ use App\Models\FirmaModulo;
 use App\Models\RichiestaIscrizione;
 use App\Models\Riunione;
 use App\Models\Utente;
+use App\Services\ApiV1\AzioniEsterne;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Iscrizioni\DomandeCartacee;
 use App\Services\Iscrizioni\IscrizioneException;
@@ -66,6 +67,7 @@ class RichiestaIscrizioneController extends Controller
         return view('iscrizioni.richieste', [
             'pendenti' => $pendenti,
             'storico' => $storico,
+            'azioniEsterne' => app(AzioniEsterne::class)->disponibili('iscrizione'),
             // Nomi dei campi personalizzati per rendere leggibile dati_form
             'nomiCampi' => CampoPersonalizzato::query()->pluck('nome_campo', 'id'),
             'allegati' => $this->allegati($pendenti->pluck('socio_id')->filter()->values()->all()),

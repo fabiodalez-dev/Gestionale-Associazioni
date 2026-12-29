@@ -5,11 +5,13 @@ namespace App\Policies;
 use App\Models\AzioneEsterna;
 use App\Models\Utente;
 use App\Policies\Concerns\PermessiModulo;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Azioni esterne. Le gestisce chi può modificare le chiavi API e vede tutte le
  * sedi. Le usa chi può vedere e modificare i soci, nelle sue sedi: il programma
- * esterno può cambiare dati, quindi non basta la sola lettura.
+ * esterno può cambiare dati, quindi non basta la sola lettura. Su un evento, una
+ * domanda di iscrizione o un progetto conta chi può modificare quello.
  */
 class AzioneEsternaPolicy
 {
@@ -35,9 +37,14 @@ class AzioneEsternaPolicy
         return $this->puo($utente, 'update', $azione);
     }
 
-    public function avvia(Utente $utente, AzioneEsterna $azione): bool
+    public function avvia(Utente $utente, AzioneEsterna $azione, string $da = 'menu', ?Model $risorsa = null): bool
     {
-        return $utente->can('soci.view') && $utente->can('soci.update')
-            && $azione->associazione_id === $utente->associazione_id;
+        if ($azione->associazione_id !== $utente->associazione_id) {
+            return false;
+        }
+
+        return isset(AzioneEsterna::RISORSE[$da])
+            ? $risorsa !== null && $risorsa->getAttribute('associazione_id') === $azione->associazione_id && $utente->can($da === 'iscrizione' ? 'gestisci' : 'update', $risorsa)
+            : $utente->can('soci.view') && $utente->can('soci.update');
     }
 }

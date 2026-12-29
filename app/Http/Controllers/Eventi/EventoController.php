@@ -7,6 +7,7 @@ use App\Http\Requests\Eventi\EventoRequest;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Plugin\Agganci;
+use App\Services\ApiV1\AzioniEsterne;
 use App\Services\Prenotazioni\CapienzaEventoService;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\SpaziRisorse\ConflittoSpazioEvento;
@@ -72,6 +73,7 @@ class EventoController extends Controller
             'conLezioni' => $conLezioni,
             'haLezioni' => $haLezioni,
             'slugAssociazione' => $associazioneCorrente?->slug,
+            'azioniEsterne' => app(AzioniEsterne::class)->disponibili('evento'),
             'azioniPlugin' => app(Agganci::class)->perOgni(Agganci::EVENTO, collect($eventi->items())->mapWithKeys(fn (Evento $e): array => [$e->id => ['evento' => $e->id]])->all()),
             'frontendAttivo' => (bool) ($associazioneCorrente?->frontend_pubblico_attivo),
         ]);

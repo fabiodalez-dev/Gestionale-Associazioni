@@ -21,7 +21,22 @@ class AzioneEsterna extends Model
         'menu' => 'Menu laterale',
         'scheda' => 'Scheda del socio',
         'elenco' => 'Elenco dei soci, su quelli scelti',
+        'evento' => 'Elenco degli eventi, su ogni evento',
+        'iscrizione' => 'Domande di iscrizione in attesa',
+        'progetto' => 'Scheda del progetto',
     ];
+
+    /**
+     * «Da dove» nel registro.
+     *
+     * @var array<string, string>
+     *
+     * @api usato dalle viste
+     */
+    public const ORIGINI = ['menu' => 'Menu', 'scheda' => 'Scheda', 'elenco' => 'Elenco', 'evento' => 'Evento', 'iscrizione' => 'Domanda di iscrizione', 'progetto' => 'Progetto'];
+
+    /** @var array<string, class-string<Model>> posizioni che non riguardano soci scelti */
+    public const RISORSE = ['evento' => Evento::class, 'iscrizione' => RichiestaIscrizione::class, 'progetto' => Progetto::class];
 
     /** @var array<string, string> */
     public const ICONE = [

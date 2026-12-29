@@ -88,6 +88,14 @@
                 </a>
             </li>
         @endif
+        @if ($account->socio?->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\AppuntamentiSettings::class)->attivi)
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('pubblico.account.appuntamenti') ? 'active' : '' }}"
+                   href="{{ route('pubblico.account.appuntamenti', $associazione->slug) }}">
+                    <i class="bi bi-calendar-check me-1"></i>{{ __('Appuntamenti con la segreteria') }}
+                </a>
+            </li>
+        @endif
         @if ($account->socio?->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\PrestitiSettings::class)->attivi)
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('pubblico.account.prestiti') ? 'active' : '' }}"

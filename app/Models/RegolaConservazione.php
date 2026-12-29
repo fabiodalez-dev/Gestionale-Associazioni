@@ -70,6 +70,12 @@ class RegolaConservazione extends Model
             'cosa' => 'La richiesta si cancella tutta, con i messaggi delle due parti e gli allegati.',
             'minimo' => 3,
         ],
+        'appuntamenti' => [
+            'nome' => 'Appuntamenti con la segreteria',
+            'da' => 'dal giorno dell\'appuntamento',
+            'cosa' => 'Si cancella l\'appuntamento con il motivo e il messaggio.',
+            'minimo' => 1,
+        ],
         'richieste_prestito' => [
             'nome' => 'Prestiti chiesti dai soci',
             'da' => 'dalla consegna, dal rifiuto o dalla rinuncia',

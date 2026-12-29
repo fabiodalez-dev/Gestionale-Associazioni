@@ -17,6 +17,7 @@ use App\Models\Scadenza;
 use App\Models\Socio;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
+use App\Services\Segreteria\AppuntamentiSegreteria;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -42,7 +43,7 @@ class CalendarioPersonaleService
     /** Quanti giorni indietro includere (feed stabile per chi sincronizza). */
     public const GIORNI_PASSATI = 90;
 
-    public function __construct(protected IcsService $ics) {}
+    public function __construct(protected IcsService $ics, protected AppuntamentiSegreteria $appuntamenti) {}
 
     /**
      * @return Collection<int, VoceCalendario>
@@ -125,6 +126,11 @@ class CalendarioPersonaleService
             ->pluck('riunione_id');
 
         $this->aggiungiRiunioni($voci, $associazione, $riunioniIds);
+
+        // Quelli presi da chi ha la tutela stanno nella conferma che riceve
+        foreach ($this->appuntamenti->delSocio($socio)->where('da_tutore', false)->where('inizio', '>=', $dal)->orderBy('inizio')->get() as $appuntamento) {
+            $voci->push($this->appuntamenti->voce($appuntamento, $associazione));
+        }
 
         return $voci->values();
     }

@@ -4,6 +4,7 @@ namespace App\Services\AnagraficaPro;
 
 use App\Models\Abilitazione;
 use App\Models\Account;
+use App\Models\Appuntamento;
 use App\Models\AttestatoPartecipazione;
 use App\Models\CandidaturaVolontario;
 use App\Models\Carnet;
@@ -279,7 +280,7 @@ class MergeSociService
                 SchedaMinore::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
             }
 
-            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, Intervento::class, RispostaModulo::class, RichiestaInteressato::class, PagamentoCumulativo::class, PagamentoCumulativoRiga::class, CandidaturaVolontario::class, RichiestaConsultazione::class, RichiestaRecesso::class, PassaggioConsegne::class, RichiestaSegreteria::class, ViaggioMezzo::class, PrestitoAttrezzatura::class, RichiestaPrestito::class] as $modello) {
+            foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, Intervento::class, RispostaModulo::class, RichiestaInteressato::class, PagamentoCumulativo::class, PagamentoCumulativoRiga::class, CandidaturaVolontario::class, RichiestaConsultazione::class, RichiestaRecesso::class, PassaggioConsegne::class, RichiestaSegreteria::class, ViaggioMezzo::class, PrestitoAttrezzatura::class, RichiestaPrestito::class, Appuntamento::class] as $modello) {
                 $modello::query()->withoutGlobalScopes()
                     ->where('associazione_id', $associazioneId)
                     ->where('socio_id', $duplicato->id)

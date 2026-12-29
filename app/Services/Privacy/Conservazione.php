@@ -3,6 +3,7 @@
 namespace App\Services\Privacy;
 
 use App\Models\Account;
+use App\Models\Appuntamento;
 use App\Models\Beneficiario;
 use App\Models\CandidatoSeduta;
 use App\Models\CandidaturaVolontario;
@@ -82,7 +83,7 @@ class Conservazione
                         $riga instanceof Socio => $this->soci->riduci($riga),
                         $riga instanceof RichiestaIscrizione => activity()->withoutLogging(fn () => $riga->forceFill(['dati_form' => [], 'motivo_rifiuto' => null, 'ricorso_motivi' => null])->save()),
                         $riga instanceof Beneficiario, $riga instanceof ViaggioMezzo => $riga->riduci(),
-                        $riga instanceof CandidaturaVolontario, $riga instanceof RichiestaSegreteria, $riga instanceof RichiestaPrestito, $riga instanceof PassaggioConsegne => $riga->delete(),
+                        $riga instanceof CandidaturaVolontario, $riga instanceof RichiestaSegreteria, $riga instanceof RichiestaPrestito, $riga instanceof Appuntamento, $riga instanceof PassaggioConsegne => $riga->delete(),
                         $riga instanceof Evento => Prenotazione::togliPartecipanti(Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $riga->id)),
                         $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
                         default => null,
@@ -112,7 +113,7 @@ class Conservazione
             ->whereIn('categoria', array_keys(RegolaConservazione::CATEGORIE))->orderBy('categoria')->pluck('mesi', 'categoria')->all();
     }
 
-    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<RichiestaSegreteria>|Builder<RichiestaPrestito>|Builder<PassaggioConsegne>|Builder<Evento> */
+    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<RichiestaSegreteria>|Builder<RichiestaPrestito>|Builder<Appuntamento>|Builder<PassaggioConsegne>|Builder<Evento> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
         $limite = today()->subMonthsNoOverflow($mesi);
@@ -130,6 +131,7 @@ class Conservazione
                 ->whereDoesntHave('interventi', fn (Builder $q) => $q->withoutGlobalScopes()->whereDate('data', '>=', $limite->toDateString())),
             'candidature_volontari' => CandidaturaVolontario::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->whereNotIn('stato', CandidaturaVolontario::APERTE)->where('decisa_il', '<', $limite),
+            'appuntamenti' => Appuntamento::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('fine', '<', $limite),
             'richieste_prestito' => RichiestaPrestito::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->whereNotIn('stato', RichiestaPrestito::APERTE)->where('chiusa_il', '<', $limite),
             'richieste_segreteria' => RichiestaSegreteria::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
@@ -224,6 +226,7 @@ class Conservazione
             // Chi cura la conservazione può non avere il permesso sulle schede: solo il codice
             $m instanceof Beneficiario => ['nome' => $m->codice, 'dettaglio' => 'registrato il '.$data($m->created_at)],
             $m instanceof CandidaturaVolontario => ['nome' => $m->nome_completo, 'dettaglio' => mb_strtolower(CandidaturaVolontario::STATI[$m->stato]).' il '.$data($m->decisa_il)],
+            $m instanceof Appuntamento => ['nome' => Socio::query()->withoutGlobalScopes()->find($m->socio_id)->nome_completo ?? '', 'dettaglio' => 'del '.$data($m->inizio)],
             $m instanceof RichiestaPrestito => ['nome' => Socio::query()->withoutGlobalScopes()->find($m->socio_id)->nome_completo ?? '', 'dettaglio' => 'chiusa il '.$data($m->chiusa_il)],
             // Chi cura la conservazione può non avere il permesso di leggerla: niente oggetto
             $m instanceof RichiestaSegreteria => ['nome' => $m->richiedente, 'dettaglio' => 'chiusa il '.$data($m->chiusa_il)],

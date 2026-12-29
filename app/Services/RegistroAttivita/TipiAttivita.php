@@ -10,6 +10,7 @@ use App\Models\AdempimentoAnno;
 use App\Models\AffiliazioneSportiva;
 use App\Models\Annuncio;
 use App\Models\ApiKey;
+use App\Models\Appuntamento;
 use App\Models\ArticoloMateriale;
 use App\Models\Associazione;
 use App\Models\AttestatoPartecipazione;
@@ -63,6 +64,7 @@ use App\Models\Esercizio;
 use App\Models\Esportazione;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
+use App\Models\FasciaAppuntamento;
 use App\Models\FatturaEmessa;
 use App\Models\FatturaRicevuta;
 use App\Models\FirmaDocumento;
@@ -310,6 +312,8 @@ final class TipiAttivita
                 'Spazio' => new TipoAttivita(Spazio::class, Spazio::class, ['nome']),
                 'Prenotazione di uno spazio' => new TipoAttivita(PrenotazioneSpazio::class, PrenotazioneSpazio::class, ['titolo'], 'spazio'),
                 'Attrezzatura' => new TipoAttivita(Attrezzatura::class, Attrezzatura::class, ['nome'], rotta: 'attrezzature.show'),
+                'Appuntamento con la segreteria' => new TipoAttivita(Appuntamento::class, RichiestaSegreteria::class, di: 'socio'),
+                'Orario della segreteria' => new TipoAttivita(FasciaAppuntamento::class, RichiestaSegreteria::class, ['dalle', 'alle']),
                 'Prestito chiesto da un socio' => new TipoAttivita(RichiestaPrestito::class, PrestitoAttrezzatura::class, di: 'attrezzatura'),
                 'Prestito di attrezzatura' => new TipoAttivita(PrestitoAttrezzatura::class, PrestitoAttrezzatura::class, di: 'attrezzatura'),
                 'Controllo di un bene' => new TipoAttivita(ControlloAttrezzatura::class, ControlloAttrezzatura::class, ['tipo'], 'attrezzatura'),

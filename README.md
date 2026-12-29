@@ -338,6 +338,13 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
+### Aggiornare alla 0.21.1
+
+Corregge l'unione di due schede dello stesso socio, senza migration né nuove variabili di configurazione.
+
+- **Se hai già unito delle schede**, turni, cariche, presenze alle riunioni, note e consensi della scheda doppia sono rimasti lì, nel cestino. Per recuperarli ripristina quella scheda da *Soci → Cestino* e uniscila di nuovo da «Possibili duplicati». Fallo presto: il cestino si svuota da solo dopo 90 giorni, e ciò che era su una scheda già eliminata non si recupera.
+- **Leggi l'avviso dopo ogni unione**: dice che cosa non è potuto passare, per esempio una cessazione se il socio principale è ancora iscritto, o un tutore revocato su una delle due schede.
+
 ### Aggiornare alla 0.21.0
 
 È una versione funzionale, con 4 migration che aggiungono solo tabelle e colonne; nessuna variabile di configurazione nuova. Prima di aggiornare, tieni presente che:

@@ -15,9 +15,13 @@ use Spatie\MediaLibrary\HasMedia;
  */
 final class CaricaAllegato
 {
+    /** SHA-256 del file com'è arrivato: su disco le immagini vengono ridotte. */
+    public const IMPRONTA = 'sha256';
+
     /** @param  array<string, string>  $extra  altre proprietà da salvare con il file */
     public static function su(Model&HasMedia $modello, UploadedFile $file, ?string $utenteId = null, array $extra = []): void
     {
+        $impronta = hash_file('sha256', $file->getRealPath());
         // Solo le immagini (JPEG, PNG, WebP) vengono ridotte e ripulite
         RiduciImmagine::applica($file);
 
@@ -26,6 +30,7 @@ final class CaricaAllegato
             ->usingFileName(NomeFileSicuro::per($file, '', explode(',', AllegatiController::ESTENSIONI)))
             ->withCustomProperties(array_filter([
                 'caricato_da' => $utenteId,
+                self::IMPRONTA => $impronta,
                 'nome_originale' => self::etichetta($file->getClientOriginalName()),
             ] + $extra))
             ->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);

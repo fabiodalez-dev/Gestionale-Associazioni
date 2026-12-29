@@ -262,14 +262,25 @@ class AuthenticateApiV1
             return true;
         }
 
-        $permessoGestionale = PermessiApi::delProprietario($permesso);
-        if (! is_string($permessoGestionale)) {
-            return $permessoGestionale === null;
+        $richiesti = PermessiApi::delProprietario($permesso);
+        if ($richiesti === null || $richiesti === false) {
+            return $richiesti === null;
         }
         if (PermessiApi::diTutteLeSedi($permesso) && PerimetroSedi::sediDi($utente) !== null) {
             return false;
         }
 
+        foreach ((array) $richiesti as $richiesto) {
+            if (! self::haPermesso($utente, $richiesto)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function haPermesso(Utente $utente, string $permessoGestionale): bool
+    {
         try {
             return $utente->hasPermissionTo($permessoGestionale);
         } catch (PermissionDoesNotExist) {

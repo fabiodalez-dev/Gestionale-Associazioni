@@ -11,7 +11,7 @@ use App\Models\Utente;
  * permesso ha almeno una rotta: lo controlla PermessiApiTest.
  *
  * «proprietario» è il permesso del gestionale che deve avere chi possiede un
- * token personale; null se basta un token valido.
+ * token personale; tutti, se sono più di uno; null se basta un token valido.
  */
 final class PermessiApi
 {
@@ -25,10 +25,10 @@ final class PermessiApi
     public const ASSOCIAZIONI = 'associazioni:read';
 
     /** Dati di tutta l'associazione: non li legge il token di chi è limitato ad alcune sedi. */
-    private const DI_TUTTE_LE_SEDI = ['donazioni', 'moduli.risposte'];
+    private const DI_TUTTE_LE_SEDI = ['donazioni', 'moduli.risposte', 'protocollo'];
 
     /**
-     * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: ?string}>}>
+     * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: string|list<string>|null}>}>
      */
     public const RISORSE = [
         'soci' => ['nome' => 'Soci', 'azioni' => [
@@ -70,6 +70,11 @@ final class PermessiApi
         'attivita' => ['nome' => 'Attività della segreteria', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco di attività e promemoria interni', 'proprietario' => 'attivita.gestire'],
             self::SCRITTURA => ['descrizione' => 'Nuove attività, modifica e completamento', 'proprietario' => 'attivita.gestire'],
+        ]],
+        // Come RegistrazioneProtocolloPolicy: chi vede solo i verbali non legge la posta
+        'protocollo' => ['nome' => 'Protocollo della corrispondenza', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco e dettaglio delle registrazioni, con i nomi degli allegati', 'proprietario' => ['protocollo.view', 'verbali.view']],
+            self::SCRITTURA => ['descrizione' => 'Nuove registrazioni, che prendono un numero, e i loro allegati', 'proprietario' => 'verbali.create'],
         ]],
         'azioni-esterne' => ['nome' => 'Azioni esterne', 'azioni' => [
             self::SCRITTURA => ['descrizione' => 'Verifica il gettone di un\'azione esterna', 'proprietario' => null],
@@ -113,8 +118,12 @@ final class PermessiApi
         return in_array(self::TUTTO, $scelti, true) ? [self::TUTTO] : array_values(array_intersect(self::tutti(), $scelti));
     }
 
-    /** Il permesso del gestionale chiesto a chi possiede il token: false se il permesso API non esiste, null se non serve. */
-    public static function delProprietario(string $permesso): string|false|null
+    /**
+     * Il permesso del gestionale chiesto a chi possiede il token: false se il permesso API non esiste, null se non serve.
+     *
+     * @return string|list<string>|false|null
+     */
+    public static function delProprietario(string $permesso): string|array|false|null
     {
         [$risorsa, $azione] = array_pad(explode(':', $permesso, 2), 2, '');
         $voce = self::RISORSE[$risorsa]['azioni'][$azione] ?? null;

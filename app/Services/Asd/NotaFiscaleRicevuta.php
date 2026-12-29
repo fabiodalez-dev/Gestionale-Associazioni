@@ -147,7 +147,7 @@ class NotaFiscaleRicevuta
      * quando, cosa è stato aggiunto): le copie già inviate o scaricate non
      * hanno la nota e vanno mandate di nuovo.
      *
-     * @return list<string> i dati che mancano ancora, con dove inserirli ([] = niente in attesa)
+     * @return array<string, string> i dati che mancano ancora, con dove inserirli ([] = niente in attesa)
      */
     public function completaDetrazione(Ricevuta $ricevuta): array
     {
@@ -195,7 +195,7 @@ class NotaFiscaleRicevuta
             $mancanti = [];
             foreach (self::codiciMancanti($testo) as $segnaposto) {
                 if ($codici[$segnaposto] === null) {
-                    $mancanti[] = match (true) {
+                    $mancanti[$segnaposto === '{codice_fiscale_pagante}' && $nomePagante !== null ? 'codice_fiscale_pagante' : 'codice_fiscale'] = match (true) {
                         $segnaposto === '{codice_fiscale_pagante}' && $nomePagante !== null => "il codice fiscale di chi ha pagato ({$nomePagante}): inseriscilo con il link «Inserisci il codice fiscale di chi ha pagato» qui sotto (se è il tutore, anche come «Codice fiscale del tutore» nella scheda del socio)",
                         $socioCambiato => 'il codice fiscale del socio, e la quota è stata spostata a un altro socio dopo l\'emissione: la nota non si completa con i dati di un altro socio. Inserisci il codice fiscale nella scheda del socio a cui è intestata la ricevuta oppure scaricala senza la nota',
                         default => 'il codice fiscale del socio: inseriscilo nel campo «Codice Fiscale» della scheda del socio',
@@ -203,7 +203,7 @@ class NotaFiscaleRicevuta
                 }
             }
             if ($mancanti !== []) {
-                return array_values(array_unique($mancanti));
+                return $mancanti;
             }
 
             $nota = strtr($testo, array_map('strval', $codici));

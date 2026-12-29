@@ -46,8 +46,15 @@ final class PermessiApi
         'tessere' => ['nome' => 'Tessere', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco, ricerca e dettaglio', 'proprietario' => 'tessere.view'],
         ]],
+        // I PDF dicono più dell'elenco: foto e dati della scheda qui, codici fiscali e chi ha pagato nelle ricevute
+        'tessere.pdf' => ['nome' => 'PDF delle tessere', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'La tessera come si stampa, con la foto e i dati scelti nel disegno', 'proprietario' => 'tessere.view'],
+        ]],
         'quote' => ['nome' => 'Quote', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e quote di un socio', 'proprietario' => 'quote.view'],
+        ]],
+        'quote.ricevute' => ['nome' => 'Ricevute delle quote', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'PDF delle ricevute emesse, con codice fiscale e dati di chi ha pagato', 'proprietario' => 'quote.view'],
         ]],
         'eventi' => ['nome' => 'Eventi', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio, con il solo numero dei partecipanti', 'proprietario' => 'eventi.view'],
@@ -65,7 +72,7 @@ final class PermessiApi
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio; di quelle anonime non esce chi ha donato', 'proprietario' => 'economia.view'],
         ]],
         'moduli.risposte' => ['nome' => 'Moduli online', 'azioni' => [
-            self::LETTURA => ['descrizione' => 'Elenco dei moduli e risposte ricevute, con i dati personali', 'proprietario' => 'comunicazione.update'],
+            self::LETTURA => ['descrizione' => 'Elenco dei moduli e risposte ricevute, con i dati personali e i file', 'proprietario' => 'comunicazione.update'],
         ]],
         'attivita' => ['nome' => 'Attività della segreteria', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco di attività e promemoria interni', 'proprietario' => 'attivita.gestire'],

@@ -4,6 +4,7 @@ namespace App\Http\Middleware\ApiV1;
 
 use App\Models\ApiKey;
 use App\Models\Utente;
+use App\Services\Accesso\LogSicurezza;
 use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\ApiV1\ApiClientContext;
 use Closure;
@@ -265,6 +266,8 @@ class AuthenticateApiV1
 
     private function error(int $status, string $code, string $message): JsonResponse
     {
+        LogSicurezza::api($code);
+
         return response()->json([
             'success' => false,
             'error' => $message,

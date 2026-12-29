@@ -8,10 +8,12 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 - **Campagna rinnovi per l'anno dopo** (#336): negli ultimi mesi, o con le quote già aperte, si sceglie l'anno; quando per quello in corso non resta nessuno e la fine è vicina, la pagina propone da sola il successivo. Vale anche per le lettere su carta.
 - **Installazioni dietro un reverse proxy** (#330): con `TRUSTED_PROXIES` nel file `.env` il gestionale riconosce l'IP vero dei visitatori e l'HTTPS, così inviti e link di conferma funzionano e i limiti di accesso non valgono per tutti insieme. Vuota di base; «*» e reti troppo ampie si scartano. «Impostazioni di sistema» mostra IP, HTTPS e avvisi.
+- **Log di sicurezza per Fail2ban e CrowdSec** (#334): con `SECURITY_LOG_ENABLED=true` accessi falliti, codici sbagliati, chiavi API non valide e moduli compilati da programmi finiscono in `storage/logs/sicurezza.log` o nel syslog, con il solo IP e senza dati personali. Filtri pronti nella [guida](docs/FAIL2BAN.md).
 
 ### Correzioni
 
 - **Tessere in scadenza: numeri che non tornavano** (#336): campanella, dashboard ed elenco dei soci usano lo stesso criterio. Contano i soci attivi che non hanno ancora rinnovato, con i giorni di preavviso scelti dall'associazione al posto dei 30 fissi, e il numero apre proprio quell'elenco.
+- **Accessi falliti all'area soci** (#334): una password sbagliata ora compare nel registro degli accessi e, dopo cinque tentativi, fa partire l'avviso agli amministratori, come già per il pannello.
 
 ## [0.19.0] - 2026-12-29
 

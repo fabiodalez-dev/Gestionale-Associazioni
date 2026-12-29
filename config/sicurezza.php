@@ -40,4 +40,21 @@ return [
 
     'solo_sso' => (bool) env('AUTH_SOLO_SSO', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Log di sicurezza per Fail2ban e CrowdSec
+    |--------------------------------------------------------------------------
+    |
+    | Una riga per ogni accesso fallito, codice sbagliato, chiave API non
+    | valida e modulo compilato da un programma, con il solo IP. «file» scrive
+    | in storage/logs/sicurezza.log, «syslog» nel registro del server.
+    | Formato e filtri pronti: docs/FAIL2BAN.md
+    |
+    */
+
+    'log' => [
+        'attivo' => (bool) env('SECURITY_LOG_ENABLED', false),
+        'canale' => env('SECURITY_LOG_CHANNEL', 'file'),
+    ],
+
 ];

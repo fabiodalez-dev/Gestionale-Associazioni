@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Concerns\ConfermaIdentita;
 use App\Http\Controllers\Controller;
 use App\Models\Utente;
+use App\Services\Accesso\LogSicurezza;
 use App\Services\Accesso\SenzaPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,7 @@ class ConfermaCodiceController extends Controller
             }
         }
         RateLimiter::hit($chiave, 600);
+        LogSicurezza::scrivi('conferma_identita_fallita', 'web');
         throw ValidationException::withMessages(['codice' => 'Codice di recupero non corretto o già usato.']);
     }
 }

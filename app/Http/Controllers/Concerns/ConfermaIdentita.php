@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\Utente;
+use App\Services\Accesso\LogSicurezza;
 use App\Services\Accesso\SenzaPassword;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -51,6 +52,7 @@ trait ConfermaIdentita
             && is_string($segreto)
             && app(TwoFactorAuthenticationProvider::class)->verify($segreto, preg_replace('/\s+/', '', $dati['codice']) ?? '');
         if (! $giusti) {
+            LogSicurezza::scrivi('conferma_identita_fallita', 'web');
             throw ValidationException::withMessages(['codice' => ($conPassword ? 'Password o codice non corretti.' : 'Codice non corretto.').' Ogni codice vale una volta sola: se l\'hai appena usato aspetta il prossimo.']);
         }
         RateLimiter::clear($chiave);

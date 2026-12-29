@@ -4,6 +4,7 @@ namespace App\Http\Requests\AreaSoci;
 
 use App\Models\Socio;
 use App\Support\LimiteAccessi;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
@@ -118,6 +119,9 @@ class LoginSocioRequest extends FormRequest
 
         if ($validi->isEmpty()) {
             RateLimiter::hit($this->throttleKey(), LimiteAccessi::secondiBlocco());
+            // La password si controlla qui e non nella guard: l'evento va mandato
+            // a mano. Con la stessa email in più associazioni non si sa di chi sia
+            event(new Failed('socio', $candidati->count() === 1 ? $candidati->first() : null, ['email' => $this->string('email')->toString()]));
 
             throw ValidationException::withMessages([
                 'email' => 'Credenziali non valide.',

@@ -1,5 +1,6 @@
 <?php
 
+use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -116,6 +117,25 @@ return [
             'driver' => 'errorlog',
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+        ],
+
+        // Per Fail2ban (App\Services\Accesso\LogSicurezza): nome del file fisso,
+        // livello che non dipende da LOG_LEVEL e data con il fuso, perché
+        // l'app lavora in UTC e il server di solito no
+        'sicurezza' => [
+            'driver' => 'single',
+            'name' => 'sicurezza',
+            'path' => storage_path('logs/sicurezza.log'),
+            'level' => 'warning',
+            'formatter' => LineFormatter::class,
+            'formatter_with' => ['dateFormat' => 'c', 'ignoreEmptyContextAndExtra' => true],
+        ],
+
+        'sicurezza_syslog' => [
+            'driver' => 'syslog',
+            'name' => 'sicurezza',
+            'level' => 'warning',
+            'facility' => env('LOG_SYSLOG_FACILITY', LOG_USER),
         ],
 
         'null' => [

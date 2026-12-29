@@ -9,6 +9,7 @@ use App\Health\RiferimentiOrfaniCheck;
 use App\Health\RiscrittureCheck;
 use App\Health\SchemaAllineatoCheck;
 use App\Listeners\RegistraAccesso;
+use App\Listeners\ScriviLogSicurezza;
 use App\Models\Account;
 use App\Models\Donazione;
 use App\Models\Evento;
@@ -104,6 +105,7 @@ class AppServiceProvider extends ServiceProvider
         // Audit accessi (f.25 piano "Gestione 2"): Login/Failed/Logout
         // di tutte le guard registrati best-effort nella tabella accessi
         Event::subscribe(RegistraAccesso::class);
+        Event::subscribe(ScriviLogSicurezza::class);
 
         // Ultimo giro di ogni attività eseguita dal cron: senza cron la
         // CronDiRiserva recupera dal web solo quelle rimaste indietro (#68)

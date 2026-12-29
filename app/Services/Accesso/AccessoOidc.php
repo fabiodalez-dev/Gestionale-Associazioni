@@ -68,6 +68,23 @@ class AccessoOidc extends AccessoEsterno
         return $this->cliente->dichiarazioni($this->issuer(), $this->clientId(), $this->segreto() ?: null, route('oidc.ritorno'), $codice, $verifica);
     }
 
+    /**
+     * L'avviso di uscita mandato dal provider, verificato.
+     *
+     * @return array{iss: string, jti: string, sub: ?string, sid: ?string}
+     */
+    public function uscita(string $token): array
+    {
+        return $this->cliente->uscita($token, $this->issuer(), $this->clientId());
+    }
+
+    protected function sessioneRemota(array $dati): array
+    {
+        $sid = $dati['sid'] ?? null;
+
+        return ['issuer' => $this->issuer(), 'sid' => is_string($sid) && $sid !== '' && strlen($sid) <= 255 ? $sid : null];
+    }
+
     /** L'issuer conta quanto il «sub»: con un altro provider i vecchi collegamenti non valgono. */
     protected function chiavi(string $sub): array
     {

@@ -75,3 +75,8 @@ foreach (['google' => AccessoGoogleController::class, 'oidc' => AccessoOidcContr
         ->middleware("throttle:$servizio")
         ->name("$servizio.completa");
 }
+// Il server del provider avvisa che una persona è uscita: niente sessione né CSRF, conta la firma
+Route::post('/accesso/oidc/uscita', [AccessoOidcController::class, 'uscita'])
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class, EnsureUtenteAttivo::class, EnsureSuperAdmin2fa::class])
+    ->middleware('throttle:oidc-uscita')
+    ->name('oidc.uscita');

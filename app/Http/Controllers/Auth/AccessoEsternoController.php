@@ -7,6 +7,7 @@ use App\Models\Utente;
 use App\Services\Accesso\AccessoEsterno;
 use App\Services\Accesso\AccessoEsternoNegato;
 use App\Services\Accesso\SenzaPassword;
+use App\Services\Accesso\SessioniStaff;
 use App\Services\Accesso\SoloSso;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,7 @@ abstract class AccessoEsternoController extends Controller
 {
     private const INVITO_SCADUTO = 'Questo invito non è più valido: chiedi un nuovo invito all\'amministratore.';
 
-    public function __construct(private readonly AccessoEsterno $accesso, private readonly SenzaPassword $senzaPassword, private readonly SoloSso $soloSso) {}
+    public function __construct(private readonly AccessoEsterno $accesso, private readonly SenzaPassword $senzaPassword, private readonly SoloSso $soloSso, private readonly SessioniStaff $sessioni) {}
 
     public function accedi(Request $request): RedirectResponse
     {
@@ -122,14 +123,14 @@ abstract class AccessoEsternoController extends Controller
                 'collega' => $this->completaCollegamento($request, $identita),
                 'conferma' => $this->completaConferma($request, $identita),
                 'invito' => $this->completaInvito($request, $identita),
-                default => $request->user('web') !== null ? redirect()->route('dashboard') : $this->entra($request, $identita['sub'], $identita['email']),
+                default => $request->user('web') !== null ? redirect()->route('dashboard') : $this->entra($request, $identita),
             };
         } catch (AccessoEsternoNegato $e) {
             return $this->rifiutato($request, $e);
         }
     }
 
-    /** @param  array{sub: string, email: string, utente: ?string}  $identita */
+    /** @param  array{sub: string, email: string, utente: ?string, sessione: array{issuer: string, sid: ?string}|null}  $identita */
     private function completaCollegamento(Request $request, array $identita): RedirectResponse
     {
         $utente = $request->user('web');
@@ -138,11 +139,12 @@ abstract class AccessoEsternoController extends Controller
         }
         $this->accesso->collega($utente, $identita['sub'], $identita['email']);
         $this->soloSso->segna($request, $utente, $this->accesso);
+        $this->sessioni->daProvider($request, $utente, $identita['sessione']);
 
         return redirect()->route('profile.show')->with('success', 'Account '.$this->accesso->nome().' collegato: dal prossimo accesso puoi usare «Accedi con '.$this->accesso->nome().'».');
     }
 
-    /** @param  array{sub: string, utente: ?string}  $identita */
+    /** @param  array{sub: string, utente: ?string, sessione: array{issuer: string, sid: ?string}|null}  $identita */
     private function completaConferma(Request $request, array $identita): RedirectResponse
     {
         $utente = $request->user('web');
@@ -157,12 +159,13 @@ abstract class AccessoEsternoController extends Controller
         if ($this->accesso->chiedeDiNuovoLAccesso()) {
             // Un accesso rifatto vale quanto un'entrata dal login
             $this->soloSso->segna($request, $utente, $this->accesso);
+            $this->sessioni->daProvider($request, $utente, $identita['sessione']);
         }
 
         return redirect()->intended(route('profile.show'));
     }
 
-    /** @param  array{sub: string, email: string, utente: ?string, invito: ?string}  $identita */
+    /** @param  array{sub: string, email: string, utente: ?string, invito: ?string, sessione: array{issuer: string, sid: ?string}|null}  $identita */
     private function completaInvito(Request $request, array $identita): RedirectResponse
     {
         if ($request->user('web') !== null) {
@@ -183,7 +186,7 @@ abstract class AccessoEsternoController extends Controller
             $this->accesso->collega($utente, $identita['sub'], $identita['email']);
         });
 
-        return $this->entra($request, $identita['sub'], $identita['email']);
+        return $this->entra($request, $identita);
     }
 
     public function scollega(Request $request): RedirectResponse
@@ -212,19 +215,21 @@ abstract class AccessoEsternoController extends Controller
             : redirect()->route('login')->withErrors([$this->accesso->sigla() => $messaggio]);
     }
 
-    private function entra(Request $request, string $sub, string $email): RedirectResponse
+    /** @param  array{sub: string, email: string, sessione: array{issuer: string, sid: ?string}|null}  $identita */
+    private function entra(Request $request, array $identita): RedirectResponse
     {
-        $utente = $this->accesso->utente($sub);
+        $utente = $this->accesso->utente($identita['sub']);
         $motivo = $utente === null
             ? 'Questo account '.$this->accesso->nome().' non è collegato a nessun utente: '.(SoloSso::attivo() ? 'chiedi un invito all\'amministratore.' : 'entra con la password e collegalo dal tuo profilo.')
             : $utente->accessoNegato();
         if ($utente === null || $motivo !== null) {
-            event(new Failed('web', $utente, ['email' => $utente->email ?? $email]));
+            event(new Failed('web', $utente, ['email' => $utente->email ?? $identita['email']]));
 
             throw new AccessoEsternoNegato((string) $motivo);
         }
 
         $this->soloSso->segna($request, $utente, $this->accesso);
+        $this->sessioni->daProvider($request, $utente, $identita['sessione']);
 
         // Come Fortify dopo la password: la sessione si apre solo con il codice
         if ($utente->hasEnabledTwoFactorAuthentication()) {

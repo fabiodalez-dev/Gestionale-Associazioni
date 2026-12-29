@@ -6,6 +6,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Models\Utente;
 use App\Services\Accesso\LogSicurezza;
+use App\Services\Accesso\SessioniStaff;
 use App\Services\Accesso\SoloSso;
 use App\Support\LimiteAccessi;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -116,6 +117,7 @@ class FortifyServiceProvider extends ServiceProvider
             if ($motivo !== null) {
                 throw ValidationException::withMessages([Fortify::username() => $motivo]);
             }
+            app(SessioniStaff::class)->senzaProvider($request);
 
             return $utente;
         });
@@ -139,6 +141,9 @@ class FortifyServiceProvider extends ServiceProvider
         foreach (['google', 'oidc'] as $servizio) {
             RateLimiter::for($servizio, fn (Request $request) => Limit::perMinute(20)->by(LimiteAccessi::chiave($servizio.'|'.$request->ip())));
         }
+
+        // Gli avvisi di uscita arrivano tutti dal server del provider: un logout di massa ne manda molti insieme
+        RateLimiter::for('oidc-uscita', fn (Request $request) => Limit::perMinute(300)->by(LimiteAccessi::chiave('oidc-uscita|'.$request->ip())));
 
         $this->limitaRecuperoPassword();
     }

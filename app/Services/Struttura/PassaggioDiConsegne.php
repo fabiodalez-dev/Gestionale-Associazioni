@@ -15,7 +15,6 @@ use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
 use App\Models\VocePassaggioConsegne;
 use App\Services\Accesso\CambioCariche;
-use App\Services\Segreteria\RichiesteSegreteria;
 use App\Support\RuoliAssociazione;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -51,7 +50,7 @@ class PassaggioDiConsegne
         'comunicazioni' => 'Comunicazione del cambio a RUNTS e Agenzia delle Entrate, se cambia chi rappresenta l\'associazione',
     ];
 
-    public function __construct(private readonly CambioCariche $cambio, private readonly RichiesteSegreteria $richieste) {}
+    public function __construct(private readonly CambioCariche $cambio) {}
 
     /**
      * @param  array{socio_id: ?string, utente_id: ?string, persona: string, incarico: ?string, data: string, note: ?string}  $dati
@@ -284,7 +283,7 @@ class PassaggioDiConsegne
     private function puoSeguire(Utente $utente, Model $riga): bool
     {
         return $riga instanceof RichiestaSegreteria
-            ? $this->richieste->incaricabili($riga)->contains('id', $utente->id)
+            ? $riga->incaricabili('segreteria.update')->contains('id', $utente->id)
             : $utente->can('viewAny', $riga::class);
     }
 

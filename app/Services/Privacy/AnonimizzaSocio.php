@@ -27,6 +27,7 @@ use App\Models\PromemoriaInviato;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaModificaDati;
+use App\Models\RichiestaPrestito;
 use App\Models\RichiestaRecesso;
 use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
@@ -55,6 +56,7 @@ class AnonimizzaSocio
         NotaSocio::class, ValoreCampoPersonalizzato::class, StoricoAttivitaSocio::class, SocioTag::class, EmailLog::class, EmailQueue::class,
         RubricaScheda::class, DiscussioneProfilo::class, DiscussioneIscrizione::class, IscrizionePush::class, SchedaMinore::class, MovimentoIngresso::class,
         PromemoriaInviato::class, RichiestaModificaDati::class, FirmaModulo::class, Tutela::class, CandidaturaVolontario::class, RichiestaConsultazione::class,
+        RichiestaPrestito::class,
     ];
 
     /** Righe con file da togliere dal disco: si eliminano una alla volta. */

@@ -69,6 +69,7 @@ use App\Models\RevisioneInventario;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaFirma;
 use App\Models\RichiestaInteressato;
+use App\Models\RichiestaPrestito;
 use App\Models\RichiestaSegreteria;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
@@ -97,6 +98,7 @@ use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\Disegno\DisposizioniTessera;
 use App\Settings\BeneficiariSettings;
 use App\Settings\CorsiSettings;
+use App\Settings\PrestitiSettings;
 use App\Settings\RecessoSettings;
 use App\Settings\TelegramSettings;
 use App\Settings\VitaSocialeSettings;
@@ -466,6 +468,9 @@ final class RotteMobileDati
         $attrezzatura = Attrezzatura::withoutGlobalScopes()->where('associazione_id', $id)->orderBy('id')->firstOrFail();
         // La stessa è anche un mezzo, con un viaggio finito e uno aperto
         $attrezzatura->update(['mezzo' => true, 'targa' => 'E2E'.random_int(10000, 99999), 'chilometri' => 120480, 'quantita' => 1]);
+        $gioco = Attrezzatura::withoutGlobalScopes()->create(['associazione_id' => $id, 'nome' => 'Gioco da tavolo con un titolo piuttosto lungo', 'categoria' => 'Giochi', 'descrizione' => 'Da due a sei giocatori.', 'quantita' => 2]);
+        RichiestaPrestito::withoutGlobalScopes()->create(['associazione_id' => $id, 'attrezzatura_id' => $gioco->id, 'socio_id' => $socio->id, 'nota' => 'Mi serve per la serata di sabato.']);
+        $tenant->impostazioni(PrestitiSettings::class)->aggiorna(['attivi' => true, 'categorie' => ['Giochi']]);
         $attrezzatura->viaggi()->create(['associazione_id' => $id, 'autista' => 'Autista e2e con un nome lungo', 'motivo' => 'Trasporto del materiale per la festa di quartiere', 'partito_il' => now()->subDay(), 'km_partenza' => 120400, 'rientrato_il' => now()->subDay()->addHours(3), 'km_rientro' => 120480]);
         $attrezzatura->viaggi()->create(['associazione_id' => $id, 'autista' => 'Autista e2e', 'motivo' => 'Consegne', 'partito_il' => now()->subHour(), 'km_partenza' => 120480]);
         $controllo = $attrezzatura->controlli()->create(['associazione_id' => $id, 'tipo' => 'Controllo mobile con un nome piuttosto lungo', 'ogni_mesi' => 12, 'prossima_data' => now()->addMonth()->toDateString(), 'fornitore' => 'Officina e2e', 'costo_previsto' => 80]);

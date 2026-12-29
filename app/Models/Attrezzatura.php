@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
 
 /**
  * Attrezzatura dell'inventario (f.9 del piano "Organizzazione 3"):
@@ -22,12 +24,15 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * l'attrezzatura nelle letture delle revisioni inventariali (issue #64):
  * se non viene inserito a mano lo assegna CodiceAttrezzatura alla creazione.
  */
-class Attrezzatura extends Model
+class Attrezzatura extends Model implements HasMedia
 {
     use BelongsToAssociazione;
     use HasDefaultActivityLog;
     use HasFactory;
     use HasUuids;
+    use InteractsWithMedia;
+
+    public const COLLEZIONE_FOTO = 'foto';
 
     public const STATO_BUONO = 'buono';
 
@@ -85,6 +90,11 @@ class Attrezzatura extends Model
                 $attrezzatura->codice_inventario = $codice !== '' ? $codice : null;
             }
         });
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::COLLEZIONE_FOTO)->useDisk('media_private')->singleFile();
     }
 
     protected function casts(): array

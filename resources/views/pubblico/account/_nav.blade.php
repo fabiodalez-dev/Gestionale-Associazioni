@@ -88,6 +88,14 @@
                 </a>
             </li>
         @endif
+        @if ($account->socio?->partecipaAllaVitaSociale() && $associazione->impostazioni(\App\Settings\PrestitiSettings::class)->attivi)
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('pubblico.account.prestiti') ? 'active' : '' }}"
+                   href="{{ route('pubblico.account.prestiti', $associazione->slug) }}">
+                    <i class="bi bi-arrow-left-right me-1"></i>{{ __('Prestiti') }}
+                </a>
+            </li>
+        @endif
         @if (\Illuminate\Support\Facades\Route::has('pubblico.account.modifica-dati'))
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('pubblico.account.modifica-dati') ? 'active' : '' }}"

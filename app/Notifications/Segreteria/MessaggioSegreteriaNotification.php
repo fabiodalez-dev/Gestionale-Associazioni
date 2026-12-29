@@ -4,7 +4,6 @@ namespace App\Notifications\Segreteria;
 
 use App\Models\Associazione;
 use App\Models\RichiestaSegreteria;
-use App\Models\Tutela;
 use App\Models\Utente;
 use App\Services\Email\TenantNotificationMailer;
 use Illuminate\Bus\Queueable;
@@ -47,24 +46,12 @@ class MessaggioSegreteriaNotification extends Notification implements ShouldQueu
             $messaggio->line($riga);
         }
 
-        return TenantNotificationMailer::applica($messaggio->action('Apri e rispondi', $this->pagina($r, $associazione)), $associazione);
+        return TenantNotificationMailer::applica($messaggio->action('Apri e rispondi', $r->paginaDelSocio('segreteria')), $associazione);
     }
 
     /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
         return ['tipo' => 'segreteria', 'richiesta_id' => $this->richiesta->id, 'richiedente' => $this->richiesta->richiedente];
-    }
-
-    /** La stessa porta da cui è stata scritta. */
-    private function pagina(RichiestaSegreteria $r, ?Associazione $associazione): string
-    {
-        $tutela = $r->da_tutore ? Tutela::allTenants()->where('account_id', $r->account_id)->where('socio_id', $r->socio_id)->whereNull('revocata_at')->latest('valida_dal')->first() : null;
-
-        return match (true) {
-            $tutela !== null => route('pubblico.account.tutele.segreteria', [$associazione?->slug, $tutela]),
-            $r->account_id !== null && filled($associazione?->slug) => route('pubblico.account.segreteria', $associazione->slug),
-            default => route('area-soci.segreteria'),
-        };
     }
 }

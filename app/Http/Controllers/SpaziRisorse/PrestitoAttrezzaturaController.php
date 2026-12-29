@@ -8,8 +8,10 @@ use App\Http\Requests\SpaziRisorse\PrestitoAttrezzaturaRequest;
 use App\Http\Requests\SpaziRisorse\ProrogaPrestitoRequest;
 use App\Models\Attrezzatura;
 use App\Models\PrestitoAttrezzatura;
+use App\Models\RichiestaPrestito;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
+use App\Services\SpaziRisorse\PrestitiSoci;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +33,7 @@ class PrestitoAttrezzaturaController extends Controller
 
     public const BENE_FERMO = 'Questo bene è fuori uso: non si presta finché non torna in funzione.';
 
-    public function __construct(private readonly CalendarioAperture $calendario) {}
+    public function __construct(private readonly CalendarioAperture $calendario, private readonly PrestitiSoci $prestitiSoci) {}
 
     /**
      * Elenco prestiti con filtro stato (attivi / in ritardo / restituiti)
@@ -67,6 +69,7 @@ class PrestitoAttrezzaturaController extends Controller
             'attrezzature' => $attrezzature,
             'soci' => Socio::query()->ammessi()->orderBy('cognome')->orderBy('nome')->get(),
             'filtro' => $filtro,
+            'richieste' => RichiestaPrestito::query()->whereIn('stato', RichiestaPrestito::APERTE)->count(),
             // Restituzione proposta: tra una settimana, o il primo giorno aperto dopo (#37)
             'restituzioneProposta' => $this->calendario->primoGiornoAperto(now()->addWeek()->startOfDay())->toDateString(),
         ]);
@@ -137,18 +140,8 @@ class PrestitoAttrezzaturaController extends Controller
             return redirect()->back()->with('warning', 'Il prestito è già stato restituito: non si può prorogare.');
         }
 
-        $precedente = $prestito->restituzione_prevista->toDateString();
         $richiesta = $request->date('nuova_data');
-        $nuova = $this->calendario->primoGiornoAperto($richiesta, $prestito->sedeId(), $prestito->associazione_id);
-
-        $prestito->update(['restituzione_prevista' => $nuova->toDateString()]);
-
-        activity()
-            ->performedOn($prestito)
-            ->causedBy($request->user())
-            ->withProperties(['da' => $precedente, 'a' => $nuova->toDateString(), 'richiesta' => $richiesta->toDateString()])
-            ->event('proroga')
-            ->log('Proroga del prestito');
+        $nuova = $this->prestitiSoci->prolunga($prestito, $richiesta, $request->user());
 
         $messaggio = $nuova->isSameDay($richiesta)
             ? sprintf('Prestito prorogato al %s.', $nuova->format('d/m/Y'))
@@ -185,9 +178,10 @@ class PrestitoAttrezzaturaController extends Controller
             $prestito->update(['restituito_at' => now()]);
         }
 
-        return redirect()
-            ->back()
-            ->with('success', 'Restituzione registrata con successo.');
+        $prossimo = $prestito->attrezzatura === null ? null : $this->prestitiSoci->prossimo($prestito->attrezzatura);
+        $risposta = redirect()->back()->with('success', 'Restituzione registrata con successo.');
+
+        return $prossimo === null ? $risposta : $risposta->with('warning', 'C\'è chi lo aspetta: guarda le richieste dei soci.');
     }
 
     public function destroy(PrestitoAttrezzatura $prestito): RedirectResponse

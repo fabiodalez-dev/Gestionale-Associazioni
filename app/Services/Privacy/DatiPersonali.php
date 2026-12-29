@@ -36,6 +36,7 @@ use App\Models\Quota;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
+use App\Models\RichiestaPrestito;
 use App\Models\RichiestaRecesso;
 use App\Models\RichiestaSegreteria;
 use App\Models\RimborsoSpese;
@@ -54,6 +55,7 @@ use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
 use App\Support\OraItaliana;
 use App\Support\RuoliAssociazione;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -182,6 +184,7 @@ class DatiPersonali
                 ->map(fn (ScambioTurno $s) => $this->riga($s, ['ruolo' => $s->sostituto_id === $socio->id ? 'sostituto' : 'cercava un sostituto', 'turno' => $s->assegnazione?->turno?->titolo, 'data' => $s->assegnazione?->turno?->data->toDateString()], ['sostituto_id', 'assegnazione_id', 'con_assegnazione_id']))->all(),
             'turni_volontariato' => $this->righe($socio->turniAssegnazioni()->get()),
             'prestiti_attrezzature' => $this->righe($socio->prestitiAttrezzature()->get()),
+            'prestiti_chiesti' => $this->chiesteDalSocio(RichiestaPrestito::query(), 'socio_id', $socio->id, ['nota', 'risposta'], ['prestito_id']),
             'viaggi_con_i_mezzi' => ViaggioMezzo::query()->withoutGlobalScopes()->with(['attrezzatura' => fn ($q) => $q->withoutGlobalScopes(), 'progetto' => fn ($q) => $q->withoutGlobalScopes()])
                 ->where('socio_id', $socio->id)->orderBy('partito_il')->get()
                 ->map(fn (ViaggioMezzo $v) => ['mezzo' => $v->attrezzatura?->nome, 'targa' => $v->attrezzatura?->targa, 'motivo' => $v->motivo, 'progetto' => $v->progetto?->nome, 'partito_il' => $v->partito_il->format('Y-m-d H:i'), 'km_partenza' => $v->km_partenza, 'rientrato_il' => $v->rientrato_il?->format('Y-m-d H:i'), 'km_rientro' => $v->km_rientro])->all(),
@@ -305,6 +308,7 @@ class DatiPersonali
             'richieste_iscrizione' => $this->domandeIscrizione('account_id', $account->id),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
             'richieste_alla_segreteria' => $this->richiesteSegreteria('account_id', $account->id),
+            'prestiti_chiesti' => $this->chiesteDalSocio(RichiestaPrestito::query(), 'account_id', $account->id, ['nota', 'risposta'], ['prestito_id']),
             'prese_visione' => $this->preseVisione('account_id', $account->id),
             'richieste_di_recesso' => $this->recessi('account_id', $account->id),
         ];
@@ -339,6 +343,21 @@ class DatiPersonali
     {
         return RichiestaRecesso::query()->withoutGlobalScopes()->where($colonna, $id)->orderBy('created_at')->get()
             ->map(fn (RichiestaRecesso $r): array => $this->riga($r, [], $r->da_tutore && $colonna === 'socio_id' ? ['cessazione_id', 'ritirata_da', 'richiedente', 'motivo'] : ['cessazione_id', 'ritirata_da']))->values()->all();
+    }
+
+    /**
+     * Cose chieste dai soci (ChiestaDaUnSocio): le parole scambiate con chi ha
+     * la tutela escono solo con i suoi dati.
+     *
+     * @param  Builder<covariant Model>  $richieste
+     * @param  list<string>  $parole
+     * @param  list<string>  $esclusi
+     * @return list<array<string, mixed>>
+     */
+    private function chiesteDalSocio(Builder $richieste, string $colonna, string $id, array $parole, array $esclusi = []): array
+    {
+        return $richieste->withoutGlobalScopes()->where($colonna, $id)->orderBy('created_at')->get()
+            ->map(fn (Model $r): array => $this->riga($r, [], $r->getAttribute('da_tutore') && $colonna === 'socio_id' ? [...$esclusi, ...$parole] : $esclusi))->values()->all();
     }
 
     /** @return list<array<string, mixed>> */

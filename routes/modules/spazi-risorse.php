@@ -7,6 +7,7 @@ use App\Http\Controllers\SpaziRisorse\MezzoController;
 use App\Http\Controllers\SpaziRisorse\PrenotazioneSpazioController;
 use App\Http\Controllers\SpaziRisorse\PrestitoAttrezzaturaController;
 use App\Http\Controllers\SpaziRisorse\RevisioneInventarioController;
+use App\Http\Controllers\SpaziRisorse\RichiestaPrestitoController;
 use App\Http\Controllers\SpaziRisorse\SpazioController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
@@ -69,6 +70,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         ->name('attrezzature.etichette');
     Route::get('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'show'])
         ->whereUuid('attrezzatura')->name('attrezzature.show');
+    Route::get('/attrezzature/{attrezzatura}/foto', [AttrezzaturaController::class, 'foto'])->whereUuid('attrezzatura')->name('attrezzature.foto');
+    Route::post('/attrezzature/{attrezzatura}/foto', [AttrezzaturaController::class, 'salvaFoto'])->whereUuid('attrezzatura')->name('attrezzature.foto.store');
+    Route::delete('/attrezzature/{attrezzatura}/foto', [AttrezzaturaController::class, 'togliFoto'])->whereUuid('attrezzatura')->name('attrezzature.foto.destroy');
     Route::put('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'update'])
         ->whereUuid('attrezzatura')->name('attrezzature.update');
     Route::delete('/attrezzature/{attrezzatura}', [AttrezzaturaController::class, 'destroy'])
@@ -127,6 +131,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
     // ---- f.10 Prestiti attrezzature (disponibilità, restituzione, storico) ----
     Route::get('/prestiti', [PrestitoAttrezzaturaController::class, 'index'])->name('prestiti.index');
+    Route::get('/prestiti/richieste', [RichiestaPrestitoController::class, 'index'])->name('prestiti.richieste.index');
+    Route::put('/prestiti/richieste', [RichiestaPrestitoController::class, 'impostazioni'])->name('prestiti.richieste.impostazioni');
+    Route::post('/prestiti/richieste/{richiesta}/approva', [RichiestaPrestitoController::class, 'approva'])->whereUuid('richiesta')->name('prestiti.richieste.approva');
+    Route::post('/prestiti/richieste/{richiesta}/rifiuta', [RichiestaPrestitoController::class, 'rifiuta'])->whereUuid('richiesta')->name('prestiti.richieste.rifiuta');
+    Route::post('/prestiti/richieste/{richiesta}/consegna', [RichiestaPrestitoController::class, 'consegna'])->whereUuid('richiesta')->name('prestiti.richieste.consegna');
     Route::post('/prestiti', [PrestitoAttrezzaturaController::class, 'store'])->name('prestiti.store');
     Route::post('/prestiti/{prestito}/restituisci', [PrestitoAttrezzaturaController::class, 'restituisci'])
         ->whereUuid('prestito')->name('prestiti.restituisci');

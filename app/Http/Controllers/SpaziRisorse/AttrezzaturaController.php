@@ -12,13 +12,18 @@ use App\Services\SpaziRisorse\EtichetteAttrezzatureService;
 use App\Services\Stampa\FoglioEtichette;
 use App\Services\Tessere\TesseraQrService;
 use App\Support\Code128;
+use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Inventario attrezzature (f.9 piano "Organizzazione 3"): CRUD con ricerca
@@ -193,6 +198,38 @@ class AttrezzaturaController extends Controller
 
         return $fuori === 0 ? $risposta
             : $risposta->with('warning', "Il bene è fermo, ma {$fuori} pezzi sono ancora in prestito: il rientro si registra come sempre.");
+    }
+
+    /** Una foto per bene: la vedono anche i soci, se possono chiederlo in prestito. */
+    public function salvaFoto(Request $request, Attrezzatura $attrezzatura): RedirectResponse
+    {
+        $this->authorize('update', $attrezzatura);
+        $request->validate(['foto' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240', function (string $campo, mixed $valore, \Closure $rifiuta): void {
+            if ($valore instanceof UploadedFile && ! RiduciImmagine::ripulisci($valore)) {
+                $rifiuta('Questa foto non si riesce a preparare: salvala più piccola, come JPEG o PNG, e riprova.');
+            }
+        }]]);
+        /** @var UploadedFile $foto */
+        $foto = $request->file('foto');
+        $attrezzatura->addMedia($foto)->usingName('Foto')->usingFileName(NomeFileSicuro::per($foto, 'foto-', NomeFileSicuro::IMMAGINI, 'jpg'))->toMediaCollection(Attrezzatura::COLLEZIONE_FOTO);
+
+        return redirect()->route('attrezzature.show', $attrezzatura)->with('success', 'Foto salvata.');
+    }
+
+    public function togliFoto(Attrezzatura $attrezzatura): RedirectResponse
+    {
+        $this->authorize('update', $attrezzatura);
+        $attrezzatura->clearMediaCollection(Attrezzatura::COLLEZIONE_FOTO);
+
+        return redirect()->route('attrezzature.show', $attrezzatura)->with('success', 'Foto tolta.');
+    }
+
+    public function foto(Attrezzatura $attrezzatura): StreamedResponse
+    {
+        $this->authorize('view', $attrezzatura);
+        $foto = $attrezzatura->getFirstMedia(Attrezzatura::COLLEZIONE_FOTO) ?? abort(404);
+
+        return Storage::disk($foto->disk)->response($foto->getPathRelativeToRoot(), $foto->file_name, ['Content-Type' => $foto->mime_type]);
     }
 
     public function destroy(Attrezzatura $attrezzatura): RedirectResponse

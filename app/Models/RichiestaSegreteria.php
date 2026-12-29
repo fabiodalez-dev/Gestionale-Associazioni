@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\ChiestaDaUnSocio;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class RichiestaSegreteria extends Model
 {
     use BelongsToAssociazione;
+    use ChiestaDaUnSocio;
     use HasDefaultActivityLog;
     use HasUuids;
     use NelPerimetroSedeTramite;

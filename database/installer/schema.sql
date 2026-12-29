@@ -3055,6 +3055,53 @@ CREATE TABLE `pagamento_cumulativo_righe` (
   CONSTRAINT `pagamento_cumulativo_righe_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `passaggi_consegne`;
+CREATE TABLE `passaggi_consegne` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `persona` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `incarico` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `data` date NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'aperto',
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `chiuso_il` datetime DEFAULT NULL,
+  `chiuso_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `passaggi_consegne_associazione_id_foreign` (`associazione_id`),
+  KEY `passaggi_consegne_socio_id_foreign` (`socio_id`),
+  KEY `passaggi_consegne_utente_id_foreign` (`utente_id`),
+  CONSTRAINT `passaggi_consegne_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passaggi_consegne_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `passaggi_consegne_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `passaggi_consegne_voci`;
+CREATE TABLE `passaggi_consegne_voci` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `passaggio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `riferimento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `titolo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dettaglio` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `esito` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'da_fare',
+  `passata_a` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `nota` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `fatta_il` datetime DEFAULT NULL,
+  `fatta_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `passaggi_consegne_voci_unica` (`passaggio_id`,`tipo`,`riferimento_id`),
+  KEY `passaggi_consegne_voci_associazione_id_foreign` (`associazione_id`),
+  CONSTRAINT `passaggi_consegne_voci_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passaggi_consegne_voci_passaggio_id_foreign` FOREIGN KEY (`passaggio_id`) REFERENCES `passaggi_consegne` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `password_reset_tokens`;
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5836,6 +5883,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_040001_add_url_remoto_to_riunioni_table', 1),
 ('2026_12_31_050001_add_coordinate_to_eventi_table', 1),
 ('2026_12_31_060001_add_oidc_to_sessioni_staff_table', 1),
-('2026_12_31_070001_create_richieste_segreteria_tables', 1);
+('2026_12_31_070001_create_richieste_segreteria_tables', 1),
+('2026_12_31_080001_create_passaggi_consegne_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -26,6 +26,7 @@ use App\Models\MessaggioSegreteria;
 use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\PagamentoCumulativo;
+use App\Models\PassaggioConsegne;
 use App\Models\Prenotazione;
 use App\Models\PrenotazionePartecipante;
 use App\Models\PrenotazioneSpazio;
@@ -48,6 +49,7 @@ use App\Models\SquadraMembro;
 use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
 use App\Models\ViaggioMezzo;
+use App\Models\VocePassaggioConsegne;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
 use App\Support\OraItaliana;
@@ -172,6 +174,7 @@ class DatiPersonali
                 ->map(fn (Model $p) => $this->riga($p, ['evento' => $p->evento?->titolo, 'data_evento' => $p->evento === null ? null : OraItaliana::istante($p->evento->data_evento)->toIso8601String()]))->all(),
             'attestati_partecipazione' => $this->righe(AttestatoPartecipazione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()),
             'cariche' => $this->righe($socio->cariche()->orderBy('inizio')->get()),
+            'passaggi_di_consegne' => $this->passaggiConsegne($socio),
             'mansioni' => $socio->mansioni()->pluck('nome')->all(),
             // Senza dire chi era l'altra persona
             'sostituzioni_turni' => ScambioTurno::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('sostituto_id', $socio->id)->orWhereIn('assegnazione_id', $socio->turniAssegnazioni()->select('id')))
@@ -365,6 +368,25 @@ class DatiPersonali
                 : ['argomento' => RichiestaSegreteria::ARGOMENTI[$r->argomento] ?? $r->argomento, 'oggetto' => $r->oggetto, 'stato' => $r->stato, 'inviata_il' => $r->created_at?->toIso8601String(), 'messaggi' => $r->messaggi->map(fn (MessaggioSegreteria $m): array => [
                     'autore' => $m->dalla_segreteria ? 'Segreteria' : $m->autore, 'scritto_il' => $m->created_at?->toIso8601String(), 'testo' => $m->testo, 'file_nell_archivio' => ($file = $m->allegato()) === null ? null : self::percorsoAllegato($m, $file),
                 ])->all()])->values()->all();
+    }
+
+    /**
+     * Le voci che riguardano la persona. Incarichi, contatti e richieste possono
+     * nominare altri: di quelli esce solo quanti sono.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function passaggiConsegne(Socio $socio): array
+    {
+        return PassaggioConsegne::query()->withoutGlobalScopes()->with(['voci' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('data')->get()
+            ->map(function (PassaggioConsegne $p): array {
+                [$sue, $altre] = $p->voci->partition(fn (VocePassaggioConsegne $v): bool => in_array($v->tipo, ['accesso', 'prestito', 'materiale', 'firma', VocePassaggioConsegne::ALTRO], true));
+
+                return $this->riga($p, [
+                    'voci' => $sue->map(fn (VocePassaggioConsegne $v): array => ['cosa' => $v->titolo, 'dettaglio' => $v->dettaglio, 'esito' => VocePassaggioConsegne::ESITI[$v->esito] ?? $v->esito])->values()->all(),
+                    'altri_incarichi' => $altre->count(),
+                ], ['utente_id', 'chiuso_da', 'voci']);
+            })->values()->all();
     }
 
     public static function percorsoAllegato(MessaggioSegreteria $messaggio, Media $file): string

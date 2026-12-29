@@ -30,6 +30,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Quali proxy sono attendibili lo dice config/trustedproxy.php; da loro
+        // si accettano solo IP e protocollo, non l'host: con X-Forwarded-Host
+        // un visitatore potrebbe cambiare l'indirizzo scritto nei link
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
+
         $middleware->alias([
             'tenant' => EnsureTenantSelected::class,
             // Pagine della modalità ASD/SSD (issue #83): 404 se l'associazione non l'ha attivata

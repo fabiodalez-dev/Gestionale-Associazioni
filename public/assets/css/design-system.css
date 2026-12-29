@@ -993,6 +993,8 @@ textarea.form-control { min-height: 80px; }
     white-space: nowrap;
 }
 .table thead.table-light th, .table thead.table-dark th { color: var(--ds-text-muted); }
+/* Intestazione di riga: è un nome o una frase, non un titolo di colonna */
+.table tbody th[scope="row"] { background: none; color: var(--ds-text); font-size: 0.875rem; letter-spacing: normal; text-transform: none; white-space: normal; }
 .ordina-colonna { min-height: 40px; margin: -12px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 .ordina-colonna:hover, [aria-sort] .ordina-colonna { color: var(--ds-text); }
 .table > thead [aria-sort] .bi { color: var(--ds-accent); }

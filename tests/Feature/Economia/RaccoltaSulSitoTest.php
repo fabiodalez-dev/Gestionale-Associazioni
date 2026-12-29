@@ -73,7 +73,7 @@ class RaccoltaSulSitoTest extends TestCase
         $this->configuraStripe();
         $this->mock(StripeGatewayInterface::class, fn ($m) => $m->shouldReceive('createCheckoutSession')->once()->andReturn('https://checkout.stripe.com/x'));
 
-        $this->get($this->pagina())->assertOk()->assertSee('Un pulmino nuovo')->assertSee('Serve per portare')->assertSee('raccolti su € 1.000')->assertSee('0%')
+        $this->get($this->pagina())->assertOk()->assertSee('Un pulmino nuovo')->assertSee('Serve per portare')->assertSee('raccolti su € 1.000')->assertSee('(0%)')
             ->assertSee('name="raccolta" value="'.$this->raccolta->id.'"', false)->assertDontSee('name="frequenza"', false);
         $this->post('/a/dona-test/dona', ['importo' => '250', 'donatore_nome' => 'Lucia Bianchi', 'donatore_email' => 'lucia@example.com', 'gateway' => 'stripe', 'raccolta' => $this->raccolta->id])
             ->assertVersoIlPagamento('https://checkout.stripe.com/x');
@@ -86,7 +86,7 @@ class RaccoltaSulSitoTest extends TestCase
         app(DonazioneService::class)->onPagamentoCompletato($donazione->id, $this->associazione->id, 'stripe', 'pi_1');
         $this->assertSame(250.0, $this->raccolta->raccolto());
         $this->assertSame($this->raccolta->id, Movimento::allTenants()->sole()->raccolta_id);
-        $this->get($this->pagina())->assertSee('€ 250')->assertSee('25%')->assertDontSee('Lucia')->assertDontSee('lucia@example.com');
+        $this->get($this->pagina())->assertSee('€ 250')->assertSee('(25%)')->assertDontSee('Lucia')->assertDontSee('lucia@example.com');
         $this->staff()->get(route('raccolte.show', $this->raccolta))->assertOk()->assertSee('250,00')->assertSee('dona-test/raccolte/'.$this->raccolta->id);
     }
 
@@ -100,7 +100,7 @@ class RaccoltaSulSitoTest extends TestCase
         }
         $this->assertSame(160.5, $this->raccolta->raccolto());
         $this->get(route('raccolte.show', $this->raccolta))->assertSee('130,50')->assertSee('Raccolti € 160,50');
-        $this->get($this->pagina())->assertSee('€ 160,50')->assertSee('16%');
+        $this->get($this->pagina())->assertSee('€ 160,50')->assertSee('(16%)');
 
         // Anche chi vede una sola sede legge il totale vero
         $limitato = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
@@ -133,7 +133,7 @@ class RaccoltaSulSitoTest extends TestCase
         $collega = Utente::factory()->adminAssociazione()->create(['associazione_id' => $altra->id]);
 
         $this->actingAs($collega)->withSession(['associazione_id' => $altra->id]);
-        $this->get($this->pagina())->assertOk()->assertSee('€ 300')->assertSee('30%');
+        $this->get($this->pagina())->assertOk()->assertSee('€ 300')->assertSee('(30%)');
         $this->get('/a/dona-test/dona')->assertSee('Un pulmino nuovo')->assertDontSee('Raccolta di altri');
         $this->get($this->pagina($loro))->assertNotFound();
         $this->post('/a/dona-test/dona', ['importo' => '10', 'anonimo' => 1, 'donatore_email' => 'x@example.com', 'gateway' => 'stripe', 'raccolta' => $loro->id])->assertNotFound();
@@ -251,7 +251,7 @@ class RaccoltaSulSitoTest extends TestCase
     public function test_esito_e_oltre_l_obiettivo(): void
     {
         $this->pagata(1500);
-        $this->get($this->pagina())->assertSee('150%')->assertSee('width: 100%', false);
+        $this->get($this->pagina())->assertSee('(150%)')->assertSee('width: 100%', false);
 
         $donazione = Donazione::create(['associazione_id' => $this->associazione->id, 'importo' => 20, 'raccolta_id' => $this->raccolta->id]);
         $esito = fn () => $this->get(URL::signedRoute('pubblico.dona.esito', ['associazione' => 'dona-test', 'donazione' => $donazione->id, 'esito' => 'cancel']))->assertOk();

@@ -9,7 +9,8 @@ use Illuminate\Support\Str;
 /**
  * Pagine del sito pubblico mostrate dentro il sito dell'associazione, in un
  * iframe (#289): `?incorporato=1`, solo sulle rotte con il middleware
- * PaginaIncorporabile e solo se nelle impostazioni c'è un sito. Dentro non
+ * PaginaIncorporabile, o sui moduli online aperti a tutti, e solo se nelle
+ * impostazioni c'è un sito. Dentro non
  * si agisce da collegati: i pulsanti aprono la pagina intera.
  */
 class PaginaIncorporata
@@ -33,11 +34,13 @@ class PaginaIncorporata
     /**
      * Il codice da incollare nel sito: la cornice e lo script che ne segue l'altezza.
      *
-     * @api usato dalla vista struttura/configurazioni/_incorpora
+     * @param  array<string, string>  $parametri  altri parametri della rotta
+     *
+     * @api usato dalle viste struttura/configurazioni/_incorpora e moduli-online/show
      */
-    public static function codice(Associazione $associazione, string $chiave, string $nome, string $rotta): string
+    public static function codice(Associazione $associazione, string $chiave, string $nome, string $rotta, array $parametri = []): string
     {
-        $url = route($rotta, ['associazione' => $associazione->slug, 'incorporato' => 1]);
+        $url = route($rotta, ['associazione' => $associazione->slug] + $parametri + ['incorporato' => 1]);
         $gestionale = Str::match('~^https?://[^/]+~', $url);
         $id = 'gestionale-'.$chiave;
 

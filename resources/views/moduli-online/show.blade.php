@@ -25,6 +25,16 @@
     @if ($modulo->accesso !== \App\Models\ModuloOnline::INVITO || auth()->user()?->can('update', $modulo))
         <div class="mb-3"><label class="form-label" for="link">Link da mandare</label><input type="text" class="form-control" id="link" value="{{ $link }}" readonly></div>
     @endif
+    @if ($modulo->accesso === \App\Models\ModuloOnline::PUBBLICO && \App\Support\PaginaIncorporata::protetta() && \App\Support\RitornoSito::origine($associazione) !== null)
+        <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label mb-0" for="codice_modulo">Codice per mostrarlo in una pagina di {{ \App\Support\RitornoSito::origine($associazione) }}</label>
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-copia-da="codice_modulo" data-copia-feedback="Copiato" data-copia-ripristina="2000">Copia</button>
+            </div>
+            <textarea class="form-control form-control-sm font-monospace" id="codice_modulo" rows="3" readonly>{{ \App\Support\PaginaIncorporata::codice($associazione, 'modulo-'.$modulo->id, $modulo->titolo, 'pubblico.moduli.show', ['modulo' => $modulo->id]) }}</textarea>
+            <div class="form-text">In WordPress: blocco «HTML personalizzato». Si compila lì solo se sito e gestionale hanno lo stesso dominio; altrimenti c'è un pulsante che apre il modulo a pagina intera.</div>
+        </div>
+    @endif
 @elseif ($modulo->accesso === \App\Models\ModuloOnline::INVITO)
     <div class="alert alert-warning">Il sito pubblico è spento: chi ha il link non può aprire il modulo.</div>
 @else

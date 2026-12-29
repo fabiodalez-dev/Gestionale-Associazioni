@@ -49,6 +49,9 @@
                         <dt class="col-sm-3">Data e ora</dt><dd class="col-sm-9">{{ $riunione->data_ora?->format('d/m/Y H:i') }}</dd>
                     @endif
                     <dt class="col-sm-3">Luogo</dt><dd class="col-sm-9">{{ $riunione->luogo ?? $riunione->spazio?->nome ?? '—' }}</dd>
+                    @if ($riunione->collegamentoRemoto() !== null)
+                        <dt class="col-sm-3">Videoconferenza</dt><dd class="col-sm-9 text-break"><a href="{{ $riunione->collegamentoRemoto() }}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ $riunione->collegamentoRemoto() }}</a></dd>
+                    @endif
                     <dt class="col-sm-3">Convocazione</dt>
                     <dd class="col-sm-9">
                         @if ($riunione->convocazione_inviata_at)

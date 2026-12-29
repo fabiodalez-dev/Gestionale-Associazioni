@@ -43,6 +43,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
         // Convocazione email ai membri dell'organo (f.17)
         Route::post('{riunione}/convoca', [RiunioneController::class, 'convoca'])->name('convoca');
+        // PDF mostrato o no ai convocati in area soci (#321)
+        Route::put('{riunione}/documenti/{media}', [RiunioneController::class, 'mostraDocumento'])->whereNumber('media')->name('documenti.mostra');
         // Stato presenza di un partecipante (f.17)
         Route::put('{riunione}/partecipanti/{partecipante}/presenza', [RiunioneController::class, 'aggiornaPresenza'])
             ->name('partecipanti.presenza');

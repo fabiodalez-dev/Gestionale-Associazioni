@@ -34,6 +34,19 @@
         </div>
     </div>
 
+    @include('area-soci._assemblea-materiali')
+
+    @if ($odg !== [])
+        <details class="card mb-4" @if ($votazioni->isEmpty() && $elezioni->isEmpty()) open @endif>
+            <summary class="card-header fw-semibold">Ordine del giorno</summary>
+            <ol class="card-body ps-5 mb-0">
+                @foreach (array_keys($odg) as $i)
+                    <li>{{ $titoloPunto($i) }}@if ($riunione->stato === 'pianificata' && is_array($odg[$i]) && filled($odg[$i]['descrizione'] ?? null))<div class="small text-muted">{!! nl2br(e($odg[$i]['descrizione'])) !!}</div>@endif</li>
+                @endforeach
+            </ol>
+        </details>
+    @endif
+
     {{-- Elezioni (issue #9) --}}
     @foreach ($elezioni as $voceElezione)
         @php $elezione = $voceElezione['elezione']; @endphp

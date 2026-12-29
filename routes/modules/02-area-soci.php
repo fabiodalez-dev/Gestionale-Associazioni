@@ -155,6 +155,7 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
             ->name('assemblee.revoca');
         // Assemblea in corso: presenza a distanza e voto online (issue #8)
         Route::get('/assemblee/{riunione}', [AssembleeController::class, 'show'])->name('assemblee.show');
+        Route::get('/assemblee/{riunione}/documenti/{media}', [AssembleeController::class, 'documento'])->whereNumber('media')->name('assemblee.documento');
         Route::post('/assemblee/{riunione}/presenza', [AssembleeController::class, 'presenza'])
             ->middleware('throttle:10,1')
             ->name('assemblee.presenza');

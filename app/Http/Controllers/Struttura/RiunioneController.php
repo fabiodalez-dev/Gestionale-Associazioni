@@ -515,6 +515,19 @@ class RiunioneController extends Controller
             ->with('success', 'Convocazione inviata ai membri dell\'organo direttivo.');
     }
 
+    /** Un PDF tra gli allegati di un'assemblea: chi è convocato lo apre dall'area soci, oppure no. */
+    public function mostraDocumento(Request $request, Riunione $riunione, int $media): RedirectResponse
+    {
+        $this->authorize('update', $riunione);
+        $documento = $riunione->getMedia(Riunione::COLLEZIONE_ALLEGATI)->firstWhere('id', $media);
+        abort_if($documento === null || $documento->mime_type !== 'application/pdf' || ! $riunione->isAssemblea(), 404);
+
+        $visibile = $request->boolean('visibile');
+        $documento->setCustomProperty(Riunione::PER_I_PARTECIPANTI, $visibile)->save();
+
+        return back()->with('success', $visibile ? 'I convocati trovano il documento in area soci.' : 'Il documento non si vede più in area soci.');
+    }
+
     /**
      * Delega registrata dalla segreteria (modulo cartaceo, issue #7):
      * delegante e delegato si indicano con numero socio, numero tessera

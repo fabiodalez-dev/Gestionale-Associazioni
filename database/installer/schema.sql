@@ -4214,6 +4214,7 @@ CREATE TABLE `riunioni` (
   `convocazione_inviata_at` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `url_remoto` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_riunioni_assoc_data` (`associazione_id`,`data_ora`),
   KEY `riunioni_spazio_id_foreign` (`spazio_id`),
@@ -5778,6 +5779,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_30_020001_add_senza_password_to_utenti_table', 1),
 ('2026_12_31_010001_converti_permessi_api', 1),
 ('2026_12_31_020001_add_autore_etichetta_to_note_socio_table', 1),
-('2026_12_31_030001_add_termini_e_collegamenti_to_protocollo_table', 1);
+('2026_12_31_030001_add_termini_e_collegamenti_to_protocollo_table', 1),
+('2026_12_31_040001_add_url_remoto_to_riunioni_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -89,6 +89,13 @@ class ConvocazioneRiunioneNotification extends Notification implements ShouldQue
             }
         }
 
+        // Un collegamento spedito non si ritira: solo se la riunione è ancora da tenere
+        $remoto = $this->riunione->collegamentoRemoto();
+        if ($remoto !== null) {
+            $message->line('Per partecipare a distanza usa questo collegamento. È per i convocati: non girarlo ad altri.')
+                ->action('Entra nella videoconferenza', $remoto);
+        }
+
         $message->salutation("A presto, {$nomeAssociazione}");
 
         return TenantNotificationMailer::applica(

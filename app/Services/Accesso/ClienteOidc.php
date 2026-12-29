@@ -22,6 +22,11 @@ class ClienteOidc
 {
     private const MINUTI_CACHE = 10;
 
+    private const EVENTO_USCITA = 'http://schemas.openid.net/event/backchannel-logout';
+
+    /** Un avviso di uscita più vecchio non vale più. */
+    private const SECONDI_AVVISO = 300;
+
     /** Algoritmi accettati per tipo di chiave: solo firme asimmetriche, mai HS* o «none». */
     private const ALGORITMI = [
         'RSA' => ['RS256', 'RS384', 'RS512', 'PS256'],
@@ -76,6 +81,42 @@ class ClienteOidc
     }
 
     /**
+     * Verifica l'avviso di uscita mandato dal provider (OpenID Connect
+     * Back-Channel Logout 1.0 §2.6).
+     *
+     * @return array{iss: string, jti: string, sub: ?string, sid: ?string}
+     */
+    public function uscita(string $token, string $issuer, string $clientId): array
+    {
+        // Chiunque può scrivere a questo indirizzo: per un testo qualsiasi non si chiama il provider
+        if (preg_match('/^[\w-]+\.[\w-]+\.[\w-]+$/D', $token) !== 1) {
+            throw new RuntimeException('Avviso di uscita del provider OpenID Connect rifiutato: non è un token firmato.');
+        }
+        $dati = $this->firmato($token, $issuer, $this->scoperta($issuer)['jwks_uri']);
+        $testo = fn (string $campo): ?string => is_string($dati[$campo] ?? null) && $dati[$campo] !== '' && strlen($dati[$campo]) <= 255 ? $dati[$campo] : null;
+        $eventi = is_object($dati['events'] ?? null) ? (array) $dati['events'] : [];
+        $evento = $eventi[self::EVENTO_USCITA] ?? null;
+        [$jti, $sub, $sid] = [$testo('jti'), $testo('sub'), $testo('sid')];
+
+        $motivo = match (true) {
+            ! in_array($clientId, is_array($dati['aud'] ?? null) ? $dati['aud'] : [$dati['aud'] ?? null], true) => 'non è per questo gestionale',
+            // Con il «nonce» sarebbe un ID token, che passa dal browser
+            array_key_exists('nonce', $dati) => 'contiene «nonce»',
+            ! is_object($evento) && ! is_array($evento) => 'non è un avviso di uscita',
+            $dati['iat'] < time() - self::SECONDI_AVVISO - JWT::$leeway => 'è troppo vecchio',
+            $jti === null => 'non ha un «jti» valido',
+            // Un valore illeggibile non diventa «chiudi tutto»
+            (isset($dati['sub']) && $sub === null) || (isset($dati['sid']) && $sid === null) || ($sub === null && $sid === null) => 'non dice chi è uscito',
+            default => null,
+        };
+        if ($motivo !== null) {
+            throw new RuntimeException('Avviso di uscita del provider OpenID Connect rifiutato: '.$motivo.'.');
+        }
+
+        return ['iss' => $issuer, 'jti' => $jti, 'sub' => $sub, 'sid' => $sid];
+    }
+
+    /**
      * Vero se il server può collegarsi all'indirizzo: https verso un host
      * pubblico, oppure un host interno ammesso nel .env.
      */
@@ -114,10 +155,28 @@ class ClienteOidc
     /** @return array<string, mixed> */
     private function verifica(string $token, string $issuer, string $clientId, string $jwks): array
     {
+        $dati = $this->firmato($token, $issuer, $jwks);
+        $destinatari = $dati['aud'] ?? null;
+        $destinatari = is_array($destinatari) ? $destinatari : [$destinatari];
+        $azp = $dati['azp'] ?? null;
+        if (! in_array($clientId, $destinatari, true) || ! ((count($destinatari) === 1 && $azp === null) || $azp === $clientId)) {
+            throw new RuntimeException('L\'ID token non è stato emesso per questo gestionale.');
+        }
+
+        return $dati;
+    }
+
+    /**
+     * Le dichiarazioni di un token firmato dal provider e non scaduto.
+     *
+     * @return array<string, mixed>
+     */
+    private function firmato(string $token, string $issuer, string $jwks): array
+    {
         $testata = json_decode(JWT::urlsafeB64Decode(Str::before($token, '.')), true);
         $alg = is_array($testata) ? ($testata['alg'] ?? null) : null;
         if (! is_string($alg) || ! in_array($alg, array_merge(...array_values(self::ALGORITMI)), true)) {
-            throw new RuntimeException('Il provider OpenID Connect non firma l\'ID token con una chiave asimmetrica supportata.');
+            throw new RuntimeException('Il provider OpenID Connect non firma i token con una chiave asimmetrica supportata.');
         }
         $kid = $testata['kid'] ?? null;
         $kid = is_string($kid) || is_int($kid) ? (string) $kid : null;
@@ -130,7 +189,7 @@ class ClienteOidc
         }
         $chiave = $kid !== null ? ($chiavi[$kid] ?? null) : (count($chiavi) === 1 ? reset($chiavi) : null);
         if ($chiave === null) {
-            throw new RuntimeException('Nessuna chiave del provider OpenID Connect corrisponde alla firma dell\'ID token.');
+            throw new RuntimeException('Nessuna chiave del provider OpenID Connect corrisponde alla firma del token.');
         }
 
         // Sui server condivisi l'orologio può essere indietro di qualche secondo
@@ -138,15 +197,8 @@ class ClienteOidc
         /** @var array<string, mixed> $dati */
         $dati = (array) JWT::decode($token, JWK::parseKey($chiave) ?? throw new RuntimeException('Chiave OpenID Connect non valida.'));
 
-        $destinatari = $dati['aud'] ?? null;
-        $destinatari = is_array($destinatari) ? $destinatari : [$destinatari];
-        $azp = $dati['azp'] ?? null;
-        $validi = is_string($dati['iss'] ?? null) && hash_equals($issuer, $dati['iss'])
-            && in_array($clientId, $destinatari, true)
-            && ((count($destinatari) === 1 && $azp === null) || $azp === $clientId)
-            && is_numeric($dati['exp'] ?? null) && is_numeric($dati['iat'] ?? null);
-        if (! $validi) {
-            throw new RuntimeException('L\'ID token non è stato emesso per questo gestionale.');
+        if (! is_string($dati['iss'] ?? null) || ! hash_equals($issuer, $dati['iss']) || ! is_numeric($dati['exp'] ?? null) || ! is_numeric($dati['iat'] ?? null)) {
+            throw new RuntimeException('Il token non viene dal provider OpenID Connect configurato.');
         }
 
         return $dati;

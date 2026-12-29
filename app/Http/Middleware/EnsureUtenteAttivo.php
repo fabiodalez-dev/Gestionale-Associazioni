@@ -21,7 +21,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Lo stesso vale per la password: quando cambia, le sessioni aperte altrove
  * si chiudono alla richiesta successiva, con qualsiasi driver di sessione.
- * E per le sessioni che la persona ha chiuso dal profilo («Dove sei connesso»)
+ * E per le sessioni che la persona ha chiuso dal profilo («Dove sei connesso»),
+ * che il provider OpenID Connect ha detto di chiudere
  * o che ha aperto con la password, se ora si entra solo con l'SSO.
  */
 class EnsureUtenteAttivo
@@ -53,7 +54,7 @@ class EnsureUtenteAttivo
         if ($utente instanceof Utente && ! $this->sessioni->valida($request, $utente)) {
             LegameSessione::chiudiSoloQuesta($request, 'web');
 
-            return $this->tornaAlLogin($request, 'Questo accesso è stato chiuso da un altro dispositivo: accedi di nuovo.');
+            return $this->tornaAlLogin($request, 'Questo accesso è stato chiuso da un altro dispositivo o dal servizio con cui eri entrato: accedi di nuovo.');
         }
 
         if ($utente instanceof Utente && ! $this->soloSso->sessioneValida($request, $utente)) {

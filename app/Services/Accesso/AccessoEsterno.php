@@ -100,6 +100,17 @@ abstract class AccessoEsterno
     protected function controlla(array $dati): void {}
 
     /**
+     * La sessione presso il servizio, se il servizio può poi avvisarci che è finita.
+     *
+     * @param  array<string, mixed>  $dati
+     * @return array{issuer: string, sid: ?string}|null
+     */
+    protected function sessioneRemota(array $dati): ?array
+    {
+        return null;
+    }
+
+    /**
      * Indirizzo del servizio. $azione dice che cosa fare al ritorno per
      * $utente, invece di entrare: «collega», «conferma» o «invito» (con il
      * nonce del link ricevuto per email).
@@ -122,7 +133,7 @@ abstract class AccessoEsterno
     /**
      * Controlla il ritorno dal servizio. Ogni tentativo vale una volta sola.
      *
-     * @return array{sub: string, email: string, azione: ?string, utente: ?string, invito: ?string}
+     * @return array{sub: string, email: string, azione: ?string, utente: ?string, invito: ?string, sessione: array{issuer: string, sid: ?string}|null}
      */
     public function identita(Request $request): array
     {
@@ -157,7 +168,7 @@ abstract class AccessoEsterno
         }
         $email = $dati['email'] ?? null;
 
-        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'azione' => $attesa['azione'], 'utente' => $attesa['utente'], 'invito' => $attesa['invito']];
+        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'azione' => $attesa['azione'], 'utente' => $attesa['utente'], 'invito' => $attesa['invito'], 'sessione' => $this->sessioneRemota($dati)];
     }
 
     /** Che cosa si stava facendo: va letto prima di identita(), che chiude la richiesta. */

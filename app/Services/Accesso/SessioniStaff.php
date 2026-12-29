@@ -40,6 +40,9 @@ class SessioniStaff
     /** Chiave nella sessione di Laravel: «id utente|id riga». */
     public const SESSIONE = 'sessione_staff';
 
+    /** Chiave nella sessione: la sessione del provider OpenID Connect, finché non c'è la riga (con la 2FA nasce dopo). */
+    private const REMOTA = 'sessione_provider';
+
     /** Giorni in cui i dispositivi usati prima dell'aggiornamento si riconoscono dal registro degli accessi. */
     private const GIORNI_PASSAGGIO = 30;
 
@@ -63,7 +66,7 @@ class SessioniStaff
 
             $sessione = SessioneStaff::query()->di($utente)->aperte()->where('dispositivo', $dispositivo)->first()
                 ?? new SessioneStaff(['utente_id' => $utente->id, 'dispositivo' => $dispositivo]);
-            $sessione->fill(['descrizione' => $descrizione, 'ip' => $request->ip(), 'ricordami' => $ricordami, 'ultimo_uso_at' => now()])->save();
+            $sessione->fill(['descrizione' => $descrizione, 'ip' => $request->ip(), 'ricordami' => $ricordami, 'ultimo_uso_at' => now(), ...$this->remota($request, $utente)])->save();
             $request->session()->put(self::SESSIONE, $utente->id.'|'.$sessione->id);
 
             // Un doppio invio del modulo di accesso arriva senza cookie: una sola email
@@ -73,7 +76,30 @@ class SessioniStaff
         });
     }
 
-    /** False se la sessione è stata chiusa da un altro dispositivo. */
+    /**
+     * Chi è appena tornato da un servizio esterno: al login la riga saprà con
+     * quale sessione del provider è nata; se è già dentro si aggiorna adesso.
+     *
+     * @param  array{issuer: string, sid: ?string}|null  $sessione  null se il servizio non avvisa delle uscite
+     */
+    public function daProvider(Request $request, Utente $utente, ?array $sessione): void
+    {
+        $request->session()->put(self::REMOTA, $sessione === null ? null : ['utente' => $utente->id] + $sessione);
+        $corrente = $sessione === null ? null : $this->corrente($request, $utente);
+        if ($corrente !== null) {
+            $this->seCiSonoLeTabelle(fn () => SessioneStaff::query()->di($utente)->aperte()->whereKey($corrente)->update($this->remota($request, $utente)));
+        }
+    }
+
+    /** Chi entra con la password lascia perdere un accesso con il provider rimasto a metà. */
+    public function senzaProvider(Request $request): void
+    {
+        if ($request->hasSession()) {
+            $request->session()->forget(self::REMOTA);
+        }
+    }
+
+    /** False se la sessione è stata chiusa da un altro dispositivo o dal provider. */
     public function valida(Request $request, Utente $utente): bool
     {
         if (! $request->hasSession()) {
@@ -171,6 +197,15 @@ class SessioniStaff
         $salvata = $request->hasSession() ? $request->session()->get(self::SESSIONE) : null;
 
         return is_string($salvata) && str_starts_with($salvata, $utente->id.'|') ? Str::after($salvata, '|') : null;
+    }
+
+    /** @return array{oidc_issuer: ?string, oidc_sid: ?string} */
+    private function remota(Request $request, Utente $utente): array
+    {
+        $remota = $request->session()->pull(self::REMOTA);
+        $sua = is_array($remota) && $remota['utente'] === $utente->id;
+
+        return ['oidc_issuer' => $sua ? $remota['issuer'] : null, 'oidc_sid' => $sua ? $remota['sid'] : null];
     }
 
     private function senzaRicordami(Utente $utente): void

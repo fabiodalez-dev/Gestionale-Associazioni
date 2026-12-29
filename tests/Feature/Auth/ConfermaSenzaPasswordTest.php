@@ -296,7 +296,7 @@ class ConfermaSenzaPasswordTest extends TestCase
 
             public function identita(Request $request): array
             {
-                return ['sub' => '123', 'email' => '', 'azione' => 'conferma', 'utente' => $this->utente, 'invito' => null];
+                return ['sub' => '123', 'email' => '', 'azione' => 'conferma', 'utente' => $this->utente, 'invito' => null, 'sessione' => null];
             }
         });
 

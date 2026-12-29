@@ -73,6 +73,7 @@ class TipiAttivitaTest extends TestCase
         'Models/Istruttore.php' => Istruttore::class,
         'Services/Accesso/AccessoEsterno.php' => Utente::class,
         'Services/Accesso/SessioniStaff.php' => Utente::class,
+        'Services/Accesso/UscitaDalProvider.php' => Utente::class,
         'Services/Accesso/CambioCariche.php' => Utente::class,
         'Services/Asd/NotaFiscaleRicevuta.php' => Ricevuta::class,
         'Services/Asd/SchedeMinori.php' => Socio::class,

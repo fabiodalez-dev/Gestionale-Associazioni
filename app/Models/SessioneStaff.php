@@ -22,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property bool $ricordami
  * @property Carbon $ultimo_uso_at
  * @property ?Carbon $chiusa_il
+ * @property ?string $oidc_issuer provider con cui è entrata, null se con la password o con Google
+ * @property ?string $oidc_sid la sua sessione presso il provider, se l'ha detta
  */
 class SessioneStaff extends Model
 {
@@ -29,7 +31,7 @@ class SessioneStaff extends Model
 
     protected $table = 'sessioni_staff';
 
-    protected $fillable = ['utente_id', 'dispositivo', 'descrizione', 'ip', 'ricordami', 'ultimo_uso_at', 'chiusa_il'];
+    protected $fillable = ['utente_id', 'dispositivo', 'descrizione', 'ip', 'ricordami', 'ultimo_uso_at', 'chiusa_il', 'oidc_issuer', 'oidc_sid'];
 
     protected function casts(): array
     {

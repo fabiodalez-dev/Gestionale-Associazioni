@@ -4516,9 +4516,12 @@ CREATE TABLE `sessioni_staff` (
   `chiusa_il` datetime DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `oidc_issuer` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `oidc_sid` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_sessioni_staff_dispositivo` (`utente_id`,`dispositivo`),
   KEY `idx_sessioni_staff_uso` (`ultimo_uso_at`),
+  KEY `idx_sessioni_staff_oidc` (`oidc_sid`),
   CONSTRAINT `sessioni_staff_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -5783,6 +5786,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_020001_add_autore_etichetta_to_note_socio_table', 1),
 ('2026_12_31_030001_add_termini_e_collegamenti_to_protocollo_table', 1),
 ('2026_12_31_040001_add_url_remoto_to_riunioni_table', 1),
-('2026_12_31_050001_add_coordinate_to_eventi_table', 1);
+('2026_12_31_050001_add_coordinate_to_eventi_table', 1),
+('2026_12_31_060001_add_oidc_to_sessioni_staff_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -4050,6 +4050,54 @@ CREATE TABLE `richieste_registrazione` (
   CONSTRAINT `richieste_registrazione_gestita_da_foreign` FOREIGN KEY (`gestita_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `richieste_segreteria`;
+CREATE TABLE `richieste_segreteria` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `da_tutore` tinyint(1) NOT NULL DEFAULT '0',
+  `richiedente` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `argomento` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `oggetto` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'nuova',
+  `da_rispondere` tinyint(1) NOT NULL DEFAULT '1',
+  `assegnata_a` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `ultimo_messaggio_il` datetime NOT NULL,
+  `chiusa_il` datetime DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `richieste_segreteria_socio_id_foreign` (`socio_id`),
+  KEY `richieste_segreteria_account_id_foreign` (`account_id`),
+  KEY `richieste_segreteria_assegnata_a_foreign` (`assegnata_a`),
+  KEY `idx_richieste_segreteria_stato` (`associazione_id`,`stato`),
+  CONSTRAINT `richieste_segreteria_account_id_foreign` FOREIGN KEY (`account_id`) REFERENCES `accounts` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_segreteria_assegnata_a_foreign` FOREIGN KEY (`assegnata_a`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `richieste_segreteria_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_segreteria_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `richieste_segreteria_messaggi`;
+CREATE TABLE `richieste_segreteria_messaggi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `richiesta_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `dalla_segreteria` tinyint(1) NOT NULL,
+  `utente_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `autore` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `testo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `richieste_segreteria_messaggi_associazione_id_foreign` (`associazione_id`),
+  KEY `richieste_segreteria_messaggi_richiesta_id_foreign` (`richiesta_id`),
+  KEY `richieste_segreteria_messaggi_utente_id_foreign` (`utente_id`),
+  CONSTRAINT `richieste_segreteria_messaggi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_segreteria_messaggi_richiesta_id_foreign` FOREIGN KEY (`richiesta_id`) REFERENCES `richieste_segreteria` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `richieste_segreteria_messaggi_utente_id_foreign` FOREIGN KEY (`utente_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `riduzioni_quota`;
 CREATE TABLE `riduzioni_quota` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -5787,6 +5835,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_030001_add_termini_e_collegamenti_to_protocollo_table', 1),
 ('2026_12_31_040001_add_url_remoto_to_riunioni_table', 1),
 ('2026_12_31_050001_add_coordinate_to_eventi_table', 1),
-('2026_12_31_060001_add_oidc_to_sessioni_staff_table', 1);
+('2026_12_31_060001_add_oidc_to_sessioni_staff_table', 1),
+('2026_12_31_070001_create_richieste_segreteria_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -52,6 +52,9 @@
                 $associazione?->impostazioni(\App\Settings\PartecipazioneSettings::class)->rubrica_attiva
                     ? $voce('area-soci.rubrica', 'area-soci.rubrica*', 'bi-person-lines-fill', 'Rubrica dei soci')
                     : null,
+                $socioLayout?->partecipaAllaVitaSociale() && $associazione?->impostazioni(\App\Settings\SegreteriaSettings::class)->attiva
+                    ? $voce('area-soci.segreteria', 'area-soci.segreteria*', 'bi-chat-left-text', 'Scrivi alla segreteria')
+                    : null,
                 $voce('area-soci.proposte', 'area-soci.proposte*', 'bi-lightbulb', 'Proposte'),
                 $socioLayout?->partecipaAllaVitaSociale()
                     ? $voce('area-soci.documenti', 'area-soci.documenti', 'bi-folder2-open', 'Documenti')

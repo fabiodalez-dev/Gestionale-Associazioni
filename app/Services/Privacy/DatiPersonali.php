@@ -22,6 +22,7 @@ use App\Models\IscrizionePush;
 use App\Models\Istruttore;
 use App\Models\LetteraDestinatario;
 use App\Models\MandatoSepa;
+use App\Models\MessaggioSegreteria;
 use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\PagamentoCumulativo;
@@ -35,6 +36,7 @@ use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaRecesso;
+use App\Models\RichiestaSegreteria;
 use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\RubricaScheda;
@@ -53,6 +55,7 @@ use App\Support\RuoliAssociazione;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Raccolta dei dati personali di un socio o di un account (diritto di accesso
@@ -132,6 +135,7 @@ class DatiPersonali
                 // Di quelle fatte da chi ha la tutela solo l'esistenza: il testo è di chi l'ha scritto
                 ...array_map(fn (array $r): array => array_diff_key($r, array_flip(['richiedente', 'dettagli', 'risposta'])), $this->consultazioni('socio_id', $socio->id, true)),
             ],
+            'richieste_alla_segreteria' => $this->richiesteSegreteria('socio_id', $socio->id),
             'prese_visione' => $this->preseVisione('socio_id', $socio->id),
             'richieste_di_recesso' => $this->recessi('socio_id', $socio->id),
             'infortuni' => $this->infortuni($socio),
@@ -297,6 +301,7 @@ class DatiPersonali
             'pagamenti_unici' => $this->pagamentiUnici('account_id', $account->id),
             'richieste_iscrizione' => $this->domandeIscrizione('account_id', $account->id),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
+            'richieste_alla_segreteria' => $this->richiesteSegreteria('account_id', $account->id),
             'prese_visione' => $this->preseVisione('account_id', $account->id),
             'richieste_di_recesso' => $this->recessi('account_id', $account->id),
         ];
@@ -345,6 +350,26 @@ class DatiPersonali
     {
         return $this->righe(RichiestaConsultazione::query()->withoutGlobalScopes()->where($colonna, $id)
             ->when($daTutore !== null, fn ($q) => $q->where('da_tutore', $daTutore))->orderBy('created_at')->get(), ['verbale_id', 'gestita_da']);
+    }
+
+    /**
+     * Quello che ha scritto chi ha la tutela esce solo con i suoi dati.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function richiesteSegreteria(string $colonna, string $id): array
+    {
+        return RichiestaSegreteria::query()->withoutGlobalScopes()->with(['messaggi' => fn ($q) => $q->withoutGlobalScopes(), 'messaggi.media'])->where($colonna, $id)->orderBy('created_at')->get()
+            ->map(fn (RichiestaSegreteria $r): array => $r->da_tutore && $colonna === 'socio_id'
+                ? ['argomento' => RichiestaSegreteria::ARGOMENTI[$r->argomento] ?? $r->argomento, 'stato' => $r->stato, 'inviata_il' => $r->created_at?->toIso8601String(), 'scritta_da' => 'chi ha la tutela']
+                : ['argomento' => RichiestaSegreteria::ARGOMENTI[$r->argomento] ?? $r->argomento, 'oggetto' => $r->oggetto, 'stato' => $r->stato, 'inviata_il' => $r->created_at?->toIso8601String(), 'messaggi' => $r->messaggi->map(fn (MessaggioSegreteria $m): array => [
+                    'autore' => $m->dalla_segreteria ? 'Segreteria' : $m->autore, 'scritto_il' => $m->created_at?->toIso8601String(), 'testo' => $m->testo, 'file_nell_archivio' => ($file = $m->allegato()) === null ? null : self::percorsoAllegato($m, $file),
+                ])->all()])->values()->all();
+    }
+
+    public static function percorsoAllegato(MessaggioSegreteria $messaggio, Media $file): string
+    {
+        return 'segreteria/'.$messaggio->id.'/'.$file->file_name;
     }
 
     /**

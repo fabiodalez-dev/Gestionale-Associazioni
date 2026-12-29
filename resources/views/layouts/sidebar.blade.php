@@ -434,6 +434,17 @@
                     </a>
                 </li>
                 @endif
+                @can('viewAny', \App\Models\RichiestaSegreteria::class)
+                @php $daRispondere = $sidebarHasAssoc ? \App\Models\RichiestaSegreteria::query()->where('da_rispondere', true)->count() : 0; @endphp
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('segreteria.*') ? 'active' : '' }}" href="{{ $nav('segreteria.index') }}">
+                        <i class="bi bi-chat-left-text"></i>Richieste dei soci
+                        @if ($daRispondere > 0)
+                            <span class="badge bg-warning ms-1" title="Richieste a cui rispondere">{{ $daRispondere }}</span>
+                        @endif
+                    </a>
+                </li>
+                @endcan
                 @can('viewAny', \App\Models\RichiestaConsultazione::class)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('consultazioni.*') ? 'active' : '' }}" href="{{ $nav('consultazioni.index') }}">

@@ -114,6 +114,7 @@ use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaModificaDati;
 use App\Models\RichiestaRecesso;
+use App\Models\RichiestaSegreteria;
 use App\Models\RiduzioneQuota;
 use App\Models\RigaBanca;
 use App\Models\RimborsoPrenotazione;
@@ -322,6 +323,7 @@ final class TipiAttivita
                 'Seduta di ammissione' => new TipoAttivita(SedutaAmmissione::class, [Riunione::class, RichiestaIscrizione::class], ['delibera_numero'], 'riunione', tutteLeSedi: true),
                 'Modello di delibera' => new TipoAttivita(ModelloDelibera::class, ModelloDelibera::class, ['nome']),
                 'Proposta dei soci' => new TipoAttivita(Proposta::class, Proposta::class, ['titolo'], rotta: 'proposte.show'),
+                'Richiesta alla segreteria' => new TipoAttivita(RichiestaSegreteria::class, RichiestaSegreteria::class, ['argomento'], 'socio', rotta: 'segreteria.show'),
                 'Verbale' => new TipoAttivita(Verbale::class, Verbale::class, ['titolo']),
                 'Firmatario di un verbale' => new TipoAttivita(VerbaleFirmatario::class, Verbale::class, ['ruolo'], 'verbale'),
                 'Protocollo' => new TipoAttivita(RegistrazioneProtocollo::class, RegistrazioneProtocollo::class, ['numero', 'anno', 'oggetto']),

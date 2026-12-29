@@ -28,6 +28,7 @@ use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaModificaDati;
 use App\Models\RichiestaRecesso;
+use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
 use App\Models\RubricaContatto;
 use App\Models\RubricaScheda;
@@ -57,7 +58,7 @@ class AnonimizzaSocio
     ];
 
     /** Righe con file da togliere dal disco: si eliminano una alla volta. */
-    private const CON_FILE = [DocumentoSocio::class, RispostaModulo::class, Abilitazione::class];
+    private const CON_FILE = [DocumentoSocio::class, RispostaModulo::class, Abilitazione::class, RichiestaSegreteria::class];
 
     /** Righe che restano, con i campi da vuotare. */
     private const DA_SVUOTARE = [

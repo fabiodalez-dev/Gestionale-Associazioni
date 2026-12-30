@@ -26,6 +26,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 use Laravel\Scout\Searchable;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -36,7 +38,7 @@ use Spatie\PersonalDataExport\PersonalDataSelection;
  * Socio dell'associazione. Funziona anche da Authenticatable per la guard 'socio'
  * (area soci: login via email + password_hash, NULL = nessun accesso).
  */
-class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePreference, HasMedia
+class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePreference, HasMedia, PasskeyUser
 {
     use BelongsToAssociazione;
     use HasDefaultActivityLog;
@@ -45,6 +47,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
     use InteractsWithMedia;
     use NelPerimetroSede;
     use Notifiable;
+    use PasskeyAuthenticatable;
     use Searchable;
     use SoftDeletes;
 
@@ -252,6 +255,10 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
             if ($socio->wasChanged('password_hash') || ($socio->wasChanged('stato') && $socio->statoChiudeCalendario())) {
                 CalendarioFeedToken::revocaTutti($socio);
             }
+            // Così «Password dimenticata» esclude anche chi avesse aggiunto la propria. Un sospeso entra ancora
+            if ($socio->wasChanged('password_hash') || ($socio->wasChanged('stato') && ! in_array($socio->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true))) {
+                $socio->passkeys()->delete();
+            }
         });
 
         // Forma canonica del telefono per la ricerca globale (issue #73)
@@ -418,6 +425,17 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
         self::STATO_SOSPESO,
         self::STATO_IN_ATTESA_DI_PAGAMENTO,
     ];
+
+    /** Alcuni telefoni mostrano solo questo: chi è in più associazioni deve riconoscerla. */
+    public function getPasskeyUsername(): string
+    {
+        return $this->email.' ('.$this->associazione?->nome.')';
+    }
+
+    public function getPasskeyDisplayName(): string
+    {
+        return $this->nome_completo.' — '.$this->associazione?->nome;
+    }
 
     public function puoAccedereAreaSoci(): bool
     {

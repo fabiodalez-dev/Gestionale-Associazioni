@@ -379,6 +379,11 @@ class MergeSociService
                 $avvisi[] = "{$operatore->nome_completo} passava dal pannello all'area soci con la scheda doppia: ora deve collegare questa, dal suo profilo.";
             }
 
+            // Le passkey aprono la scheda per cui sono nate, non un'altra
+            if ($duplicato->passkeys()->delete() > 0) {
+                $avvisi[] = 'Le passkey della scheda doppia sono state tolte: il socio può aggiungerle di nuovo dal suo profilo.';
+            }
+
             // Ricevute delle prenotazioni intestate al duplicato: passano al
             // principale, l'area soci le serve solo al socio intestatario
             Ricevuta::allTenants()

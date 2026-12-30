@@ -47,6 +47,7 @@ class MappaDati
         'calendario_feed_tokens' => self::CREDENZIALI,
         'link_accesso' => self::CREDENZIALI,
         'iscrizioni_push' => self::CREDENZIALI,
+        'passkey_soci' => self::CREDENZIALI,
         'personal_access_tokens' => self::CREDENZIALI,
         'password_reset_tokens' => self::CREDENZIALI,
         'segnalazioni_safeguarding' => 'segnalazioni riservate, le legge solo il responsabile safeguarding',

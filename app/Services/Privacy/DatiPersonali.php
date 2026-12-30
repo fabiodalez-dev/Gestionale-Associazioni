@@ -225,6 +225,9 @@ class DatiPersonali
             'messaggi_discussioni' => DiscussioneMessaggio::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()
                 ->map(fn (DiscussioneMessaggio $m) => $m->only(['testo', 'created_at', 'nascosto_at']))->all(),
             'accessi' => $this->accessi($socio, 'socio'),
+            // Solo quando e da dove: le chiavi non dicono niente della persona
+            'passkey' => $socio->passkeys()->orderBy('created_at')->get()
+                ->map(fn (Model $p) => $p->only(['name', 'created_at', 'last_used_at']))->all(),
             'account_collegati' => Account::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get()
                 ->map(fn (Account $a) => $this->account($a, conIntestazione: false))->all(),
         ];

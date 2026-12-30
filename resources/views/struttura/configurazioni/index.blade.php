@@ -149,6 +149,11 @@
                         </div>
                         <p class="text-muted small">Vale per l'area soci e per gli account del sito. Il link dura {{ \App\Services\Accesso\AccessoConLink::MINUTI }} minuti e si usa una volta sola; la password continua a funzionare. Se più soci usano la stessa casella, chi la legge può entrare per ognuno di loro. Gli amministratori accedono sempre con la password.</p>
                         <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="passkey" name="passkey" value="1" @checked($associazione->impostazioni(\App\Settings\AccessoSettings::class)->passkey)>
+                            <label class="form-check-label" for="passkey">Permetti ai soci di entrare con una passkey</label>
+                        </div>
+                        <p class="text-muted small">Impronta, volto o codice del telefono al posto della password. Ognuno aggiunge il suo dispositivo dal profilo dell'area soci, dopo aver confermato chi è; la password serve comunque e, se cambia, le passkey si tolgono.@unless (\App\Services\Accesso\PasskeySoci::disponibili()) <strong>Qui non funzionano ancora: serve un indirizzo in HTTPS con un nome di dominio.</strong>@endunless</p>
+                        <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" role="switch" id="vista_semplice" name="vista_semplice" value="1" @checked($associazione->impostazioni(\App\Settings\AreaSociSettings::class)->vista_semplice)>
                             <label class="form-check-label" for="vista_semplice">Vista semplice dell'area soci</label>
                         </div>

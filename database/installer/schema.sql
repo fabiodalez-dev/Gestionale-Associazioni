@@ -3214,6 +3214,25 @@ CREATE TABLE `passaggi_consegne_voci` (
   CONSTRAINT `passaggi_consegne_voci_passaggio_id_foreign` FOREIGN KEY (`passaggio_id`) REFERENCES `passaggi_consegne` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `passkey_soci`;
+CREATE TABLE `passkey_soci` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `credential_id` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `credential` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `last_used_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `passkey_soci_credential_id_unique` (`credential_id`),
+  KEY `passkey_soci_associazione_id_foreign` (`associazione_id`),
+  KEY `passkey_soci_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `passkey_soci_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `passkey_soci_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `password_reset_tokens`;
 CREATE TABLE `password_reset_tokens` (
   `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -6142,6 +6161,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_170006_add_istruttoria_to_moduli', 1),
 ('2026_12_31_170007_create_progetti_indicatori_tables', 1),
 ('2026_12_31_170008_add_webhook_inviato_at_to_annunci', 1),
-('2026_12_31_180001_add_socio_to_utenti_table', 1);
+('2026_12_31_180001_add_socio_to_utenti_table', 1),
+('2026_12_31_180002_create_passkey_soci_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

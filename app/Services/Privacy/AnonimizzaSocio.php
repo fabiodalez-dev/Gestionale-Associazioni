@@ -24,6 +24,7 @@ use App\Models\MovimentoIngresso;
 use App\Models\NotaSocio;
 use App\Models\OpportunitaCrm;
 use App\Models\PassaggioAuto;
+use App\Models\PasskeySocio;
 use App\Models\PostoAuto;
 use App\Models\Prenotazione;
 use App\Models\PresaVisione;
@@ -68,6 +69,7 @@ class AnonimizzaSocio
         Appuntamento::class,
         PassaggioAuto::class,
         PostoAuto::class,
+        PasskeySocio::class,
     ];
 
     /** Righe con file da togliere dal disco: si eliminano una alla volta. */

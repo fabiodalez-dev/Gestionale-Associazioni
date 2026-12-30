@@ -7,6 +7,7 @@ use App\Http\Requests\AreaSoci\AggiornaProfiloRequest;
 use App\Models\CalendarioFeedToken;
 use App\Models\IscrizionePush;
 use App\Models\Socio;
+use App\Services\Accesso\PasskeySoci;
 use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Registro\RecessoOnline;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,7 @@ use Illuminate\View\View;
 
 class ProfiloController extends Controller
 {
-    public function show(Request $request, RecessoOnline $recesso): View
+    public function show(Request $request, RecessoOnline $recesso, PasskeySoci $passkey): View
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
@@ -27,6 +28,9 @@ class ProfiloController extends Controller
             'socio' => $socio,
             'lingue' => $socio->associazione === null ? [] : LinguaSito::offerte($socio->associazione),
             'urlRecesso' => $recesso->visibile($socio) ? route('area-soci.recesso') : null,
+            'passkey' => $socio->passkeys()->orderBy('created_at')->get(),
+            'passkeyAttive' => PasskeySoci::attive($socio->associazione),
+            'passkeyConfermato' => $passkey->confermato($request, $socio),
             'valoriCampi' => $socio->valoriCampiPersonalizzati()->with('campo')->get(),
             'tags' => $socio->tags()->get(),
             'calendarioToken' => CalendarioFeedToken::attivoDi($socio, $socio->associazione_id),

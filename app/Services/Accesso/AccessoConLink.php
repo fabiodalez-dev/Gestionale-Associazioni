@@ -53,8 +53,7 @@ class AccessoConLink
     /** Vero se almeno un'associazione lo usa: l'area soci ha un accesso unico per tutte. */
     public static function attivoDaQualcheParte(): bool
     {
-        return DB::table('settings')->whereNotNull('associazione_id')->where('group', AccessoSettings::group())->where('name', 'link_email')
-            ->pluck('payload')->contains(fn ($valore) => json_decode((string) $valore) === true);
+        return AccessoSettings::daQualcheParte('link_email');
     }
 
     public static function attivo(?Associazione $associazione): bool

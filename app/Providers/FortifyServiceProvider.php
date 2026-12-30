@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
+use App\Models\PasskeySocio;
 use App\Models\Utente;
 use App\Services\Accesso\LogSicurezza;
 use App\Services\Accesso\SessioniStaff;
@@ -25,6 +26,7 @@ use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Responses\FailedPasswordConfirmationResponse as RispostaConfermaFallita;
+use Laravel\Passkeys\Passkeys;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -85,6 +87,8 @@ class FortifyServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Le passkey sono solo dei soci: lo staff ha password, SSO e verifica in due passaggi
+        Passkeys::usePasskeyModel(PasskeySocio::class);
         Fortify::loginView(fn () => view('auth.login'));
         Fortify::twoFactorChallengeView(fn () => view('auth.two-factor-challenge'));
         Fortify::confirmPasswordView(fn () => view('auth.confirm-password'));

@@ -150,6 +150,10 @@ class ModuliOnlineTest extends TestCase
     public function test_la_firma_si_scrive_o_si_disegna(): void
     {
         $modulo = $this->modulo(['a' => ['tipo' => 'firma']]);
+        // La spunta per firmare scrivendo è legata alla sua spiegazione, per chi usa un lettore di schermo
+        $pagina = (string) $this->get(route('pubblico.moduli.show', [$this->associazione->slug, $modulo->id]))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/id="campo-firma_digitata"[^>]*aria-describedby="aiuto-firma_digitata"/', $pagina);
+        $this->assertStringContainsString('id="aiuto-firma_digitata"', $pagina);
         $this->post($this->url($modulo), ['consenso' => '1', 'condizioni' => $modulo->condizioni()])->assertSessionHasErrors('firma_png');
         $this->post($this->url($modulo), ['consenso' => '1', 'condizioni' => $modulo->condizioni(), 'firma_png' => 'data:image/png;base64,xx', 'firma_nome' => 'Anna'])->assertSessionHasErrors('firma_png');
         $this->post($this->url($modulo), ['consenso' => '1', 'condizioni' => $modulo->condizioni(), 'firma_digitata' => '1'])->assertSessionHasErrors('firma_nome');

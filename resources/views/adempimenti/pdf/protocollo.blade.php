@@ -17,8 +17,9 @@
 </head>
 <body>
     {!! $logoImg !!}
-    <h1>Protocollo {{ $anno }}</h1>
+    <h1>{{ isset($archivio) ? 'Registro di protocollo' : 'Protocollo' }} {{ $anno }}</h1>
     <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ now()->format('d/m/Y') }}.</p>
+    @isset($archivio)@include('registro._codice-archivio')@endisset
     <table>
         <tr><th>N.</th><th>Registrato il</th><th>Data documento</th><th>Verso</th><th>Mezzo</th><th>Mittente o destinatario</th><th>Oggetto</th><th>Riferimento</th></tr>
         @foreach ($registrazioni as $r)

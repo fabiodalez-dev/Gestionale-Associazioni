@@ -5,6 +5,8 @@ use App\Http\Controllers\Registro\CessazioneController;
 use App\Http\Controllers\Registro\LibroSociController;
 use App\Http\Controllers\Registro\MorositaController;
 use App\Http\Controllers\Registro\RecessoController;
+use App\Http\Controllers\Registro\RegistroArchiviatoController;
+use App\Models\RegistroArchiviato;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,6 +32,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('/', [LibroSociController::class, 'index'])->name('index');
         Route::get('pdf', [LibroSociController::class, 'pdf'])->name('pdf');
         Route::get('excel', [LibroSociController::class, 'excel'])->name('excel');
+    });
+
+    // ----- Copie archiviate dei registri (#384) -----
+    Route::prefix('registri-archiviati')->name('registri-archiviati.')->group(function () {
+        Route::post('/{libro}', [RegistroArchiviatoController::class, 'store'])->whereIn('libro', array_keys(RegistroArchiviato::TIPI))->name('store');
+        Route::get('/{registro}/pdf', [RegistroArchiviatoController::class, 'show'])->name('show');
+        Route::delete('/{registro}', [RegistroArchiviatoController::class, 'destroy'])->name('destroy');
     });
 
     // ----- Cessazioni formali (f.15) -----

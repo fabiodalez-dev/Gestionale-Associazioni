@@ -1,7 +1,8 @@
 @php
     // Campi scelti (#207); le larghezze di partenza sommano a 100 e si ricalcolano su quelli rimasti
     $campi ??= \App\Services\Registro\CampiLibroSoci::tutti();
-    $titolo = $campi->titolo(pdf: true);
+    // La copia archiviata è il libro intero: gli indirizzi mancano di proposito, e lo dice (#384)
+    $titolo = isset($archivio) ? 'Libro soci' : $campi->titolo(pdf: true);
     $colonnaCessazione = $campi->ha('cessazione') || $campi->ha('motivo_cessazione');
     $larghezze = array_filter([
         'N.' => 5,
@@ -48,6 +49,7 @@
         @endif
     </div>
 
+    @isset($archivio)@include('registro._codice-archivio', ['nota' => 'Gli indirizzi non sono riportati.'])@endisset
     {{-- Un blocco di righe (#58): intestazione dell'anno a ogni cambio di
          gruppo; se il blocco riprende un anno iniziato nel blocco precedente
          l'intestazione dice "(segue)". --}}

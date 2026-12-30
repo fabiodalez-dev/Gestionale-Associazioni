@@ -136,6 +136,7 @@
         </div>
     </div>
 @endforelse
+@include('registro._registri-archiviati')
 @endsection
 
 @push('scripts')

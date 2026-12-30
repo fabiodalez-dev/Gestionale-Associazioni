@@ -109,6 +109,7 @@ use App\Models\PropostaOre;
 use App\Models\Quota;
 use App\Models\RaccoltaFondi;
 use App\Models\RegistrazioneProtocollo;
+use App\Models\RegistroArchiviato;
 use App\Models\RegolaConservazione;
 use App\Models\RendicontoCassa;
 use App\Models\ResponsabileSafeguarding;
@@ -339,6 +340,8 @@ final class TipiAttivita
                 'Verbale' => new TipoAttivita(Verbale::class, Verbale::class, ['titolo']),
                 'Firmatario di un verbale' => new TipoAttivita(VerbaleFirmatario::class, Verbale::class, ['ruolo'], 'verbale'),
                 'Protocollo' => new TipoAttivita(RegistrazioneProtocollo::class, RegistrazioneProtocollo::class, ['numero', 'anno', 'oggetto']),
+                // Può essere del protocollo o dei soci: servono tutti e due i permessi
+                'Copia archiviata di un registro' => new TipoAttivita(RegistroArchiviato::class, [RegistrazioneProtocollo::class, VolontarioRegistro::class], ['tipo', 'anno']),
                 'Consultazione dei libri' => new TipoAttivita(RichiestaConsultazione::class, RichiestaConsultazione::class, ['libro'], 'socio', rotta: 'consultazioni.show'),
             ],
             'Documenti e scadenze' => [

@@ -35,6 +35,12 @@ class CampiLibroSoci
         return new self(array_keys(self::CAMPI));
     }
 
+    /** Per la copia archiviata: l'indirizzo si cancella dopo la cessazione, una copia che non cambia lo terrebbe per sempre (#384). */
+    public static function perArchivio(): self
+    {
+        return new self(array_values(array_diff(array_keys(self::CAMPI), ['indirizzo'])));
+    }
+
     /**
      * Senza scelta tutti i campi. Il modulo manda «scelta» perché le caselle
      * vuote non arrivano: chi le toglie tutte non deve ricevere il libro intero.

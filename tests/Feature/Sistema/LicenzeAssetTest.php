@@ -21,6 +21,22 @@ class LicenzeAssetTest extends TestCase
         }
     }
 
+    /** I file compilati contengono altre librerie, con autori loro. */
+    public function test_le_librerie_dentro_i_file_compilati_sono_citate(): void
+    {
+        foreach ([
+            'bootstrap' => ['Popper' => 'Federico Zivolo'],
+            'grapesjs' => ['CodeMirror' => 'Marijn Haverbeke', 'Backbone.js' => 'Jeremy Ashkenas', 'juice' => 'Automattic', 'cheerio' => 'The Cheerio contributors'],
+            'html5-qrcode' => ['ZXing' => 'Apache License'],
+        ] as $cartella => $librerie) {
+            $testo = File::get(public_path("assets/vendor/{$cartella}/LICENSE-librerie-incluse"));
+            foreach ($librerie as $libreria => $autore) {
+                $this->assertStringContainsString($libreria, $testo);
+                $this->assertStringContainsString($autore, $testo);
+            }
+        }
+    }
+
     public function test_ogni_font_ha_la_sua_licenza_e_nei_fogli_di_stile_non_ne_manca_nessuno(): void
     {
         $file = array_map('basename', File::glob(public_path('assets/fonts/*.woff2')));

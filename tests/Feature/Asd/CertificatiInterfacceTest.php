@@ -55,8 +55,8 @@ class CertificatiInterfacceTest extends TestCase
         $this->get(route('eventi.checkin'))
             ->assertOk()
             ->assertSee(self::LEGGE_AVVISI, false)
-            ->assertSee("showResult(avviso ? 'dup' : 'ok', nome, avviso ? 'Check-in OK. ' + avviso : 'Check-in OK');", false)
-            ->assertSee("'Già registrato' + (avviso ? '. ' + avviso : '')", false);
+            ->assertSee("showResult(attenzione ? 'dup' : 'ok', nome, (esito || 'Check-in OK.') + (avviso ? ' ' + avviso : ''));", false)
+            ->assertSee("(esito || 'Già registrato.') + (avviso ? ' ' + avviso : '')", false);
     }
 
     public function test_kiosk_degli_eventi_mostra_gli_avvisi(): void

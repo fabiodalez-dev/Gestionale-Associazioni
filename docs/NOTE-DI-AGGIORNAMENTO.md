@@ -2,6 +2,19 @@
 
 Che cosa controllare dopo l'aggiornamento a ogni versione, dalla più recente. Le note dell'ultima sono nel [README](../README.md#aggiornamenti); le novità complete nel [CHANGELOG](../CHANGELOG.md).
 
+## Aggiornare alla 0.22.0
+
+È una versione funzionale, con 4 migration che aggiungono solo tabelle e colonne; le variabili di configurazione nuove sono tutte facoltative. Prima di aggiornare, tieni presente che:
+
+- **chiavi API con «Accesso totale» (`*`)**: possono usare da subito anche i nuovi indirizzi, cioè leggere le conversazioni dei soci con la segreteria e gli appuntamenti, rispondere ai soci, scaricare i documenti del protocollo e le ricevute delle donazioni, creare quote e registrarne il pagamento. Rivedile in «API» e lascia solo ciò che serve. Le altre chiavi fanno quello che facevano prima;
+- **elenco soci**: si apre con tutti, anche chi non ha una tessera valida, e così l'esportazione senza filtri. Per vedere solo le tessere valide scegli «Stato tessera: Attive» nei filtri; un filtro già salvato resta com'è;
+- **super admin**: per le impostazioni di sistema, i pacchetti caricati a mano, i plugin e gli altri super admin si chiede di nuovo la password, e il codice se lo usi. Chi entra solo con Google deve prima attivare la verifica in due passaggi;
+- **nascono spenti** promemoria del protocollo, ricevuta automatica delle donazioni, immagine su Telegram, HSTS e filtro sui gruppi dell'SSO;
+- **ricevute delle donazioni**: usano la stessa numerazione di quote e prenotazioni. Prima di accenderle chiedi al consulente se ti va bene;
+- **un plugin che si dichiara solo per la 0.21** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.22.
+
+L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
+
 ## Aggiornare alla 0.21.1
 
 Corregge l'unione di due schede dello stesso socio, senza migration né nuove variabili di configurazione.

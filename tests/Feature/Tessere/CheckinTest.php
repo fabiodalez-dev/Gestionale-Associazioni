@@ -142,6 +142,21 @@ class CheckinTest extends TessereTestCase
         ])->assertOk()->assertJson(['success' => true]);
     }
 
+    public function test_scanner_e_kiosk_riconoscono_anche_il_numero_socio(): void
+    {
+        $assoc = Associazione::factory()->create();
+        $admin = $this->creaAdmin($assoc);
+        $evento = Evento::factory()->create(['associazione_id' => $assoc->id]);
+        $socio = Socio::factory()->create(['associazione_id' => $assoc->id, 'numero_socio' => '4711']);
+
+        // Le due pagine mandano il codice letto sia come tessera sia come socio
+        $this->actingAs($admin)->get('/tessere/checkin')->assertOk()->assertSee('numero_tessera: val, numero_socio: val', false)->assertSee('numero_tessera: uuid, numero_socio: uuid', false);
+        $this->get("/checkin-kiosk/{$evento->id}")->assertOk()->assertSee('numero_tessera: raw, numero_socio: raw', false);
+        $this->postJson('/tessere/checkin', ['evento_id' => $evento->id, 'numero_tessera' => '4711', 'numero_socio' => '4711'])->assertOk()->assertJson(['success' => true]);
+        $this->assertDatabaseHas('eventi_partecipanti', ['evento_id' => $evento->id, 'socio_id' => $socio->id]);
+        $this->postJson('/tessere/checkin', ['evento_id' => $evento->id, 'numero_tessera' => '9999', 'numero_socio' => '9999'])->assertJson(['success' => false]);
+    }
+
     public function test_checkin_socio_non_attivo_rifiutato(): void
     {
         $assoc = Associazione::factory()->create();

@@ -13,6 +13,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Tessere\SocioNonAmmessoException;
+use App\Services\Tessere\TesseraQrService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -497,6 +498,7 @@ class CheckinApiTest extends TestCase
         $socio = $this->creaSocioAttivo(['numero_socio' => '4711']);
         $tessera = Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'numero_tessera' => 'T-2026-7']);
         // Il QR vero delle tessere, con la firma: è quello che la pagina non riconosceva
+        $tessera->qr_code_url = app(TesseraQrService::class)->verificationUrl($tessera);
         $this->assertStringContainsString('signature=', $tessera->qr_code_url);
 
         foreach ([$tessera->qr_code_url, 'https://vecchio.example/verifica-tessera.php?t='.$tessera->id, $tessera->id, ' T-2026-7 ', '4711', 4711] as $i => $codice) {

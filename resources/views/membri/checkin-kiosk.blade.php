@@ -197,7 +197,7 @@
         } else if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(raw)) {
             return doCheckin({ tessera_id: raw });
         }
-        return doCheckin({ numero_tessera: raw });
+        return doCheckin({ numero_tessera: raw, numero_socio: raw });
     }
 
     // ---- Check-in tessera socio ----

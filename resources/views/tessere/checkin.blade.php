@@ -270,7 +270,7 @@
         } else if (/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(uuid)) {
             return doCheckin({ tessera_id: uuid });
         }
-        return doCheckin({ numero_tessera: uuid });
+        return doCheckin({ numero_tessera: uuid, numero_socio: uuid });
     }
 
     // ---- Input manuale e lettori USB (numero tessera, numero socio, codice PRN, QR letto) ----
@@ -287,7 +287,7 @@
         if (/^https?:\/\//i.test(val) || /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(val)) {
             return riconosci(val);
         }
-        return doCheckin({ numero_tessera: val });
+        return doCheckin({ numero_tessera: val, numero_socio: val });
     }
     var lettore = LettoreCodici.collega(manualInput, { onCodice: codiceManuale });
 

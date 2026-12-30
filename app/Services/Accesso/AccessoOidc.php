@@ -3,6 +3,7 @@
 namespace App\Services\Accesso;
 
 use App\Models\Utente;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -46,6 +47,66 @@ class AccessoOidc extends AccessoEsterno
         return [$this->issuer(), $this->clientId(), (string) $this->segreto()];
     }
 
+    /** @return list<string> gruppi ammessi, con le maiuscole; vuoto = entrano tutti gli account collegati */
+    private function gruppi(): array
+    {
+        return array_values(array_unique(array_filter(array_map(trim(...), explode(',', (string) config('services.oidc.gruppi'))), fn (string $g): bool => $g !== '')));
+    }
+
+    /** Nome della dichiarazione dell'ID token con i gruppi. */
+    private function dichiarazioneGruppi(): string
+    {
+        return trim((string) config('services.oidc.dichiarazione_gruppi')) ?: 'groups';
+    }
+
+    private function scope(): string
+    {
+        return implode(' ', array_unique(['openid', 'email', ...preg_split('/[\s,]+/', (string) config('services.oidc.scope'), -1, PREG_SPLIT_NO_EMPTY) ?: []]));
+    }
+
+    public function configurazione(): array
+    {
+        return parent::configurazione() + ['filtro' => ['gruppi' => $this->gruppi(), 'dichiarazione' => $this->dichiarazioneGruppi(), 'scope' => $this->scope()]];
+    }
+
+    /**
+     * Qui un elenco vuoto vuol dire «entrano tutti», al contrario dei domini di
+     * Google: si può svuotare o allungare, ma accendere il filtro, togliere un
+     * gruppo o cambiare la dichiarazione può chiudere fuori chi entrava. Uno
+     * scope che il provider non conosce blocca l'accesso a tutti.
+     */
+    public function comeAllora(array $prima): bool
+    {
+        $allora = $prima['filtro'] ?? ['gruppi' => [], 'dichiarazione' => 'groups', 'scope' => 'openid email'];
+        $gruppi = $this->gruppi();
+
+        return parent::comeAllora($prima) && $allora['scope'] === $this->scope() && ($gruppi === [] || (
+            $allora['gruppi'] !== []
+            && array_diff($allora['gruppi'], $gruppi) === []
+            && $allora['dichiarazione'] === $this->dichiarazioneGruppi()
+        ));
+    }
+
+    /** Se c'è un filtro, il provider deve dichiarare almeno uno dei gruppi ammessi. */
+    protected function controlla(array $dati): void
+    {
+        $ammessi = $this->gruppi();
+        if ($ammessi === []) {
+            return;
+        }
+        $dichiarazione = $this->dichiarazioneGruppi();
+        $gruppi = $dati[$dichiarazione] ?? null;
+        if (! is_array($gruppi) || ! array_is_list($gruppi)) {
+            // Non è un account da rifiutare, è il provider che non manda i gruppi
+            Log::warning('Accesso OpenID Connect: nell\'ID token la dichiarazione «'.$dichiarazione.'» con i gruppi '.($gruppi === null ? 'manca' : 'non è un elenco').'. Controlla la configurazione del provider o OIDC_LOGIN_SCOPES.');
+
+            throw new AccessoEsternoMalConfigurato($this->nome().' non dice di quali gruppi fai parte: chi gestisce il server deve controllare la configurazione.');
+        }
+        if (! array_any($gruppi, fn (mixed $g): bool => is_string($g) && in_array($g, $ammessi, true))) {
+            throw new AccessoEsternoNegato('Il tuo account '.$this->nome().' non è in un gruppo che può entrare nel gestionale.');
+        }
+    }
+
     /** @api usato dalla vista profile/show */
     public function vale(Utente $utente): bool
     {
@@ -55,7 +116,7 @@ class AccessoOidc extends AccessoEsterno
     protected function indirizzo(array $attesa, bool $diNuovo): string
     {
         try {
-            return $this->cliente->indirizzo($this->issuer(), $this->clientId(), route('oidc.ritorno'), $attesa['stato'], $attesa['nonce'], $attesa['verifica'], $diNuovo);
+            return $this->cliente->indirizzo($this->issuer(), $this->clientId(), route('oidc.ritorno'), $attesa['stato'], $attesa['nonce'], $attesa['verifica'], $this->scope(), $diNuovo);
         } catch (Throwable $e) {
             report($e);
 

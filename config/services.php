@@ -30,6 +30,10 @@ return [
         'client_secret' => env('OIDC_LOGIN_CLIENT_SECRET'),
         'nome' => env('OIDC_LOGIN_NAME'),
         'host_privati' => env('OIDC_LOGIN_HOST_PRIVATI'),
+        // Filtro facoltativo: gruppi ammessi (vuoto = tutti), dove leggerli e scope in più da chiedere
+        'gruppi' => env('OIDC_LOGIN_GROUPS'),
+        'dichiarazione_gruppi' => env('OIDC_LOGIN_GROUPS_CLAIM'),
+        'scope' => env('OIDC_LOGIN_SCOPES'),
     ],
 
     // Webhook e azioni esterne verso la rete interna (App\Services\ApiV1\WebhookInUscita)

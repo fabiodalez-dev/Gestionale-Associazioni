@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Sistema;
 
+use App\Jobs\ConsegnaWebhook;
 use App\Jobs\RenderBloccoTessere;
 use App\Models\Account;
 use App\Models\Associazione;
@@ -23,6 +24,7 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\CallQueuedClosure;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
@@ -377,6 +379,21 @@ class CronDiRiservaTest extends TestCase
         $this->assertSame([], app(CronDiRiserva::class)->esegui(0));
         $this->assertSame(1, $this->giornaliera);
         $this->assertContains('prova-giornaliera', app(CronDiRiserva::class)->esegui());
+    }
+
+    public function test_senza_cron_i_webhook_partono_dopo_le_email(): void
+    {
+        $this->schedulerDiProva();
+        config(['queue.default' => 'database']);
+        $ordine = [];
+        $this->app['events']->listen(JobProcessing::class, function (JobProcessing $evento) use (&$ordine): void {
+            $ordine[] = $evento->job->getQueue();
+        });
+        // Accodata per prima, parte per ultima
+        ConsegnaWebhook::dispatch((string) Str::uuid());
+        dispatch(function (): void {});
+        app(CronDiRiserva::class)->esegui();
+        $this->assertSame(['default', ConsegnaWebhook::CODA], $ordine);
     }
 
     /**

@@ -22,6 +22,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
 
@@ -165,7 +166,7 @@ class WebhookInUscitaTest extends TestCase
         foreach ($consegne as $consegna) {
             (new ConsegnaWebhook($consegna->id))->withFakeQueueInteractions()->handle();
         }
-        // Una sola attesa: la coda è la stessa delle email
+        // Una sola attesa: le altre consegne non bussano a un server muto
         $this->assertSame(1, $chiamate);
         $this->assertSame(['Nessuna risposta dal server.'], WebhookConsegna::query()->distinct()->pluck('errore')->all());
         $this->travel(1)->minutes();
@@ -180,6 +181,40 @@ class WebhookInUscitaTest extends TestCase
         (new ConsegnaWebhook($consegne[2]->id))->withFakeQueueInteractions()->handle();
         $this->assertSame(['fallita', 'Webhook spento.'], [$consegne[2]->fresh()->stato, $consegne[2]->fresh()->errore]);
         $this->assertSame(2, $chiamate);
+    }
+
+    /** @return array<string, array{int, bool}> */
+    public static function risposteConPausa(): array
+    {
+        return ['troppe richieste' => [429, true], 'gateway' => [502, true], 'manutenzione' => [503, true], 'tempo scaduto' => [504, true], 'errore suo' => [500, false], 'non trovato' => [404, false]];
+    }
+
+    #[DataProvider('risposteConPausa')]
+    public function test_pausa_anche_quando_risponde_il_server_davanti(int $stato, bool $pausa): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response('', $stato)]);
+        $webhook = $this->webhook(['quota.pagata']);
+        foreach ([1, 2] as $i) {
+            app(WebhookInUscita::class)->accoda($this->associazione->id, $webhook->id, 'prova', []);
+        }
+        $consegne = WebhookConsegna::query()->orderBy('created_at')->orderBy('id')->get();
+        foreach ($consegne as $consegna) {
+            (new ConsegnaWebhook($consegna->id))->withFakeQueueInteractions()->handle();
+        }
+        Http::assertSentCount($pausa ? 1 : 2);
+        $this->assertSame([$stato, 'in_attesa'], [$consegne[0]->fresh()->codice_http, $consegne[0]->fresh()->stato]);
+        // Finita la pausa si torna a chiamare
+        $this->travel(1)->minutes();
+        (new ConsegnaWebhook($consegne[1]->id))->withFakeQueueInteractions()->handle();
+        Http::assertSentCount($pausa ? 2 : 3);
+    }
+
+    public function test_le_consegne_hanno_una_coda_loro(): void
+    {
+        Queue::fake();
+        app(WebhookInUscita::class)->accoda($this->associazione->id, $this->webhook(['quota.pagata'])->id, 'prova', []);
+        Queue::assertPushedOn(ConsegnaWebhook::CODA, ConsegnaWebhook::class);
     }
 
     public function test_eventi_dai_dati(): void

@@ -19,6 +19,12 @@ class CodiceFirmaNotification extends Notification implements ShouldBeEncrypted,
 {
     use Queueable;
 
+    /** Il codice dura poco: o arriva subito o non serve più. */
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [60, 120];
+
     public function __construct(public FirmaDocumento|SchedaMinore|VerbaleFirmatario $firma, public string $codice) {}
 
     /**

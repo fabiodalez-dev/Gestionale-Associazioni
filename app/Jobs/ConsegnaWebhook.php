@@ -18,13 +18,22 @@ class ConsegnaWebhook implements ShouldQueue
 {
     use Queueable;
 
+    /** Coda a parte dalle email: la smaltisce lo scheduler (routes/console.php) o CronDiRiserva. */
+    public const CODA = 'webhooks';
+
     private const ATTESE = [60, 600, 3600, 21600];
+
+    /** Troppe richieste, o il server davanti risponde ma quello vero è fermo: insistere non serve. */
+    private const PAUSA = [429, 502, 503, 504];
 
     public int $tries = 5;
 
-    public function __construct(public string $consegnaId) {}
+    public function __construct(public string $consegnaId)
+    {
+        $this->onQueue(self::CODA);
+    }
 
-    /** Chiave della pausa di un minuto quando il server non risponde. */
+    /** Chiave della pausa di un minuto quando il server non risponde o chiede di aspettare. */
     public static function muto(WebhookUscita $webhook): string
     {
         return 'webhook-muto:'.$webhook->id.':'.md5($webhook->url);
@@ -49,13 +58,13 @@ class ConsegnaWebhook implements ShouldQueue
             return;
         }
 
-        // Le consegne usano la coda delle email: se il server non risponde, per
-        // un minuto non lo si richiama e le altre vanno al prossimo tentativo
+        // Se il server non risponde, per un minuto non lo si richiama e le altre
+        // consegne vanno al prossimo tentativo: non fanno aspettare gli altri webhook
         $muto = self::muto($webhook);
         [$risposta, $errore] = Cache::has($muto)
             ? [null, InvioFirmato::MUTO]
             : InvioFirmato::manda($webhook->url, $webhook->segreto, $consegna->id, $consegna->evento, $consegna->contenuto);
-        if ($errore === InvioFirmato::MUTO) {
+        if ($errore === InvioFirmato::MUTO || in_array($risposta?->status(), self::PAUSA, true)) {
             Cache::add($muto, true, self::ATTESE[0] - 5);
         }
         $tentativi = $consegna->tentativi + 1;

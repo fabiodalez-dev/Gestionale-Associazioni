@@ -30,7 +30,7 @@
                             @foreach (array_filter(['nome' => __('Nome'), 'cognome' => __('Cognome'), 'codice_fiscale' => $chiede['codice_fiscale'] ? __('Codice fiscale') : null, 'data_nascita' => $chiede['data_nascita'] ? __('Data di nascita') : null]) as $campo => $etichetta)
                                 <div class="col-sm-6">
                                     <label class="form-label" for="{{ $campo }}_{{ $i }}">{{ $etichetta }}</label>
-                                    <input type="{{ $campo === 'data_nascita' ? 'date' : 'text' }}" class="form-control @error("partecipanti.$i.$campo") is-invalid @enderror" id="{{ $campo }}_{{ $i }}" name="partecipanti[{{ $i }}][{{ $campo }}]" value="{{ $valore($campo) }}" @if ($campo !== 'data_nascita') maxlength="{{ $campo === 'codice_fiscale' ? 16 : 100 }}" @endif autocomplete="off" required>
+                                    <input type="{{ $campo === 'data_nascita' ? 'date' : 'text' }}" class="form-control @error("partecipanti.$i.$campo") is-invalid @enderror" id="{{ $campo }}_{{ $i }}" name="partecipanti[{{ $i }}][{{ $campo }}]" value="{{ $valore($campo) }}" @if ($campo !== 'data_nascita') maxlength="{{ $campo === 'codice_fiscale' ? 16 : 100 }}" @endif autocomplete="{{ $i === 0 ? ['nome' => 'given-name', 'cognome' => 'family-name', 'data_nascita' => 'bday'][$campo] ?? 'off' : 'off' }}" required>
                                 </div>
                             @endforeach
                         </div>

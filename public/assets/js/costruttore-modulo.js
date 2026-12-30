@@ -10,8 +10,32 @@
     function rinumera() {
         var lista = $('listaStandard');
         if (lista) lista.querySelectorAll('[data-ordine]').forEach(function (input, i) { input.value = i + 1; });
+        estremi();
         anteprima();
     }
+    // Il primo non sale e l'ultimo non scende
+    function estremi() {
+        form.querySelectorAll('[data-sposta]').forEach(function (b) {
+            var riga = b.closest('.field-row');
+            b.disabled = !(b.dataset.sposta === 'su' ? riga.previousElementSibling : riga.nextElementSibling);
+        });
+    }
+    // Stesso riordino senza trascinare: con un clic o da tastiera
+    form.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-sposta]');
+        if (!b) return;
+        var riga = b.closest('.field-row');
+        var su = b.dataset.sposta === 'su';
+        var vicina = su ? riga.previousElementSibling : riga.nextElementSibling;
+        if (!vicina) return;
+        riga.parentNode.insertBefore(riga, su ? vicina : vicina.nextElementSibling);
+        rinumera();
+        // Spostando la riga il fuoco si perde; arrivati in fondo passa all'altro pulsante
+        (b.disabled ? riga.querySelector('[data-sposta]:not(:disabled)') || b : b).focus();
+        var posto = Array.prototype.indexOf.call(riga.parentNode.children, riga) + 1;
+        $('esitoSposta').textContent = riga.dataset.anteprimaCampo + ': posto ' + posto + ' di ' + riga.parentNode.children.length;
+    });
+    estremi();
     if (window.Sortable) {
         ['listaStandard', 'listaPersonalizzati'].forEach(function (id) {
             if ($(id)) window.Sortable.create($(id), { handle: '.field-grip', animation: 150, ghostClass: 'kanban-ghost', onEnd: rinumera });

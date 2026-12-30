@@ -13,7 +13,8 @@
     </div>
     @error('firma_png')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
     <div class="form-check mt-2" data-firma-digitata>
-        <input class="form-check-input" type="checkbox" name="firma_digitata" value="1" id="campo-firma_digitata" @checked(old('firma_digitata') === '1')>
+        <input class="form-check-input" type="checkbox" name="firma_digitata" value="1" id="campo-firma_digitata" aria-describedby="aiuto-firma_digitata" @checked(old('firma_digitata') === '1')>
         <label class="form-check-label" for="campo-firma_digitata">{{ __('Firmo scrivendo il mio nome qui sopra, invece di firmare nel riquadro') }}</label>
+        <div class="form-text" id="aiuto-firma_digitata">{{ __('Vale come la firma disegnata: con il nome registriamo gli stessi dati. Se firmi anche nel riquadro vale il disegno.') }}</div>
     </div>
 </fieldset>

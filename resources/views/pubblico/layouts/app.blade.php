@@ -92,13 +92,14 @@
 <body class="pubblico-body {{ $origineIncorporata === null ? 'd-flex flex-column min-vh-100' : '' }}">
 
     @if ($origineIncorporata === null)
+    @include('partials.salta-contenuto')
     <nav class="navbar navbar-expand-md pubblico-navbar">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('pubblico.home.show', $associazione->slug) }}">
                 @if ($associazione->moduli()->mostra_logo && filled($associazione->logoUrl()))
                     <img src="{{ $associazione->logoUrl('miniatura') }}" alt="{{ __('Logo :nome', ['nome' => $associazione->nome]) }}" class="pubblico-logo">
                 @else
-                    <i class="bi bi-people-fill text-primary fs-4"></i>
+                    <i class="bi bi-people-fill text-primary fs-4" aria-hidden="true"></i>
                 @endif
                 <span class="fw-semibold">{{ $associazione->nome }}</span>
             </a>
@@ -156,20 +157,20 @@
                     @endif
                     <button id="themeToggle" type="button" class="btn btn-sm btn-outline-secondary"
                             aria-label="{{ __('Cambia tema chiaro/scuro') }}" title="{{ __('Tema chiaro/scuro') }}">
-                        <i class="bi bi-circle-half"></i>
+                        <i class="bi bi-circle-half" aria-hidden="true"></i>
                     </button>
                     @if (auth('account')->check())
                         @php /** @var \App\Models\Account $accountLayout */ $accountLayout = auth('account')->user(); @endphp
                         <div class="dropdown">
                             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
                                     data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="bi bi-person-circle me-1"></i>{{ $accountLayout->nome_completo }}
+                                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{{ $accountLayout->nome_completo }}
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 @if (Route::has('pubblico.account.dashboard'))
                                     <li>
                                         <a class="dropdown-item" href="{{ route('pubblico.account.dashboard', $associazione->slug) }}">
-                                            <i class="bi bi-speedometer2 me-2"></i>{{ __('Area riservata') }}
+                                            <i class="bi bi-speedometer2 me-2" aria-hidden="true"></i>{{ __('Area riservata') }}
                                         </a>
                                     </li>
                                     <li><hr class="dropdown-divider"></li>
@@ -178,7 +179,7 @@
                                     <form method="POST" action="{{ route('pubblico.logout', $associazione->slug) }}">
                                         @csrf
                                         <button type="submit" class="dropdown-item">
-                                            <i class="bi bi-box-arrow-right me-2"></i>{{ __('Esci') }}
+                                            <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>{{ __('Esci') }}
                                         </button>
                                     </form>
                                 </li>
@@ -194,7 +195,7 @@
     </nav>
     @endif
 
-    <main class="flex-grow-1 {{ $origineIncorporata === null ? 'py-4' : 'py-2' }}">
+    <main id="mainContent" tabindex="-1" class="flex-grow-1 {{ $origineIncorporata === null ? 'py-4' : 'py-2' }}">
         <div class="container">
             @include('partials.flash')
             @if (session('status'))
@@ -205,7 +206,7 @@
     </main>
 
     @if ($origineIncorporata !== null)
-    <footer class="container pb-2 small text-end"><a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">{{ __('Informativa sulla privacy') }}</a></footer>
+    <footer class="container pb-2 small text-end">@if ($accessibilita = $associazione->moduli()->dichiarazione_accessibilita) <a href="{{ $accessibilita }}" class="link-secondary me-2" rel="noopener">{{ __('Dichiarazione di accessibilità') }}</a>@endif<a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">{{ __('Informativa sulla privacy') }}</a></footer>
     @else
     <footer class="pubblico-footer py-4 mt-4">
         <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 small text-muted">
@@ -213,6 +214,7 @@
             @if (\App\Models\Convenzione::allTenants()->where('associazione_id', $associazione->id)->where('sul_sito', true)->valide()->exists())<a href="{{ route('pubblico.convenzioni', $associazione->slug) }}" class="link-secondary">{{ __('Convenzioni') }}</a>@endif
             @if (\App\Models\Mansione::allTenants()->where('associazione_id', $associazione->id)->where('pubblica', true)->exists())<a href="{{ route('pubblico.volontariato.index', $associazione->slug) }}" class="link-secondary">{{ __('Diventa volontario') }}</a>@endif
             @if ($associazione->asd()->attiva && \App\Models\ResponsabileSafeguarding::inCarica($associazione->id))<a href="{{ route('pubblico.safeguarding.show', $associazione->slug) }}" class="link-secondary">{{ __('Safeguarding') }}</a>@endif
+            @if ($accessibilita = $associazione->moduli()->dichiarazione_accessibilita)<a href="{{ $accessibilita }}" class="link-secondary" rel="noopener">{{ __('Dichiarazione di accessibilità') }}</a>@endif
             <a href="{{ route('privacy-policy.show', $associazione->id) }}" class="link-secondary">{{ __('Informativa sulla privacy') }}</a>
         </div>
     </footer>

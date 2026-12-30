@@ -43,6 +43,9 @@ class ModuliSettings extends ImpostazioniAssociazione
     /** Sito dell'associazione: l'unico a cui il modulo di iscrizione può rimandare. */
     public ?string $sito_web;
 
+    /** Pagina con la dichiarazione di accessibilità o dove segnalare un ostacolo, in fondo al sito pubblico. */
+    public ?string $dichiarazione_accessibilita;
+
     /** Id del documento pubblico mostrato come statuto nei moduli (DocumentiModulo). */
     public ?string $documento_statuto;
 
@@ -81,10 +84,16 @@ class ModuliSettings extends ImpostazioniAssociazione
     /** Testo bianco o scuro, in base alla luminosità del colore. */
     public function coloreTesto(): string
     {
-        [$r, $g, $b] = $this->rgb();
-        $luminanza = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) / 255;
+        // I pulsanti con il colore di partenza hanno il fondo più scuro di design-system.css (#0B7C72)
+        $fondo = $this->coloreDiPartenza() ? [11, 124, 114] : $this->rgb();
+        foreach (['#FFFFFF' => [255, 255, 255], '#1F2937' => [31, 41, 55]] as $testo => $rgb) {
+            if (self::contrasto($fondo, $rgb) >= 4.5) {
+                return $testo;
+            }
+        }
 
-        return $luminanza > 0.6 ? '#1F2937' : '#FFFFFF';
+        // Su un fondo dove il bianco non arriva a 4,5:1 il nero ci arriva sempre
+        return '#000000';
     }
 
     /** Finché il colore è quello di partenza valgono i toni di design-system.css, già a posto nei due temi. */
@@ -194,6 +203,7 @@ class ModuliSettings extends ImpostazioniAssociazione
             'campi_personalizzati_preiscrizione' => is_array($personalizzati) ? array_values(array_map('strval', $personalizzati)) : null,
             'lingue' => $lingue === [] ? null : $lingue,
             'sito_web' => preg_match('~^https?://[^\s\\\\@]+$~i', (string) $testo('sito_web')) === 1 ? $testo('sito_web') : null,
+            'dichiarazione_accessibilita' => preg_match('~^https?://[^\s\\\\@]+$~i', (string) $testo('dichiarazione_accessibilita')) === 1 ? $testo('dichiarazione_accessibilita') : null,
             'documento_statuto' => $testo('documento_statuto'),
             'accetta_statuto' => filter_var($valori['accetta_statuto'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'documento_informativa' => $testo('documento_informativa'),

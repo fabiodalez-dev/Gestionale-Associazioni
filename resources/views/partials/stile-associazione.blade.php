@@ -11,7 +11,7 @@
     :root {
         --brand: {{ $diPartenza ? '#0B7C72' : $moduliStile->colore_primario }};
         --brand-testo: {{ $moduliStile->coloreTesto() }};
-        --brand-hover: color-mix(in srgb, var(--brand) 85%, #000);
+        --brand-hover: color-mix(in srgb, var(--brand) 85%, {{ $moduliStile->coloreTesto() === '#FFFFFF' ? '#000' : '#fff' }});
         --brand-tenue: color-mix(in srgb, {{ $moduliStile->colore_primario }} 12%, #fff);
         --bs-primary: {{ $moduliStile->colore_primario }};
         --bs-primary-rgb: {{ $moduliStile->coloreRgb() }};

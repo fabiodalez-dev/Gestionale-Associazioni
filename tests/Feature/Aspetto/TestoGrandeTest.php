@@ -211,7 +211,8 @@ class TestoGrandeTest extends TestCase
     /** @return array<string, array{string}> */
     public static function coloriAssociazione(): array
     {
-        return ['di partenza' => ['#0D9488'], 'blu scuro' => ['#1E3A8A'], 'rosso' => ['#B91C1C'], 'giallo' => ['#FACC15'], 'nero' => ['#000000'], 'bianco' => ['#FFFFFF']];
+        return ['di partenza' => ['#0D9488'], 'blu scuro' => ['#1E3A8A'], 'rosso' => ['#B91C1C'], 'giallo' => ['#FACC15'], 'nero' => ['#000000'], 'bianco' => ['#FFFFFF'],
+            'arancione' => ['#FF7B11'], 'verde medio' => ['#10B981'], 'rosso medio' => ['#EF4444']];
     }
 
     #[DataProvider('coloriAssociazione')]
@@ -237,14 +238,49 @@ class TestoGrandeTest extends TestCase
                     $scarsi[] = sprintf('%s: link su %s %.2f', $tema, $sfondo, $rapporto);
                 }
             }
-            // Il colore scelto dall'associazione resta il suo; quello di partenza deve reggere il testo
-            if ($colore === ModuliSettings::COLORE_DEFAULT) {
-                $this->assertGreaterThanOrEqual(4.5, self::contrasto(self::colore($token, '--ds-accent-su'), self::colore($token, '--ds-accent-fondo')), $tema);
-            } else {
+            // Il testo dei pulsanti si legge sempre, anche con il mouse sopra; il colore dell'associazione resta il suo
+            $testo = self::colore($token, '--ds-accent-su');
+            $fondo = self::colore($token, '--ds-accent-fondo');
+            $this->assertGreaterThanOrEqual(4.5, self::contrasto($testo, $fondo), $tema);
+            if ($colore !== ModuliSettings::COLORE_DEFAULT) {
                 $this->assertSame($colore, $token['--ds-accent-fondo']);
+                $this->assertSame('var(--brand-hover)', $token['--ds-accent-fondo-hover']);
+                $this->assertSame(1, preg_match('/--brand-hover: color-mix\(in srgb, var\(--brand\) 85%, (#000|#fff)\);/', $html, $m));
+                $sopra = array_map(fn (float $x): float => $x * 0.85 + ($m[1] === '#fff' ? 255 * 0.15 : 0), $fondo);
+                $this->assertGreaterThanOrEqual(4.5, self::contrasto($testo, $sopra), $tema.', mouse sopra');
             }
         }
         $this->assertSame([], $scarsi);
+    }
+
+    public function test_il_testo_sul_colore_dell_associazione(): void
+    {
+        $attesi = ['#0D9488' => '#FFFFFF', '#1E3A8A' => '#FFFFFF', '#FACC15' => '#1F2937', '#FF7B11' => '#1F2937', '#10B981' => '#1F2937', '#EF4444' => '#000000'];
+        foreach ($attesi as $colore => $testo) {
+            $this->associazione->impostazioni(ModuliSettings::class)->aggiorna(['colore_primario' => $colore]);
+            $this->assertSame($testo, ModuliSettings::per($this->associazione->fresh())->coloreTesto(), $colore);
+        }
+    }
+
+    public function test_con_la_tastiera_si_salta_al_contenuto(): void
+    {
+        $utente = Utente::factory()->create(['associazione_id' => $this->associazione->id]);
+        $pagine = [
+            $this->get(route('pubblico.eventi.index', $this->associazione->slug)),
+            $this->actingAs($utente, 'web')->get('/dashboard'),
+            $this->actingAs($this->socio(), 'socio')->get(route('area-soci.dashboard')),
+        ];
+        foreach ($pagine as $pagina) {
+            $html = (string) $pagina->assertOk()->getContent();
+            $corpo = Str::after(Str::after($html, '<body'), '>');
+            // È il primo elemento, e porta a un punto solo che può ricevere il fuoco
+            $this->assertMatchesRegularExpression('/^\s*(<!--.*?-->\s*)*<a class="visually-hidden-focusable salta-contenuto" href="#mainContent">Salta al contenuto principale<\/a>/s', $corpo);
+            $this->assertSame(1, substr_count($html, 'id="mainContent"'));
+            $this->assertMatchesRegularExpression('/<main[^>]*tabindex="-1"/', $html);
+        }
+        $css = File::get(public_path('assets/css/design-system.css'));
+        $this->assertStringContainsString('html:has(.topbar) { scroll-padding-top: 5.5rem; }', $css);
+        $this->assertStringContainsString('.form-check { min-height: 24px; }', $css);
     }
 
     public function test_una_variabile_della_pagina_non_toglie_lo_stile_al_pulsante(): void

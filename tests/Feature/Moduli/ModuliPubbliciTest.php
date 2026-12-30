@@ -170,6 +170,24 @@ class ModuliPubbliciTest extends TestCase
         $this->actingAs($operatore)->withSession($sessione)->post(route('configurazioni.moduli'), ['colore_primario' => '#000000'])->assertForbidden();
     }
 
+    public function test_link_alla_dichiarazione_di_accessibilita(): void
+    {
+        $this->associazione->update(['frontend_pubblico_attivo' => true]);
+        $sito = '/a/'.$this->associazione->slug;
+        $this->get($sito)->assertOk()->assertDontSee('Dichiarazione di accessibilità');
+
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $this->actingAs($admin)->withSession(['associazione_id' => $this->associazione->id]);
+        foreach (['javascript:alert(1)', 'accessibilita', 'https://buono.example@cattivo.example/'] as $sbagliato) {
+            $this->post(route('configurazioni.moduli'), ['colore_primario' => '#0055aa', 'dichiarazione_accessibilita' => $sbagliato])->assertSessionHasErrors('dichiarazione_accessibilita');
+        }
+        $this->post(route('configurazioni.moduli'), ['colore_primario' => '#0055aa', 'dichiarazione_accessibilita' => 'https://form.example.it/view/123'])->assertSessionHasNoErrors();
+        $this->get($sito)->assertOk()->assertSee('<a href="https://form.example.it/view/123" class="link-secondary" rel="noopener">Dichiarazione di accessibilità</a>', false);
+
+        $this->post(route('configurazioni.moduli'), ['colore_primario' => '#0055aa', 'dichiarazione_accessibilita' => ''])->assertSessionHasNoErrors();
+        $this->get($sito)->assertDontSee('Dichiarazione di accessibilità');
+    }
+
     public function test_modello_di_informativa_inseribile_dalla_configurazione(): void
     {
         $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);

@@ -135,7 +135,8 @@
                 </ul>
 
                 <div class="section-label mt-4">Dati personali</div>
-                <ul class="field-list" id="listaStandard" aria-label="Campi standard, trascina per riordinare">
+                <p class="visually-hidden" role="status" id="esitoSposta"></p>
+                <ul class="field-list" id="listaStandard" aria-label="Campi standard, in ordine">
                     @foreach ($campiStandard as $i => $riga)
                         @php
                             $campo = $riga['campo'];
@@ -143,9 +144,10 @@
                             $obbligatorio = (bool) old('campi_standard.'.$campo.'.obbligatorio', $riga['obbligatorio']);
                         @endphp
                         <li class="field-row {{ $visibile ? '' : 'is-off' }}" data-anteprima-campo="{{ $labels[$campo] ?? $campo }}" data-tipo="{{ $campo === 'data_nascita' ? 'date' : 'text' }}">
-                            <span class="field-grip" title="Trascina per riordinare"><i class="bi bi-grip-vertical"></i></span>
+                            <span class="field-grip" title="Trascina per riordinare"><i class="bi bi-grip-vertical" aria-hidden="true"></i></span>
                             <span class="field-icon"><i class="bi {{ $iconeStandard[$campo] ?? 'bi-fonts' }}"></i></span>
                             <span class="field-name"><b>{{ $labels[$campo] ?? $campo }} <span class="req" @unless ($obbligatorio && $visibile) hidden @endunless>*</span></b><small>{{ $tipiStandard[$campo] ?? 'Testo' }}</small></span>
+                            @include('struttura.modulo-iscrizione._sposta', ['nome' => $labels[$campo] ?? $campo])
                             <label class="field-toggle"><input class="form-check-input" type="checkbox" id="std_{{ $campo }}_visibile" name="campi_standard[{{ $campo }}][visibile]" value="1" data-ruolo="visibile" @checked($visibile)> Visibile</label>
                             <label class="field-toggle"><input class="form-check-input" type="checkbox" id="std_{{ $campo }}_obbligatorio" name="campi_standard[{{ $campo }}][obbligatorio]" value="1" data-ruolo="obbligatorio" @checked($obbligatorio)> Obbligatorio</label>
                             <input type="hidden" id="std_{{ $campo }}_ordine" name="campi_standard[{{ $campo }}][ordine]" value="{{ old('campi_standard.'.$campo.'.ordine', $i + 1) }}" data-ordine>
@@ -162,13 +164,14 @@
                 @if ($personalizzatiOrdinati->isEmpty())
                     <div class="empty-hint mt-2"><i class="bi bi-plus-square-dotted"></i>Nessun campo personalizzato: aggiungine uno dalla colonna "Aggiungi campo".</div>
                 @else
-                    <ul class="field-list mt-2" id="listaPersonalizzati" aria-label="Campi personalizzati, trascina per riordinare">
+                    <ul class="field-list mt-2" id="listaPersonalizzati" aria-label="Campi personalizzati, in ordine">
                         @foreach ($personalizzatiOrdinati as $campo)
                             @php $incluso = in_array($campo->id, $selezionati, true); @endphp
                             <li class="field-row {{ $incluso ? '' : 'is-off' }}" data-anteprima-campo="{{ $campo->nome_campo }}" data-obbligatorio="{{ $campo->obbligatorio ? '1' : '0' }}" data-tipo="{{ $campo->tipo_campo }}" data-opzioni="{{ $campo->opzioni }}">
-                                <span class="field-grip" title="Trascina per riordinare"><i class="bi bi-grip-vertical"></i></span>
+                                <span class="field-grip" title="Trascina per riordinare"><i class="bi bi-grip-vertical" aria-hidden="true"></i></span>
                                 <span class="field-icon"><i class="bi {{ $iconeTipo[$campo->tipo_campo] ?? 'bi-fonts' }}"></i></span>
                                 <span class="field-name"><b>{{ $campo->nome_campo }} @if ($campo->obbligatorio)<span class="req">*</span>@endif</b><small>{{ $nomiTipo[$campo->tipo_campo] ?? $campo->tipo_campo }}{{ $campo->descrizione ? ' · '.\Illuminate\Support\Str::limit($campo->descrizione, 40) : '' }}</small></span>
+                                @include('struttura.modulo-iscrizione._sposta', ['nome' => $campo->nome_campo])
                                 <label class="field-toggle"><input class="form-check-input" type="checkbox" id="cp_{{ $campo->id }}" name="campi_personalizzati[]" value="{{ $campo->id }}" data-ruolo="visibile" @checked($incluso)> Nel modulo</label>
                             </li>
                         @endforeach

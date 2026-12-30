@@ -93,18 +93,31 @@ class Scadenzario
             $voci = $voci->merge($this->scadenzeCustom($dal, $al));
         }
 
+        return $voci->merge($this->deiModuli($utente, $dal, $al, $tipo))->sortBy('data')->values();
+    }
+
+    /**
+     * Solo i moduli di FONTI: li usa anche il calendario personale, che ha già
+     * le sue voci per quote, cariche e scadenze. I documenti dei soci restano
+     * solo nello scadenzario.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function deiModuli(Utente $utente, Carbon $dal, Carbon $al, ?string $tipo = null): array
+    {
+        $voci = [];
         foreach (self::FONTI as $chiave => [, $classi]) {
             if ($tipo !== null && $tipo !== $chiave) {
                 continue;
             }
             foreach ($classi as $classe) {
                 if ($utente->can('viewAny', $classe)) {
-                    $voci = $voci->merge(array_map(fn (array $voce) => ['tipo' => $chiave] + $voce, $classe::scadenze($dal, $al)));
+                    array_push($voci, ...array_map(fn (array $voce) => ['tipo' => $chiave] + $voce, $classe::scadenze($dal, $al)));
                 }
             }
         }
 
-        return $voci->sortBy('data')->values();
+        return $voci;
     }
 
     private function includi(string $sezione, ?string $tipoFiltro, Utente $utente, string $permesso): bool

@@ -4,21 +4,25 @@ namespace Tests\Feature\EventiVita;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
+use App\Models\Abilitazione;
 use App\Models\Account;
 use App\Models\Adempimento;
 use App\Models\AdempimentoAnno;
 use App\Models\Associazione;
+use App\Models\Bando;
 use App\Models\CalendarioFeedToken;
 use App\Models\Carica;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RegistrazioneProtocollo;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Scadenza;
 use App\Models\Sede;
 use App\Models\Socio;
+use App\Models\TipoAbilitazione;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
@@ -362,6 +366,93 @@ class CalendarioPersonaleTest extends TestCase
             $this->assertStringNotContainsString('Quartararo', $summary);
         }
         $this->assertStringNotContainsString('Quartararo', $ics);
+    }
+
+    /** @param  array<string, mixed>  $dati */
+    private function protocolla(Associazione $associazione, string $scadenza, array $dati = []): RegistrazioneProtocollo
+    {
+        return RegistrazioneProtocollo::registra($associazione->id, $dati + ['verso' => 'entrata', 'mezzo' => 'pec', 'data' => now()->toDateString(), 'corrispondente' => 'Quartararo Zenobia', 'oggetto' => 'Richiesta riservata', 'scadenza_il' => $scadenza]);
+    }
+
+    public function test_feed_staff_conta_le_scadenze_dei_moduli_senza_dettagli(): void
+    {
+        $admin = $this->staff('admin_associazione');
+        [$giorno, $altro] = [now()->addDays(9)->toDateString(), now()->addDays(10)->toDateString()];
+        $this->protocolla($this->associazione, $giorno);
+        $this->protocolla($this->associazione, $giorno);
+        $this->protocolla($this->associazione, $altro);
+        // Fuori dal periodo: oltre un anno
+        $this->protocolla($this->associazione, now()->addDays(400)->toDateString());
+        Bando::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bando nominato', 'ente' => 'Ente riservato', 'stato' => 'vinto', 'importo_assegnato' => 4321, 'rendiconto_entro' => $giorno]);
+
+        $token = CalendarioFeedToken::genera($admin, $this->associazione->id);
+        $ics = $this->feed($token)->assertOk()->getContent();
+        $this->assertIcsValido($ics);
+        $testo = implode("\n", $this->righe($ics));
+
+        $this->assertStringContainsString('SUMMARY:Protocollo: 2 scadenze', $testo);
+        $this->assertStringContainsString('SUMMARY:Protocollo: 1 scadenza'."\n", $testo."\n");
+        $this->assertStringContainsString('SUMMARY:Bando: 1 scadenza', $testo);
+        $this->assertSame(2, substr_count($testo, 'SUMMARY:Protocollo:'));
+        $this->assertStringContainsString('UID:fonte-protocollo-'.$this->associazione->id.'-'.str_replace('-', '', $giorno).'@', $testo);
+        foreach (['Quartararo', 'riservat', 'nominato', '4321', '0001/'] as $vietato) {
+            $this->assertStringNotContainsString($vietato, $testo);
+        }
+
+        // Il collegamento apre lo scadenzario su quel modulo e quel giorno, dove i dettagli ci sono
+        $url = route('scadenzario.index', ['tipo' => 'protocollo', 'dal' => $giorno, 'al' => $giorno]);
+        $this->assertStringContainsString($url, $testo);
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('0001/'.now()->year)->assertSee('0002/'.now()->year)->assertDontSee('0003/'.now()->year);
+
+        // L'identificativo non cambia quando cambia il numero: il calendario aggiorna la voce invece di doppiarla
+        RegistrazioneProtocollo::query()->withoutGlobalScopes()->whereDate('scadenza_il', $giorno)->first()->update(['evasa_il' => now()->toDateString()]);
+        $dopo = implode("\n", $this->righe($this->feed($token)->getContent()));
+        $this->assertStringNotContainsString('Protocollo: 2 scadenze', $dopo);
+        $this->assertStringContainsString('UID:fonte-protocollo-'.$this->associazione->id.'-'.str_replace('-', '', $giorno).'@', $dopo);
+    }
+
+    public function test_feed_staff_le_scadenze_dei_moduli_seguono_permessi_e_associazione(): void
+    {
+        $altra = Associazione::factory()->create(['attiva' => true]);
+        $giorno = now()->addDays(9)->toDateString();
+        $this->protocolla($this->associazione, $giorno);
+        $this->protocolla($altra, $giorno);
+        $this->protocolla($altra, $giorno);
+
+        // Senza il permesso del protocollo la voce non c'è
+        $volontario = $this->staff('volontario');
+        $this->assertStringNotContainsString('Protocollo:', $this->feed(CalendarioFeedToken::genera($volontario, $this->associazione->id))->assertOk()->getContent());
+
+        // Un super admin ha un indirizzo per associazione: ognuno conta solo le sue
+        $superAdmin = Utente::factory()->superAdmin()->create();
+        $superAdmin->syncRoles(['super_admin']);
+        $token = CalendarioFeedToken::genera($superAdmin, $this->associazione->id);
+        $ics = $this->feed($token)->assertOk()->getContent();
+        $this->assertStringContainsString('SUMMARY:Protocollo: 1 scadenza', $ics);
+        $this->assertStringNotContainsString('Protocollo: 2 scadenze', $ics);
+
+        // Anche se nello stesso browser è aperta l'altra associazione, che resta aperta
+        $this->actingAs($superAdmin)->withSession(['associazione_id' => $altra->id]);
+        $this->assertStringContainsString('SUMMARY:Protocollo: 1 scadenza', $this->feed($token)->assertOk()->getContent());
+        $this->assertSame($altra->id, session('associazione_id'));
+    }
+
+    public function test_feed_staff_limitato_a_una_sede_conta_solo_le_scadenze_della_sede(): void
+    {
+        $padova = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $vicenza = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
+        $responsabile = $this->staff('responsabile_sede');
+        $responsabile->assegnaSedi([$padova->id]);
+        $tipo = TipoAbilitazione::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Primo soccorso', 'riservata' => false]);
+        foreach ([$padova, $vicenza] as $sede) {
+            $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $sede->id, 'stato' => Socio::STATO_ATTIVO]);
+            Abilitazione::query()->create(['associazione_id' => $this->associazione->id, 'tipo_id' => $tipo->id, 'socio_id' => $socio->id, 'registrata_da' => 'Segreteria', 'conseguita_il' => now()->subYear()->toDateString(), 'scade_il' => now()->addDays(12)->toDateString()]);
+        }
+
+        $dellaSede = $this->feed(CalendarioFeedToken::genera($responsabile, $this->associazione->id))->assertOk()->getContent();
+        $this->assertStringContainsString('SUMMARY:Abilitazione: 1 scadenza', $dellaSede);
+        $tutte = $this->feed(CalendarioFeedToken::genera($this->staff('admin_associazione'), $this->associazione->id))->assertOk()->getContent();
+        $this->assertStringContainsString('SUMMARY:Abilitazione: 2 scadenze', $tutte);
     }
 
     public function test_senza_permesso_sulle_quote_la_sezione_non_compare(): void

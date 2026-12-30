@@ -17,9 +17,11 @@ use App\Models\Scadenza;
 use App\Models\Socio;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
+use App\Services\Economia\Scadenzario;
 use App\Services\Segreteria\AppuntamentiSegreteria;
-use Carbon\Carbon;
+use App\Support\ContestoDiSistema;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -33,7 +35,9 @@ use Illuminate\Support\Collection;
  * perimetro di sede (lo scope "sede" legge l'utente della guard web, che il
  * controller del feed imposta sul proprietario del token). Le quote non
  * pagate sono aggregate per data di scadenza, senza importi né nomi; le
- * cariche mostrano solo il ruolo.
+ * cariche mostrano solo il ruolo. Le scadenze degli altri moduli sono contate
+ * per modulo e giorno: il feed lo legge anche chi ospita il calendario, e nei
+ * loro titoli ci sono nomi, importi e casi riservati.
  *
  * Ogni query filtra esplicitamente per associazione_id del token, a
  * prescindere dal contesto di autenticazione della richiesta.
@@ -43,7 +47,7 @@ class CalendarioPersonaleService
     /** Quanti giorni indietro includere (feed stabile per chi sincronizza). */
     public const GIORNI_PASSATI = 90;
 
-    public function __construct(protected IcsService $ics, protected AppuntamentiSegreteria $appuntamenti) {}
+    public function __construct(protected IcsService $ics, protected AppuntamentiSegreteria $appuntamenti, protected Scadenzario $scadenzario) {}
 
     /**
      * @return Collection<int, VoceCalendario>
@@ -215,7 +219,43 @@ class CalendarioPersonaleService
             $this->aggiungiRiunioni($voci, $associazione, null);
         }
 
+        $this->aggiungiModuli($voci, $utente, $associazione, $dal);
+
         return $voci->values();
+    }
+
+    /**
+     * Le scadenze di tutti i moduli dello scadenzario, una voce per modulo e giorno (#380).
+     *
+     * @param  Collection<int, VoceCalendario>  $voci
+     */
+    protected function aggiungiModuli(Collection $voci, Utente $utente, Associazione $associazione, CarbonInterface $dal): void
+    {
+        // Le query dei moduli usano solo gli scope: tenant e sedi vanno impostati
+        // come se la persona fosse entrata in questa associazione
+        $scadenze = ContestoDiSistema::esegui(function () use ($utente, $associazione, $dal): array {
+            auth()->guard('web')->setUser($utente);
+            session(['associazione_id' => $associazione->id]);
+
+            return $this->scadenzario->deiModuli($utente, Carbon::parse($dal->toDateString()), now()->addYear()->endOfDay());
+        });
+
+        $perGiorno = collect($scadenze)
+            ->filter(fn (array $voce): bool => $voce['data'] !== null)
+            ->groupBy(fn (array $voce): string => $voce['tipo'].'|'.$voce['data']->format('Y-m-d'));
+
+        foreach ($perGiorno as $chiave => $gruppo) {
+            [$tipo, $giorno] = explode('|', (string) $chiave);
+            $totale = $gruppo->count();
+
+            $voci->push(new VoceCalendario(
+                uid: 'fonte-'.$tipo.'-'.$associazione->id.'-'.str_replace('-', '', $giorno).'@'.$this->ics->dominioUid(),
+                inizio: Carbon::parse($giorno),
+                titolo: Scadenzario::FONTI[$tipo][0][2].': '.($totale === 1 ? '1 scadenza' : $totale.' scadenze'),
+                giornaliero: true,
+                url: route('scadenzario.index', ['tipo' => $tipo, 'dal' => $giorno, 'al' => $giorno]),
+            ));
+        }
     }
 
     protected function dal(): CarbonInterface

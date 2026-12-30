@@ -19,6 +19,7 @@ use App\Models\Utente;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\CalcoloQuota;
 use App\Settings\BonificoSettings;
+use App\Support\ModalitaAsdAttiva;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -198,6 +199,8 @@ class QuoteApiScritturaTest extends TestCase
     public function test_l_anno_sociale_si_legge_prima_della_transazione(): void
     {
         $quota = $this->quota();
+        // I dati di prova l'hanno già in memoria: una richiesta vera parte senza
+        $this->app->forgetInstance(ModalitaAsdAttiva::class);
         $fuori = DB::transactionLevel();
         $dentro = [];
         DB::listen(function (QueryExecuted $q) use (&$dentro, $fuori): void {

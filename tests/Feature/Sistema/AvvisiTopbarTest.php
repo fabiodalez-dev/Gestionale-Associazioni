@@ -116,6 +116,24 @@ class AvvisiTopbarTest extends TestCase
         return $utente->fresh();
     }
 
+    public function test_un_rimborso_di_tutta_l_associazione_non_avvisa_chi_segue_una_sede(): void
+    {
+        $this->seed(RolesSeeder::class);
+        $associazione = Associazione::factory()->create();
+        $base = ['associazione_id' => $associazione->id];
+        $centro = Sede::create($base + ['nome' => 'Centro']);
+        $evento = Evento::factory()->create($base + ['sede_id' => null]);
+        $prenotazione = Prenotazione::factory()->create($base + ['evento_id' => $evento->id]);
+        $rimborso = RimborsoPrenotazione::create($base + ['sede_id' => null, 'evento_id' => $evento->id, 'prenotazione_id' => $prenotazione->id, 'versamento_id' => $prenotazione->id, 'importo' => 10, 'motivo' => 'Evento annullato', 'stato' => RimborsoPrenotazione::DA_FARE]);
+
+        $chi = $this->staff($associazione, ['economia.view', 'economia.create']);
+        $this->assertSame(['prenotazione da rimborsare' => 1], $this->avvisi($chi));
+
+        $chi->assegnaSedi([$centro->id]);
+        $this->assertFalse($chi->fresh()->can('update', $rimborso));
+        $this->assertSame([], $this->avvisi($chi->fresh()));
+    }
+
     public function test_recessi_consultazioni_rimborsi_prestiti_spazi_e_candidature(): void
     {
         $this->seed(RolesSeeder::class);

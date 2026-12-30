@@ -21,6 +21,7 @@ use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
 use App\Services\Rinnovi\TessereInScadenza;
 use App\Support\OraItaliana;
+use App\Support\PerimetroSedi;
 use Illuminate\Support\Collection;
 
 /**
@@ -100,7 +101,9 @@ class AvvisiTopbar
             $this->voce(RimborsoSpese::query()->where('stato', RimborsoSpese::STATO_RICHIESTO)->count(), 'rimborso da approvare', 'rimborsi da approvare', 'bi-receipt', 'tone-2', route('rimborsi.index', ['stato' => RimborsoSpese::STATO_RICHIESTO]));
         }
         if ($utente->can('viewAny', RimborsoPrenotazione::class) && $this->ha($utente, 'economia.create')) {
-            $this->voce(RimborsoPrenotazione::query()->daFare()->count(), 'prenotazione da rimborsare', 'prenotazioni da rimborsare', 'bi-arrow-counterclockwise', 'tone-3', route('rimborsi-eventi.index'));
+            // Chi segue solo alcune sedi vede anche i rimborsi degli eventi di tutta l'associazione, ma non li può registrare
+            $sedi = PerimetroSedi::sediDi($utente);
+            $this->voce(RimborsoPrenotazione::query()->daFare()->when($sedi !== null, fn ($q) => $q->whereIn('sede_id', $sedi ?? []))->count(), 'prenotazione da rimborsare', 'prenotazioni da rimborsare', 'bi-arrow-counterclockwise', 'tone-3', route('rimborsi-eventi.index'));
         }
     }
 

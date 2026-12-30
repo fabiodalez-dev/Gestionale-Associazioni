@@ -9,10 +9,13 @@ use App\Models\Donazione;
 use App\Models\Evento;
 use App\Models\ModuloOnline;
 use App\Models\Prenotazione;
+use App\Models\RegistroArchiviato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Verbale;
+use App\Models\VerbaleFirmatario;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Services\Accesso\ClienteOidc;
@@ -20,10 +23,13 @@ use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
@@ -502,6 +508,85 @@ class WebhookInUscitaTest extends TestCase
         $modulo = ModuloOnline::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Gita', 'accesso' => 'pubblico', 'pubblicato' => true, 'informativa' => 'x', 'giorni_conservazione' => 30, 'campi' => []]);
         $risposta = RispostaModulo::create(['associazione_id' => $this->associazione->id, 'modulo_id' => $modulo->id, 'socio_id' => null, 'informativa' => 'x', 'dati' => ['a' => ['etichetta' => 'Salute', 'tipo' => 'text', 'valore' => 'Dato delicato']], 'elimina_il' => now()->addDay()]);
         $this->assertSame(['modulo.risposta_ricevuta' => ['id' => $risposta->id, 'modulo_id' => $modulo->id, 'socio_id' => null]], $nuovi());
+    }
+
+    /** Chi archivia alla ricezione di «approvato» deve sapere che gli allegati sono cambiati (#413). */
+    public function test_allegato_cambiato_dopo_l_approvazione(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        Storage::fake('media_private');
+        $this->webhook(['verbale.allegati_cambiati']);
+        $verbale = Verbale::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Seduta', 'numero' => 3, 'anno' => 2026, 'data_riunione' => '2026-04-18', 'tipo_riunione' => 'Consiglio Direttivo', 'approvato' => false]);
+        $carica = fn () => $this->post(route('allegati.store', ['verbali', $verbale->id]), ['file' => UploadedFile::fake()->createWithContent('bilancio.csv', "voce,euro\nQuote,100\n")])->assertSessionHasNoErrors();
+        $partiti = fn (): array => WebhookConsegna::query()->pluck('evento')->all();
+
+        $carica();
+        $this->assertSame([], $partiti(), 'Una bozza non è ancora un documento');
+        $verbale->refresh()->update(['approvato' => true]);
+        $aggiornato = $verbale->refresh()->updated_at;
+
+        $this->travel(5)->minutes();
+        $carica();
+        $this->assertSame(['verbale.allegati_cambiati'], $partiti());
+        $this->assertTrue($verbale->refresh()->updated_at->gt($aggiornato));
+        $this->assertSame(['id' => $verbale->id, 'numero_completo' => '3/2026', 'tipo_riunione' => 'Consiglio Direttivo', 'data_riunione' => '2026-04-18'], json_decode(WebhookConsegna::query()->sole()->contenuto, true)['dati']);
+
+        $this->delete(route('allegati.destroy', ['verbali', $verbale->id, $verbale->getMedia(Verbale::COLLEZIONE_ALLEGATI)->last()->id]))->assertSessionHasNoErrors();
+        $this->assertCount(2, $partiti());
+        $this->assertTrue($verbale->refresh()->approvato);
+    }
+
+    /** L'avviso parla sempre del verbale, e parte quando non manca più nessuna firma (#413). */
+    public function test_vita_di_un_verbale(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $this->webhook(['verbale.approvato', 'verbale.firmato']);
+        $partiti = function (): array {
+            $consegne = WebhookConsegna::query()->get()->map(fn (WebhookConsegna $c): array => [$c->evento, json_decode($c->contenuto, true)['dati']])->all();
+            WebhookConsegna::query()->delete();
+
+            return $consegne;
+        };
+        $verbale = Verbale::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Seduta', 'numero' => 3, 'anno' => 2026, 'data_riunione' => '2026-04-18', 'tipo_riunione' => 'Consiglio Direttivo']);
+        $dati = ['id' => $verbale->id, 'numero_completo' => '3/2026', 'tipo_riunione' => 'Consiglio Direttivo', 'data_riunione' => '2026-04-18'];
+        $persona = fn (string $nome): VerbaleFirmatario => $verbale->firmatari()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome])->fresh();
+        [$presidente, $segretario, $assente] = [$persona('Presidente'), $persona('Segretario'), $persona('Assente')];
+        $firma = fn (VerbaleFirmatario $f) => $this->post(route('verbali.firmatari.firma', [$verbale, $f]))->assertSessionHasNoErrors();
+
+        $firma($presidente);
+        $firma($segretario);
+        $this->assertSame([], $partiti(), 'Manca ancora una firma');
+        $this->delete(route('verbali.firmatari.destroy', [$verbale, $assente]))->assertSessionHasNoErrors();
+        $this->assertSame([['verbale.firmato', $dati]], $partiti());
+
+        $this->post(route('verbali.approva', $verbale))->assertSessionHasNoErrors();
+        $this->assertSame([['verbale.approvato', $dati]], $partiti());
+        $verbale->refresh()->update(['visibile_ai_soci' => false, 'approvato' => true]);
+        $this->assertSame([], $partiti(), 'Era già approvato');
+
+        // Riaperto e rifatto: sono documenti nuovi, e si annunciano di nuovo
+        $this->post(route('verbali.riapri', $verbale))->assertSessionHasNoErrors();
+        $this->assertSame([], $partiti());
+        $this->delete(route('verbali.firmatari.destroy', [$verbale, $segretario]));
+        $this->assertSame([], $partiti(), 'Chi resta non ha firmato');
+        $firma($presidente);
+        $this->assertSame([['verbale.firmato', $dati]], $partiti());
+        // Tolto l'unico firmatario di una bozza non c'è nessuna firma
+        $altro = Verbale::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bozza', 'numero' => 4, 'anno' => 2026, 'data_riunione' => '2026-04-19', 'tipo_riunione' => 'Commissione']);
+        $altro->firmatari()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Unico'])->fresh()->delete();
+        $this->assertSame([], $partiti());
+    }
+
+    public function test_un_registro_archiviato_si_annuncia_per_ogni_pdf(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $this->webhook(['registro.archiviato']);
+        $lotto = (string) Str::uuid();
+        $parti = array_map(fn (int $n): RegistroArchiviato => RegistroArchiviato::create(['associazione_id' => $this->associazione->id, 'tipo' => RegistroArchiviato::PROTOCOLLO, 'anno' => 2025, 'lotto' => $lotto, 'parte' => $n, 'parti' => 2, 'righe' => 200, 'contenuto' => str_repeat('a', 64)]), [1, 2]);
+        $parti[0]->delete();
+
+        $dati = WebhookConsegna::query()->get()->map(fn (WebhookConsegna $c): array => json_decode($c->contenuto, true)['dati'])->sortBy('parte')->values()->all();
+        $this->assertSame(array_map(fn (RegistroArchiviato $r): array => ['id' => $r->id, 'tipo' => 'protocollo', 'anno' => 2025, 'lotto' => $lotto, 'parte' => $r->parte, 'parti' => 2], $parti), $dati);
     }
 
     public function test_ogni_webhook_riceve_solo_gli_eventi_che_ha_scelto(): void

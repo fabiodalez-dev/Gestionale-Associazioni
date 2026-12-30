@@ -7,6 +7,7 @@ use App\Models\CandidatoSeduta;
 use App\Models\RichiestaIscrizione;
 use App\Models\SedutaAmmissione;
 use App\Models\Verbale;
+use App\Services\ApiV1\WebhookInUscita;
 use App\Services\Struttura\LogoAssociazione;
 use App\Support\PerimetroSedi;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -120,6 +121,7 @@ class AllegatoAmmissioni
                 ->withCustomProperties(['caricato_da' => $utenteId, 'nome_originale' => $this->nomeFile($seduta), self::PROPRIETA => $seduta->id, self::CON_MOTIVI => $conMotivi])
                 ->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
             $vecchi->each->delete();
+            app(WebhookInUscita::class)->allegatiCambiati($verbale);
         });
     }
 }

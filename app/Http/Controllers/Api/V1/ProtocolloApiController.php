@@ -20,7 +20,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -176,18 +175,13 @@ class ProtocolloApiController extends Controller
     public function allegato(Request $request, string $id, int $allegato): JsonResponse|StreamedResponse
     {
         $registrazione = $this->query($request)->find($id);
-        $media = $registrazione?->getMedia(Verbale::COLLEZIONE_ALLEGATI)->firstWhere('id', $allegato);
-        // Controllato prima: a risposta iniziata si potrebbe solo mandare un file vuoto
-        if ($registrazione === null || $media === null || ! Storage::disk($media->disk)->exists($media->getPathRelativeToRoot())) {
+        $risposta = $this->flusso($registrazione?->getMedia(Verbale::COLLEZIONE_ALLEGATI)->firstWhere('id', $allegato));
+        if ($registrazione === null || $risposta === null) {
             return $this->apiError(404, 'not_found', 'Allegato non trovato.');
         }
         $this->registraScarico($request, $registrazione, 'Documento del protocollo scaricato');
 
-        return response()->streamDownload(function () use ($media): void {
-            $stream = $media->stream();
-            fpassthru($stream);
-            fclose($stream);
-        }, AllegatiController::nomeAllegato($media), $this->intestazioniFile($media->mime_type ?: 'application/octet-stream'));
+        return $risposta;
     }
 
     /**

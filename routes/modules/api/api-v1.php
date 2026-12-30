@@ -13,9 +13,11 @@ use App\Http\Controllers\Api\V1\NotaSocioApiController;
 use App\Http\Controllers\Api\V1\PrenotazioneApiController;
 use App\Http\Controllers\Api\V1\ProtocolloApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
+use App\Http\Controllers\Api\V1\RegistroArchiviatoApiController;
 use App\Http\Controllers\Api\V1\SegreteriaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
 use App\Http\Controllers\Api\V1\TesseraApiController;
+use App\Http\Controllers\Api\V1\VerbaleApiController;
 use App\Http\Middleware\ApiV1\AuthenticateApiV1;
 use Illuminate\Support\Facades\Route;
 
@@ -175,6 +177,24 @@ Route::get('/protocollo/{id}/allegati/{allegato}', [ProtocolloApiController::cla
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo.allegati:read'])
     ->name('api.v1.protocollo.allegati.show');
 
+// Documenti ufficiali da archiviare altrove (#413)
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':verbali:read'])->group(function () use ($uuidPattern) {
+    Route::get('/verbali', [VerbaleApiController::class, 'index'])->name('api.v1.verbali.index');
+    Route::get('/verbali/{id}', [VerbaleApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.verbali.show');
+});
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':verbali.pdf:read'])->group(function () use ($uuidPattern) {
+    Route::get('/verbali/{id}/pdf', [VerbaleApiController::class, 'pdf'])->where('id', $uuidPattern)->name('api.v1.verbali.pdf');
+    Route::get('/verbali/{id}/allegati/{allegato}', [VerbaleApiController::class, 'allegato'])->where(['id' => $uuidPattern, 'allegato' => '[0-9]{1,18}'])->name('api.v1.verbali.allegati.show');
+});
+// Il nome della rotta dice al controller quali registri mostrare
+foreach (['protocollo', 'soci'] as $registri) {
+    Route::prefix('/registri/'.$registri)->name('api.v1.registri.'.$registri.'.')->middleware(['throttle:api-v1', AuthenticateApiV1::class.':registri.'.$registri.':read'])->group(function () use ($uuidPattern) {
+        Route::get('/', [RegistroArchiviatoApiController::class, 'index'])->name('index');
+        Route::get('/{id}', [RegistroArchiviatoApiController::class, 'show'])->where('id', $uuidPattern)->name('show');
+        Route::get('/{id}/pdf', [RegistroArchiviatoApiController::class, 'pdf'])->where('id', $uuidPattern)->name('pdf');
+    });
+}
+
 // Annunci della bacheca (#412)
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':annunci:read'])->group(function () use ($uuidPattern) {
     Route::get('/annunci', [AnnuncioApiController::class, 'index'])->name('api.v1.annunci.index');
@@ -218,5 +238,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|annunci|moduli|attivita|protocollo|segreteria|appuntamenti|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|annunci|moduli|attivita|protocollo|verbali|registri|segreteria|appuntamenti|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

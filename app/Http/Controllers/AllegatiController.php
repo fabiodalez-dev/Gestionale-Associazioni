@@ -21,6 +21,7 @@ use App\Models\Riunione;
 use App\Models\Sinistro;
 use App\Models\Verbale;
 use App\Models\ViolazioneDati;
+use App\Services\ApiV1\WebhookInUscita;
 use App\Services\Economia\ChiusuraEsercizio;
 use App\Support\Media\CaricaAllegato;
 use Illuminate\Database\Eloquent\Model;
@@ -154,6 +155,7 @@ class AllegatiController extends Controller
                 throw ValidationException::withMessages(['file' => 'Il modulo firmato dal volontario non si elimina: è la sua dichiarazione. Se è sbagliato, rifiuta il rimborso e registralo di nuovo.']);
             }
             $allegato->delete();
+            app(WebhookInUscita::class)->allegatiCambiati($modello);
         });
 
         return back()->with('success', 'Allegato eliminato.');

@@ -228,7 +228,7 @@ class LogPulisciTest extends TestCase
         $informativa = view('privacy.informativa-predefinita', [
             'associazione' => $this->associazione,
         ])->render();
-        foreach (['dodici mesi', 'gli accessi e le uscite di soci', 'novanta giorni', 'sette giorni'] as $durata) {
+        foreach (['dodici mesi', 'gli accessi e le uscite, con indirizzo IP e browser, per dodici mesi', 'novanta giorni', 'sette giorni'] as $durata) {
             $this->assertStringContainsString($durata, $informativa);
         }
     }

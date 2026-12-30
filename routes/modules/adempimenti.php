@@ -154,5 +154,6 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::post('/{bando}/spese', [BandoController::class, 'imputa'])->name('spese.store');
         Route::delete('/{bando}/spese/{spesa}', [BandoController::class, 'togli'])->name('spese.destroy');
         Route::get('/{bando}/pdf', [BandoController::class, 'pdf'])->name('pdf');
+        Route::get('/{bando}/fascicolo', [BandoController::class, 'fascicolo'])->name('fascicolo');
     });
 });

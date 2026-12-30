@@ -35,9 +35,9 @@
     @endif
     <h2>Elenco delle spese</h2>
     <table>
-        <tr><th>Voce</th><th>Data</th><th>Descrizione</th><th>Pagamento</th><th>Importo</th></tr>
-        @foreach ($spese as $spesa)
-            <tr><td>{{ $spesa->voce }}</td><td>{{ $spesa->movimento?->data->format('d/m/Y') }}</td><td>{{ $spesa->movimento?->descrizione }}</td><td>{{ $spesa->movimento?->metodo }}</td><td>{{ $euro($spesa->importo) }}</td></tr>
+        <tr><th>N.</th><th>Voce</th><th>Data</th><th>Descrizione</th><th>Pagamento</th><th>Importo</th></tr>
+        @foreach ($spese as $numero => $spesa)
+            <tr><td>{{ $numero }}</td><td>{{ $spesa->voce }}</td><td>{{ $spesa->movimento?->data->format('d/m/Y') }}</td><td>{{ $spesa->movimento?->descrizione }}</td><td>{{ $spesa->movimento?->metodo }}</td><td>{{ $euro($spesa->importo) }}</td></tr>
         @endforeach
     </table>
 </body>

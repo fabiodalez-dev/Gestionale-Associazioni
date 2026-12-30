@@ -37,6 +37,7 @@ class ModuliRequest extends ConfigurazioniRequest
             'sito_web' => ['nullable', 'url:http,https', 'max:255', 'not_regex:/[\\\\@]/'],
             'documento_statuto' => ['bail', 'nullable', 'uuid', $pubblico],
             'accetta_statuto' => ['nullable', 'boolean'],
+            'calendario_aperto' => ['nullable', 'boolean'],
             'documento_informativa' => ['bail', 'nullable', 'uuid', $pubblico],
             'lingue' => ['nullable', 'array'],
             'lingue.*' => [Rule::in(array_keys(LinguaSito::LINGUE))],

@@ -5,8 +5,13 @@
 {{-- Canonical: il mese corrente senza parametro, gli altri con ?mese=AAAA-MM --}}
 @section('canonical', $mese->format('Y-m') === now()->format('Y-m') ? route('pubblico.calendario', $associazione->slug) : route('pubblico.calendario', ['associazione' => $associazione->slug, 'mese' => $mese->format('Y-m')]))
 
+@push('head')
+    <link rel="alternate" type="text/calendar" title="{{ __('Calendario eventi — ').$associazione->nome }}" href="{{ route('pubblico.calendario.ics', $associazione->slug) }}">
+@endpush
+
 @section('content')
     @php
+        $feed = route('pubblico.calendario.ics', $associazione->slug);
         $nomiMesi = ['', __('Gennaio'), __('Febbraio'), __('Marzo'), __('Aprile'), __('Maggio'), __('Giugno'), __('Luglio'), __('Agosto'), __('Settembre'), __('Ottobre'), __('Novembre'), __('Dicembre')];
         $oggi = now()->format('Y-m-d');
     @endphp
@@ -19,9 +24,14 @@
 
     <div class="d-flex justify-content-between flex-wrap align-items-center mb-3 gap-2">
         <h1 class="h3 mb-0"><i class="bi bi-calendar3 me-2"></i>{{ $nomiMesi[(int) $mese->format('n')] }} {{ $mese->format('Y') }}</h1>
-        <a href="{{ route('pubblico.calendario.ics', $associazione->slug) }}" class="btn btn-outline-primary btn-sm">
-            <i class="bi bi-calendar-plus me-1"></i>{{ __('Aggiungi al tuo calendario (.ics)') }}
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ preg_replace('#^https?://#', 'webcal://', $feed) }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-calendar-plus me-1"></i>{{ __('Iscriviti al calendario') }}
+            </a>
+            <input type="hidden" id="indirizzo-calendario" value="{{ $feed }}">
+            <button type="button" class="btn btn-outline-primary btn-sm" data-copia-da="indirizzo-calendario" data-copia-feedback="{{ __('Copiato') }}" data-copia-ripristina="2000">{{ __('Copia indirizzo') }}</button>
+            <a href="{{ $feed }}" class="btn btn-outline-primary btn-sm" download="calendario.ics">{{ __('Scarica (.ics)') }}</a>
+        </div>
     </div>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -74,6 +84,6 @@
     </div>
 
     <p class="text-muted small mt-2 mb-0">
-        <i class="bi bi-person-badge me-1"></i>{{ __('= evento riservato ai soci.') }} {{ __('Il feed') }} <a href="{{ route('pubblico.calendario.ics', $associazione->slug) }}">calendario.ics</a> {{ __('si aggiorna automaticamente nel tuo calendario.') }}
+        <i class="bi bi-person-badge me-1"></i>{{ __('= evento riservato ai soci.') }} {{ __('Il feed') }} <a href="{{ $feed }}">calendario.ics</a> {{ __('si aggiorna automaticamente nel tuo calendario.') }} {{ __('Gli eventi riservati ai soci non ci sono: si vedono in questa pagina.') }}
     </p>
 @endsection

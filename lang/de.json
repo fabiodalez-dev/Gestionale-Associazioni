@@ -580,7 +580,6 @@
     "Ottobre": "Oktober",
     "Novembre": "November",
     "Dicembre": "Dezember",
-    "Aggiungi al tuo calendario (.ics)": "Zu Ihrem Kalender hinzufügen (.ics)",
     "Precedente": "Zurück",
     "Oggi": "Heute",
     "Successivo": "Weiter",
@@ -1318,5 +1317,10 @@
     "Al momento non ci sono corsi aperti.": "Derzeit gibt es keine offenen Kurse.",
     "Al momento non ci sono convenzioni.": "Derzeit gibt es keine Vergünstigungen.",
     "Al momento non ci sono posizioni aperte.": "Derzeit gibt es keine offenen Aufgaben.",
-    "Dona ora": "Jetzt spenden"
+    "Dona ora": "Jetzt spenden",
+    "Iscriviti al calendario": "Kalender abonnieren",
+    "Copia indirizzo": "Adresse kopieren",
+    "Copiato": "Kopiert",
+    "Scarica (.ics)": "Herunterladen (.ics)",
+    "Gli eventi riservati ai soci non ci sono: si vedono in questa pagina.": "Veranstaltungen nur für Mitglieder sind nicht enthalten: Sie sehen sie auf dieser Seite."
 }

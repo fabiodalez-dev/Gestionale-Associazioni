@@ -227,6 +227,70 @@ class CalendarioEventiTest extends TestCase
             ->assertNotFound();
     }
 
+    private function feed(): string
+    {
+        return str_replace("\r\n ", '', (string) $this->get("/a/{$this->associazione->slug}/calendario.ics")->assertOk()->getContent());
+    }
+
+    public function test_nel_feed_non_ci_sono_gli_eventi_riservati_ai_soci(): void
+    {
+        $dati = ['associazione_id' => $this->associazione->id, 'data_evento' => now()->addWeek()];
+        Evento::factory()->pubblicato()->create($dati + ['titolo' => 'Festa aperta', 'solo_soci' => false]);
+        $riservato = Evento::factory()->pubblicato()->create($dati + ['titolo' => 'Cena dei soci', 'solo_soci' => true]);
+
+        $feed = $this->feed();
+        $this->assertStringContainsString('Festa aperta', $feed);
+        $this->assertStringNotContainsString('Cena dei soci', $feed);
+        $this->assertStringNotContainsString($riservato->id, $feed);
+        // Nella pagina e nel file del singolo evento restano, come nella loro scheda
+        $this->get("/a/{$this->associazione->slug}/calendario?mese=".$riservato->data_evento->format('Y-m'))->assertOk()->assertSee('Cena dei soci');
+        $this->get("/a/{$this->associazione->slug}/eventi/{$riservato->id}/evento.ics")->assertOk();
+    }
+
+    public function test_il_feed_si_rilegge_e_il_singolo_evento_si_scarica(): void
+    {
+        $evento = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'data_evento' => now()->addWeek()]);
+        $feed = $this->get("/a/{$this->associazione->slug}/calendario.ics")->assertOk()->assertHeader('Content-Disposition', 'inline; filename="calendario.ics"');
+        $this->assertStringContainsString('max-age=900', (string) $feed->headers->get('Cache-Control'));
+        $this->assertStringContainsString('private', (string) $feed->headers->get('Cache-Control'));
+        $this->assertStringStartsWith('attachment;', (string) $this->get("/a/{$this->associazione->slug}/eventi/{$evento->id}/evento.ics")->headers->get('Content-Disposition'));
+
+        $indirizzo = route('pubblico.calendario.ics', $this->associazione->slug);
+        foreach (['calendario', 'eventi'] as $pagina) {
+            $this->get("/a/{$this->associazione->slug}/{$pagina}")->assertOk()->assertSee('type="text/calendar"', false)->assertSee('href="'.$indirizzo.'"', false);
+        }
+        $this->get("/a/{$this->associazione->slug}/calendario")->assertSee('href="'.preg_replace('#^https?:#', 'webcal:', $indirizzo).'"', false);
+    }
+
+    public function test_con_il_sito_spento_il_feed_c_e_solo_se_lo_si_lascia_aperto(): void
+    {
+        $evento = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Uscita al lago', 'solo_soci' => false, 'data_evento' => now()->addWeek()]);
+        $url = "/a/{$this->associazione->slug}/calendario.ics";
+        $this->assertStringContainsString('URL:'.route('pubblico.eventi.show', [$this->associazione->slug, $evento->id]), $this->feed());
+
+        $this->associazione->update(['frontend_pubblico_attivo' => false]);
+        $this->get($url)->assertNotFound();
+
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $pagina = route('configurazioni.index', ['section' => 'moduli']);
+        $this->get($pagina)->assertOk()->assertSee(route('pubblico.calendario.ics', $this->associazione->slug))->assertSee('l\'indirizzo non risponde', false);
+        $this->post(route('configurazioni.moduli'), ['colore_primario' => '#112233', 'calendario_aperto' => '1'])->assertSessionHasNoErrors();
+        $this->get($pagina)->assertDontSee('l\'indirizzo non risponde', false);
+
+        // La scheda dell'evento a sito spento non c'è: niente link rotto
+        $feed = $this->feed();
+        $this->assertStringContainsString('Uscita al lago', $feed);
+        $this->assertStringNotContainsString('URL:', $feed);
+        $this->get("/a/{$this->associazione->slug}/calendario")->assertNotFound();
+
+        // Un'associazione sospesa non pubblica niente, qualunque cosa abbia scelto
+        $this->associazione->update(['attiva' => false]);
+        $this->get($url)->assertNotFound();
+        $this->associazione->update(['attiva' => true]);
+        $this->post(route('configurazioni.moduli'), ['colore_primario' => '#112233'])->assertSessionHasNoErrors();
+        $this->get($url)->assertNotFound();
+    }
+
     public function test_feed_di_slug_inesistente_da_404(): void
     {
         $this->get('/a/slug-che-non-esiste/calendario.ics')->assertNotFound();

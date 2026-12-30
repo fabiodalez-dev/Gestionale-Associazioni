@@ -78,11 +78,14 @@ Route::prefix('a/{associazione:slug}')
     ->group(function (): void {
         Route::get('/calendario', [CalendarioPubblicoController::class, 'show'])
             ->name('calendario');
-        Route::get('/calendario.ics', [CalendarioPubblicoController::class, 'feed'])
-            ->name('calendario.ics');
         Route::get('/eventi/{evento}/evento.ics', [CalendarioPubblicoController::class, 'evento'])
             ->name('eventi.ics');
     });
+
+// ---- Feed .ics pubblico: può restare aperto anche con il sito spento (#418), decide il controller ----
+Route::get('/a/{associazione:slug}/calendario.ics', [CalendarioPubblicoController::class, 'feed'])
+    ->middleware([RisolviTenantPubblico::class.':'.RisolviTenantPubblico::ANCHE_SPENTO, 'throttle:60,1,calendario-pubblico'])
+    ->name('pubblico.calendario.ics');
 
 // ---- Feed .ics personale (issue #38): fuori da auth, tenant dal token ----
 Route::get('/calendario/{token}.ics', [CalendarioPersonaleController::class, 'feed'])

@@ -43,6 +43,7 @@ class ModuliController extends Controller
             'documento_statuto' => $dati['documento_statuto'] ?? null,
             'accetta_statuto' => $request->boolean('accetta_statuto'),
             'documento_informativa' => $dati['documento_informativa'] ?? null,
+            'calendario_aperto' => $request->boolean('calendario_aperto'),
             'consensi' => array_values((array) ($dati['consensi'] ?? [])),
         ]);
 

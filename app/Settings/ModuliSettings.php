@@ -49,6 +49,9 @@ class ModuliSettings extends ImpostazioniAssociazione
     /** Chi compila deve accettare lo statuto? */
     public bool $accetta_statuto;
 
+    /** Il calendario .ics degli eventi resta aperto anche con il sito pubblico spento? */
+    public bool $calendario_aperto;
+
     /** Id del documento pubblico che nei moduli sostituisce la pagina dell'informativa. */
     public ?string $documento_informativa;
 
@@ -194,6 +197,7 @@ class ModuliSettings extends ImpostazioniAssociazione
             'documento_statuto' => $testo('documento_statuto'),
             'accetta_statuto' => filter_var($valori['accetta_statuto'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'documento_informativa' => $testo('documento_informativa'),
+            'calendario_aperto' => filter_var($valori['calendario_aperto'] ?? false, FILTER_VALIDATE_BOOLEAN),
         ];
     }
 }

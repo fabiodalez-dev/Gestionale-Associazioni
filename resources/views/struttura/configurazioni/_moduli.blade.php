@@ -56,6 +56,20 @@
             <input type="url" class="form-control @error('sito_web') is-invalid @enderror" id="mod_sito" name="sito_web" maxlength="255" value="{{ old('sito_web', $mod->sito_web) }}" placeholder="https://www.esempio.it">
             @error('sito_web')<div class="invalid-feedback">{{ $message }}</div>@enderror
             <div class="form-text">Chi si iscrive online senza account, compila un modulo online, dona o prenota un evento trova alla fine il pulsante per tornarci. Per riportarlo a una pagina precisa dello stesso sito aggiungi <code class="text-break">?ritorno=https://www.esempio.it/pagina</code> al link del modulo, delle donazioni o degli eventi. Gli altri siti vengono ignorati, anche con o senza «www».</div>
+            <hr>
+            <label class="form-label" for="calendario_ics">Calendario degli eventi</label>
+            <div class="input-group">
+                <input type="text" class="form-control font-monospace" id="calendario_ics" value="{{ route('pubblico.calendario.ics', $associazione->slug) }}" readonly>
+                <button type="button" class="btn btn-outline-secondary" data-copia-da="calendario_ics" data-copia-feedback="Copiato" data-copia-ripristina="2000">Copia</button>
+            </div>
+            <div class="form-text">Da mettere come link nel sito o da aggiungere a Google Calendar, Apple Calendar o Outlook: si aggiorna da solo. Contiene gli eventi pubblicati aperti a tutti, non quelli riservati ai soci.</div>
+            <div class="form-check form-switch mt-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="mod_calendario_aperto" name="calendario_aperto" value="1" @checked(old('calendario_aperto', $mod->calendario_aperto))>
+                <label class="form-check-label" for="mod_calendario_aperto">Lascialo aperto anche con il mini-sito spento</label>
+            </div>
+            @unless ($associazione->frontend_pubblico_attivo || $mod->calendario_aperto)
+                <div class="form-text text-danger">Ora il mini-sito è spento: finché non accendi l'interruttore l'indirizzo non risponde.</div>
+            @endunless
         </div>
     </div>
 

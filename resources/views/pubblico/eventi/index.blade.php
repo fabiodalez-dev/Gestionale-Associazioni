@@ -5,6 +5,10 @@
 {{-- Canonical: l'elenco senza filtri, con ?page=N solo dalla seconda pagina --}}
 @section('canonical', $eventi->currentPage() > 1 && ! $filtriAttivi ? route('pubblico.eventi.index', ['associazione' => $associazione->slug, 'page' => $eventi->currentPage()]) : route('pubblico.eventi.index', $associazione->slug))
 
+@push('head')
+    <link rel="alternate" type="text/calendar" title="{{ __('Calendario eventi — ').$associazione->nome }}" href="{{ route('pubblico.calendario.ics', $associazione->slug) }}">
+@endpush
+
 @section('content')
     @include('pubblico._breadcrumb', ['voci' => [
         ['nome' => __('Home'), 'url' => route('pubblico.home.show', $associazione->slug)],

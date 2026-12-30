@@ -120,7 +120,7 @@ class EstrattoBancaController extends Controller
         $this->authorize('create', Donazione::class);
 
         [$regole, $messaggi, $nomi] = DonazioneAdminController::regoleDonatore($request);
-        $dati = $request->validate($regole + DonazioneAdminController::regolaRaccolta(), $messaggi, $nomi + ['raccolta_id' => 'raccolta fondi']);
+        $dati = $request->validate($regole + DonazioneAdminController::regolaRaccolta($riga->associazione_id), $messaggi, $nomi + ['raccolta_id' => 'raccolta fondi']);
         $this->abbinamento->creaDonazione($riga, $dati, $request->boolean('ricevuta'));
 
         return back()->with('success', 'Donazione registrata, anche in prima nota.');

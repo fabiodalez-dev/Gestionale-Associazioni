@@ -84,8 +84,11 @@ class ProtocolloApiTest extends TestCase
             ->assertJsonPath('registrazione.identificativo_messaggio', 'uno@pec.example.it')->assertJsonPath('registrazione.allegati', []);
         $this->invia(['identificativo_messaggio' => 'due'])->assertJsonPath('registrazione.numero_completo', '0002/2026');
         $this->invia(['associazione_id' => $this->altra->id], ['X-API-Key' => 'globale'])->assertCreated()->assertJsonPath('registrazione.numero_completo', '0004/2026');
+        // Le 00:30 del primo gennaio in Italia, ancora il 31 dicembre per il server
+        $this->travelTo('2026-12-31 23:30:00');
+        $this->invia(['identificativo_messaggio' => 'tre', 'data' => '2027-01-01'])->assertCreated()->assertJsonPath('registrazione.numero_completo', '0001/2027');
         $this->travelTo('2027-01-02 10:00:00');
-        $this->invia(['identificativo_messaggio' => 'tre'])->assertJsonPath('registrazione.numero_completo', '0001/2027');
+        $this->invia(['identificativo_messaggio' => 'quattro'])->assertJsonPath('registrazione.numero_completo', '0002/2027');
     }
 
     public function test_lo_stesso_messaggio_non_prende_due_numeri(): void

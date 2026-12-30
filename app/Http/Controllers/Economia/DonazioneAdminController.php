@@ -69,20 +69,20 @@ class DonazioneAdminController extends Controller
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'pagata_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'gateway' => ['required', Rule::in(array_keys(self::METODI))],
-        ] + self::regolaRaccolta(), $messaggi, $nomi + ['raccolta_id' => 'raccolta fondi', 'gateway' => 'metodo', 'pagata_at' => 'data']);
+        ] + self::regolaRaccolta($this->associazione()->id), $messaggi, $nomi + ['raccolta_id' => 'raccolta fondi', 'gateway' => 'metodo', 'pagata_at' => 'data']);
         $donazioni->registraPagata($dati + ['associazione_id' => $this->associazione()->id], $request->boolean('ricevuta'));
 
         return redirect()->route('donazioni.index')->with('success', 'Donazione registrata, anche in prima nota.');
     }
 
     /**
-     * Raccolta fondi in cui entra la donazione: facoltativa, dell'associazione aperta.
+     * Raccolta fondi in cui entra la donazione: facoltativa, dell'associazione indicata.
      *
      * @return array{raccolta_id: list<mixed>}
      */
-    public static function regolaRaccolta(): array
+    public static function regolaRaccolta(string $associazioneId): array
     {
-        return ['raccolta_id' => ['nullable', 'uuid', Rule::exists('raccolte_fondi', 'id')->where('associazione_id', session('associazione_id'))]];
+        return ['raccolta_id' => ['nullable', 'uuid', Rule::exists('raccolte_fondi', 'id')->where('associazione_id', $associazioneId)]];
     }
 
     /**

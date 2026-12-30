@@ -5,19 +5,29 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Api\V1\Concerns\ElencoApi;
 use App\Http\Controllers\Api\V1\Concerns\FileApi;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Economia\DonazioneAdminController;
+use App\Http\Requests\ApiV1\Concerns\CorpoJson;
+use App\Models\Associazione;
 use App\Models\Donazione;
+use App\Models\Movimento;
 use App\Models\Ricevuta;
 use App\Models\Utente;
+use App\Services\Economia\DonazioneService;
 use App\Services\Pagamenti\RicevutaService;
+use App\Support\OraItaliana;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use RuntimeException;
 
-/** REST API v1 — donazioni, in sola lettura (permessi donazioni:read, #325, e donazioni.ricevute:read, #379). */
+/** REST API v1 — donazioni (permessi donazioni:read, #325, donazioni.ricevute:read, #379, e donazioni:write, #419). */
 class DonazioneApiController extends Controller
 {
+    use CorpoJson;
     use ElencoApi;
     use FileApi;
 
@@ -52,6 +62,95 @@ class DonazioneApiController extends Controller
 
         return $donazione === null ? $this->apiError(404, 'not_found', 'Donazione non trovata.')
             : response()->json(['success' => true, 'donazione' => $this->riga($donazione, $this->recapiti($request))]);
+    }
+
+    /** @return list<string> quelli della segreteria, più i conti collegati al gestionale */
+    public static function metodi(): array
+    {
+        return [...array_keys(DonazioneAdminController::METODI), 'stripe', 'paypal'];
+    }
+
+    /**
+     * POST /api/v1/donazioni — una donazione già ricevuta altrove. Con lo
+     * stesso gateway e transaction_id si registra una volta sola. O nasce
+     * anche il movimento di prima nota, o non nasce niente.
+     */
+    public function store(Request $request, DonazioneService $donazioni): JsonResponse
+    {
+        $corpo = $this->pulisci($this->corpoJson($request));
+        $associazione = $this->associazioneScelta($request, $corpo['associazione_id'] ?? null);
+        if ($associazione instanceof JsonResponse) {
+            return $associazione;
+        }
+        if (is_string($corpo['donatore_codice_fiscale'] ?? null)) {
+            $corpo['donatore_codice_fiscale'] = strtoupper((string) preg_replace('/\s+/', '', $corpo['donatore_codice_fiscale']));
+        }
+        $anonimo = filter_var($corpo['anonimo'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $dati = $this->valida($corpo, [
+            // Senza nome non c'è a chi intestare la ricevuta: solo chi è anonimo può mancare
+            'donatore_nome' => [Rule::requiredIf(! $anonimo || isset($corpo['donatore_codice_fiscale'])), 'nullable', 'string', 'max:150'],
+            'donatore_email' => ['nullable', 'string', 'email:rfc', 'max:255'],
+            'donatore_codice_fiscale' => ['bail', 'nullable', 'string', 'max:16', 'codice_fiscale'],
+            'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
+            'pagata_at' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::adesso()->toDateString()],
+            'gateway' => ['required', 'string', Rule::in(self::metodi())],
+            'transaction_id' => ['nullable', 'string', 'max:191'],
+            'anonimo' => ['sometimes', 'required', 'boolean'],
+            'no_precompilata' => ['sometimes', 'required', 'boolean'],
+            'invia_email_ricevuta' => ['sometimes', 'required', 'boolean'],
+        ] + DonazioneAdminController::regolaRaccolta($associazione->id));
+        $email = (bool) ($dati['invia_email_ricevuta'] ?? false);
+        unset($dati['invia_email_ricevuta']);
+
+        [$donazione, $nuova] = DB::transaction(function () use ($associazione, $dati, $donazioni): array {
+            // Due invii insieme: il secondo aspetta qui e trova la prima
+            Associazione::query()->whereKey($associazione->id)->lockForUpdate()->first();
+            $gia = ! isset($dati['transaction_id']) ? null : Donazione::allTenants()->where('associazione_id', $associazione->id)
+                ->where('gateway', $dati['gateway'])->where('transaction_id', $dati['transaction_id'])->first();
+            if ($gia !== null) {
+                return [$gia, false];
+            }
+            $donazione = $donazioni->registraPagata(['associazione_id' => $associazione->id] + $dati, ricevuta: false);
+            // La prima nota delle donazioni non si ferma sugli errori: qui senza movimento si annulla tutto
+            throw_if($this->movimento($donazione) === null, RuntimeException::class, 'Donazione dall\'API senza movimento di prima nota.');
+
+            return [$donazione, true];
+        }, 3);
+        if (! $nuova && abs((float) $donazione->importo - (float) $dati['importo']) >= 0.005) {
+            return response()->json(['success' => false, 'error' => 'Questa transazione è già registrata con un altro importo: va controllata a mano.', 'code' => 'amount_mismatch', 'donazione' => $this->esito($donazione)], 409);
+        }
+        if ($nuova && $email) {
+            $donazioni->inviaRicevutaBestEffort($donazione);
+        }
+
+        return response()->json(['success' => true, 'already_exists' => ! $nuova, 'donazione' => $this->esito($donazione)], $nuova ? 201 : 200);
+    }
+
+    private function movimento(Donazione $donazione): ?string
+    {
+        return Movimento::allTenants()->withoutGlobalScope('sede')->where('origine_type', $donazione->getMorphClass())->where('origine_id', $donazione->id)->value('id');
+    }
+
+    /**
+     * Senza i dati di chi ha donato: chi scrive e non legge non li ricava da qui.
+     *
+     * @return array<string, mixed>
+     */
+    private function esito(Donazione $donazione): array
+    {
+        $ricevuta = Ricevuta::allTenants()->where('donazione_id', $donazione->id)->first();
+
+        return [
+            'id' => $donazione->id,
+            'importo' => number_format((float) $donazione->importo, 2, '.', ''),
+            'stato' => $donazione->stato,
+            'pagata_at' => $donazione->pagata_at?->toDateString(),
+            'gateway' => $donazione->gateway,
+            'transaction_id' => $donazione->transaction_id,
+            'rimborsata_il' => $donazione->rimborsata_il?->toDateString(),
+            'movimento_id' => $this->movimento($donazione),
+            'ricevuta' => $ricevuta === null ? null : ['id' => $ricevuta->id, 'numero' => $ricevuta->numero_completo],
+        ];
     }
 
     /**

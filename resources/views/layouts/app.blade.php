@@ -16,6 +16,7 @@
     @stack('styles')
 </head>
 <body>
+@include('partials.salta-contenuto')
     @auth
     <!-- Overlay sidebar per mobile -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -32,7 +33,7 @@
             @endauth
 
             <!-- Contenuto principale -->
-            <main class="main-content" id="mainContent">
+            <main class="main-content" id="mainContent" tabindex="-1">
                 <div class="page-container" data-page="{{ \Illuminate\Support\Str::slug(request()->route()?->getName() ?? 'dashboard') }}">
                     @include('partials.flash')
                     @if ($entro = request()->attributes->get(\App\Http\Middleware\EnsureStaff2fa::ENTRO))

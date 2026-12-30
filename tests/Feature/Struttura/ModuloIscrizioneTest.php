@@ -95,6 +95,19 @@ class ModuloIscrizioneTest extends TestCase
             ->assertSee('/a/'.$this->associazione->slug.'/iscriviti');
     }
 
+    public function test_i_campi_si_riordinano_anche_senza_trascinare(): void
+    {
+        $this->campoPersonalizzato($this->associazione, ['nome_campo' => 'Taglia <b>maglietta</b>']);
+        $html = (string) $this->actingAs($this->admin)->get(self::URL)->assertOk()
+            ->assertSee('aria-label="Sposta su: Telefono"', false)->assertSee('aria-label="Sposta giù: Telefono"', false)
+            ->assertSee('aria-label="Sposta su: Taglia &lt;b&gt;maglietta&lt;/b&gt;"', false)
+            ->assertSee('role="status" id="esitoSposta"', false)->getContent();
+        // Tutte le righe che si trascinano, e solo quelle
+        $righe = substr_count($html, 'title="Trascina per riordinare"');
+        $this->assertGreaterThan(1, $righe);
+        $this->assertSame([$righe, $righe], [substr_count($html, 'data-sposta="su"'), substr_count($html, 'data-sposta="giu"')]);
+    }
+
     public function test_super_admin_col_tenant_selezionato_accede_e_salva(): void
     {
         $superAdmin = Utente::factory()->superAdmin()->create();

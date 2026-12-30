@@ -35,6 +35,7 @@ class ModuliRequest extends ConfigurazioniRequest
             'campi_personalizzati' => ['nullable', 'array'],
             'campi_personalizzati.*' => ['uuid', Rule::exists('campi_personalizzati', 'id')->where('associazione_id', $this->associazioneCorrente()?->id)],
             'sito_web' => ['nullable', 'url:http,https', 'max:255', 'not_regex:/[\\\\@]/'],
+            'dichiarazione_accessibilita' => ['nullable', 'url:http,https', 'max:255', 'not_regex:/[\\\\@]/'],
             'documento_statuto' => ['bail', 'nullable', 'uuid', $pubblico],
             'accetta_statuto' => ['nullable', 'boolean'],
             'calendario_aperto' => ['nullable', 'boolean'],
@@ -57,6 +58,7 @@ class ModuliRequest extends ConfigurazioniRequest
         return [
             'colore_primario.regex' => 'Scegli un colore valido.',
             'sito_web.*' => 'Scrivi l\'indirizzo del sito per intero, per esempio https://www.esempio.it.',
+            'dichiarazione_accessibilita.*' => 'Scrivi l\'indirizzo della dichiarazione per intero, per esempio https://www.esempio.it/accessibilita.',
             'consensi.*.link_url.url' => 'Il link di un consenso deve iniziare con http:// o https://.',
         ];
     }

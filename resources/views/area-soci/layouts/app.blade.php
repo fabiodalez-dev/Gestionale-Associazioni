@@ -104,6 +104,7 @@
     @stack('styles')
 </head>
 <body class="area-soci">
+@include('partials.salta-contenuto')
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <div class="app-shell">
@@ -131,7 +132,7 @@
                         @foreach ($semplice as $v)
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs($v['rotta']) ? 'active' : '' }}" href="{{ $v['url'] }}" @if (request()->routeIs($v['rotta'])) aria-current="page" @endif>
-                                    <i class="bi {{ $v['icona'] }}"></i>{{ $v['etichetta'] }}
+                                    <i class="bi {{ $v['icona'] }}" aria-hidden="true"></i>{{ $v['etichetta'] }}
                                 </a>
                             </li>
                         @endforeach
@@ -146,7 +147,7 @@
                         @foreach ($voci as $v)
                             <li class="nav-item">
                                 <a class="nav-link {{ $v['attiva'] ? 'active' : '' }}" href="{{ $v['url'] }}" @if ($v['attiva']) aria-current="page" @endif>
-                                    <i class="bi {{ $v['icona'] }}"></i>{{ $v['etichetta'] }}
+                                    <i class="bi {{ $v['icona'] }}" aria-hidden="true"></i>{{ $v['etichetta'] }}
                                 </a>
                             </li>
                         @endforeach
@@ -169,17 +170,17 @@
             <header class="topbar">
                 <div class="topbar-inner">
                     <button type="button" class="topbar-btn topbar-menu-btn" id="sidebarToggle" aria-label="Apri il menu">
-                        <i class="bi bi-list"></i>
+                        <i class="bi bi-list" aria-hidden="true"></i>
                     </button>
                     <div class="topbar-title">
-                        <i class="bi bi-shield-check"></i>
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
                         <span>Area riservata ai soci{{ $associazione ? ' di '.$associazione->nome : '' }}</span>
                     </div>
                     <span class="topbar-sep"></span>
                     <div class="dropdown">@include('partials.aspetto', ['url' => route('area-soci.aspetto')])</div>
                     <button type="button" class="topbar-btn theme-toggle-icon" id="themeToggle" aria-label="Cambia tema chiaro/scuro" title="Tema chiaro/scuro">
-                        <i class="bi bi-moon theme-label-light"></i>
-                        <i class="bi bi-sun theme-label-dark"></i>
+                        <i class="bi bi-moon theme-label-light" aria-hidden="true"></i>
+                        <i class="bi bi-sun theme-label-dark" aria-hidden="true"></i>
                     </button>
                     <div class="dropdown">
                         <button type="button" class="topbar-user" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu utente">
@@ -195,18 +196,18 @@
                                 <div class="small text-muted text-truncate">{{ $socioLayout?->email }}</div>
                             </div>
                             <div class="dropdown-divider"></div>
-                            <a class="dropdown-item" href="{{ route('area-soci.profilo') }}"><i class="bi bi-person"></i>Il mio profilo</a>
+                            <a class="dropdown-item" href="{{ route('area-soci.profilo') }}"><i class="bi bi-person" aria-hidden="true"></i>Il mio profilo</a>
                             <div class="dropdown-divider"></div>
                             <form method="POST" action="{{ route('area-soci.logout') }}" class="m-0">
                                 @csrf
-                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i>Esci</button>
+                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Esci</button>
                             </form>
                         </div>
                     </div>
                 </div>
             </header>
 
-            <main class="main-content" id="mainContent">
+            <main class="main-content" id="mainContent" tabindex="-1">
                 <div class="page-container" data-page="{{ \Illuminate\Support\Str::slug(request()->route()?->getName() ?? 'area-soci') }}">
                     @include('partials.flash')
                     @yield('content')

@@ -37,6 +37,32 @@ test.describe("Iscrizione all'associazione dal form pubblico", () => {
         await expect(page.locator('#std_telefono_obbligatorio')).not.toBeChecked();
     });
 
+    test('i campi si riordinano con i pulsanti, anche da tastiera', async ({ page }) => {
+        await loginAdmin(page);
+        await page.goto('/configurazioni/modulo-iscrizione');
+
+        const righe = page.locator('#listaStandard .field-row');
+        const nomi = () => righe.evaluateAll((r) => r.map((x) => (x as HTMLElement).dataset.anteprimaCampo));
+        const prima = await nomi();
+        // Agli estremi il pulsante che non serve è spento
+        await expect(righe.first().locator('[data-sposta="su"]')).toBeDisabled();
+        await expect(righe.last().locator('[data-sposta="giu"]')).toBeDisabled();
+
+        const secondo = righe.filter({ has: page.getByRole('button', { name: `Sposta su: ${prima[1]}`, exact: true }) });
+        await secondo.locator('[data-sposta="su"]').focus();
+        await page.keyboard.press('Enter');
+        expect(await nomi()).toEqual([prima[1], prima[0], ...prima.slice(2)]);
+        // In cima «su» si spegne: il fuoco resta sulla riga, sull'altro pulsante
+        await expect(secondo.locator('[data-sposta="giu"]')).toBeFocused();
+        await expect(page.locator('#esitoSposta')).toHaveText(`${prima[1]}: posto 1 di ${prima.length}`);
+        await expect(secondo.locator('[data-ordine]')).toHaveValue('1');
+
+        await page.getByRole('button', { name: /salva modulo di iscrizione/i }).click();
+        await expect(page.getByText('Modulo di iscrizione salvato.')).toBeVisible();
+        await page.goto('/configurazioni/modulo-iscrizione');
+        expect((await nomi()).slice(0, 2)).toEqual([prima[1], prima[0]]);
+    });
+
     test('il form pubblico mostra solo i campi configurati (con intro)', async ({ page }) => {
         configuraFormIscrizione({
             intro: '<p>Benvenuto nel modulo E2E</p>',

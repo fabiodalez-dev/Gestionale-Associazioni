@@ -479,6 +479,20 @@ kbd { background: var(--ds-surface-3); color: var(--ds-text-2); border: 1px soli
 .plan-card .plan-note { font-size: 0.6875rem; color: var(--ds-text-muted); }
 
 /* --- topbar --- */
+/* Chi scorre con la tastiera o apre un'ancora non finisce sotto l'intestazione */
+html:has(.topbar) { scroll-padding-top: 5.5rem; }
+.salta-contenuto:focus {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 1090;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--ds-accent-fondo);
+    color: var(--ds-accent-su);
+    font-weight: 600;
+}
+#mainContent:focus { outline: 0; }
 .topbar {
     position: sticky;
     top: 0;
@@ -878,7 +892,7 @@ textarea.form-control { min-height: 80px; }
 }
 .input-group > .form-control:focus, .input-group > .form-select:focus { z-index: 5; }
 
-.form-check { min-height: 22px; }
+.form-check { min-height: 24px; }
 .form-check-input {
     width: 18px;
     height: 18px;
@@ -1778,6 +1792,8 @@ details.card[open] > summary::after { transform: rotate(180deg); }
 .field-name small { color: var(--ds-text-muted); font-size: 0.75rem; }
 .field-name .req { color: var(--ds-danger); }
 .field-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78125rem; color: var(--ds-text-2); white-space: nowrap; cursor: pointer; }
+.field-sposta { display: inline-flex; gap: 4px; }
+.field-sposta .btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
 @media (max-width: 575.98px) { .field-row { flex-wrap: wrap; } .field-toggle { margin-left: 46px; } }
 .link-box { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 12px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); max-width: 360px; font-size: 0.8125rem; }
 .link-box .bi { color: var(--ds-text-muted); }

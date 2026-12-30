@@ -57,6 +57,11 @@
             @error('sito_web')<div class="invalid-feedback">{{ $message }}</div>@enderror
             <div class="form-text">Chi si iscrive online senza account, compila un modulo online, dona o prenota un evento trova alla fine il pulsante per tornarci. Per riportarlo a una pagina precisa dello stesso sito aggiungi <code class="text-break">?ritorno=https://www.esempio.it/pagina</code> al link del modulo, delle donazioni o degli eventi. Gli altri siti vengono ignorati, anche con o senza «www».</div>
             <hr>
+            <label class="form-label" for="mod_accessibilita">Dichiarazione di accessibilità (facoltativa)</label>
+            <input type="url" class="form-control @error('dichiarazione_accessibilita') is-invalid @enderror" id="mod_accessibilita" name="dichiarazione_accessibilita" maxlength="255" value="{{ old('dichiarazione_accessibilita', $mod->dichiarazione_accessibilita) }}" placeholder="https://www.esempio.it/accessibilita">
+            @error('dichiarazione_accessibilita')<div class="invalid-feedback">{{ $message }}</div>@enderror
+            <div class="form-text">Se scrivi l'indirizzo, in fondo alle pagine pubbliche compare il link accanto all'informativa sulla privacy.</div>
+            <hr>
             <label class="form-label" for="calendario_ics">Calendario degli eventi</label>
             <div class="input-group">
                 <input type="text" class="form-control font-monospace" id="calendario_ics" value="{{ route('pubblico.calendario.ics', $associazione->slug) }}" readonly>

@@ -116,7 +116,10 @@ class DatiPartecipantiTest extends TestCase
 
         // Primo posto già scritto con la scheda del socio, il secondo no
         $this->get($this->sito('/partecipanti?posti=2'))->assertOk()->assertSee('value="RSSMRA80A01H501U"', false)->assertSee('value="1980-01-01"', false)
-            ->assertSee('value="333 1234567"', false)->assertSee('Regolamento.pdf')->assertSee('porterò gli scarponi')->assertSee('Partecipante 2')->assertDontSee('Partecipante 3');
+            ->assertSee('value="333 1234567"', false)->assertSee('Regolamento.pdf')->assertSee('porterò gli scarponi')->assertSee('Partecipante 2')->assertDontSee('Partecipante 3')
+            // Il browser può proporre i dati di chi prenota solo per il primo
+            ->assertSeeInOrder(['name="partecipanti[0][nome]"', 'autocomplete="given-name"', 'autocomplete="family-name"', 'name="partecipanti[0][codice_fiscale]"', 'autocomplete="off"', 'autocomplete="bday"', 'name="partecipanti[1][nome]"', 'autocomplete="off"'], false);
+        $this->assertSame(1, substr_count((string) $this->get($this->sito('/partecipanti?posti=2'))->getContent(), 'autocomplete="given-name"'));
 
         $this->post($this->sito('/prenota'), $this->modulo())->assertSessionHasNoErrors();
         $prenotazione = Prenotazione::allTenants()->sole();

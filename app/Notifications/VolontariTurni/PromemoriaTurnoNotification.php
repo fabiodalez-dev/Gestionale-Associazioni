@@ -33,12 +33,15 @@ class PromemoriaTurnoNotification extends Notification implements ShouldQueue
     {
         $orario = substr((string) $this->turno->ora_inizio, 0, 5).'–'.substr((string) $this->turno->ora_fine, 0, 5);
 
+        $ritrovo = $this->turno->ritrovo();
+
         $message = (new MailMessage)
             ->subject('Promemoria turno: '.$this->turno->titolo)
             ->greeting('Ciao '.($notifiable->nome ?? '').',')
             ->line('ti ricordiamo il turno di volontariato "'.$this->turno->titolo.'" di domani '
                 .$this->turno->data->format('d/m/Y').' dalle '.$orario.'.')
-            ->lineIf($this->turno->spazio !== null, 'Luogo: '.(string) $this->turno->spazio?->nome)
+            ->lineIf(filled($ritrovo['luogo'] ?? null), 'Luogo: '.($ritrovo['luogo'] ?? ''))
+            ->lineIf(isset($ritrovo['mappa']), 'Il punto di ritrovo sulla mappa: '.($ritrovo['mappa'] ?? ''))
             ->lineIf(filled($this->turno->note), (string) $this->turno->note)
             ->line('Grazie per il tuo contributo!')
             ->salutation('— '.config('app.name'));

@@ -5,6 +5,7 @@ use App\Http\Controllers\VolontariTurni\AreaSociVolontariatoController;
 use App\Http\Controllers\VolontariTurni\CandidaturaVolontarioController;
 use App\Http\Controllers\VolontariTurni\MansioneController;
 use App\Http\Controllers\VolontariTurni\RegistroOreController;
+use App\Http\Controllers\VolontariTurni\RelazioneTurnoController;
 use App\Http\Controllers\VolontariTurni\ScambioTurnoController;
 use App\Http\Controllers\VolontariTurni\TipoAbilitazioneController;
 use App\Http\Controllers\VolontariTurni\TurnoController;
@@ -71,6 +72,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // f.5 Presenze a fine turno
     Route::post('/turni/{turno}/presenze', [TurnoController::class, 'registraPresenze'])->name('turni.presenze');
 
+    // Com'è andata: relazione e file (#422)
+    Route::put('/turni/{turno}/relazione', [RelazioneTurnoController::class, 'update'])->name('turni.relazione');
+    Route::get('/turni/{turno}/relazione/{media}', [RelazioneTurnoController::class, 'scarica'])->whereNumber('media')->name('turni.relazione.scarica');
+    Route::delete('/turni/{turno}/relazione/{media}', [RelazioneTurnoController::class, 'elimina'])->whereNumber('media')->name('turni.relazione.elimina');
+
     // ---- Formazione e abilitazioni ----
     Route::get('/abilitazioni', [AbilitazioneController::class, 'index'])->name('abilitazioni.index');
     Route::get('/abilitazioni/tipi', [TipoAbilitazioneController::class, 'index'])->name('abilitazioni.tipi');
@@ -110,6 +116,7 @@ Route::prefix('area-soci')->name('area-soci.')
         Route::patch('/volontariato/disponibilita', [AreaSociVolontariatoController::class, 'aggiornaDisponibilita'])->name('volontariato.disponibilita');
         Route::post('/volontariato/turni/{turno}/candidati', [AreaSociVolontariatoController::class, 'candidati'])->name('volontariato.candidati');
         Route::post('/volontariato/assegnazioni/{assegnazione}/rinuncia', [AreaSociVolontariatoController::class, 'rinuncia'])->name('volontariato.rinuncia');
+        Route::post('/volontariato/assegnazioni/{assegnazione}/relazione', [RelazioneTurnoController::class, 'aggiungi'])->middleware('throttle:20,1')->name('volontariato.relazione');
 
         // Sostituzioni e scambi di turno (spenti finché l'associazione non li accende)
         Route::post('/volontariato/assegnazioni/{assegnazione}/sostituto', [ScambioTurnoController::class, 'cerca'])->name('volontariato.sostituto');

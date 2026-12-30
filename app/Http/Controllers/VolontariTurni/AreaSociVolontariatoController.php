@@ -111,7 +111,7 @@ class AreaSociVolontariatoController extends Controller
     private function datiPagina(Socio $socio): array
     {
         $mieAssegnazioni = TurnoAssegnazione::query()
-            ->with('turno.mansione')
+            ->with(['turno.mansione', 'turno.spazio', 'turno.evento', 'turno.media'])
             ->where('socio_id', $socio->id)
             ->whereIn('stato', [TurnoAssegnazione::STATO_PROPOSTO, TurnoAssegnazione::STATO_CONFERMATO])
             ->get()
@@ -124,7 +124,7 @@ class AreaSociVolontariatoController extends Controller
 
         // Turni aperti futuri con posti, escludendo quelli già miei.
         $turniAperti = Turno::query()
-            ->with(['mansione:id,nome', 'spazio:id,nome', 'assegnazioni:id,turno_id,stato'])
+            ->with(['mansione:id,nome', 'spazio:id,nome', 'evento', 'assegnazioni:id,turno_id,stato'])
             ->where('stato', Turno::STATO_APERTO)
             ->whereDate('data', '>=', today())
             ->where('titolo', 'not like', RegistroOreService::PREFISSO_MANUALE.'%')

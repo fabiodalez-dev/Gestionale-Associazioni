@@ -78,6 +78,14 @@
     </div>
 
     <div class="col-12">
+        <label class="form-label" for="luogo">Luogo del ritrovo</label>
+        <input type="text" class="form-control @error('luogo') is-invalid @enderror" id="luogo" name="luogo" value="{{ old('luogo', $t->luogo ?? '') }}" maxlength="200" aria-describedby="aiutoLuogo">
+        @error('luogo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        <div class="form-text" id="aiutoLuogo">Per i turni sul territorio. Lo vedono i volontari in area soci, nel promemoria e nel loro calendario, mai il sito pubblico. Vuoto: vale lo spazio o il luogo dell'evento.</div>
+    </div>
+    <div class="col-12">@include('eventi._coordinate', ['evento' => $t, 'aiutoCoordinate' => 'Facoltative: per i volontari diventano un link alla mappa. Se una mappa ti dà le due coordinate insieme, incollale nella prima casella.'])</div>
+
+    <div class="col-12">
         <label class="form-label" for="note">Note</label>
         <textarea class="form-control" id="note" name="note" rows="2" maxlength="2000">{{ old('note', $t->note ?? '') }}</textarea>
     </div>

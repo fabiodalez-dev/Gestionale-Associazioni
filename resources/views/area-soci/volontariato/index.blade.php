@@ -71,6 +71,7 @@
                                         @else
                                             <span class="badge bg-warning text-dark">In attesa</span>
                                         @endif
+                                        @if ($a->turno?->ritrovo() !== null)<br><span class="small"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>@include('volontari-turni.turni._ritrovo', ['turno' => $a->turno])</span>@endif
                                     </span>
                                     <form method="POST" action="{{ route('area-soci.volontariato.rinuncia', $a) }}"
                                           data-conferma="Rinunciare a questo turno?">
@@ -80,6 +81,7 @@
                                     </form>
                                     </div>
                                     @include('area-soci.volontariato._sostituzione', ['scambio' => $scambi->get($a->id), 'cedibile' => $cedibili->contains('id', $a->id)])
+                                    @includeWhen($a->isConfermata() && $a->turno?->relazioneAperta(), 'area-soci.volontariato._relazione')
                                 </li>
                             @endforeach
                         </ul>
@@ -105,7 +107,7 @@
                                         @if ($t->mansione)<span class="badge bg-secondary">{{ $t->mansione->nome }}</span>@endif<br>
                                         <span class="small text-muted">
                                             {{ $t->data->format('d/m/Y') }} · {{ substr((string) $t->ora_inizio, 0, 5) }}–{{ substr((string) $t->ora_fine, 0, 5) }}
-                                            @if ($t->spazio) · {{ $t->spazio->nome }}@endif
+                                            @if ($t->ritrovo() !== null) · @include('volontari-turni.turni._ritrovo', ['turno' => $t])@endif
                                             · {{ $t->postiDisponibili() }} posti liberi
                                         </span>
                                     </span>

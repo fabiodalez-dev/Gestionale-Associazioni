@@ -5371,6 +5371,11 @@ CREATE TABLE `turni` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `richiede_registro_volontari` tinyint(1) NOT NULL DEFAULT '0',
+  `luogo` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `latitudine` decimal(9,6) DEFAULT NULL,
+  `longitudine` decimal(9,6) DEFAULT NULL,
+  `revisione` int unsigned NOT NULL DEFAULT '0',
+  `esito_sopralluogo` text COLLATE utf8mb4_unicode_ci,
   PRIMARY KEY (`id`),
   KEY `idx_turni_assoc_data` (`associazione_id`,`data`),
   KEY `idx_turni_assoc_stato_data` (`associazione_id`,`stato`,`data`),
@@ -6062,6 +6067,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_160002_add_telegram_inviato_at_to_raccolte_and_mansioni_tables', 1),
 ('2026_12_31_170001_add_scheda_uscita_to_eventi_table', 1),
 ('2026_12_31_170002_add_emergenza_to_prenotazione_partecipanti_table', 1),
-('2026_12_31_170003_add_richiede_registro_volontari_to_turni_table', 1);
+('2026_12_31_170003_add_richiede_registro_volontari_to_turni_table', 1),
+('2026_12_31_170004_add_ritrovo_e_relazione_to_turni_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

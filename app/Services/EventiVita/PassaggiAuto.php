@@ -148,9 +148,25 @@ class PassaggiAuto
      */
     public function aPiedi(Evento|Convocazione $voce): Collection
     {
-        $passaggi = $this->per($voce);
+        $auto = $this->equipaggi($voce)->where('parte', true);
 
-        return $this->iscritti($voce)->diff($passaggi->pluck('socio_id'))->diff($passaggi->flatMap(fn (PassaggioAuto $p) => $p->occupati->pluck('socio_id')))->values();
+        return $this->iscritti($voce)->diff($auto->map(fn (array $a) => $a['passaggio']->socio_id))->diff($auto->flatMap(fn (array $a) => $a['aBordo']->pluck('socio_id')))->values();
+    }
+
+    /**
+     * Le auto con chi ci sale davvero. Se chi guida si è ritirato l'auto non
+     * parte e chi ci aveva un posto è a piedi (#382).
+     *
+     * @return Collection<int, array{passaggio: PassaggioAuto, parte: bool, aBordo: Collection<int, PostoAuto>}>
+     */
+    public function equipaggi(Evento|Convocazione $voce): Collection
+    {
+        $iscritti = $this->iscritti($voce);
+
+        return $this->per($voce)->map(fn (PassaggioAuto $p): array => [
+            'passaggio' => $p, 'parte' => $this->va($p, $iscritti),
+            'aBordo' => $p->occupati->toBase()->filter(fn (PostoAuto $o): bool => $iscritti->contains($o->socio_id) && ! $this->tutelaFinita($o))->values(),
+        ]);
     }
 
     /**

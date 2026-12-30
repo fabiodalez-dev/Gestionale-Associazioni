@@ -13,12 +13,12 @@
             <h2 class="h5 text-break">{{ $v->titolo }}</h2>
             <p class="text-muted">{{ \App\Services\EventiVita\PassaggiAuto::quando($v)->locale('it')->isoFormat('dddd D MMMM, H:mm') }}{{ $v->luogo ? ' · '.$v->luogo : '' }}</p>
             <ul class="mb-2">
-                @foreach ($passaggi as $p)
-                    <li class="text-break">{{ $nomi->has($p->socio_id) ? $p->guida().' da '.$p->partenza : 'Un\'auto di un\'altra sede' }}: posti occupati {{ $p->occupati->count() }} su {{ $p->posti }}@if ($p->occupati->isNotEmpty()) – {{ $p->occupati->map(fn ($o) => $nomi[$o->socio_id] ?? 'altra sede')->join(', ') }}@endif</li>
+                @foreach ($passaggi as ['passaggio' => $p, 'parte' => $parte, 'aBordo' => $aBordo])
+                    <li class="text-break">{{ $nomi->has($p->socio_id) ? $p->guida().' da '.$p->partenza : 'Un\'auto di un\'altra sede' }}:@if (! $parte) <strong>non parte più, chi guida si è ritirato</strong>@else posti occupati {{ $aBordo->count() }} su {{ $p->posti }}@if ($aBordo->isNotEmpty()) – {{ $aBordo->map(fn ($o) => $nomi[$o->socio_id] ?? 'altra sede')->join(', ') }}@endif @if ($p->occupati->count() > $aBordo->count())<span class="text-muted">({{ $p->occupati->count() - $aBordo->count() === 1 ? 'un posto è' : $p->occupati->count() - $aBordo->count().' posti sono' }} di chi si è ritirato)</span>@endif @endif</li>
                 @endforeach
             </ul>
             @php($noti = $aPiedi->map(fn ($id) => $nomi[$id] ?? null)->filter())
-            <p class="mb-0 text-break"><strong>Senza passaggio: {{ $aPiedi->count() }}</strong>{{ $noti->isNotEmpty() ? ' – '.$noti->sort()->join(', ') : '' }}</p>
+            <p class="mb-0 text-break"><strong>Soci senza passaggio: {{ $aPiedi->count() }}</strong>{{ $noti->isNotEmpty() ? ' – '.$noti->sort()->join(', ') : '' }}</p>
         </div></div>
     @empty
         <p>Nessuno ha ancora offerto un passaggio per i prossimi eventi.</p>

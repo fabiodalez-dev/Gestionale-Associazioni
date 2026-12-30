@@ -212,7 +212,7 @@ class UsciteTest extends TestCase
 
         $foglio = app(FoglioAccompagnatore::class)->per($this->evento, true);
         $this->assertSame(['Bianchi Zoe', 'Prenota Carlo (posto 1 di 2)', 'Prenota Carlo (posto 2 di 2)', 'Verdi Anna'], array_column($foglio['confermati'], 'nome'));
-        $this->assertSame(['nome' => 'Bianchi Zoe', 'tariffa' => 'Ridotto', 'telefono' => '3339998887', 'nascita' => '01/05/2010', 'cf' => 'BNCZOE10E41H501A'], $foglio['confermati'][0]);
+        $this->assertSame(['nome' => 'Bianchi Zoe', 'tariffa' => 'Ridotto', 'telefono' => '3339998887', 'nascita' => '01/05/2010', 'cf' => 'BNCZOE10E41H501A', 'posizione' => 'Esterno'], $foglio['confermati'][0]);
         $this->assertSame('3330000001', $foglio['confermati'][1]['telefono']);
         $this->assertSame(['Saldo Ugo'], array_column($foglio['da_saldare'], 'nome'));
         $this->assertSame([3, 1], [$foglio['in_sospeso'], $foglio['lista_attesa']]);

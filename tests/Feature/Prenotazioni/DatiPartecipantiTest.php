@@ -486,9 +486,9 @@ class DatiPartecipantiTest extends TestCase
 
         $file()->assertDownload('partecipanti-uscita-al-rifugio.csv');
         $this->assertStringStartsWith("\xEF\xBB\xBFPrenotazione;", $file()->streamedContent());
-        $riga = fn (string $stato, array $persona, string $email): array => [$prenotazione->codice, $stato, ...$persona, '', '333 7654321', $letta, $email];
+        $riga = fn (string $stato, array $persona, string $email): array => [$prenotazione->codice, $stato, ...$persona, '', '333 7654321', $letta, $email, $persona[0] === 'Rossi' ? 'Socio senza tessera valida' : 'Esterno'];
         [$mario, $anna] = [['Rossi', 'Mario', 'RSSMRA80A01H501U', '01/01/1980'], ['Verdi', 'Anna', 'VRDNNA85A41H501M', '01/01/1985']];
-        $testata = ['Prenotazione', 'Stato', 'Cognome', 'Nome', 'Codice fiscale', 'Data di nascita', 'Tariffa', 'Telefono', 'Presa visione', 'Email di chi ha prenotato'];
+        $testata = ['Prenotazione', 'Stato', 'Cognome', 'Nome', 'Codice fiscale', 'Data di nascita', 'Tariffa', 'Telefono', 'Presa visione', 'Email di chi ha prenotato', 'Posizione'];
         $this->assertSame([$testata, $riga('confermata', $mario, $this->account->email), $riga('confermata', $anna, $this->account->email)], $righe());
         $this->assertSame(2, Activity::query()->where('event', 'esportato')->where('description', 'Dati dei partecipanti')->latest('id')->firstOrFail()->properties['righe']);
 

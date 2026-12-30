@@ -7,19 +7,21 @@ use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\PrenotazionePartecipante;
 use App\Models\Socio;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
  * Chi porta con sé l'accompagnatore di un'uscita: una riga per persona, con
  * chi ha prenotato dal sito e i soci iscritti dalla segreteria.
  *
- * @phpstan-type Riga array{nome: string, tariffa: string|null, telefono: string|null, nascita: string|null, cf: string|null}
+ * @phpstan-type Riga array{nome: string, tariffa: string|null, telefono: string|null, nascita: string|null, cf: string|null, posizione: string|null}
  */
 class FoglioAccompagnatore
 {
     /**
      * @param  bool  $datiSoci  telefono e dati anagrafici dei soci, per chi può vederli
-     * @return array{confermati: list<Riga>, da_saldare: list<Riga>, in_sospeso: int, lista_attesa: int}
+     * @return array{confermati: list<Riga>, da_saldare: list<Riga>, posizioni: array<string, int>|null, in_sospeso: int, lista_attesa: int}
      */
     public function per(Evento $evento, bool $datiSoci): array
     {
@@ -30,21 +32,26 @@ class FoglioAccompagnatore
         $confermate = $di(Prenotazione::STATO_CONFERMATA);
         $nominativi = $confermate->merge($di(Prenotazione::STATO_ACCONTO_PAGATO))->flatMap(fn (Prenotazione $p) => $p->partecipanti);
 
-        $soci = EventoPartecipante::query()->where('evento_id', $evento->id)->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
-            ->with(['socio' => fn ($q) => $q->withoutGlobalScope('sede')])->get()
-            ->map(fn (EventoPartecipante $p): ?Socio => $p->socio)->filter()
-            // Uno che ha anche il posto prenotato è già in elenco, ma solo se c'è il suo nome: si può prenotare per altri
-            ->reject(fn (Socio $s): bool => $nominativi->contains(fn (PrenotazionePartecipante $n): bool => $this->stessaPersona($s, $n)))
+        // Chi può vedere i soci vede anche chi, tra i partecipanti, lo è
+        $posizioni = $datiSoci ? PosizionePartecipanti::per($evento, $nominativi) : null;
+        $segreteria = $this->soloSegreteria($evento, $nominativi);
+        $visibili = $datiSoci ? $this->visibili($segreteria) : new Collection;
+        $soci = $segreteria
             ->map(fn (Socio $s): array => [
                 'nome' => $s->cognome.' '.$s->nome, 'tariffa' => 'Iscritto dalla segreteria',
-                'telefono' => $datiSoci ? $s->telefono : null,
-                'nascita' => $datiSoci ? $s->data_nascita?->format('d/m/Y') : null,
-                'cf' => $datiSoci ? $s->codice_fiscale : null,
+                'telefono' => $visibili->has($s->id) ? $s->telefono : null,
+                'nascita' => $visibili->has($s->id) ? $s->data_nascita?->format('d/m/Y') : null,
+                'cf' => $visibili->has($s->id) ? $s->codice_fiscale : null,
+                'posizione' => $posizioni?->delSocio($s),
             ]);
+        $righe = fn (Prenotazione $p): array => $this->righe($p, $posizioni);
+        $confermati = $this->ordina([...$confermate->flatMap($righe), ...$soci]);
+        $daSaldare = $this->ordina($di(Prenotazione::STATO_ACCONTO_PAGATO)->flatMap($righe)->all());
 
         return [
-            'confermati' => $this->ordina([...$confermate->flatMap($this->righe(...)), ...$soci]),
-            'da_saldare' => $this->ordina($di(Prenotazione::STATO_ACCONTO_PAGATO)->flatMap($this->righe(...))->all()),
+            'confermati' => $confermati,
+            'da_saldare' => $daSaldare,
+            'posizioni' => $datiSoci ? PosizionePartecipanti::conta(array_column([...$confermati, ...$daSaldare], 'posizione')) : null,
             'in_sospeso' => (int) $di(Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_IN_APPROVAZIONE)->sum('posti'),
             'lista_attesa' => (int) $di(Prenotazione::STATO_LISTA_ATTESA)->sum('posti'),
         ];
@@ -56,20 +63,56 @@ class FoglioAccompagnatore
      *
      * @return list<Riga>
      */
-    private function righe(Prenotazione $prenotazione): array
+    private function righe(Prenotazione $prenotazione, ?PosizionePartecipanti $posizioni): array
     {
         $telefono = $prenotazione->telefono ?? $prenotazione->account?->telefono;
         $righe = [];
         foreach ($prenotazione->partecipanti as $p) {
-            $righe[] = ['nome' => $p->cognome.' '.$p->nome, 'tariffa' => $p->tariffa, 'telefono' => $telefono, 'nascita' => $p->data_nascita?->format('d/m/Y'), 'cf' => $p->codice_fiscale];
+            $righe[] = ['nome' => $p->cognome.' '.$p->nome, 'tariffa' => $p->tariffa, 'telefono' => $telefono, 'nascita' => $p->data_nascita?->format('d/m/Y'), 'cf' => $p->codice_fiscale, 'posizione' => $posizioni?->delNominativo($p)];
         }
         $chi = $prenotazione->socioTutelato ?? $prenotazione->account->socio ?? $prenotazione->account;
         $chi = $chi === null ? $prenotazione->codice : trim($chi->cognome.' '.$chi->nome);
         for ($i = count($righe) + 1; $i <= $prenotazione->posti; $i++) {
-            $righe[] = ['nome' => $chi.($prenotazione->posti > 1 ? " (posto {$i} di {$prenotazione->posti})" : ''), 'tariffa' => null, 'telefono' => $telefono, 'nascita' => null, 'cf' => null];
+            $righe[] = ['nome' => $chi.($prenotazione->posti > 1 ? " (posto {$i} di {$prenotazione->posti})" : ''), 'tariffa' => null, 'telefono' => $telefono, 'nascita' => null, 'cf' => null, 'posizione' => $posizioni === null ? null : $this->senzaNome($prenotazione, $posizioni)];
         }
 
         return $righe;
+    }
+
+    /** Un posto solo è di chi ha prenotato; di più, senza nomi, possono essere di chiunque. */
+    public function senzaNome(Prenotazione $prenotazione, PosizionePartecipanti $posizioni): string
+    {
+        $titolare = $prenotazione->socioTutelato ?? $prenotazione->account?->socio;
+
+        return $titolare !== null && $prenotazione->posti === 1 ? $posizioni->delSocio($titolare) : PosizionePartecipanti::DA_VERIFICARE;
+    }
+
+    /**
+     * I soci iscritti dalla segreteria che non hanno già un posto a loro nome,
+     * di tutte le sedi: in viaggio ci vanno anche loro.
+     *
+     * @param  Collection<int, PrenotazionePartecipante>  $nominativi  di chi ha confermato o versato l'acconto
+     * @return Collection<int, Socio>
+     */
+    public function soloSegreteria(Evento $evento, Collection $nominativi): Collection
+    {
+        return EventoPartecipante::query()->withoutGlobalScope('sede')->where('evento_id', $evento->id)->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)
+            ->with(['socio' => fn ($q) => $q->withoutGlobalScope('sede')])->get()->toBase()
+            ->map(fn (EventoPartecipante $p): ?Socio => $p->socio)->filter()
+            // Uno che ha anche il posto prenotato è già in elenco, ma solo se c'è il suo nome: si può prenotare per altri
+            ->reject(fn (Socio $s): bool => $nominativi->contains(fn (PrenotazionePartecipante $n): bool => $this->stessaPersona($s, $n)))->values();
+    }
+
+    /**
+     * Di quali di questi soci si possono mostrare telefono e dati anagrafici: chi
+     * è limitato ad alcune sedi, dei soci delle altre legge solo il nome.
+     *
+     * @param  Collection<int, Socio>  $soci
+     * @return Collection<string, int>
+     */
+    public function visibili(Collection $soci): Collection
+    {
+        return Gate::allows('viewAny', Socio::class) ? Socio::query()->whereKey($soci->pluck('id')->all())->toBase()->pluck('id')->flip() : new Collection;
     }
 
     /** Il codice fiscale, se c'è da tutte e due le parti; altrimenti nome, cognome e, se c'è, la data di nascita. */
@@ -78,9 +121,8 @@ class FoglioAccompagnatore
         if (filled($socio->codice_fiscale) && filled($nominativo->codice_fiscale)) {
             return strcasecmp($socio->codice_fiscale, $nominativo->codice_fiscale) === 0;
         }
-        $uguali = fn (?string $a, ?string $b): bool => Str::slug((string) $a) === Str::slug((string) $b);
 
-        return $uguali($socio->nome, $nominativo->nome) && $uguali($socio->cognome, $nominativo->cognome)
+        return PosizionePartecipanti::nome($socio->cognome, $socio->nome) === PosizionePartecipanti::nome($nominativo->cognome, $nominativo->nome)
             && ($socio->data_nascita === null || $nominativo->data_nascita === null || $socio->data_nascita->isSameDay($nominativo->data_nascita));
     }
 

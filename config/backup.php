@@ -214,12 +214,13 @@ return [
          * After creating the zip, verify it can be opened and contains files.
          * Recommended for critical backups but adds a small overhead.
          */
-        'verify_backup' => false,
+        'verify_backup' => true,
 
         /*
-         * The number of attempts, in case the backup command encounters an exception
+         * The number of attempts, in case the backup command encounters an exception.
+         * Due: un file che sparisce mentre si crea l'archivio fa fallire la verifica.
          */
-        'tries' => 1,
+        'tries' => 2,
 
         /*
          * The number of seconds to wait before attempting a new backup if the previous try failed

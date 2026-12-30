@@ -8,6 +8,7 @@ use App\Models\DiscussioneMessaggio;
 use App\Models\Utente;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Support\RuoliAssociazione;
+use App\Support\SpazioDisco;
 use finfo;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\LazyCollection;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -42,6 +44,14 @@ class ImportaAssociazione
 
     private const SECONDI_PER_GIRO = 40;
 
+    /** Il manifesto è un elenco di numeri; una riga porta al massimo il testo di una pagina. */
+    private const BYTE_MANIFESTO = 5 * 1024 * 1024;
+
+    private const BYTE_RIGA = 16 * 1024 * 1024;
+
+    /** Spazio da lasciare libero oltre ai file da copiare (anteprime, database, log). */
+    private const BYTE_MARGINE = 100 * 1024 * 1024;
+
     private const DISCHI = ['local', 'public', 'media_private'];
 
     /** Di una persona: senza di lei la riga si toglie, con il campo vuoto diventerebbe di tutti. */
@@ -52,7 +62,7 @@ class ImportaAssociazione
     /** @var array<string, ZipArchive> */
     private array $aperti = [];
 
-    public function __construct(private readonly MappaDati $mappa, private readonly PulisciImportati $pulisci) {}
+    public function __construct(private readonly MappaDati $mappa, private readonly PulisciImportati $pulisci, private readonly SpazioDisco $spazio) {}
 
     /** @param  list<UploadedFile>  $file */
     public function carica(array $file): void
@@ -88,6 +98,16 @@ class ImportaAssociazione
             return null;
         }
         $this->contenitore('');
+        try {
+            return $this->controlla();
+        } catch (RuntimeException $e) {
+            return ['nome' => '', 'manifesto' => [], 'problemi' => [$e->getMessage()]];
+        }
+    }
+
+    /** @return array{nome: string, manifesto: array<string, mixed>, problemi: list<string>} */
+    private function controlla(): array
+    {
         // Solo la prima parte ha il manifesto: due vuol dire due archivi, o lo stesso caricato due volte
         if (count(array_filter($this->aperti, fn (ZipArchive $z): bool => $z->locateName('manifesto.json') !== false)) > 1) {
             return ['nome' => '', 'manifesto' => [], 'problemi' => ['Ci sono due archivi insieme: togli quelli caricati e carica le parti di uno solo.']];
@@ -103,7 +123,7 @@ class ImportaAssociazione
         if (($manifesto['formato'] ?? null) !== EsportaAssociazione::FORMATO || ($manifesto['migrazione'] ?? null) !== $qui) {
             $problemi[] = 'L\'archivio viene dalla versione '.(is_string($manifesto['versione'] ?? null) ? $manifesto['versione'] : 'sconosciuta').'. Le due installazioni devono avere la stessa versione: aggiorna quella più vecchia e rifai l\'archivio.';
         } else {
-            $problemi = [...$this->pluginMancanti($manifesto), ...$this->doppioni($manifesto['associazione_id']), ...$this->partiMancanti()];
+            $problemi = [...$this->pluginMancanti($manifesto), ...$this->doppioni($manifesto['associazione_id']), ...$this->fileDaCopiare()];
         }
 
         return ['nome' => (string) ($associazione['nome'] ?? ''), 'manifesto' => $manifesto, 'problemi' => $problemi];
@@ -176,8 +196,9 @@ class ImportaAssociazione
                     continue;
                 }
                 $doppi = [];
-                foreach ($this->righe($tabella)->chunk(500) as $blocco) {
-                    $valori = $blocco->pluck($colonna)->filter()->all();
+                // Solo la colonna che serve: le righe intere possono portare pagine lunghe
+                foreach ($this->righe($tabella)->map(fn (array $r): mixed => $r[$colonna] ?? null)->filter()->chunk(500) as $blocco) {
+                    $valori = $blocco->values()->all();
                     $doppi = [...$doppi, ...($valori === [] ? [] : DB::table($tabella)->whereIn($colonna, $valori)->limit(5)->pluck($colonna)->all())];
                 }
                 if ($doppi !== []) {
@@ -204,16 +225,26 @@ class ImportaAssociazione
         return $mancano === [] ? [] : ['L\'archivio contiene dati di plugin che qui non ci sono ('.implode(', ', $mancano).'). Installa e accendi gli stessi plugin, poi riprova.'];
     }
 
-    /** @return list<string> */
-    private function partiMancanti(): array
+    /**
+     * Ci sono tutti, e c'è posto per copiarli: meglio dirlo prima che fermarsi a metà.
+     *
+     * @return list<string>
+     */
+    private function fileDaCopiare(): array
     {
+        $servono = self::BYTE_MARGINE;
+        // Per riga e non per voce dello zip: due righe possono copiare lo stesso file
         foreach ($this->righe('file') as $file) {
-            if (! is_string($file['disco'] ?? null) || ! is_string($file['percorso'] ?? null) || $this->contenitore('file/'.$file['disco'].'/'.$file['percorso']) === null) {
+            $nome = is_string($file['disco'] ?? null) && is_string($file['percorso'] ?? null) ? 'file/'.$file['disco'].'/'.$file['percorso'] : '';
+            $zip = $nome === '' ? null : $this->contenitore($nome);
+            if ($zip === null) {
                 return ['Mancano dei file: carica tutte le parti dell\'archivio.'];
             }
+            $servono += $zip->statName($nome)['size'] ?? 0;
         }
+        $libero = $this->spazio->libero($this->disco()->path(''));
 
-        return [];
+        return $libero === null || $libero >= $servono ? [] : ['Spazio insufficiente sul server: servono almeno '.Number::fileSize($servono, 1).', liberi '.Number::fileSize($libero, 1).'.'];
     }
 
     /** @return array{righe: int, scollegati: int} */
@@ -615,7 +646,10 @@ class ImportaAssociazione
             if (! is_resource($flusso)) {
                 return;
             }
-            while (($riga = fgets($flusso)) !== false) {
+            while (($riga = fgets($flusso, self::BYTE_RIGA + 1)) !== false) {
+                if (strlen($riga) === self::BYTE_RIGA && ! str_ends_with($riga, "\n")) {
+                    throw new RuntimeException("L'archivio non è valido: una riga di {$nome} è troppo lunga.");
+                }
                 $dati = json_decode($riga, true);
                 if (is_array($dati)) {
                     yield $dati;
@@ -627,7 +661,14 @@ class ImportaAssociazione
 
     private function leggi(string $nome): ?string
     {
-        $testo = $this->contenitore($nome)?->getFromName($nome);
+        $zip = $this->contenitore($nome);
+        if ($zip === null) {
+            return null;
+        }
+        if (($zip->statName($nome)['size'] ?? 0) > self::BYTE_MANIFESTO) {
+            throw new RuntimeException("L'archivio non è valido: {$nome} è troppo grande.");
+        }
+        $testo = $zip->getFromName($nome, self::BYTE_MANIFESTO);
 
         return is_string($testo) ? $testo : null;
     }

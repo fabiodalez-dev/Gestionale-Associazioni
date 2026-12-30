@@ -33,6 +33,7 @@ use App\Services\Sistema\CronDiRiserva;
 use App\Services\Tessere\Disegno\SfondoTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
 use App\Settings\BonificoSettings;
+use App\Support\SpazioDisco;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -326,6 +327,42 @@ class ImportaAssociazioneTest extends TestCase
         $this->delete(route('associazioni.importa.annulla'))->assertRedirect(route('associazioni.index'));
         $this->post(route('associazioni.importa.carica'), ['parti' => [UploadedFile::fake()->createWithContent('x.txt', 'ciao')]])->assertSessionHasErrors('parti.0');
         $this->assertNull(app(ImportaAssociazione::class)->esamina());
+    }
+
+    public function test_manifesto_e_righe_enormi_non_riempiono_la_memoria(): void
+    {
+        $zip = $this->archivio();
+        $buono = (string) file_get_contents($zip);
+        $servizio = app(ImportaAssociazione::class);
+        $this->superAdmin();
+
+        // Pochi KB compressi, decine di MB una volta aperti
+        $this->manomettiManifesto($zip, ['riempi' => str_repeat('a', 6 * 1024 * 1024)]);
+        $this->assertSame(["L'archivio non è valido: manifesto.json è troppo grande."], $servizio->esamina()['problemi'] ?? null);
+        $this->get(route('associazioni.importa'))->assertOk()->assertSee('manifesto.json è troppo grande');
+        $this->post(route('associazioni.importa.avvia'), self::CONFERMA)->assertSessionHasErrors('archivio');
+
+        file_put_contents($zip, $buono);
+        $archivio = new ZipArchive;
+        $archivio->open($zip);
+        $archivio->addFromString('dati/associazioni.jsonl', str_repeat('a', 17 * 1024 * 1024));
+        $archivio->close();
+        $this->assertSame(["L'archivio non è valido: una riga di associazioni è troppo lunga."], $servizio->esamina()['problemi'] ?? null);
+
+        // Un testo lungo ma credibile passa
+        file_put_contents($zip, $buono);
+        $this->manometti($zip, 'dati/associazioni.jsonl', fn (array $r): array => ['chiave_in_piu' => str_repeat('a', 2 * 1024 * 1024)] + $r);
+        $this->assertSame([], $servizio->esamina()['problemi'] ?? null);
+    }
+
+    public function test_senza_spazio_sul_disco_non_si_comincia(): void
+    {
+        $this->archivio();
+        $this->superAdmin();
+        $this->mock(SpazioDisco::class, fn (MockInterface $m) => $m->shouldReceive('libero')->andReturn(50.0 * 1024 * 1024, null));
+        $this->get(route('associazioni.importa'))->assertOk()->assertSee('Spazio insufficiente sul server');
+        // Dove l'hosting non dice quanto spazio c'è, si prova
+        $this->assertSame([], app(ImportaAssociazione::class)->esamina()['problemi'] ?? null);
     }
 
     public function test_i_dati_di_un_plugin_che_qui_manca_fermano_l_importazione(): void

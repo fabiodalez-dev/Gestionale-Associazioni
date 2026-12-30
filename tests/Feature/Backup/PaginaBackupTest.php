@@ -111,6 +111,23 @@ class PaginaBackupTest extends TestCase
         $this->actingAs($this->super)->get(route('backup.index'))->assertOk()->assertSee($riga->file)->assertSee('Riuscito')->assertDontSee('Backup in coda');
     }
 
+    public function test_un_backup_fallito_per_caso_si_riprova_una_volta(): void
+    {
+        $volte = 0;
+        $this->mock(DumpDatabasePhp::class, fn (MockInterface $m) => $m->shouldReceive('dump')->twice()->andReturnUsing(function (string $file) use (&$volte): string {
+            if (++$volte === 1) {
+                throw new RuntimeException('Un file è sparito');
+            }
+            file_put_contents($file, gzencode('-- tabelle'));
+
+            return $file;
+        }));
+        $this->actingAs($this->super)->post(route('backup.store'));
+        Artisan::call('backup:richiesto');
+        $this->assertSame(EsecuzioneBackup::RIUSCITO, EsecuzioneBackup::query()->sole()->stato);
+        $this->assertCount(1, Storage::disk('local')->files('Prova'));
+    }
+
     public function test_un_backup_non_riuscito_resta_scritto_con_il_motivo(): void
     {
         $this->mock(DumpDatabasePhp::class, fn (MockInterface $m) => $m->shouldReceive('dump')->andThrow(new RuntimeException('Spazio esaurito sul disco')));

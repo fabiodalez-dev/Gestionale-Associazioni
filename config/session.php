@@ -169,7 +169,8 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Se manca nel .env: in produzione con un indirizzo https il cookie non esce mai in chiaro
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production' && str_starts_with((string) env('APP_URL'), 'https://') ? true : null),
 
     /*
     |--------------------------------------------------------------------------

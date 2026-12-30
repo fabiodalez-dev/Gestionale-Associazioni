@@ -117,6 +117,11 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
     ->daily()
     ->withoutOverlapping();
 
+// Chiavi dell'API scadute da più di un giorno
+Schedule::command('sanctum:prune-expired')
+    ->daily()
+    ->withoutOverlapping();
+
 // Richieste di iscrizione delle associazioni mai confermate via email (7 giorni)
 // e iscrizioni da ospite non confermate (48 ore); storico importazioni
 // con le righe scartate dei file (dati personali) dopo 12 mesi; dimissioni

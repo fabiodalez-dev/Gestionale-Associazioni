@@ -177,7 +177,8 @@ class AmministratoriTest extends TestCase
     {
         // Compatibilità: un invito spedito dalla versione precedente (nessun
         // invito registrato, utente mai entrato) deve poter essere accettato
-        $utente = Utente::factory()->adminAssociazione()->create(['last_login' => null]);
+        // (nome fisso: uno a caso può essere contenuto nella password, che allora viene rifiutata)
+        $utente = Utente::factory()->adminAssociazione()->create(['last_login' => null, 'nome' => 'Ottavia', 'cognome' => 'Quagliarella']);
         $vecchioLink = URL::temporarySignedRoute('invito.show', now()->addDays(7), ['utente' => $utente->id]);
 
         $this->get($vecchioLink)->assertOk();

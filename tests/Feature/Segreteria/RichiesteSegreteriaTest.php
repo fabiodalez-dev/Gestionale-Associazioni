@@ -48,7 +48,8 @@ class RichiesteSegreteriaTest extends TestCase
         $this->seed(RolesSeeder::class);
         $this->travelTo('2027-03-01 09:00:00');
         $this->associazione = Associazione::factory()->create(['frontend_pubblico_attivo' => true]);
-        $this->admin = $this->staff(Utente::RUOLO_ADMIN_ASSOCIAZIONE);
+        // Un cognome a caso può essere contenuto in una parola della pagina: «Conte» in «Contenuto»
+        $this->admin = $this->staff(Utente::RUOLO_ADMIN_ASSOCIAZIONE, ['nome' => 'Ottavia', 'cognome' => 'Quagliarella']);
         $this->socio = $this->socio(['nome' => 'Anna', 'cognome' => 'Neri', 'email' => 'anna@example.com']);
         $this->associazione->impostazioni(SegreteriaSettings::class)->aggiorna(['attiva' => true]);
     }

@@ -18,8 +18,9 @@ test("eventi dentro il sito dell'associazione", async ({ page }) => {
     await page.goto('/configurazioni?section=moduli');
     await page.locator('#mod_sito').fill(sito);
     await page.getByRole('button', { name: 'Salva moduli pubblici' }).click();
+    // Si aspetta la pagina ricaricata: in quella di prima il codice è ancora vuoto
+    await expect(page.locator('#codice_eventi')).toHaveValue(new RegExp(`/a/${SLUG}/eventi\\?incorporato=1`));
     codice = await page.locator('#codice_eventi').inputValue();
-    expect(codice).toContain(`/a/${SLUG}/eventi?incorporato=1`);
     await nuovaSessione(page);
 
     await page.goto(`${sito}/pagina-del-sito`);

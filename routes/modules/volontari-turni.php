@@ -76,6 +76,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::put('/turni/{turno}/relazione', [RelazioneTurnoController::class, 'update'])->name('turni.relazione');
     Route::get('/turni/{turno}/relazione/{media}', [RelazioneTurnoController::class, 'scarica'])->whereNumber('media')->name('turni.relazione.scarica');
     Route::delete('/turni/{turno}/relazione/{media}', [RelazioneTurnoController::class, 'elimina'])->whereNumber('media')->name('turni.relazione.elimina');
+    Route::delete('/turni/{turno}/contributi/{contributo}', [RelazioneTurnoController::class, 'eliminaContributo'])->name('turni.contributi.elimina');
 
     // ---- Formazione e abilitazioni ----
     Route::get('/abilitazioni', [AbilitazioneController::class, 'index'])->name('abilitazioni.index');

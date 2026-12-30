@@ -3,6 +3,20 @@
 <div class="card mb-3" id="relazione">
     <div class="card-header bg-white fw-semibold"><i class="bi bi-journal-text me-1"></i>Com'è andata</div>
     <div class="card-body">
+        @foreach ($turno->contributi->load('socio') as $contributo)
+            <div class="border rounded p-2 mb-2">
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <span class="small text-muted">{{ $contributo->socio?->nome_completo ?? 'Un volontario' }}, {{ $contributo->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}</span>
+                    @can('update', $turno)
+                        <form method="POST" action="{{ route('turni.contributi.elimina', [$turno, $contributo]) }}" data-conferma="Eliminare questo racconto?">
+                            @csrf @method('DELETE')
+                            <button class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash" aria-hidden="true"></i><span class="visually-hidden">Elimina il racconto</span></button>
+                        </form>
+                    @endcan
+                </div>
+                <p class="mb-0" style="white-space: pre-line;">{{ $contributo->testo }}</p>
+            </div>
+        @endforeach
         @if ($fileRelazione->isNotEmpty())
             <ul class="list-group mb-3">
                 @foreach ($fileRelazione as $file)
@@ -34,7 +48,7 @@
             </form>
             <p class="form-text mb-0">Per {{ \App\Services\VolontariTurni\RelazioneTurno::GIORNI }} giorni dopo il turno anche i volontari confermati possono aggiungere la loro parte, dall'area soci.</p>
         @else
-            <p class="mb-0" style="white-space: pre-line;">{{ $turno->esito_sopralluogo ?? 'Nessuna relazione.' }}</p>
+            <p class="mb-0" style="white-space: pre-line;">{{ $turno->esito_sopralluogo ?? ($turno->haRelazione() ? '' : 'Nessuna relazione.') }}</p>
         @endcan
     </div>
 </div>

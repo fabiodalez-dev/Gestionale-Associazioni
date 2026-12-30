@@ -36,11 +36,13 @@ use App\Models\RubricaScheda;
 use App\Models\ScambioTurno;
 use App\Models\Socio;
 use App\Models\TurnoAssegnazione;
+use App\Models\TurnoContributo;
 use App\Models\Tutela;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Models\VotanteElezione;
 use App\Models\VotanteRiunione;
 use App\Models\VotoRiunione;
+use App\Services\VolontariTurni\RelazioneTurno;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +70,7 @@ class UnioneVitaAssociativa
         RichiestaModificaDati::class => ['socio_id'],
         EmailLog::class => ['socio_id'],
         EmailQueue::class => ['socio_id'],
+        TurnoContributo::class => ['socio_id'],
         RubricaContatto::class => ['mittente_socio_id', 'destinatario_socio_id'],
         Prenotazione::class => ['socio_tutelato_id'],
     ];
@@ -115,6 +118,7 @@ class UnioneVitaAssociativa
         }
 
         $turni = $this->turni($principale, $duplicato);
+        RelazioneTurno::fileDi($duplicato)->each(fn (Media $f) => $f->setCustomProperty('socio_id', $principale->id)->save());
         $riunioni = $this->riunioni($principale, $duplicato);
         $this->deleghe($principale, $duplicato);
         $this->voti($principale, $duplicato);

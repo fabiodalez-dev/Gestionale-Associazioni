@@ -171,6 +171,12 @@ class Evento extends Model implements HasMedia
                 $evento->prezzo = $prezzo;
             }
         });
+        // Un turno senza un luogo suo mostra quello dell'evento: anche la sua voce va sostituita
+        static::updated(function (self $evento): void {
+            if ($evento->wasChanged(['luogo', 'latitudine', 'longitudine', 'stato_pubblicazione'])) {
+                Turno::query()->withoutGlobalScopes()->where('evento_id', $evento->id)->toBase()->increment('revisione');
+            }
+        });
         // Evento spostato a un altro giorno: i saldi da pagare seguono la nuova
         // data con la regola dell'evento, mai in un giorno passato
         static::updated(function (self $evento): void {

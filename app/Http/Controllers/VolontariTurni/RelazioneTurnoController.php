@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
+use App\Models\TurnoContributo;
 use App\Services\VolontariTurni\RelazioneTurno;
 use App\Support\Media\TracciaGpx;
 use Illuminate\Http\RedirectResponse;
@@ -48,6 +49,15 @@ class RelazioneTurnoController extends Controller
         $this->file($turno, $media)->delete();
 
         return redirect()->to(route('turni.show', $turno).'#relazione')->with('success', 'File eliminato.');
+    }
+
+    public function eliminaContributo(Turno $turno, TurnoContributo $contributo): RedirectResponse
+    {
+        Gate::authorize('update', $turno);
+        abort_unless($contributo->turno_id === $turno->id, 404);
+        $contributo->delete();
+
+        return redirect()->to(route('turni.show', $turno).'#relazione')->with('success', 'Racconto eliminato.');
     }
 
     /** Dall'area soci: solo chi era confermato, dal giorno del turno e per una settimana. */

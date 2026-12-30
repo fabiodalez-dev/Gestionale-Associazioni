@@ -50,12 +50,15 @@ use App\Models\SessioneStaff;
 use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\SquadraMembro;
+use App\Models\Turno;
+use App\Models\TurnoContributo;
 use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
 use App\Models\ViaggioMezzo;
 use App\Models\VocePassaggioConsegne;
 use App\Models\VolontarioRegistro;
 use App\Services\Asd\SchedeMinori;
+use App\Services\VolontariTurni\RelazioneTurno;
 use App\Support\OraItaliana;
 use App\Support\RuoliAssociazione;
 use Illuminate\Database\Eloquent\Builder;
@@ -137,6 +140,9 @@ class DatiPersonali
                 ->map(fn (SquadraMembro $m) => $this->riga($m, ['squadra' => $m->squadra?->nome], ['squadra_id']))->all(),
             'risposte_ai_moduli' => RispostaModulo::query()->withoutGlobalScopes()->with(['modulo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('created_at')->get()
                 ->map(fn (RispostaModulo $r) => ['modulo' => $r->modulo?->titolo, 'inviata_il' => $r->created_at?->toIso8601String(), 'risposte' => array_map(fn (array $v): array => ['domanda' => $v['etichetta'], 'risposta' => $v['valore']], array_values($r->dati)), 'informativa_accettata' => $r->informativa])->all(),
+            'racconti_dei_turni' => TurnoContributo::query()->withoutGlobalScopes()->with(['turno' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('created_at')->get()
+                ->map(fn (TurnoContributo $c) => $this->riga($c, ['turno' => $c->turno?->titolo], ['turno_id']))->all(),
+            'file_dei_turni' => RelazioneTurno::fileDi($socio)->map(fn (Media $f): array => ['turno' => Turno::query()->withoutGlobalScopes()->whereKey($f->model_id)->value('titolo'), 'caricato_il' => $f->created_at?->toIso8601String(), 'file_nell_archivio' => self::percorsoTurno($f)])->all(),
             'richieste_sui_dati' => $this->righe(RichiestaInteressato::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('ricevuta_il')->get()),
             'richieste_di_consultazione' => [
                 ...$this->consultazioni('socio_id', $socio->id, false),
@@ -423,6 +429,11 @@ class DatiPersonali
     public static function percorsoRimborso(RimborsoSpese $rimborso, Media $file): string
     {
         return 'rimborsi/'.$rimborso->id.'/'.$file->file_name;
+    }
+
+    public static function percorsoTurno(Media $file): string
+    {
+        return 'turni/'.$file->model_id.'/'.$file->file_name;
     }
 
     public static function percorsoAllegato(MessaggioSegreteria $messaggio, Media $file): string

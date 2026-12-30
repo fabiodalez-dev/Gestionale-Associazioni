@@ -111,7 +111,7 @@ class AreaSociVolontariatoController extends Controller
     private function datiPagina(Socio $socio): array
     {
         $mieAssegnazioni = TurnoAssegnazione::query()
-            ->with(['turno.mansione', 'turno.spazio', 'turno.evento', 'turno.media'])
+            ->with(['turno.mansione', 'turno.spazio', 'turno.evento', 'turno.media', 'turno.contributi'])
             ->where('socio_id', $socio->id)
             ->whereIn('stato', [TurnoAssegnazione::STATO_PROPOSTO, TurnoAssegnazione::STATO_CONFERMATO])
             ->get()

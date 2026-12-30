@@ -76,6 +76,9 @@ class Turno extends Model implements HasMedia
         'esito_sopralluogo',
     ];
 
+    /** @var list<string> Il testo può parlare di persone: nel registro attività non si copia */
+    protected array $activityLogExcept = ['esito_sopralluogo'];
+
     /** Ciò che si vede su un calendario: se cambia, i calendari sostituiscono la voce. */
     private const CAMPI_CALENDARIO = ['titolo', 'data', 'ora_inizio', 'ora_fine', 'luogo', 'latitudine', 'longitudine', 'spazio_id', 'evento_id'];
 
@@ -129,7 +132,9 @@ class Turno extends Model implements HasMedia
         return match (true) {
             filled($this->luogo) || $this->coordinate() !== null => ['luogo' => $this->luogo, 'coordinate' => $this->coordinate(), 'mappa' => $this->mappa()],
             $this->spazio !== null => ['luogo' => $this->spazio->nome, 'coordinate' => null, 'mappa' => null],
-            $this->evento !== null && (filled($this->evento->luogo) || $this->evento->coordinate() !== null) => ['luogo' => $this->evento->luogo, 'coordinate' => $this->evento->coordinate(), 'mappa' => $this->evento->mappa()],
+            // Di un evento in bozza o nel cestino il luogo non si dice ancora, o non si dice più
+            $this->evento !== null && $this->evento->stato_pubblicazione !== Evento::STATO_BOZZA && $this->evento->deleted_at === null
+                && (filled($this->evento->luogo) || $this->evento->coordinate() !== null) => ['luogo' => $this->evento->luogo, 'coordinate' => $this->evento->coordinate(), 'mappa' => $this->evento->mappa()],
             default => null,
         };
     }
@@ -142,6 +147,18 @@ class Turno extends Model implements HasMedia
     public function relazione(): MediaCollection
     {
         return $this->getMedia(self::COLLEZIONE_ALLEGATI);
+    }
+
+    /** @return HasMany<TurnoContributo, $this> */
+    public function contributi(): HasMany
+    {
+        return $this->hasMany(TurnoContributo::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    /** C'è già qualcosa da leggere su com'è andato. */
+    public function haRelazione(): bool
+    {
+        return filled($this->esito_sopralluogo) || $this->relazione()->isNotEmpty() || $this->contributi->isNotEmpty();
     }
 
     /** I volontari possono ancora raccontare com'è andata: dal giorno del turno, per una settimana. */

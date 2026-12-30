@@ -9,10 +9,12 @@ use App\Support\Media\NomeFileSicuro;
 use App\Support\Media\RiduciImmagine;
 use App\Support\Media\TracciaGpx;
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Com'è andato un turno sul territorio (#422): una nota e pochi file, scritti
@@ -25,6 +27,8 @@ class RelazioneTurno
 
     /** Giorni dopo il turno in cui i volontari possono ancora aggiungere qualcosa. */
     public const GIORNI = 7;
+
+    private const MASSIMO_CONTRIBUTI = 5;
 
     private const MASSIMO_TESTO = 5000;
 
@@ -62,45 +66,69 @@ class RelazioneTurno
      */
     public function scrivi(Turno $turno, string $testo, array $file): void
     {
-        $this->salva($turno, fn (Turno $t): string => $testo, $file);
+        DB::transaction(function () use ($turno, $testo, $file): void {
+            $turno = $this->bloccato($turno, count($file));
+            $turno->update(['esito_sopralluogo' => $testo === '' ? null : $testo]);
+            $this->allega($turno, $file);
+        });
     }
 
     /**
-     * Un volontario aggiunge la sua parte: non cancella quella degli altri.
+     * Un volontario aggiunge la sua parte, in una riga sua. I file prendono un
+     * nome neutro: quello originale può dire di chi sono.
      *
      * @param  list<UploadedFile>  $file
      */
     public function aggiungi(Turno $turno, Socio $socio, string $nota, array $file): void
     {
-        $this->salva($turno, fn (Turno $t): string => trim($t->esito_sopralluogo."\n\n".($nota === '' ? '' : $socio->nome_completo.': '.$nota)), $file);
+        DB::transaction(function () use ($turno, $socio, $nota, $file): void {
+            $turno = $this->bloccato($turno, count($file));
+            if ($nota !== '') {
+                if ($turno->contributi()->where('socio_id', $socio->id)->count() >= self::MASSIMO_CONTRIBUTI) {
+                    throw ValidationException::withMessages(['nota' => 'Hai già scritto '.self::MASSIMO_CONTRIBUTI.' volte per questo turno: per altro scrivi alla segreteria.']);
+                }
+                $turno->contributi()->create(['associazione_id' => $turno->associazione_id, 'socio_id' => $socio->id, 'testo' => $nota]);
+            }
+            $this->allega($turno, $file, 'file di un volontario', $socio);
+        });
+    }
+
+    /** Con la riga bloccata: due volontari insieme non superano il numero di file. */
+    private function bloccato(Turno $turno, int $nuovi): Turno
+    {
+        $turno = Turno::query()->whereKey($turno->id)->lockForUpdate()->firstOrFail();
+        $presenti = $turno->relazione()->count();
+        if ($presenti + $nuovi > self::MASSIMO_FILE) {
+            throw ValidationException::withMessages(['file' => 'Un turno può avere al massimo '.self::MASSIMO_FILE.' file, e ce ne sono già '.$presenti.'.']);
+        }
+
+        return $turno;
+    }
+
+    /** @param  list<UploadedFile>  $file */
+    private function allega(Turno $turno, array $file, ?string $nome = null, ?Socio $di = null): void
+    {
+        foreach ($file as $f) {
+            $salvato = NomeFileSicuro::per($f, 'relazione-', self::ESTENSIONI, $this->eTraccia($f) ? 'gpx' : 'bin');
+            $etichetta = $nome === null ? CaricaAllegato::etichetta($f->getClientOriginalName()) : $nome.'.'.pathinfo($salvato, PATHINFO_EXTENSION);
+            $turno->addMedia($f)
+                ->usingName(pathinfo($etichetta, PATHINFO_FILENAME))
+                ->usingFileName($salvato)
+                ->withCustomProperties(['nome_originale' => $etichetta] + ($di === null ? [] : ['socio_id' => $di->id]))
+                ->toMediaCollection(Turno::COLLEZIONE_ALLEGATI);
+        }
     }
 
     /**
-     * @param  Closure(Turno): string  $testo
-     * @param  list<UploadedFile>  $file
+     * I file caricati da un volontario. Il nome non dice di chi sono, ma una
+     * traccia dice dov'era: servono nei suoi dati e se ne chiede la cancellazione.
+     *
+     * @return Collection<int, Media>
      */
-    private function salva(Turno $turno, Closure $testo, array $file): void
+    public static function fileDi(Socio $socio): Collection
     {
-        DB::transaction(function () use ($turno, $testo, $file): void {
-            // Due volontari insieme non superano il numero di file
-            $turno = Turno::query()->whereKey($turno->id)->lockForUpdate()->firstOrFail();
-            $presenti = $turno->relazione()->count();
-            if ($presenti + count($file) > self::MASSIMO_FILE) {
-                throw ValidationException::withMessages(['file' => 'Un turno può avere al massimo '.self::MASSIMO_FILE.' file, e ce ne sono già '.$presenti.'.']);
-            }
-            $scritto = $testo($turno);
-            if (mb_strlen($scritto) > self::MASSIMO_TESTO) {
-                throw ValidationException::withMessages(['nota' => 'La relazione è troppo lunga: al massimo '.self::MASSIMO_TESTO.' caratteri, compreso quello che hanno già scritto gli altri.']);
-            }
-            $turno->update(['esito_sopralluogo' => $scritto === '' ? null : $scritto]);
-            foreach ($file as $f) {
-                $turno->addMedia($f)
-                    ->usingName(pathinfo($f->getClientOriginalName(), PATHINFO_FILENAME))
-                    ->usingFileName(NomeFileSicuro::per($f, 'relazione-', self::ESTENSIONI, $this->eTraccia($f) ? 'gpx' : 'bin'))
-                    ->withCustomProperties(['nome_originale' => CaricaAllegato::etichetta($f->getClientOriginalName())])
-                    ->toMediaCollection(Turno::COLLEZIONE_ALLEGATI);
-            }
-        });
+        return Media::query()->where('model_type', (new Turno)->getMorphClass())->where('collection_name', Turno::COLLEZIONE_ALLEGATI)
+            ->where('custom_properties->socio_id', $socio->id)->orderBy('id')->get();
     }
 
     private function eTraccia(UploadedFile $file): bool

@@ -41,7 +41,7 @@ final class RegistroAttivita
     public const ETICHETTE_AZIONI = [
         'created' => 'Creazione', 'updated' => 'Modifica', 'deleted' => 'Eliminazione', 'restored' => 'Ripristino', 'riaperto' => 'Riapertura',
         'scaricato' => 'Scarico', 'esportato' => 'Esportazione', 'esportazione' => 'Esportazione', 'consultato' => 'Consultazione', 'eliminato' => 'Eliminazione',
-        'proroga' => 'Proroga', 'promemoria_inviato' => 'Promemoria inviato', 'pagante_codice_fiscale' => 'Dati di chi ha pagato', 'detrazione_completata' => 'Nota per la detrazione',
+        'proroga' => 'Proroga', 'conto' => 'Cambio del conto', 'promemoria_inviato' => 'Promemoria inviato', 'pagante_codice_fiscale' => 'Dati di chi ha pagato', 'detrazione_completata' => 'Nota per la detrazione',
         'dati_personali_esportati' => 'Esportazione', 'dati_personali_richiesti' => 'Richiesta dei dati', 'dati_personali_scaricati' => 'Scarico',
         'inviato' => 'Invio', 'cariche_cambiate' => 'Cambio di cariche o sedi', 'domanda_approvata' => 'Approvazione', 'domanda_rifiutata' => 'Rifiuto',
         'tutela_registrata' => 'Registrazione', 'tutela_revocata' => 'Revoca', 'rinnovo_tutela' => 'Avvio del rinnovo',

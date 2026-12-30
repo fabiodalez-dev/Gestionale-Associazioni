@@ -181,6 +181,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/rimborsi-spese/{rimborso}', [RimborsoSpeseController::class, 'show'])->name('rimborsi.show');
     Route::get('/rimborsi-spese/{rimborso}/nota-spese', [RimborsoSpeseController::class, 'distinta'])->name('rimborsi.distinta');
     Route::post('/rimborsi-spese/{rimborso}/decidi', [RimborsoSpeseController::class, 'decidi'])->name('rimborsi.decidi');
+    Route::put('/rimborsi-spese/{rimborso}/iban', [RimborsoSpeseController::class, 'iban'])->name('rimborsi.iban');
     Route::post('/rimborsi-spese/{rimborso}/paga', [RimborsoSpeseController::class, 'paga'])->name('rimborsi.paga');
     Route::post('/rimborsi-spese/{rimborso}/annulla', [RimborsoSpeseController::class, 'annulla'])->name('rimborsi.annulla');
 
@@ -239,6 +240,7 @@ Route::prefix('area-soci')
     ->group(function (): void {
         Route::get('/rimborsi', [RimborsiController::class, 'index'])->name('rimborsi');
         Route::post('/rimborsi', [RimborsiController::class, 'store'])->middleware('throttle:10,1')->name('rimborsi.store');
+        Route::put('/rimborsi/{rimborso}/iban', [RimborsiController::class, 'iban'])->middleware('throttle:10,1')->name('rimborsi.iban');
         Route::get('/rimborsi/{rimborso}/nota-spese', [RimborsiController::class, 'distinta'])->name('rimborsi.distinta');
     });
 

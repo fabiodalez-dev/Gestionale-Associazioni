@@ -26,13 +26,15 @@
         <thead><tr><th>Fornitore</th><th>Numero</th><th>Data</th><th>Scadenza</th><th class="text-end">Totale</th><th>Stato</th><th></th></tr></thead>
         <tbody>
             @forelse ($fatture as $fattura)
+                @php($noti = $fattura->ibanNoti())
+                @php($avvisi = $fattura->avvisiPagamento(noti: $noti))
                 <tr>
                     <td>{{ $fattura->fornitore }}<div class="small text-muted">{{ \Illuminate\Support\Str::limit((string) $fattura->descrizione, 80) }}</div></td>
                     <td>{{ $fattura->numero }}@if ($fattura->isNotaCredito()) <span class="badge text-bg-light border">nota di credito</span>@endif</td>
                     <td>{{ $fattura->data->format('d/m/Y') }}</td>
                     <td @class(['text-danger' => $fattura->pagata_il === null && $fattura->scadenza?->lt(today())])>{{ $fattura->scadenza?->format('d/m/Y') }}</td>
                     <td class="text-end text-nowrap">{{ $euro($fattura->totale) }}@if ((float) $fattura->ritenuta > 0)<div class="small text-muted">ritenuta {{ $euro($fattura->ritenuta) }}<br>da pagare {{ $euro($fattura->daPagare()) }}</div>@endif</td>
-                    <td>@if ($fattura->pagata_il)<span class="badge text-bg-success">Pagata il {{ $fattura->pagata_il->format('d/m/Y') }}</span>@else<span class="badge text-bg-warning">Da pagare</span>@endif</td>
+                    <td>@if ($fattura->pagata_il)<span class="badge text-bg-success">Pagata il {{ $fattura->pagata_il->format('d/m/Y') }}</span>@else<span class="badge text-bg-warning">Da pagare</span>@if ($avvisi !== []) <i class="bi bi-exclamation-triangle-fill text-danger" role="img" aria-label="Da controllare prima di pagare" title="Da controllare prima di pagare"></i>@endif @endif</td>
                     <td class="text-end">
                         <a class="btn btn-sm btn-outline-secondary" href="{{ route('allegati.index', ['fatture-ricevute', $fattura->id]) }}" title="Allegati"><i class="bi bi-paperclip"></i>{{ $fattura->media_count ?: '' }}<span class="visually-hidden">Allegati</span></a>
                         @can('update', $fattura)
@@ -49,6 +51,8 @@
                                     <button type="submit" class="btn btn-sm btn-outline-warning">Annulla il pagamento</button>
                                 </form>
                             @else
+                                @foreach ($avvisi as $avviso)<div class="alert alert-warning py-2 small">{{ $avviso }}</div>@endforeach
+                                @if ($fattura->ibanMaiUsato($noti))<p class="small text-muted">Nessun pagamento precedente sul conto {{ $fattura->iban }}: prima di usarlo controlla che sia del fornitore.</p>@endif
                                 <form method="POST" action="{{ route('fatture-ricevute.paga', $fattura) }}" class="row g-2 align-items-end mb-3">
                                     @csrf
                                     <div class="col-6 col-md-2"><label class="form-label small mb-1" for="data-{{ $fattura->id }}">Pagata il</label><input type="date" class="form-control form-control-sm" id="data-{{ $fattura->id }}" name="data" value="{{ now()->toDateString() }}" required></div>
@@ -59,6 +63,9 @@
                                             @foreach ($categorie->where('tipo', $fattura->isNotaCredito() ? 'entrata' : 'uscita') as $categoria)<option value="{{ $categoria->id }}" @selected($fattura->categoria_id === $categoria->id)>{{ $categoria->nome }}</option>@endforeach
                                         </select></div>
                                     <div class="col-auto"><button type="submit" class="btn btn-sm btn-success">Registra pagamento</button></div>
+                                    @if ($fattura->iban !== null && ! $fattura->isNotaCredito())
+                                        <div class="col-12"><div class="form-check"><input type="checkbox" class="form-check-input" id="conto-{{ $fattura->id }}" name="conto_confermato" value="1"><label class="form-check-label small" for="conto-{{ $fattura->id }}">Ho fatto il bonifico su {{ $fattura->iban }}. Senza la spunta, le prossime fatture con questo conto si segnalano ancora.</label></div></div>
+                                    @endif
                                     @if ((float) $fattura->ritenuta > 0)<p class="small text-muted mb-0">In prima nota va il netto di {{ $euro($fattura->daPagare()) }}. La ritenuta di {{ $euro($fattura->ritenuta) }} si versa con l'F24 entro il 16 del mese dopo il pagamento, e si registra quando la versi: usa una categoria non commerciale, perché l'IVA della fattura è già contata tutta.</p>@endif
                                 </form>
                                 <form method="POST" action="{{ route('fatture-ricevute.update', $fattura) }}">

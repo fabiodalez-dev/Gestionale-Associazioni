@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
+use App\Rules\Iban;
 use App\Settings\RimborsiVolontariSettings;
 use App\Support\Media\CaricaAllegato;
 use Illuminate\Http\UploadedFile;
@@ -27,8 +28,9 @@ class RimborsiVolontari
      *
      * @param  list<array{data: string, descrizione: string, importo?: mixed, autocertificata?: mixed, km?: mixed, veicolo?: mixed}>  $voci
      * @param  list<UploadedFile>  $file
+     * @param  array{iban?: string|null, intestatario_conto?: string|null}  $conto
      */
-    public function richiedi(Socio $socio, string $descrizione, array $voci, array $file, ?UploadedFile $modulo = null, ?string $utenteId = null): RimborsoSpese
+    public function richiedi(Socio $socio, string $descrizione, array $voci, array $file, ?UploadedFile $modulo = null, ?string $utenteId = null, array $conto = []): RimborsoSpese
     {
         $righe = array_map(fn (array $v) => [
             'data' => $v['data'],
@@ -43,7 +45,7 @@ class RimborsiVolontari
             throw ValidationException::withMessages(['file' => 'Allega i giustificativi delle spese non autocertificate.']);
         }
 
-        return DB::transaction(function () use ($socio, $descrizione, $righe, $file, $modulo, $utenteId): RimborsoSpese {
+        return DB::transaction(function () use ($socio, $descrizione, $righe, $file, $modulo, $utenteId, $conto): RimborsoSpese {
             // Due richieste insieme non superano il limite
             Socio::query()->whereKey($socio->id)->lockForUpdate()->first();
             $this->controllaLimiti($socio, $righe);
@@ -55,7 +57,7 @@ class RimborsiVolontari
                 'voci' => $righe,
                 'totale' => array_sum(array_column($righe, 'importo')),
                 'su_carta' => $modulo !== null,
-            ]);
+            ] + $conto);
             if ($modulo !== null) {
                 CaricaAllegato::su($rimborso, $modulo, $utenteId, [RimborsoSpese::MODULO_FIRMATO => '1']);
             }
@@ -93,6 +95,34 @@ class RimborsiVolontari
             'veicolo' => filled($voce['veicolo'] ?? null) ? (string) $voce['veicolo'] : null,
             'delibera' => $scelte->delibera_km,
         ];
+    }
+
+    /**
+     * Conto su cui fare il bonifico.
+     *
+     * @param  array{iban: string|null, intestatario_conto: string|null}  $conto
+     * @param  bool  $volontario  lo scrive chi ha chiesto il rimborso, dalla sua area
+     */
+    public function scriviConto(RimborsoSpese $rimborso, array $conto, bool $volontario = false): void
+    {
+        DB::transaction(function () use ($rimborso, $conto, $volontario): void {
+            $bloccato = RimborsoSpese::query()->lockForUpdate()->findOrFail($rimborso->id);
+            if (! ($volontario ? $bloccato->ibanDalVolontario() : $bloccato->daPagare())) {
+                throw ValidationException::withMessages(['iban' => $volontario && $bloccato->daPagare()
+                    ? 'Il rimborso è già approvato: per cambiare il conto scrivi alla segreteria.'
+                    : 'La richiesta è già chiusa: il conto non si cambia più.']);
+            }
+            $prima = $bloccato->iban;
+            $bloccato->update($conto);
+            if ($prima === $bloccato->iban && ! $bloccato->wasChanged('intestatario_conto')) {
+                return;
+            }
+            // Il conto intero non va nel registro; che è cambiato, e chi l'ha cambiato, sì
+            $corto = fn (?string $iban): ?string => $iban === null ? null : Iban::mascherato($iban);
+            activity()->performedOn($bloccato)->causedBy($volontario ? $bloccato->socio : auth()->user())->event('conto')
+                ->withProperties(['da' => $corto($prima), 'a' => $corto($bloccato->iban)])
+                ->log('Conto per il bonifico cambiato');
+        });
     }
 
     /** Approva o rifiuta, finché il rimborso non è pagato o già rifiutato. */

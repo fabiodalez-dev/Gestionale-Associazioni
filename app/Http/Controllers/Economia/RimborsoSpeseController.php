@@ -72,6 +72,7 @@ class RimborsoSpeseController extends Controller
             array_values($request->file('file') ?? []),
             $request->file('modulo'),
             (string) $request->user()?->getAuthIdentifier(),
+            self::conto($dati),
         );
 
         return redirect()->route('rimborsi.show', $rimborso)->with('success', 'Rimborso registrato: ora va approvato.');
@@ -127,6 +128,15 @@ class RimborsoSpeseController extends Controller
         $this->rimborsi->decidi($rimborso, $dati['stato'], $dati['motivazione'] ?? null, (string) $request->user()?->getAuthIdentifier());
 
         return redirect()->route('rimborsi.show', $rimborso)->with('success', $dati['stato'] === RimborsoSpese::STATO_APPROVATO ? 'Rimborso approvato.' : 'Rimborso rifiutato.');
+    }
+
+    public function iban(Request $request, RimborsoSpese $rimborso): RedirectResponse
+    {
+        $this->authorize('update', $rimborso);
+
+        $this->rimborsi->scriviConto($rimborso, self::conto($request->validate(self::regoleConto())));
+
+        return redirect()->route('rimborsi.show', $rimborso)->with('success', 'Conto salvato.');
     }
 
     public function paga(Request $request, RimborsoSpese $rimborso): RedirectResponse

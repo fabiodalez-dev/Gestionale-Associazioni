@@ -35,6 +35,7 @@ use App\Models\RichiestaModificaDati;
 use App\Models\RichiestaPrestito;
 use App\Models\RichiestaRecesso;
 use App\Models\RichiestaSegreteria;
+use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\RubricaContatto;
 use App\Models\RubricaScheda;
@@ -83,6 +84,7 @@ class AnonimizzaSocio
         VerbaleFirmatario::class => ['ip', 'user_agent', 'codice'],
         Consenso::class => ['ip'],
         PresaVisione::class => ['confermata_da', 'account_id'],
+        RimborsoSpese::class => ['iban', 'intestatario_conto'],
         RichiestaRecesso::class => ['richiedente', 'motivo', 'account_id'],
         // Il foglio di viaggio resta, senza chi guidava
         ViaggioMezzo::class => ['socio_id'],

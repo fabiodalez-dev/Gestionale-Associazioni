@@ -23,6 +23,9 @@
         <tr class="fw-bold"><td colspan="3">Totale</td><td class="text-end text-nowrap">{{ $euro($rimborso->totale) }}</td></tr>
     </tbody>
 </table></div>
+@if ($rimborso->iban)
+    <p>Bonifico su <strong>@can('update', $rimborso){{ $rimborso->iban }}@else{{ \App\Rules\Iban::mascherato($rimborso->iban) }}@endcan</strong>, intestato a {{ $rimborso->intestatario_conto ?? $rimborso->socio?->nome_completo }}.</p>
+@endif
 @include('allegati._elenco', ['tipo' => 'rimborsi', 'modello' => $rimborso])
 @can('update', $rimborso)
     <div class="card mt-3"><div class="card-body">
@@ -35,6 +38,14 @@
                     <button type="submit" name="stato" value="rifiutato" class="btn btn-outline-danger">Rifiuta</button>
                 </div>
             </form>
+        @endif
+        @if ($rimborso->daPagare())
+            <details class="mb-3" @if ($errors->hasAny(['iban', 'intestatario_conto'])) open @endif><summary>{{ $rimborso->iban ? 'Cambia il conto' : 'Scrivi l\'IBAN per il bonifico' }}</summary>
+                <form method="POST" action="{{ route('rimborsi.iban', $rimborso) }}" class="mt-2">@csrf @method('PUT')
+                    @include('economia.rimborsi._conto', ['conto' => $rimborso])
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Salva il conto</button>
+                </form>
+            </details>
         @endif
         @if ($rimborso->stato === 'approvato')
             <form method="POST" action="{{ route('rimborsi.paga', $rimborso) }}" class="row g-2 align-items-end">

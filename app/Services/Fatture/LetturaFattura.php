@@ -2,6 +2,8 @@
 
 namespace App\Services\Fatture;
 
+use App\Models\FatturaRicevuta;
+use App\Rules\Iban;
 use DOMDocument;
 use DOMXPath;
 use InvalidArgumentException;
@@ -14,7 +16,7 @@ use InvalidArgumentException;
 class LetturaFattura
 {
     /**
-     * @return array{committente: list<string>, fornitore: array{nome: string, partita_iva: string|null, codice_fiscale: string|null, indirizzo: string|null, cap: string|null, comune: string|null, provincia: string|null, nazione: string}, fatture: list<array{tipo: string, numero: string, data: string, scadenza: string|null, descrizione: string|null, aliquota_iva: string|null, imposta: string, totale: string, ritenuta: string}>}
+     * @return array{committente: list<string>, fornitore: array{nome: string, partita_iva: string|null, codice_fiscale: string|null, indirizzo: string|null, cap: string|null, comune: string|null, provincia: string|null, nazione: string}, fatture: list<array{tipo: string, numero: string, data: string, scadenza: string|null, descrizione: string|null, aliquota_iva: string|null, imposta: string, totale: string, ritenuta: string, iban: string|null, modalita_pagamento: string|null, pagamento_diverso: bool}>}
      */
     public function leggi(string $contenuto): array
     {
@@ -57,6 +59,8 @@ class LetturaFattura
             }
             $scadenza = $testo('DatiPagamento/DettaglioPagamento/DataScadenzaPagamento', $corpo);
 
+            $lordo = abs($totale !== null ? (float) $totale : $imponibile + $imposta);
+
             $fatture[] = [
                 'tipo' => (string) ($testo('DatiGenerali/DatiGeneraliDocumento/TipoDocumento', $corpo) ?? 'TD01'),
                 'numero' => mb_substr($numero, 0, 50),
@@ -65,9 +69,9 @@ class LetturaFattura
                 'descrizione' => $limita($testo('DatiGenerali/DatiGeneraliDocumento/Causale', $corpo) ?? $testo('DatiBeniServizi/DettaglioLinee/Descrizione', $corpo), 255),
                 'aliquota_iva' => count(array_unique($aliquote)) === 1 ? number_format($aliquote[0], 2, '.', '') : null,
                 'imposta' => number_format(abs($imposta), 2, '.', ''),
-                'totale' => number_format(abs($totale !== null ? (float) $totale : $imponibile + $imposta), 2, '.', ''),
+                'totale' => number_format($lordo, 2, '.', ''),
                 'ritenuta' => number_format(abs($ritenuta), 2, '.', ''),
-            ];
+            ] + $this->pagamento($xpath, $corpo, $lordo - abs($ritenuta));
         }
 
         if ($nome === '' || $fatture === []) {
@@ -90,6 +94,36 @@ class LetturaFattura
                 'nazione' => $limita($testo("$cedente/Sede/Nazione"), 2) ?? 'IT',
             ],
             'fatture' => $fatture,
+        ];
+    }
+
+    /**
+     * Conto e modo di pagamento. Con più rate, o con un importo diverso dal
+     * dovuto, la fattura non si può pagare per intero a occhi chiusi.
+     *
+     * @return array{iban: string|null, modalita_pagamento: string|null, pagamento_diverso: bool}
+     */
+    private function pagamento(DOMXPath $xpath, \DOMNode $corpo, float $dovuto): array
+    {
+        $valori = function (string $campo) use ($xpath, $corpo): array {
+            $trovati = [];
+            foreach ($xpath->query('DatiPagamento/DettaglioPagamento/'.$campo, $corpo) ?: [] as $nodo) {
+                $trovati[] = trim((string) $nodo->textContent);
+            }
+
+            return array_values(array_filter($trovati, fn (string $v) => $v !== ''));
+        };
+        $iban = array_values(array_unique(array_filter(array_map(Iban::pulito(...), $valori('IBAN')), fn (?string $i) => $i !== null && Iban::valido($i))));
+        $modi = array_values(array_unique($valori('ModalitaPagamento')));
+        $importi = array_map('floatval', $valori('ImportoPagamento'));
+
+        return [
+            // Con due conti diversi sceglie una persona
+            'iban' => count($iban) === 1 ? $iban[0] : null,
+            'modalita_pagamento' => count($modi) === 1 && isset(FatturaRicevuta::MODALITA[$modi[0]]) ? $modi[0] : null,
+            'pagamento_diverso' => count($importi) > 1 || count($modi) > 1 || count($iban) > 1
+                || trim((string) $xpath->evaluate('string(DatiPagamento/CondizioniPagamento)', $corpo)) === 'TP01'
+                || ($importi !== [] && abs(abs($importi[0]) - $dovuto) >= 0.01),
         ];
     }
 

@@ -46,6 +46,12 @@ class RegolaConservazione extends Model
             'cosa' => 'Restano codice, tipo, numero di persone e servizi, per i conteggi. Si cancellano nome, recapito, note e tessera, e la scheda si chiude.',
             'minimo' => self::ANNO,
         ],
+        'iban_rimborsi' => [
+            'nome' => 'IBAN dei rimborsi ai volontari',
+            'da' => 'dal pagamento o dal rifiuto',
+            'cosa' => 'Si cancellano IBAN e intestatario del conto. Restano spese, importi, nota spese e prima nota.',
+            'minimo' => 1,
+        ],
         'fogli_viaggio' => [
             'nome' => 'Fogli di viaggio dei mezzi',
             'da' => 'dal rientro',

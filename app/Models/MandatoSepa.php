@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Rules\Iban;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -64,6 +65,6 @@ class MandatoSepa extends Model
 
     public function ibanMascherato(): string
     {
-        return substr($this->iban, 0, 4).' … '.substr($this->iban, -4);
+        return Iban::mascherato($this->iban);
     }
 }

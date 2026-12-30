@@ -31,7 +31,8 @@
                         <li>quote non pagate, raggruppate per data di scadenza (senza importi né nomi);</li>
                         <li>scadenze attive e adempimenti annuali non ancora completati;</li>
                         <li>fine dei mandati delle cariche (solo il ruolo);</li>
-                        <li>riunioni e assemblee non annullate.</li>
+                        <li>riunioni e assemblee non annullate;</li>
+                        <li>scadenze degli altri moduli dello scadenzario (protocollo, bandi, polizze, pratiche, fatture, privacy…), contate per giorno: i dettagli si leggono nel gestionale.</li>
                     </ul>
                 </div>
             </div>

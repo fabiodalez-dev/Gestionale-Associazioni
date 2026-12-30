@@ -3,6 +3,7 @@
 namespace App\Services\ApiV1;
 
 use App\Jobs\ConsegnaWebhook;
+use App\Models\Annuncio;
 use App\Models\Appuntamento;
 use App\Models\Associazione;
 use App\Models\Cessazione;
@@ -43,6 +44,8 @@ class WebhookInUscita
     private const CAMPI_EVENTO = ['titolo', 'descrizione', 'data_evento', 'data_fine', 'luogo', 'latitudine', 'longitudine', 'prezzo', 'capienza', 'lista_attesa_attiva', 'stato_pubblicazione', 'solo_soci',
         'iscrizioni_aperte', 'iscrizioni_dal', 'iscrizioni_al', 'annullato_at', 'rinviato_at', 'rinviato_dal', 'avviso_cambio', 'scheda_uscita', 'immagine_url'];
 
+    private const CAMPI_ANNUNCIO = ['titolo', 'tipo', 'corpo_html', 'data_assemblea', 'luogo_assemblea', 'ordine_del_giorno', 'evento_id', 'pubblicato_dal', 'pubblicato_al', 'in_evidenza', 'solo_soci'];
+
     /** La coda è la stessa delle email. */
     public const MASSIMO_RIPROVE = 100;
 
@@ -53,12 +56,64 @@ class WebhookInUscita
 
     public function modificato(Model $modello, bool $creato): void
     {
+        if ($modello instanceof Annuncio) {
+            $this->annuncio($modello);
+
+            return;
+        }
         $this->manda($modello, $this->eventi($modello, $creato));
+    }
+
+    /**
+     * L'annuncio è visibile: lo si dice una volta sola, anche se il salvataggio
+     * e il controllo degli annunci programmati arrivano insieme.
+     */
+    public function annuncioVisibile(Annuncio $annuncio): bool
+    {
+        $primo = Annuncio::allTenants()->whereKey($annuncio->id)->whereNull('webhook_inviato_at')->toBase()->update(['webhook_inviato_at' => now()]) === 1;
+        if ($primo) {
+            $annuncio->forceFill(['webhook_inviato_at' => now()])->syncOriginalAttribute('webhook_inviato_at');
+            $this->manda($annuncio, ['annuncio.pubblicato']);
+        }
+
+        return $primo;
+    }
+
+    /** Con le date che aveva prima di questo salvataggio, adesso non si vedrebbe. */
+    private function ricomparso(Annuncio $annuncio): bool
+    {
+        $prima = array_intersect_key($annuncio->getPrevious(), ['pubblicato_dal' => true, 'pubblicato_al' => true]);
+
+        return $prima !== [] && ! (clone $annuncio)->forceFill($prima)->isPubblicato();
+    }
+
+    private function annuncio(Annuncio $annuncio): void
+    {
+        if ($annuncio->isPubblicato() && $this->ricomparso($annuncio)) {
+            // Scaduto o ritirato e poi rimesso: è di nuovo una pubblicazione
+            Annuncio::allTenants()->whereKey($annuncio->id)->toBase()->update(['webhook_inviato_at' => null]);
+        }
+        if ($annuncio->isPubblicato() && $this->annuncioVisibile($annuncio)) {
+            return;
+        }
+        $noto = Annuncio::allTenants()->whereKey($annuncio->id)->whereNotNull('webhook_inviato_at');
+        if (! $annuncio->wasChanged(self::CAMPI_ANNUNCIO) || ! $noto->exists()) {
+            return;
+        }
+        $this->manda($annuncio, ['annuncio.aggiornato']);
+        if ($annuncio->pubblicato_dal === null || $annuncio->pubblicato_dal->gt(Annuncio::adesso())) {
+            // Tornato in bozza o rimandato: quando ricompare è di nuovo una pubblicazione
+            $noto->toBase()->update(['webhook_inviato_at' => null]);
+            $annuncio->forceFill(['webhook_inviato_at' => null])->syncOriginalAttribute('webhook_inviato_at');
+        }
     }
 
     /** Eliminato: chi lo aveva pubblicato altrove deve toglierlo. */
     public function eliminato(Model $modello): void
     {
+        if ($modello instanceof Annuncio && $modello->getRawOriginal('webhook_inviato_at') !== null) {
+            $this->manda($modello, ['annuncio.eliminato']);
+        }
         // Svuotare il cestino toglie una cosa già annunciata come eliminata
         $dalCestino = $modello instanceof Evento && $modello->isForceDeleting() && $modello->getRawOriginal('deleted_at') !== null;
         if ($modello instanceof Evento && ! $dalCestino && $modello->stato_pubblicazione === Evento::STATO_PUBBLICATO) {
@@ -308,6 +363,7 @@ class WebhookInUscita
             $modello instanceof Tessera => ['socio_id', 'numero_tessera', 'anno_validita', 'data_scadenza'],
             $modello instanceof RispostaModulo => ['modulo_id', 'socio_id'],
             $modello instanceof Evento => ['titolo', 'data_evento', 'luogo', 'stato_pubblicazione', 'solo_soci'],
+            $modello instanceof Annuncio => ['titolo', 'tipo', 'solo_soci', 'pubblicato_dal', 'pubblicato_al'],
             // Oggetto e corrispondente restano nel gestionale e nell'API
             $modello instanceof RegistrazioneProtocollo => ['numero_completo', 'anno', 'numero', 'verso', 'mezzo', 'data'],
             // Mai oggetto, testo e motivo: li scrive il socio, e possono essere delicati
@@ -328,9 +384,12 @@ class WebhookInUscita
         if ($modello instanceof MessaggioSegreteria) {
             return $dati + ['richiesta_id' => $modello->richiesta_id] + ($modello->richiesta?->only(self::CAMPI_RICHIESTA) ?? []);
         }
+        if ($modello instanceof Annuncio) {
+            $dati['visibile'] = $modello->isPubblicato();
+        }
         foreach ($campi as $campo) {
             $valore = $modello->getAttribute($campo);
-            if (in_array($campo, ['data_evento', 'inizio', 'fine'], true) && $valore instanceof \DateTimeInterface) {
+            if (in_array($campo, ['data_evento', 'inizio', 'fine', 'pubblicato_dal', 'pubblicato_al'], true) && $valore instanceof \DateTimeInterface) {
                 $valore = OraItaliana::istante($valore);
             }
             $dati[$campo] = $valore instanceof \DateTimeInterface ? $valore->format(in_array($campo, ['data_pagamento', 'data', 'data_scadenza'], true) ? 'Y-m-d' : 'c') : $valore;

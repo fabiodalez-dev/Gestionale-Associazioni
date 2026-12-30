@@ -68,6 +68,7 @@ class Annuncio extends Model
             'data_assemblea' => 'datetime',
             'convocazione_inviata_at' => 'datetime',
             'telegram_inviato_at' => 'datetime',
+            'webhook_inviato_at' => 'datetime',
             'pubblicato_dal' => 'datetime',
             'pubblicato_al' => 'datetime',
             'in_evidenza' => 'boolean',

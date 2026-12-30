@@ -72,6 +72,9 @@ final class PermessiApi
         'prenotazioni' => ['nome' => 'Prenotazioni agli eventi', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio, con chi ha prenotato e i dati dei partecipanti', 'proprietario' => 'eventi.view'],
         ]],
+        'annunci' => ['nome' => 'Annunci e convocazioni', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco e testo degli annunci della bacheca, compresi bozze e riservati ai soci', 'proprietario' => 'comunicazione.view'],
+        ]],
         'donazioni' => ['nome' => 'Donazioni', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio; di quelle anonime non esce chi ha donato', 'proprietario' => 'economia.view'],
         ]],

@@ -25,6 +25,9 @@ class DonazioniSettings extends ImpostazioniAssociazione
     /** Testo aggiunto all'attestazione, scritto con il consulente. */
     public string $testo_attestazione;
 
+    /** Una ricevuta numerata per ogni donazione: la serie è quella delle quote, quindi si sceglie. */
+    public bool $ricevute;
+
     public static function group(): string
     {
         return 'donazioni';
@@ -42,6 +45,7 @@ class DonazioniSettings extends ImpostazioniAssociazione
         return [
             'tipologia' => isset(self::TIPOLOGIE[$tipologia]) ? $tipologia : '8',
             'requisiti' => (bool) ($valori['requisiti'] ?? false),
+            'ricevute' => (bool) ($valori['ricevute'] ?? false),
             'testo_attestazione' => trim((string) ($valori['testo_attestazione'] ?? '')),
         ];
     }

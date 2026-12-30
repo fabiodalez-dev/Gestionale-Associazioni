@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 /**
@@ -93,6 +94,16 @@ class Donazione extends Model implements Pagabile
     public function isTracciabile(): bool
     {
         return $this->gateway !== 'contanti';
+    }
+
+    /**
+     * Ricevuta numerata, se è stata emessa (#379).
+     *
+     * @return HasOne<Ricevuta, $this>
+     */
+    public function ricevuta(): HasOne
+    {
+        return $this->hasOne(Ricevuta::class, 'donazione_id');
     }
 
     /**

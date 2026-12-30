@@ -25,7 +25,7 @@ final class PermessiApi
     public const ASSOCIAZIONI = 'associazioni:read';
 
     /** Dati di tutta l'associazione: non li legge il token di chi è limitato ad alcune sedi. */
-    private const DI_TUTTE_LE_SEDI = ['donazioni', 'moduli.risposte', 'protocollo', 'protocollo.allegati'];
+    private const DI_TUTTE_LE_SEDI = ['donazioni', 'donazioni.ricevute', 'moduli.risposte', 'protocollo', 'protocollo.allegati'];
 
     /**
      * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: string|list<string>|null}>}>
@@ -74,6 +74,9 @@ final class PermessiApi
         ]],
         'donazioni' => ['nome' => 'Donazioni', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio; di quelle anonime non esce chi ha donato', 'proprietario' => 'economia.view'],
+        ]],
+        'donazioni.ricevute' => ['nome' => 'Ricevute delle donazioni', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'PDF delle ricevute emesse, con nome e codice fiscale di chi ha donato; mai di quelle anonime', 'proprietario' => 'economia.view'],
         ]],
         'moduli.risposte' => ['nome' => 'Moduli online', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco dei moduli e risposte ricevute, con i dati personali e i file', 'proprietario' => 'comunicazione.update'],

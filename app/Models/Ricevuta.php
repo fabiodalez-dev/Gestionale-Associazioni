@@ -17,7 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Dall'estratto conto del socio (issue #61) anche le prenotazioni pagate
  * degli eventi hanno la loro ricevuta (prenotazione_id, quota_id null), con la
- * stessa numerazione; la causale è nell'istantanea (tipo_quota).
+ * stessa numerazione; la causale è nell'istantanea (tipo_quota). Così anche
+ * le donazioni (donazione_id, #379).
  */
 class Ricevuta extends Model
 {
@@ -32,6 +33,7 @@ class Ricevuta extends Model
         'quota_id',
         'prenotazione_id',
         'pagamento_prenotazione_id',
+        'donazione_id',
         // Socio intestatario della ricevuta di una prenotazione all'emissione:
         // le aree riservate la servono solo a lui (issue #61)
         'socio_id',
@@ -186,6 +188,14 @@ class Ricevuta extends Model
     public function prenotazione(): BelongsTo
     {
         return $this->belongsTo(Prenotazione::class, 'prenotazione_id');
+    }
+
+    /**
+     * @return BelongsTo<Donazione, $this>
+     */
+    public function donazione(): BelongsTo
+    {
+        return $this->belongsTo(Donazione::class, 'donazione_id');
     }
 
     public function isPerPrenotazione(): bool

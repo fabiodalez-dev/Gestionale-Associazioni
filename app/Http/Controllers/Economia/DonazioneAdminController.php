@@ -12,6 +12,7 @@ use App\Services\Economia\DonazioneService;
 use App\Services\Economia\DonazioniRicorrenti;
 use App\Services\Economia\RiepilogoDonazioni;
 use App\Services\Economia\TracciatoErogazioni;
+use App\Services\Pagamenti\RicevutaService;
 use App\Services\RegistroAttivita\Annota;
 use App\Settings\DonazioniSettings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -40,7 +41,7 @@ class DonazioneAdminController extends Controller
     {
         $this->authorize('viewAny', Donazione::class);
 
-        $query = Donazione::query()->orderByDesc('created_at');
+        $query = Donazione::query()->with('ricevuta')->orderByDesc('created_at');
 
         $stato = $request->query('stato');
 
@@ -170,6 +171,22 @@ class DonazioneAdminController extends Controller
         ]);
     }
 
+    /** Ricevuta numerata di una donazione; se non c'è ancora si emette ora. */
+    public function ricevuta(Donazione $donazione, RicevutaService $ricevute): Response|RedirectResponse
+    {
+        $this->authorize('update', $donazione);
+
+        $ricevuta = $ricevute->emettiPerDonazione($donazione);
+        if ($ricevuta === null) {
+            return redirect()->route('donazioni.index')->withErrors(['ricevuta' => 'La ricevuta si emette per una donazione pagata, non restituita e con il nome di chi ha donato.']);
+        }
+
+        return response($ricevute->pdfContent($ricevuta), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$ricevute->nomeFile($ricevuta).'"',
+        ]);
+    }
+
     /** Invia l'attestazione a un donatore, o a tutti quelli con un'email. */
     public function invia(Request $request): RedirectResponse
     {
@@ -222,9 +239,10 @@ class DonazioneAdminController extends Controller
         $dati = $request->validate([
             'tipologia' => ['required', Rule::in(array_map('strval', array_keys(DonazioniSettings::TIPOLOGIE)))],
             'requisiti' => ['boolean'],
+            'ricevute' => ['boolean'],
             'testo_attestazione' => ['nullable', 'string', 'max:2000'],
         ]);
-        $associazione->datiDonazioni()->aggiorna(['requisiti' => $request->boolean('requisiti'), 'testo_attestazione' => (string) ($dati['testo_attestazione'] ?? ''), 'tipologia' => $dati['tipologia']]);
+        $associazione->datiDonazioni()->aggiorna(['requisiti' => $request->boolean('requisiti'), 'ricevute' => $request->boolean('ricevute'), 'testo_attestazione' => (string) ($dati['testo_attestazione'] ?? ''), 'tipologia' => $dati['tipologia']]);
 
         return redirect()->route('donazioni.riepilogo')->with('success', 'Impostazioni salvate.');
     }

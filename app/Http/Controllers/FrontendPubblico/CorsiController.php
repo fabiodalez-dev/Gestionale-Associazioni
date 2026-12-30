@@ -7,6 +7,8 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Corso;
 use App\Services\Asd\IscrizioneCorsoOnline;
+use App\Support\PaginaIncorporata;
+use App\Support\RitornoSito;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,10 +24,12 @@ class CorsiController extends Controller
     public function index(Request $request, Associazione $associazione): View
     {
         $corsi = $this->online->catalogo($associazione, sito: true)->get();
-        $account = $request->user('account');
+        // In un altro sito solo il catalogo: le iscrizioni di chi ha fatto l'accesso restano qui
+        $incorporata = PaginaIncorporata::origine($request) !== null;
+        $account = $incorporata ? null : $request->user('account');
         $persone = $account instanceof Account ? $this->online->persone($account) : [];
         $mie = $this->online->delle(array_map(fn ($s) => $s->id, array_values($persone)));
-        abort_if($corsi->isEmpty() && $mie->isEmpty(), 404);
+        abort_if(! $incorporata && $corsi->isEmpty() && $mie->isEmpty(), 404);
 
         return view('pubblico.corsi.index', compact('associazione', 'corsi', 'mie'));
     }
@@ -38,6 +42,7 @@ class CorsiController extends Controller
         return view('pubblico.corsi.show', [
             'associazione' => $associazione,
             'corso' => $corso,
+            'sito' => RitornoSito::richiesto($associazione, $request->query('ritorno')),
             'account' => $account,
             'persone' => $account instanceof Account && $account->hasVerifiedEmail() ? $this->online->persone($account) : [],
         ] + $this->online->scheda($corso));

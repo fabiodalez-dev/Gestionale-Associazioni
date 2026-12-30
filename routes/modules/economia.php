@@ -28,6 +28,7 @@ use App\Http\Controllers\Fatture\FatturaRicevutaController;
 use App\Http\Middleware\AreaSoci\AutenticaSocio;
 use App\Http\Middleware\AreaSoci\EnsureSocioValido;
 use App\Http\Middleware\FrontendPubblico\RisolviTenantPubblico;
+use App\Http\Middleware\PaginaIncorporabile;
 use Illuminate\Support\Facades\Route;
 use Spatie\Honeypot\ProtectAgainstSpam;
 
@@ -252,7 +253,7 @@ Route::prefix('a/{associazione:slug}')
             ->name('dona.store');
 
         // Raccolte fondi con la loro pagina
-        Route::get('/raccolte/{raccolta}', [DonazionePubblicaController::class, 'raccolta'])->name('raccolte.show');
+        Route::get('/raccolte/{raccolta}', [DonazionePubblicaController::class, 'raccolta'])->middleware(PaginaIncorporabile::class)->name('raccolte.show');
         Route::get('/raccolte/{raccolta}/foto', [DonazionePubblicaController::class, 'fotoRaccolta'])->name('raccolte.foto');
 
         Route::get('/dona/{donazione}/esito', [DonazionePubblicaController::class, 'esito'])->name('dona.esito');

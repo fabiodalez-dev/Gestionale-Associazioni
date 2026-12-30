@@ -180,7 +180,7 @@ class PagineIncorporateTest extends TestCase
         $admin->assignRole('admin_associazione');
         $this->actingAs($admin)->withSession(['associazione_id' => $this->associazione->id]);
         $pagina = $this->get('/configurazioni?section=moduli')->assertOk()->assertSee('Mostra le pagine nel tuo sito')->assertSee('gestionale-altezza');
-        foreach (['eventi', 'novita', 'trasparenza', 'iscriviti'] as $rotta) {
+        foreach (['eventi', 'novita', 'trasparenza', 'iscriviti', 'corsi', 'convenzioni', 'volontariato'] as $rotta) {
             $pagina->assertSee("/a/circolo/{$rotta}?incorporato=1");
         }
         config(['csp.enabled' => false]);

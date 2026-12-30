@@ -40,7 +40,12 @@
                 </div>
             </div>
 
-            @if ($raccolta->aperta())
+            @if ($raccolta->aperta() && \App\Support\PaginaIncorporata::origine(request()) !== null)
+                {{-- In un altro sito né la sessione né i pagamenti funzionano: si dona a pagina intera --}}
+                @if ($hasStripe || $hasPayPal || $hasSatispay)
+                    <a href="{{ route('pubblico.raccolte.show', ['associazione' => $associazione->slug, 'raccolta' => $raccolta->id] + \App\Support\PaginaIncorporata::versoIntera(request(), $associazione)) }}" class="btn btn-primary btn-lg">{{ __('Dona ora') }}</a>
+                @endif
+            @elseif ($raccolta->aperta())
                 @include('pubblico.dona._modulo')
             @elseif (session('checkout_error'))
                 <div class="alert alert-danger" role="alert">{{ session('checkout_error') }}</div>

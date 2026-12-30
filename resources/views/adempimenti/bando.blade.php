@@ -11,7 +11,7 @@
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <div><h1 class="h2 mb-0">{{ $bando->titolo }}</h1><p class="text-muted mb-0">{{ $bando->ente }}@if ($bando->url), <a href="{{ $bando->url }}" rel="noopener noreferrer" target="_blank">pagina del bando</a>@endif</p></div>
-    <div class="d-flex flex-wrap gap-2"><a href="{{ route('bandi.index') }}" class="btn btn-outline-secondary">Tutti i bandi</a>@if ($economia)<a href="{{ route('bandi.pdf', $bando) }}" class="btn btn-primary">Rendiconto PDF</a>@endif</div>
+    <div class="d-flex flex-wrap gap-2"><a href="{{ route('bandi.index') }}" class="btn btn-outline-secondary">Tutti i bandi</a>@if ($economia)<a href="{{ route('bandi.pdf', $bando) }}" class="btn btn-outline-primary">Rendiconto PDF</a><a href="{{ route('bandi.fascicolo', $bando) }}" class="btn btn-primary">Fascicolo con i giustificativi</a>@endif</div>
 </div>
 @if ($bando->importo_assegnato !== null)
     <p>Assegnati {{ $euro($bando->importo_assegnato) }}, rendicontati {{ $euro($totale) }}. @if ($bando->rendiconto_entro && ! $bando->rendicontato_il)Rendiconto entro il <strong>{{ $bando->rendiconto_entro->format('d/m/Y') }}</strong>.@endif</p>
@@ -20,6 +20,10 @@
 @include('volontari-turni.valore._mancanti', ['mancanti' => $volontari['senza_tariffa'] ?? 0, 'dal' => $bando->spese_dal?->toDateString(), 'al' => $bando->spese_al?->toDateString()])
 @if ($avvisi !== [])
     <div class="alert alert-warning"><ul class="mb-0">@foreach ($avvisi as $avviso)<li>{{ $avviso }}</li>@endforeach</ul></div>
+@endif
+@if ($senzaGiustificativo->isNotEmpty())
+    <div class="alert alert-warning"><strong>{{ $senzaGiustificativo->count() === 1 ? 'Una spesa rendicontata non ha' : $senzaGiustificativo->count().' spese rendicontate non hanno' }} un giustificativo.</strong> Carica fattura o ricevuta in prima nota prima di mandare il rendiconto.
+        <ul class="mb-0">@foreach ($senzaGiustificativo as $m)<li><a href="{{ route('allegati.index', ['movimenti', $m]) }}" class="alert-link">{{ $m->data->format('d/m/Y') }}, {{ $m->descrizione ?: 'senza descrizione' }}</a></li>@endforeach</ul></div>
 @endif
 @if ($voci !== [])
 <div class="card mb-4"><div class="card-body">

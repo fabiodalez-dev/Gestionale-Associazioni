@@ -8,15 +8,21 @@ use App\Models\Bando;
 use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\SpesaBando;
+use App\Models\Utente;
+use App\Services\Adempimenti\FascicoloBando;
 use App\Services\Adempimenti\RendicontoBando;
+use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as Documento;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Bandi e contributi, dalla domanda al rendiconto.
@@ -25,7 +31,7 @@ class BandoController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(private readonly RendicontoBando $rendiconto) {}
+    public function __construct(private readonly RendicontoBando $rendiconto, private readonly FascicoloBando $fascicolo) {}
 
     public function index(): View
     {
@@ -56,6 +62,7 @@ class BandoController extends Controller
             'volontari' => $this->rendiconto->volontariato($bando),
             'economia' => $economia,
             'avvisi' => $economia ? $this->rendiconto->avvisi($bando) : [],
+            'senzaGiustificativo' => $economia ? $this->fascicolo->senzaGiustificativo($bando) : collect(),
             'spese' => $economia ? $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => $s->movimento?->data?->toDateString())->values() : collect(),
             'candidati' => $economia ? $this->rendiconto->candidati($bando) : collect(),
             'progetti' => Progetto::query()->orderBy('nome')->get(),
@@ -111,6 +118,24 @@ class BandoController extends Controller
         $this->authorize('view', $bando);
         $this->authorize('viewAny', Movimento::class);
 
+        return $this->prospetto($bando)->download('rendiconto-bando.pdf');
+    }
+
+    /** Prospetto, elenco delle spese e pezze giustificative, da consegnare all'ente (#383). */
+    public function fascicolo(Request $request, Bando $bando): BinaryFileResponse
+    {
+        $this->authorize('view', $bando);
+        $this->authorize('viewAny', Movimento::class);
+        /** @var Utente $utente */
+        $utente = $request->user();
+        $zip = $this->fascicolo->zip($bando, $utente, $this->prospetto($bando)->output());
+        Annota::esportazione($bando, 'Fascicolo di rendicontazione', $bando->spese()->count());
+
+        return response()->download($zip, 'fascicolo-'.(Str::slug($bando->titolo) ?: 'bando').'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
+    }
+
+    private function prospetto(Bando $bando): Documento
+    {
         $associazione = $this->associazione();
 
         return Pdf::loadView('adempimenti.pdf.bando', [
@@ -118,10 +143,10 @@ class BandoController extends Controller
             'voci' => $this->rendiconto->voci($bando),
             'volontari' => $this->rendiconto->volontariato($bando),
             'avvisi' => $this->rendiconto->avvisi($bando),
-            'spese' => $bando->spese()->with('movimento')->get()->sortBy(fn (SpesaBando $s) => [$s->voce, $s->movimento?->data?->toDateString()])->values(),
+            'spese' => $this->fascicolo->spese($bando),
             'associazione' => $associazione,
             'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:50px; width:auto;'),
-        ])->setOption('isRemoteEnabled', false)->download('rendiconto-bando.pdf');
+        ])->setOption('isRemoteEnabled', false);
     }
 
     /**

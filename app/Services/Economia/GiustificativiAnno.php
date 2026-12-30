@@ -109,7 +109,7 @@ class GiustificativiAnno
      *
      * @return Collection<int, Media>
      */
-    private function allegati(Movimento $movimento, Utente $utente): Collection
+    public function allegati(Movimento $movimento, Utente $utente): Collection
     {
         $media = $movimento->getMedia(Verbale::COLLEZIONE_ALLEGATI)->collect();
         $origine = $movimento->origineConAllegati();
@@ -130,9 +130,11 @@ class GiustificativiAnno
     }
 
     /**
+     * CSV con intestazione BOM, per Excel, e celle protette.
+     *
      * @param  list<list<string>>  $righe
      */
-    private function csv(array $righe): string
+    public function csv(array $righe): string
     {
         $file = fopen('php://temp', 'r+');
         fwrite($file, "\xEF\xBB\xBF");

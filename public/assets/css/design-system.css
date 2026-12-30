@@ -1780,21 +1780,22 @@ details.card[open] > summary::after { transform: rotate(180deg); }
 .other-form:hover { background: var(--ds-hover); color: var(--ds-text-2); }
 .other-form.is-current { background: var(--ds-accent-softer); }
 .field-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-.field-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-surface); transition: opacity 150ms, border-color 150ms; }
+.field-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-surface); transition: opacity 150ms, border-color 150ms; }
 .field-row:hover { border-color: var(--ds-border); }
 .field-row.is-off { opacity: 0.55; background: var(--ds-surface-2); }
 .field-list.is-locked .field-row { background: var(--ds-surface-2); }
 .field-grip { color: var(--ds-text-subtle); cursor: grab; padding: 4px 2px; }
 .is-locked .field-grip { cursor: default; }
 .field-icon { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--ds-surface-3); color: var(--ds-text-2); }
-.field-name { flex: 1; min-width: 0; line-height: 1.3; }
+/* Senza spazio vanno a capo le caselle, non il nome del campo */
+.field-name { flex: 1 1 140px; min-width: 0; line-height: 1.3; }
 .field-name b { display: block; font-weight: 500; color: var(--ds-text); }
 .field-name small { color: var(--ds-text-muted); font-size: 0.75rem; }
 .field-name .req { color: var(--ds-danger); }
 .field-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78125rem; color: var(--ds-text-2); white-space: nowrap; cursor: pointer; }
 .field-sposta { display: inline-flex; gap: 4px; }
 .field-sposta .btn { width: 30px; height: 30px; padding: 0; display: inline-grid; place-items: center; }
-@media (max-width: 575.98px) { .field-row { flex-wrap: wrap; } .field-toggle { margin-left: 46px; } }
+@media (max-width: 575.98px) { .field-toggle { margin-left: 46px; } }
 .link-box { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 12px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); max-width: 360px; font-size: 0.8125rem; }
 .link-box .bi { color: var(--ds-text-muted); }
 .preview-frame { background: var(--ds-surface); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-md); overflow: hidden; margin: 0 auto; transition: max-width 250ms var(--ds-ease); max-width: 100%; }

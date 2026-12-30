@@ -63,6 +63,18 @@ test.describe("Iscrizione all'associazione dal form pubblico", () => {
         expect((await nomi()).slice(0, 2)).toEqual([prima[1], prima[0]]);
     });
 
+    test('nel costruttore i nomi dei campi si leggono interi a ogni larghezza', async ({ page }) => {
+        await loginAdmin(page);
+        for (const width of [390, 1024, 1440]) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.goto('/configurazioni/modulo-iscrizione');
+            const larghezze = await page.locator('#listaStandard .field-name').evaluateAll((n) => n.map((x) => x.getBoundingClientRect().width));
+            expect(Math.min(...larghezze), `a ${width} px`).toBeGreaterThanOrEqual(120);
+            const altezze = await page.locator('#listaStandard .field-row').evaluateAll((n) => n.map((x) => x.getBoundingClientRect().height));
+            expect(Math.max(...altezze), `a ${width} px`).toBeLessThan(160);
+        }
+    });
+
     test('il form pubblico mostra solo i campi configurati (con intro)', async ({ page }) => {
         configuraFormIscrizione({
             intro: '<p>Benvenuto nel modulo E2E</p>',

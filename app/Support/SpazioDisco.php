@@ -7,7 +7,8 @@ class SpazioDisco
 {
     public function libero(string $cartella): ?float
     {
-        $byte = @disk_free_space($cartella);
+        // Alcuni hosting la disattivano: chiamarla sarebbe un errore, non un avviso
+        $byte = function_exists('disk_free_space') ? @disk_free_space($cartella) : false;
 
         return $byte === false ? null : $byte;
     }

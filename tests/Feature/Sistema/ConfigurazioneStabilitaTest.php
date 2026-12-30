@@ -4,11 +4,14 @@ namespace Tests\Feature\Sistema;
 
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Services\Backup\DestinatarioBackup;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Env;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Exceptions;
+use Laravel\Sanctum\PersonalAccessToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Backup\Tasks\Backup\DbDumperFactory;
 use Spatie\DbDumper\Databases\MySql;
@@ -44,19 +47,40 @@ class ConfigurazioneStabilitaTest extends TestCase
     #[DataProvider('ambienti')]
     public function test_cookie_di_sessione_solo_in_https(string $ambiente, string $indirizzo, ?string $scelto, ?bool $atteso): void
     {
-        $prima = [];
-        $archivio = Env::getRepository();
+        $prima = $_SERVER;
+        // env() legge prima $_SERVER; il repository di Env non cambia ciò che ha già impostato phpunit.xml
         foreach (['APP_ENV' => $ambiente, 'APP_URL' => $indirizzo, 'SESSION_SECURE_COOKIE' => $scelto] as $nome => $valore) {
-            $prima[$nome] = $archivio->get($nome);
-            $valore === null ? $archivio->clear($nome) : $archivio->set($nome, $valore);
+            unset($_SERVER[$nome]);
+            if ($valore !== null) {
+                $_SERVER[$nome] = $valore;
+            }
         }
         try {
             $this->assertSame($atteso, (require config_path('session.php'))['secure']);
         } finally {
-            foreach ($prima as $nome => $valore) {
-                $valore === null ? $archivio->clear($nome) : $archivio->set($nome, $valore);
-            }
+            $_SERVER = $prima;
         }
+    }
+
+    public function test_la_posta_ferma_non_fa_rifare_il_backup(): void
+    {
+        $this->assertSame(DestinatarioBackup::class, config('backup.notifications.notifiable'));
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.transport' => 'inesistente']);
+        Exceptions::fake();
+        app(DestinatarioBackup::class)->notify(new class extends Notification
+        {
+            /** @return list<string> */
+            public function via(): array
+            {
+                return ['mail'];
+            }
+
+            public function toMail(): MailMessage
+            {
+                return (new MailMessage)->line('Backup riuscito');
+            }
+        });
+        Exceptions::assertReportedCount(1);
     }
 
     public function test_le_chiavi_scadute_si_cancellano_ogni_giorno(): void
@@ -65,9 +89,16 @@ class ConfigurazioneStabilitaTest extends TestCase
         $scaduta = $utente->createToken('vecchia', ['*'], now()->subDays(2))->accessToken;
         $appena = $utente->createToken('di stamattina', ['*'], now()->subHour())->accessToken;
         $senzaScadenza = $utente->createToken('fissa')->accessToken;
+        // Il limite di sistema vale solo per chi non ha una scadenza sua, come all'ingresso
+        config(['sanctum.expiration' => 60 * 24 * 30]);
+        $lunga = $utente->createToken('di due anni', ['*'], now()->addYear())->accessToken;
+        $dimenticata = $utente->createToken('mai rinnovata')->accessToken;
+        PersonalAccessToken::query()->whereKey([$lunga->id, $dimenticata->id])->update(['created_at' => now()->subDays(40)]);
 
-        $this->assertCount(1, array_filter(app(Schedule::class)->events(), fn (Event $e): bool => str_contains((string) $e->command, 'sanctum:prune-expired')));
-        Artisan::call('sanctum:prune-expired');
+        $this->assertCount(1, array_filter(app(Schedule::class)->events(), fn (Event $e): bool => str_contains((string) $e->command, 'token:pulisci')));
+        $this->artisan('token:pulisci')->expectsOutput('Token scaduti cancellati: 2')->assertSuccessful();
+        $this->assertNull($dimenticata->fresh());
+        $this->assertNotNull($lunga->fresh());
         $this->assertNull($scaduta->fresh());
         $this->assertNotNull($appena->fresh());
         $this->assertNotNull($senzaScadenza->fresh());

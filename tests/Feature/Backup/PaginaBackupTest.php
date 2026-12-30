@@ -7,6 +7,8 @@ use App\Models\EsecuzioneBackup;
 use App\Models\Utente;
 use App\Services\Backup\ArchiviBackup;
 use App\Services\Update\DumpDatabasePhp;
+use App\Support\SpazioDisco;
+use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Console\CacheCommandMutex;
 use Illuminate\Contracts\Console\Kernel;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Mockery\MockInterface;
 use RuntimeException;
@@ -189,6 +192,20 @@ class PaginaBackupTest extends TestCase
         $completi = array_column($this->app->make(ArchiviBackup::class)->elenco(), 'completo', 'nome');
         $this->assertFalse($completi['2027-01-04-02-00-00.zip']);
         $this->assertTrue($completi['2027-01-03-02-00-00.zip']);
+    }
+
+    public function test_la_pagina_avvisa_se_il_prossimo_backup_non_ci_sta(): void
+    {
+        $this->mock(ArchiviBackup::class, fn (MockInterface $m) => $m->shouldReceive(['storia' => [], 'avviso' => null, 'elenco' => [
+            ['nome' => 'ieri.zip', 'percorso' => 'Prova/ieri.zip', 'byte' => 100 * 1024 * 1024, 'data' => CarbonImmutable::now(), 'completo' => true],
+            ['nome' => 'solo-database.zip', 'percorso' => 'Prova/solo-database.zip', 'byte' => 900 * 1024 * 1024, 'data' => CarbonImmutable::now(), 'completo' => false],
+        ]]));
+        // Serve il doppio dell'archivio completo più grande; null: l'hosting non dice quanto è libero
+        $this->mock(SpazioDisco::class, fn (MockInterface $m) => $m->shouldReceive('libero')->andReturn(150.0 * 1024 * 1024, 200.0 * 1024 * 1024, null));
+        $pagina = fn (): TestResponse => $this->actingAs($this->super)->get(route('backup.index'))->assertOk();
+        $pagina()->assertSee('data-testid="poco-spazio"', false)->assertSee('150.0 MB')->assertSee('200.0 MB');
+        $pagina()->assertDontSee('data-testid="poco-spazio"', false);
+        $pagina()->assertDontSee('data-testid="poco-spazio"', false);
     }
 
     public function test_senza_cron_la_richiesta_viene_rifiutata(): void

@@ -118,7 +118,7 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
     ->withoutOverlapping();
 
 // Chiavi dell'API scadute da più di un giorno
-Schedule::command('sanctum:prune-expired')
+Schedule::command('token:pulisci')
     ->daily()
     ->withoutOverlapping();
 

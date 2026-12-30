@@ -173,6 +173,10 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':segreteria:read
     Route::get('/segreteria/{id}', [SegreteriaApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.segreteria.show');
     Route::get('/segreteria/{id}/messaggi/{messaggio}/allegato', [SegreteriaApiController::class, 'allegato'])->where(['id' => $uuidPattern, 'messaggio' => $uuidPattern])->name('api.v1.segreteria.allegato');
 });
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':segreteria:write'])->group(function () use ($uuidPattern) {
+    Route::post('/segreteria/{id}/risposte', [SegreteriaApiController::class, 'rispondi'])->where('id', $uuidPattern)->name('api.v1.segreteria.risposte.store');
+    Route::put('/segreteria/{id}', [SegreteriaApiController::class, 'update'])->where('id', $uuidPattern)->name('api.v1.segreteria.update');
+});
 Route::get('/appuntamenti', [AppuntamentoApiController::class, 'index'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':appuntamenti:read'])
     ->name('api.v1.appuntamenti.index');

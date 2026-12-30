@@ -3,16 +3,17 @@
 namespace Tests\Feature\Sistema;
 
 use App\Models\Associazione;
+use App\Models\EsecuzioneBackup;
 use App\Models\Utente;
 use App\Services\Backup\DestinatarioBackup;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\PersonalAccessToken;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Backup\Events\BackupWasSuccessful;
 use Spatie\Backup\Tasks\Backup\DbDumperFactory;
 use Spatie\DbDumper\Databases\MySql;
 use Tests\TestCase;
@@ -67,20 +68,13 @@ class ConfigurazioneStabilitaTest extends TestCase
         $this->assertSame(DestinatarioBackup::class, config('backup.notifications.notifiable'));
         config(['mail.default' => 'smtp', 'mail.mailers.smtp.transport' => 'inesistente']);
         Exceptions::fake();
-        app(DestinatarioBackup::class)->notify(new class extends Notification
-        {
-            /** @return list<string> */
-            public function via(): array
-            {
-                return ['mail'];
-            }
-
-            public function toMail(): MailMessage
-            {
-                return (new MailMessage)->line('Backup riuscito');
-            }
-        });
+        Storage::fake('local');
+        // Come lo manda il comando appena salvato l'archivio: l'errore della posta non torna al comando
+        event(new BackupWasSuccessful('local', 'Prova'));
         Exceptions::assertReportedCount(1);
+        $riga = EsecuzioneBackup::query()->sole();
+        $this->assertSame(EsecuzioneBackup::RIUSCITO, $riga->stato);
+        $this->assertStringContainsString('email non è partito', (string) $riga->errore);
     }
 
     public function test_le_chiavi_scadute_si_cancellano_ogni_giorno(): void

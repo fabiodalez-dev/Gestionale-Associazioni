@@ -99,14 +99,20 @@ class RegistroBackup
     public function fallito(BackupHasFailed $evento): void
     {
         rescue(function () use ($evento): void {
-            // L'archivio c'è: non è partita l'email che lo annuncia
+            // L'archivio c'è: è andato storto qualcosa dopo
             if ($this->salvato !== null) {
-                $this->salvato->update(['errore' => Str::limit('Archivio salvato, ma l\'avviso per email non è partito: '.$evento->exception->getMessage(), 490)]);
+                $this->emailNonPartita($evento->exception);
 
                 return;
             }
             $this->chiudi($this->riga(), $evento->exception->getMessage());
         });
+    }
+
+    /** L'archivio è salvato, ma l'email che lo annuncia no: si legge nella pagina. */
+    public function emailNonPartita(Throwable $errore): void
+    {
+        rescue(fn () => $this->salvato?->update(['errore' => Str::limit('Archivio salvato, ma l\'avviso per email non è partito: '.$errore->getMessage(), 490)]));
     }
 
     private function riga(): EsecuzioneBackup

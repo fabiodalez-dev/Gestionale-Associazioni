@@ -56,6 +56,18 @@
     <a href="{{ route('pratiche.export', $pratica) }}" class="btn btn-sm btn-outline-secondary">Scarica CSV</a>
 </div></div>
 @endif
+<div class="card mb-4"><div class="card-body">
+    <h2 class="h5">Tutto in un file</h2>
+    <p class="small text-muted">{{ $pratica->tipo === 'bilancio'
+        ? 'Rendiconto per cassa, verbale di approvazione, raccolte fondi e bilancio sociale dell\'esercizio, in PDF/A, con gli allegati e i dati da riportare.'
+        : 'Gli allegati della pratica e i dati da riportare.' }} Un LEGGIMI dice che cosa manca. Niente parte da solo: l'invio si fa sul portale.</p>
+    <form method="GET" action="{{ route('pratiche.fascicolo', $pratica) }}" class="row g-2 align-items-end">
+        @if ($pratica->tipo === 'bilancio')
+            <div class="col-auto"><label class="form-label" for="modello">Modello del rendiconto</label><select class="form-select" id="modello" name="modello"><option value="D">D, per cassa</option><option value="E">E, in forma aggregata</option></select></div>
+        @endif
+        <div class="col-auto"><button type="submit" class="btn btn-outline-primary"><i class="bi bi-file-earmark-zip me-1"></i>Scarica lo ZIP</button></div>
+    </form>
+</div></div>
 @include('allegati._elenco', ['tipo' => 'pratiche', 'modello' => $pratica])
 <div class="d-flex gap-2 mt-2">
     @can('update', $pratica)<a href="{{ route('allegati.index', ['pratiche', $pratica]) }}" class="btn btn-sm btn-outline-secondary">Aggiungi documenti</a>@endcan

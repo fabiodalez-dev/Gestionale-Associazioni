@@ -5,13 +5,18 @@ namespace App\Http\Controllers\Adempimenti;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\PraticaRegistro;
+use App\Models\Utente;
 use App\Services\Adempimenti\DatiRegistri;
+use App\Services\Adempimenti\FascicoloPratica;
+use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -94,12 +99,25 @@ class PraticaRegistroController extends Controller
                 return;
             }
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Attività', 'Tipo', 'Disciplina', 'Dal', 'Al', 'Partecipanti'], ';', escape: '');
+            fputcsv($out, DatiRegistri::COLONNE_ATTIVITA, ';', escape: '');
             foreach ($dati->attivita($pratica->evento_il->year) as $riga) {
                 fputcsv($out, CellaSicura::riga(array_values($riga)), ';', escape: '');
             }
             fclose($out);
         }, 'attivita-'.$pratica->evento_il->year.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** Dati per il portale, allegati e documenti già pronti in uno ZIP (#406). */
+    public function fascicolo(Request $request, PraticaRegistro $pratica, FascicoloPratica $fascicolo): BinaryFileResponse
+    {
+        $this->authorize('view', $pratica);
+
+        /** @var Utente $utente */
+        $utente = $request->user();
+        ['percorso' => $zip, 'documenti' => $documenti] = $fascicolo->zip($pratica, $this->associazione(), $utente, $request->query('modello') === 'E' ? 'E' : 'D');
+        Annota::esportazione($pratica, 'Fascicolo della pratica', $documenti);
+
+        return response()->download($zip, 'pratica-'.Str::slug($pratica->nome()).'-'.$pratica->evento_il->toDateString().'.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend();
     }
 
     /**

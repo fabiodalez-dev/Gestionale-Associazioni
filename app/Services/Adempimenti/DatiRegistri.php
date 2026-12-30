@@ -19,6 +19,9 @@ use Illuminate\Support\Carbon;
  */
 class DatiRegistri
 {
+    /** Intestazioni di attivita(), nello stesso ordine. */
+    public const COLONNE_ATTIVITA = ['Attività', 'Tipo', 'Disciplina', 'Dal', 'Al', 'Partecipanti'];
+
     /**
      * @return array<string, string> etichetta => valore, vuoto se manca
      */

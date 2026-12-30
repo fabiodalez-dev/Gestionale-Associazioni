@@ -30,6 +30,7 @@ use App\Models\MandatoSepa;
 use App\Models\ModelloEsportazione;
 use App\Models\ModuloOnline;
 use App\Models\Movimento;
+use App\Models\PraticaRegistro;
 use App\Models\Prenotazione;
 use App\Models\PromemoriaInviato;
 use App\Models\Proposta;
@@ -397,6 +398,9 @@ class AttivitaRegistrateTest extends EmailTestCase
                 $t->come($t->admin)->post(route('sepa.store'), $t->addebito())->assertSessionHasNoErrors();
 
                 return route('sepa.file', DistintaSepa::query()->sole());
+            }],
+            'fascicolo della pratica' => ['Fascicolo della pratica', PraticaRegistro::class, 1, [], static function (self $t): string {
+                return route('pratiche.fascicolo', PraticaRegistro::create(['associazione_id' => $t->associazione->id, 'tipo' => 'dati', 'evento_il' => '2026-12-15']));
             }],
             'file dei bonifici' => ['File dei bonifici per la banca', DistintaBonifici::class, 1, [], static function (self $t): string {
                 $distinta = DistintaBonifici::query()->create(['associazione_id' => $t->associazione->id, 'iban' => self::IBAN, 'esecuzione_il' => '2026-12-28', 'messaggio' => 'GAPROVA', 'totale' => 12]);

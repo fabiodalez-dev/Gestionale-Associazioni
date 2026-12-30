@@ -9,8 +9,6 @@ use App\Models\Documento;
 use App\Models\Verbale;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Relazioni\BilancioSocialeService;
-use App\Services\Struttura\LogoAssociazione;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -149,7 +147,7 @@ class BilancioSocialeController extends Controller
     {
         $this->authorize('view', $bilancio);
 
-        return $this->renderPdf($request, $bilancio)->download("bilancio-sociale-{$bilancio->anno}.pdf");
+        return $this->bilanci->pdf($bilancio, $this->associazione($request))->download("bilancio-sociale-{$bilancio->anno}.pdf");
     }
 
     /**
@@ -163,7 +161,7 @@ class BilancioSocialeController extends Controller
             return redirect()->route('bilancio-sociale.show', $bilancio)->with('warning', 'Si pubblica un bilancio sociale approvato.');
         }
 
-        $contenuto = $this->renderPdf($request, $bilancio)->output();
+        $contenuto = $this->bilanci->pdf($bilancio, $this->associazione($request))->output();
         $nome = "bilancio-sociale-{$bilancio->anno}.pdf";
 
         DB::transaction(function () use ($bilancio, $contenuto, $nome, $request): void {
@@ -193,20 +191,6 @@ class BilancioSocialeController extends Controller
         });
 
         return redirect()->route('bilancio-sociale.show', $bilancio)->with('success', 'Bilancio sociale pubblicato nella sezione Trasparenza.');
-    }
-
-    private function renderPdf(Request $request, BilancioSociale $bilancio): \Barryvdh\DomPDF\PDF
-    {
-        $associazione = $this->associazione($request);
-
-        // Stesso brand degli altri PDF: logo (LogoAssociazione) e colore dei moduli
-        return Pdf::loadView('relazioni.bilancio-sociale.pdf', [
-            'bilancio' => $bilancio->load('verbale'),
-            'associazione' => $associazione,
-            'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:90px; width:auto;'),
-            'colore' => $associazione->moduli()->colore_primario,
-            'immagini' => $this->bilanci->immaginiPdf($bilancio),
-        ])->setOption('isRemoteEnabled', false);
     }
 
     private function associazione(Request $request): Associazione

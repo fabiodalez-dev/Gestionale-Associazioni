@@ -16,6 +16,7 @@ use App\Services\Privacy\AnonimizzaSocio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -167,6 +168,32 @@ class DatiPersonaliTest extends TestCase
         $this->assertSame([], $file->except($rimborso->id)->sole()['file_nell_archivio']);
         $this->assertSame(['scontrino', 'nota spese'], [$contenuto[$base.'a1.pdf'], $contenuto[$base.'b2.pdf']]);
         $this->assertCount(2, array_filter(array_keys($contenuto), fn (string $n): bool => str_starts_with($n, 'rimborsi/')));
+    }
+
+    /** Un anno di accessi, uno per tabella, riempirebbe la memoria di molti hosting. */
+    public function test_nel_pdf_solo_gli_ultimi_accessi_e_in_json_tutti(): void
+    {
+        $account = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $account->forceFill(['socio_id' => $this->socio->id])->save();
+        foreach (range(1, 25) as $n) {
+            $this->travelTo(now()->addMinute());
+            Accesso::create($this->accesso($this->socio, 'socio', '203.0.113.'.$n));
+            Accesso::create($this->accesso($account, 'account', '198.51.100.'.$n));
+        }
+        $pdf = [];
+        View::composer('privacy.dati-personali-pdf', function ($vista) use (&$pdf): void {
+            $pdf = $vista->getData()['dati'];
+        });
+
+        $this->actingAs($this->socio, 'socio')->post(route('area-soci.dati-personali.richiedi'))->assertSessionHas('success');
+        $dati = json_decode($this->contenutoZip($this->archivioNotificato($this->socio)[0])['dati.json'], true);
+        $this->assertCount(25, $dati['accessi']);
+        $this->assertCount(25, $dati['account_collegati'][0]['accessi']);
+        foreach ([$pdf['accessi'], $pdf['account_collegati'][0]['accessi']] as $i => $righe) {
+            $this->assertCount(21, $righe);
+            $this->assertStringContainsString('In tutto 25', $righe[0]);
+            $this->assertStringContainsString(['203.0.113.25', '198.51.100.25'][$i], $righe[1]);
+        }
     }
 
     public function test_ridurre_o_eliminare_un_socio_toglie_i_suoi_accessi(): void

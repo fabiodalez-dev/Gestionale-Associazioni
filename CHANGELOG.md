@@ -4,6 +4,10 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.21.1] - 2026-12-30
+
+Unire due schede dello stesso socio non lascia più indietro turni, cariche, riunioni e il resto della vita associativa. Nessuna migration e nessuna nuova variabile di configurazione.
+
 ### Correzioni
 
 - **Unione di due schede dello stesso socio**: passano al principale anche turni con le ore, cariche, presenze e deleghe delle riunioni, voti, candidature, proposte, note, consensi, tag, mansioni, campi personalizzati, tutele, nucleo, foto, discussioni, rubrica, sondaggi, attività della segreteria e registro delle email. Prima restavano sulla scheda doppia e sparivano dopo 90 giorni, quando il cestino si svuota da solo. Se entrambe le schede erano nello stesso turno o nella stessa riunione ne resta una sola, senza sommare le ore. Un avviso elenca ciò che non può passare, per esempio la cessazione se il principale è ancora socio.

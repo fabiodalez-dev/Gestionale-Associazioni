@@ -31,6 +31,9 @@ class SoloSso
         'OIDC_LOGIN_ISSUER' => 'services.oidc.issuer',
         'OIDC_LOGIN_CLIENT_ID' => 'services.oidc.client_id',
         'OIDC_LOGIN_CLIENT_SECRET' => 'services.oidc.client_secret',
+        'OIDC_LOGIN_SCOPES' => 'services.oidc.scope',
+        'OIDC_LOGIN_GROUPS' => 'services.oidc.gruppi',
+        'OIDC_LOGIN_GROUPS_CLAIM' => 'services.oidc.dichiarazione_gruppi',
     ];
 
     public function __construct(private readonly AccessiEsterni $accessi, private readonly SenzaPassword $senzaPassword) {}

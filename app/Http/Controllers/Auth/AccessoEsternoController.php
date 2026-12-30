@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Utente;
 use App\Services\Accesso\AccessoEsterno;
 use App\Services\Accesso\AccessoEsternoNegato;
+use App\Services\Accesso\AccessoEsternoNonAmmesso;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Accesso\SoloSso;
@@ -111,10 +112,16 @@ abstract class AccessoEsternoController extends Controller
 
     public function completa(Request $request): RedirectResponse
     {
-        $daInvito = $this->accesso->azioneInCorso($request) === 'invito';
+        $azione = $this->accesso->azioneInCorso($request);
+        $daInvito = $azione === 'invito';
         try {
             $identita = $this->accesso->identita($request);
         } catch (AccessoEsternoNegato $e) {
+            if ($e instanceof AccessoEsternoNonAmmesso && ($azione === null || $daInvito) && $request->user('web') === null) {
+                $utente = $this->accesso->utente($e->sub);
+                event(new Failed('web', $utente, ['email' => $utente->email ?? $e->email]));
+            }
+
             return $this->rifiutato($request, $e, $daInvito);
         }
 

@@ -47,7 +47,7 @@ abstract class AccessoEsterno
     /**
      * Com'è configurato adesso, senza segreti in chiaro.
      *
-     * @return array{credenziali: string, domini: list<string>}
+     * @return array{credenziali: string, domini: list<string>, filtro?: array{gruppi: list<string>, dichiarazione: string, scope: string}}
      */
     public function configurazione(): array
     {
@@ -61,7 +61,7 @@ abstract class AccessoEsterno
      * Se chi entrava con quella configurazione entra ancora: stesse credenziali
      * e nessun dominio tolto.
      *
-     * @param  array{credenziali: string, domini: list<string>}  $prima
+     * @param  array{credenziali: string, domini: list<string>, filtro?: array{gruppi: list<string>, dichiarazione: string, scope: string}}  $prima
      */
     public function comeAllora(array $prima): bool
     {
@@ -162,13 +162,19 @@ abstract class AccessoEsterno
         if (! is_string($sub) || $sub === '' || strlen($sub) > 255 || ! is_string($nonce) || ! hash_equals($attesa['nonce'], $nonce)) {
             throw new AccessoEsternoNegato('La risposta di '.$this->nome().' non è valida: riprova.');
         }
-        $this->controlla($dati);
+        $email = is_string($dati['email'] ?? null) ? Str::limit($dati['email'], 255, '') : '';
+        try {
+            $this->controlla($dati);
+        } catch (AccessoEsternoMalConfigurato $e) {
+            throw $e; // Fail2ban non deve bloccare chi entra per una dichiarazione che manca
+        } catch (AccessoEsternoNegato $e) {
+            throw new AccessoEsternoNonAmmesso($e->getMessage(), $sub, $email);
+        }
         if ($attesa['azione'] === 'conferma' && $this->chiedeDiNuovoLAccesso() && ! $this->accessoRifatto($dati, $attesa['inizio'])) {
             throw new AccessoEsternoNegato($this->nome().' non ha confermato di averti chiesto di nuovo l\'accesso: riprova.');
         }
-        $email = $dati['email'] ?? null;
 
-        return ['sub' => $sub, 'email' => is_string($email) ? Str::limit($email, 255, '') : '', 'azione' => $attesa['azione'], 'utente' => $attesa['utente'], 'invito' => $attesa['invito'], 'sessione' => $this->sessioneRemota($dati)];
+        return ['sub' => $sub, 'email' => $email, 'azione' => $attesa['azione'], 'utente' => $attesa['utente'], 'invito' => $attesa['invito'], 'sessione' => $this->sessioneRemota($dati)];
     }
 
     /** Che cosa si stava facendo: va letto prima di identita(), che chiude la richiesta. */

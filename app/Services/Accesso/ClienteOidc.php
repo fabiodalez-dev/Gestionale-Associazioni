@@ -36,7 +36,7 @@ class ClienteOidc
     ];
 
     /** Pagina del provider a cui mandare la persona. */
-    public function indirizzo(string $issuer, string $clientId, string $ritorno, string $stato, string $nonce, string $verifica, bool $diNuovo = false): string
+    public function indirizzo(string $issuer, string $clientId, string $ritorno, string $stato, string $nonce, string $verifica, string $scope = 'openid email', bool $diNuovo = false): string
     {
         $pagina = $this->scoperta($issuer)['authorization_endpoint'];
 
@@ -44,7 +44,7 @@ class ClienteOidc
             'response_type' => 'code',
             'client_id' => $clientId,
             'redirect_uri' => $ritorno,
-            'scope' => 'openid email',
+            'scope' => $scope,
             'state' => $stato,
             'nonce' => $nonce,
             'code_challenge' => JWT::urlsafeB64Encode(hash('sha256', $verifica, true)),

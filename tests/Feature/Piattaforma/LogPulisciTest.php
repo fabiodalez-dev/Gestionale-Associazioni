@@ -121,14 +121,18 @@ class LogPulisciTest extends TestCase
             ->assertViewHas('stats', fn (array $stats) => $stats['fallite_totali'] === 3);
     }
 
-    public function test_accessi_falliti_oltre_90_giorni_login_e_logout_restano(): void
+    public function test_accessi_falliti_oltre_90_giorni_login_e_logout_oltre_12_mesi(): void
     {
         $dentro = $this->accesso(Accesso::ESITO_FALLITO, '2026-03-17 03:46:00');
         $oltre = $this->accesso(Accesso::ESITO_FALLITO, '2026-03-17 03:44:00');
-        $login = $this->accesso(Accesso::ESITO_LOGIN, '2024-01-01 10:00:00');
-        $logout = $this->accesso(Accesso::ESITO_LOGOUT, '2024-01-01 11:00:00');
+        $login = $this->accesso(Accesso::ESITO_LOGIN, '2025-06-15 03:46:00');
+        $logout = $this->accesso(Accesso::ESITO_LOGOUT, '2025-06-15 03:46:00');
+        $vecchi = [$this->accesso(Accesso::ESITO_LOGIN, '2025-06-15 03:44:00'), $this->accesso(Accesso::ESITO_LOGOUT, '2024-01-01 11:00:00')];
 
-        $this->artisan('log:pulisci')->expectsOutputToContain('accessi: 1 tentativi')->assertSuccessful();
+        $this->artisan('log:pulisci')->expectsOutputToContain('accessi: 1 tentativi')->expectsOutputToContain('accessi: 2 entrate e uscite')->assertSuccessful();
+        foreach ($vecchi as $id) {
+            $this->assertDatabaseMissing('accessi', ['id' => $id]);
+        }
 
         $this->assertDatabaseHas('accessi', ['id' => $dentro]);
         $this->assertDatabaseMissing('accessi', ['id' => $oltre]);
@@ -224,7 +228,7 @@ class LogPulisciTest extends TestCase
         $informativa = view('privacy.informativa-predefinita', [
             'associazione' => $this->associazione,
         ])->render();
-        foreach (['dodici mesi', 'novanta giorni', 'sette giorni'] as $durata) {
+        foreach (['dodici mesi', 'gli accessi e le uscite di soci', 'novanta giorni', 'sette giorni'] as $durata) {
             $this->assertStringContainsString($durata, $informativa);
         }
     }

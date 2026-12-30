@@ -111,7 +111,8 @@ class DatiPersonali
                 ->map(fn (Quota $q) => $this->riga($q, ['stato' => $q->statoCalcolato()], ['stato']))->all(),
             'mandati_sepa' => $this->righe(MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('firmato_il')->get()),
             'pagamenti_unici' => $this->pagamentiUnici('socio_id', $socio->id),
-            'rimborsi_spese' => $this->righe(RimborsoSpese::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get(), ['deciso_da']),
+            'rimborsi_spese' => RimborsoSpese::query()->withoutGlobalScopes()->with('media')->where('socio_id', $socio->id)->orderBy('created_at')->get()
+                ->map(fn (RimborsoSpese $r) => $this->riga($r, ['file_nell_archivio' => $r->media->map(fn (Media $f): array => ['percorso' => self::percorsoRimborso($r, $f), 'nome_originale' => $f->getCustomProperty('nome_originale', $f->file_name)])->values()->all()], ['deciso_da', 'media']))->all(),
             'registro_volontari' => $this->righe(VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('numero')->get()),
             'candidature_volontari' => $this->righe(CandidaturaVolontario::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()),
             'prenotazioni_spazi' => PrenotazioneSpazio::query()->withoutGlobalScopes()->with(['spazio' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('dal')->get()
@@ -217,6 +218,7 @@ class DatiPersonali
             'dichiarazioni_interessi' => $this->righe(DichiarazioneInteressi::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get()),
             'messaggi_discussioni' => DiscussioneMessaggio::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()
                 ->map(fn (DiscussioneMessaggio $m) => $m->only(['testo', 'created_at', 'nascosto_at']))->all(),
+            'accessi' => $this->accessi($socio, 'socio'),
             'account_collegati' => Account::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get()
                 ->map(fn (Account $a) => $this->account($a, conIntestazione: false))->all(),
         ];
@@ -320,6 +322,7 @@ class DatiPersonali
             'prestiti_chiesti' => $this->chiesteDalSocio(RichiestaPrestito::query(), 'account_id', $account->id, ['nota', 'risposta'], ['prestito_id']),
             'prese_visione' => $this->preseVisione('account_id', $account->id),
             'richieste_di_recesso' => $this->recessi('account_id', $account->id),
+            'accessi' => $this->accessi($account, 'account'),
         ];
 
         if (! $conIntestazione) {
@@ -417,6 +420,11 @@ class DatiPersonali
             })->values()->all();
     }
 
+    public static function percorsoRimborso(RimborsoSpese $rimborso, Media $file): string
+    {
+        return 'rimborsi/'.$rimborso->id.'/'.$file->file_name;
+    }
+
     public static function percorsoAllegato(MessaggioSegreteria $messaggio, Media $file): string
     {
         return 'segreteria/'.$messaggio->id.'/'.$file->file_name;
@@ -440,10 +448,20 @@ class DatiPersonali
             ],
             'dispositivi' => SessioneStaff::query()->di($utente)->orderBy('created_at')->get()
                 ->map(fn (SessioneStaff $s): array => $s->only(['descrizione', 'ip', 'created_at', 'ultimo_uso_at', 'chiusa_il']))->all(),
-            'accessi' => Accesso::allTenants()->where('guard', 'web')->where('autenticabile_type', $utente->getMorphClass())
-                ->where('autenticabile_id', $utente->id)->orderBy('created_at')->get()
-                ->map(fn (Accesso $a): array => $a->only(['esito', 'ip', 'user_agent', 'created_at']))->all(),
+            'accessi' => $this->accessi($utente, 'web'),
         ];
+    }
+
+    /**
+     * Quando e da dove è entrata la persona (LogPulisci::MESI_ACCESSI).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function accessi(Model $persona, string $guard): array
+    {
+        return Accesso::allTenants()->where('guard', $guard)->where('autenticabile_type', $persona->getMorphClass())
+            ->where('autenticabile_id', $persona->getKey())->orderBy('created_at')->get()
+            ->map(fn (Accesso $a): array => $a->only(['esito', 'ip', 'user_agent', 'created_at']))->values()->all();
     }
 
     /** Percorso del documento caricato dentro l'archivio ZIP. */

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Accesso;
 
+use App\Models\Accesso;
 use App\Models\Associazione;
 use App\Models\CalendarioFeedToken;
 use App\Models\SessioneStaff;
@@ -301,6 +302,8 @@ class AccessiStaffTest extends TestCase
         $this->travel(13)->months();
         $this->artisan('log:pulisci')->assertSuccessful();
         $this->assertSame(0, SessioneStaff::query()->di($utente)->count());
+        // Anche il registro degli accessi si è svuotato: che era già entrato lo dice last_login
+        $this->assertSame(0, Accesso::allTenants()->where('autenticabile_id', $utente->id)->count());
 
         $this->entra('chrome', $utente);
         Notification::assertSentToTimes($utente, NuovoDispositivoNotification::class, 1);

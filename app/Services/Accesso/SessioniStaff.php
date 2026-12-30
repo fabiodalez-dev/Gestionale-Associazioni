@@ -231,7 +231,8 @@ class SessioniStaff
             ->where('autenticabile_type', $utente->getMorphClass())->where('autenticabile_id', $utente->id)
             ->when($prima, fn (Builder $q) => $q->where('created_at', '<', $prima));
 
-        if ($prima === null && ! (clone $accessi)->exists()) {
+        // Non dal registro degli accessi, che dopo 12 mesi si svuota
+        if ($prima === null && ($utente->primoAccesso ?? $utente->last_login === null)) {
             return false; // primo accesso in assoluto
         }
 

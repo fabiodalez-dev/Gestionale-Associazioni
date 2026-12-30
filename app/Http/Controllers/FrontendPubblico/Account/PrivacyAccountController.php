@@ -4,6 +4,7 @@ namespace App\Http\Controllers\FrontendPubblico\Account;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FrontendPubblico\Account\CancellaAccountRequest;
+use App\Models\Accesso;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Prenotazione;
@@ -113,6 +114,8 @@ class PrivacyAccountController extends Controller
         $account->anonimizza();
 
         Auth::guard('account')->logout();
+        // L'uscita ha appena scritto un'altra riga con IP e browser
+        Accesso::cancellaDi($account);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

@@ -5,6 +5,7 @@ namespace App\Services\Privacy;
 use App\Models\Account;
 use App\Models\MessaggioSegreteria;
 use App\Models\RichiestaSegreteria;
+use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -44,6 +45,15 @@ class ArchivioDatiPersonali
             foreach ($titolare->documenti()->get() as $documento) {
                 if (filled($documento->percorso_file) && $disco->exists($documento->percorso_file)) {
                     $selezione->add($this->dati->percorsoDocumento($documento), (string) $disco->get($documento->percorso_file));
+                }
+            }
+
+            // Scontrini e ricevute allegati ai rimborsi, con la nota spese se è già stata fatta
+            foreach (RimborsoSpese::query()->withoutGlobalScopes()->with('media')->where('socio_id', $titolare->id)->get() as $rimborso) {
+                foreach ($rimborso->media as $file) {
+                    if (is_file($file->getPath())) {
+                        $selezione->add(DatiPersonali::percorsoRimborso($rimborso, $file), (string) file_get_contents($file->getPath()));
+                    }
                 }
             }
 

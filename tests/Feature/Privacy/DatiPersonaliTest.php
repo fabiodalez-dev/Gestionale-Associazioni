@@ -2,14 +2,17 @@
 
 namespace Tests\Feature\Privacy;
 
+use App\Models\Accesso;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\DocumentoSocio;
 use App\Models\NotaSocio;
 use App\Models\Quota;
+use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Privacy\DatiPersonaliPronti;
+use App\Services\Privacy\AnonimizzaSocio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -125,6 +128,64 @@ class DatiPersonaliTest extends TestCase
         $this->assertSame('Nota della segreteria', $dati['note_interne'][1]['tipo']);
 
         $this->assertDatabaseHas('activity_log', ['subject_id' => $this->socio->id, 'event' => 'dati_personali_richiesti']);
+    }
+
+    /** @return array<string, mixed> */
+    private function accesso(Socio|Account $persona, string $guard, string $ip): array
+    {
+        return ['associazione_id' => $this->associazione->id, 'guard' => $guard, 'autenticabile_type' => $persona->getMorphClass(), 'autenticabile_id' => $persona->id, 'email_tentata' => $persona->email, 'esito' => Accesso::ESITO_LOGIN, 'ip' => $ip, 'user_agent' => 'Firefox'];
+    }
+
+    public function test_accessi_e_giustificativi_dei_rimborsi_sono_nell_archivio(): void
+    {
+        Storage::fake('media_private');
+        $altro = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $account = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $account->forceFill(['socio_id' => $this->socio->id])->save();
+        Accesso::create($this->accesso($this->socio, 'socio', '203.0.113.1'));
+        Accesso::create($this->accesso($account, 'account', '203.0.113.2'));
+        Accesso::create($this->accesso($altro, 'socio', '203.0.113.3'));
+
+        $crea = fn (Socio $socio): RimborsoSpese => RimborsoSpese::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'tipo' => RimborsoSpese::TIPO_SPESE, 'descrizione' => 'Trasferta', 'voci' => [], 'totale' => 12.5, 'stato' => RimborsoSpese::STATO_PAGATO]);
+        $rimborso = $crea($this->socio);
+        $rimborso->addMediaFromString('scontrino')->usingFileName('a1.pdf')->withCustomProperties(['nome_originale' => 'Scontrino treno.pdf'])->toMediaCollection(RimborsoSpese::COLLEZIONE_ALLEGATI);
+        $rimborso->addMediaFromString('nota spese')->usingFileName('b2.pdf')->toMediaCollection(RimborsoSpese::COLLEZIONE_DISTINTA);
+        $crea($altro)->addMediaFromString('non suo')->usingFileName('c3.pdf')->toMediaCollection(RimborsoSpese::COLLEZIONE_ALLEGATI);
+        $crea($this->socio);
+
+        $this->actingAs($this->socio, 'socio')->post(route('area-soci.dati-personali.richiedi'))->assertSessionHas('success');
+        $contenuto = $this->contenutoZip($this->archivioNotificato($this->socio)[0]);
+        $dati = json_decode($contenuto['dati.json'], true);
+
+        $this->assertSame(['203.0.113.1'], array_column($dati['accessi'], 'ip'));
+        $this->assertSame(['created_at', 'esito', 'ip', 'user_agent'], collect($dati['accessi'][0])->keys()->sort()->values()->all());
+        $this->assertSame(['203.0.113.2'], array_column($dati['account_collegati'][0]['accessi'], 'ip'));
+
+        $file = collect($dati['rimborsi_spese'])->keyBy('id');
+        $base = 'rimborsi/'.$rimborso->id.'/';
+        $this->assertEqualsCanonicalizing([['percorso' => $base.'a1.pdf', 'nome_originale' => 'Scontrino treno.pdf'], ['percorso' => $base.'b2.pdf', 'nome_originale' => 'b2.pdf']], $file[$rimborso->id]['file_nell_archivio']);
+        $this->assertSame([], $file->except($rimborso->id)->sole()['file_nell_archivio']);
+        $this->assertSame(['scontrino', 'nota spese'], [$contenuto[$base.'a1.pdf'], $contenuto[$base.'b2.pdf']]);
+        $this->assertCount(2, array_filter(array_keys($contenuto), fn (string $n): bool => str_starts_with($n, 'rimborsi/')));
+    }
+
+    public function test_ridurre_o_eliminare_un_socio_toglie_i_suoi_accessi(): void
+    {
+        $resta = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        Accesso::create($this->accesso($resta, 'socio', '203.0.113.9'));
+        $quanti = fn (Socio $s): int => Accesso::allTenants()->where('autenticabile_id', $s->id)->count();
+
+        Accesso::create($this->accesso($this->socio, 'socio', '203.0.113.1'));
+        app(AnonimizzaSocio::class)->riduci($this->socio);
+        $this->assertSame(0, $quanti($this->socio));
+
+        $eliminato = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        Accesso::create($this->accesso($eliminato, 'socio', '203.0.113.2'));
+        // Nel cestino si può ancora ripristinare
+        $eliminato->delete();
+        $this->assertSame(1, $quanti($eliminato));
+        $eliminato->forceDelete();
+        $this->assertSame([0, 1], [$quanti($eliminato), $quanti($resta)]);
     }
 
     public function test_una_sola_richiesta_ogni_24_ore(): void

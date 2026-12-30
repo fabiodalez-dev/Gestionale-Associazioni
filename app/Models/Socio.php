@@ -310,6 +310,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
                 app(AnonimizzaSocio::class)->pulisciRighe($tipo, $ids, $socio->associazione_id);
             }
             $socio->righeDaPulire = [];
+            Accesso::cancellaDi($socio);
         });
 
         // Presenze in sede (issue #52): anonimizzate subito quando il socio

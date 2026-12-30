@@ -4,6 +4,34 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.22.1] - 2026-12-30
+
+Correzioni: calendario pubblico, check-in anche senza rete, email e webhook che non si bloccano a vicenda, backup verificati, dati degli accessi con una scadenza, accessibilità e licenze. Nessuna migration e nessuna nuova variabile di configurazione.
+
+### Privacy e sicurezza
+
+- **Calendario pubblico** (#418): il file per i programmi di calendario conteneva anche gli eventi riservati ai soci. Ora ha solo quelli aperti a tutti.
+- **Accessi conservati 12 mesi** (#415): login e logout riusciti, con indirizzo IP e browser, si cancellano dopo un anno; quelli falliti restano a 90 giorni. Spariscono anche quando si riducono o si eliminano i dati della persona. L'informativa predefinita lo dice.
+- **Archivio dei dati personali** (#415): comprende anche gli accessi e i giustificativi dei rimborsi spese.
+- **Cookie di sessione** (#414): se l'indirizzo del sito è in HTTPS e non hai scelto diversamente, non esce mai in chiaro. I token delle API scaduti si cancellano ogni giorno.
+- **Check-in dall'API** (#417): rifiuta chi ha solo tessere scadute o annullate, come già facevano scanner e kiosk. Un codice di un'altra associazione dà la stessa risposta di uno che non esiste.
+
+### Correzioni
+
+- **Check-in senza rete** (#417): dalla pagina `/checkin` i codici letti restano nel telefono e partono da soli quando la rete torna. Si vede quanti aspettano e quali sono stati rifiutati, con il motivo. Nel telefono restano solo codice, evento e ora; uscendo si cancellano.
+- **Codici del check-in** (#417): tessera, biglietto, indirizzo di verifica e numero socio si riconoscono allo stesso modo in scanner, kiosk, area istruttori e telefono. Le pagine con la fotocamera si possono ingrandire.
+- **Email** (#414): dopo un errore del server di posta riprovano da sole dopo 1, 5 e 15 minuti, invece di aspettare la notte. Il «riprova tutto» notturno non c'è più: rimandava anche email vecchie o già sistemate a mano.
+- **Webhook** (#414): hanno una coda a parte, così un sito lento non ferma le email, e vanno in pausa anche quando il sito risponde che è sovraccarico.
+- **Backup** (#414): la copia del database è una fotografia unica anche se intanto qualcuno lavora, si verifica appena fatta e, se non riesce, riprova una volta. La pagina Backup avvisa quando lo spazio sul disco è poco.
+- **Importare un'associazione** (#414): limiti sulle dimensioni dell'archivio e controllo dello spazio libero prima di copiare i file.
+- **Calendario pubblico** (#418): si può tenere acceso anche con il mini-sito spento, da *Configurazioni → Moduli*. Nella pagina degli eventi ci sono i pulsanti per abbonarsi, copiare l'indirizzo e scaricarlo.
+- **Campanella** (#409): mostra anche recessi, richieste di consultare i libri sociali, rimborsi, prestiti, spazi, candidature e verbali da firmare, solo a chi può occuparsene.
+
+### Accessibilità e licenze
+
+- **Accessibilità** (#416): testo sempre leggibile sul colore scelto dall'associazione, «Salta al contenuto» in tutte le pagine, campi del modulo di iscrizione da riordinare anche con due pulsanti, caselle più grandi, lingua corretta nell'area soci. Nel piè di pagina del sito si può mettere il link alla dichiarazione di accessibilità.
+- **Licenze** (#416): font e librerie del pacchetto hanno il loro file di licenza. Tolto il font Inter, che non serviva più.
+
 ## [0.22.0] - 2026-12-30
 
 Segreteria, quote e protocollo anche per i programmi esterni, copie archiviate dei registri con codice di verifica, ricevute numerate delle donazioni, fascicolo per rendicontare i bandi e conferma dell'identità sulle azioni più delicate del super admin. 4 migration che aggiungono solo tabelle e colonne; variabili di configurazione nuove, tutte facoltative (`OIDC_LOGIN_GROUPS`, `OIDC_LOGIN_GROUPS_CLAIM`, `OIDC_LOGIN_SCOPES`, `HSTS_MAX_AGE`).

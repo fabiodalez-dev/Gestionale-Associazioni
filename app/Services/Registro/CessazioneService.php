@@ -8,6 +8,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Notifications\Registro\RecessoNotification;
 use App\Services\Soci\SocioActivityLogger;
+use App\Services\VolontariTurni\RegistroVolontari;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ class CessazioneService
         Socio::STATO_TRASFERITO,
     ];
 
-    public function __construct(private readonly SocioActivityLogger $activityLogger, private readonly RecessoOnline $recesso) {}
+    public function __construct(private readonly SocioActivityLogger $activityLogger, private readonly RecessoOnline $recesso, private readonly RegistroVolontari $registro) {}
 
     /**
      * Chi è già cessato, per esempio da un'importazione o dalla sua scheda, ma
@@ -53,7 +54,7 @@ class CessazioneService
     }
 
     /**
-     * @param  array{tipo: string, data: string, motivo?: string|null, delibera_numero?: string|null, delibera_data?: string|null, recesso_id?: string|null}  $dati
+     * @param  array{tipo: string, data: string, motivo?: string|null, delibera_numero?: string|null, delibera_data?: string|null, recesso_id?: string|null, chiudi_registro?: bool}  $dati
      *
      * @throws CessazioneNonAmmessaException
      */
@@ -81,6 +82,11 @@ class CessazioneService
 
             // Le dimissioni chieste online si chiudono con questa cessazione
             $richieste = $this->recesso->chiudi($cessazione, $dati['recesso_id'] ?? null);
+
+            // Solo se chi registra l'ha scelto: chi esce può restare volontario (#381)
+            if ($dati['chiudi_registro'] ?? false) {
+                $this->registro->chiudi($socio, Carbon::parse($dati['data'])->toDateString());
+            }
 
             // Tessere attive → annullate (f.15). UPDATE massiva, fuori
             // dall'hook del modello: anno_non_annullata va azzerata qui, così

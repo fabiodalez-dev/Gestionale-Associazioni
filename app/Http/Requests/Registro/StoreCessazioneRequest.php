@@ -38,6 +38,7 @@ class StoreCessazioneRequest extends FormRequest
             'delibera_numero' => ['nullable', 'string', 'max:50'],
             'delibera_data' => ['nullable', 'date'],
             'recesso_id' => ['nullable', 'uuid'],
+            'chiudi_registro' => ['boolean'],
         ];
     }
 

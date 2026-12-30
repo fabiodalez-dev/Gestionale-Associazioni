@@ -98,7 +98,7 @@
                             <select class="form-select @error('socio_id') is-invalid @enderror" id="socio_id" name="socio_id" required>
                                 <option value="">Seleziona socio...</option>
                                 @foreach ($sociCessabili as $socio)
-                                    <option value="{{ $socio->id }}" @selected(old('socio_id', $recesso?->socio_id) === $socio->id)>
+                                    <option value="{{ $socio->id }}" @if (in_array($socio->id, $nelRegistro, true)) data-registro="1" @endif @selected(old('socio_id', $recesso?->socio_id) === $socio->id)>
                                         {{ $socio->cognome }} {{ $socio->nome }} (n. {{ $socio->numero_socio }} — {{ $socio->stato }})
                                     </option>
                                 @endforeach
@@ -144,6 +144,14 @@
                             @error('delibera_data')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                     </div>
+                    @if ($nelRegistro !== [])
+                        <div class="form-check" id="riga-registro">
+                            <input type="hidden" name="chiudi_registro" value="0">
+                            <input type="checkbox" class="form-check-input" id="chiudi_registro" name="chiudi_registro" value="1" @checked(old('chiudi_registro', in_array(old('tipo'), $chiudonoRegistro, true)))>
+                            <label class="form-check-label" for="chiudi_registro">Chiudi anche l'iscrizione nel registro dei volontari alla stessa data</label>
+                            <div class="form-text">Vale solo per chi è nel registro. Chi esce può restare volontario: in quel caso lasciala aperta.</div>
+                        </div>
+                    @endif
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
@@ -162,6 +170,15 @@
 @push('scripts')
 <script @cspNonce>
     document.addEventListener('DOMContentLoaded', function () {
+        const spunta = document.getElementById('chiudi_registro');
+        if (spunta) {
+            const socio = document.getElementById('socio_id');
+            const tipo = document.getElementById('tipo');
+            const mostra = () => { document.getElementById('riga-registro').hidden = !(socio.selectedOptions[0] && socio.selectedOptions[0].dataset.registro); };
+            socio.addEventListener('change', mostra);
+            tipo.addEventListener('change', () => { spunta.checked = @json($chiudonoRegistro).includes(tipo.value); });
+            mostra();
+        }
         @if ($errors->any() || $recesso)
             const modalEl = document.getElementById('cessazioneModal');
             if (modalEl) { new bootstrap.Modal(modalEl).show(); }

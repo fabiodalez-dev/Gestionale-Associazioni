@@ -17,6 +17,7 @@ use App\Services\VolontariTurni\Abilitazioni;
 use App\Services\VolontariTurni\CandidaturaService;
 use App\Services\VolontariTurni\PostiTurnoService;
 use App\Services\VolontariTurni\RegistroOreService;
+use App\Services\VolontariTurni\RegistroVolontari;
 use App\Services\VolontariTurni\SostituzioniTurno;
 use App\Services\VolontariTurni\SuggerimentiVolontari;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -43,6 +44,7 @@ class TurnoController extends Controller
         private readonly PostiTurnoService $posti,
         private readonly Abilitazioni $abilitazioni,
         private readonly SostituzioniTurno $sostituzioni,
+        private readonly RegistroVolontari $registroVolontari,
     ) {}
 
     public function index(Request $request): View
@@ -104,11 +106,13 @@ class TurnoController extends Controller
         ]);
 
         $suggeriti = $this->suggerimenti->perTurno($turno);
+        $persone = array_values(array_unique([...$suggeriti->pluck('socio.id')->all(), ...$turno->assegnazioni->pluck('socio_id')->all()]));
 
         return view('volontari-turni.turni.show', [
             'turno' => $turno,
             'suggeriti' => $suggeriti,
-            'mancano' => $this->abilitazioni->perTurno($turno, array_values(array_unique([...$suggeriti->pluck('socio.id')->all(), ...$turno->assegnazioni->pluck('socio_id')->all()]))),
+            'mancano' => $this->abilitazioni->perTurno($turno, $persone),
+            'fuoriRegistro' => $this->registroVolontari->perTurno($turno, $persone),
             'durataOre' => $turno->durataOre(),
             'scambi' => $this->sostituzioni->delTurno($turno),
         ]);
@@ -187,7 +191,7 @@ class TurnoController extends Controller
         return redirect()
             ->route('turni.show', $turno)
             ->with('success', 'Volontario assegnato.')
-            ->with('warning', $this->abilitazioni->avviso($turno, $socio));
+            ->with('warning', $this->avviso($turno, $socio));
     }
 
     /**
@@ -207,7 +211,7 @@ class TurnoController extends Controller
         }
 
         return back()->with('success', 'Candidatura confermata.')
-            ->with('warning', $assegnazione->socio === null ? null : $this->abilitazioni->avviso($turno, $assegnazione->socio));
+            ->with('warning', $assegnazione->socio === null ? null : $this->avviso($turno, $assegnazione->socio));
     }
 
     /**
@@ -246,6 +250,12 @@ class TurnoController extends Controller
         return redirect()
             ->route('turni.show', $turno)
             ->with('success', "Presenze registrate ({$registrate}).");
+    }
+
+    /** Abilitazioni che mancano e registro dei volontari: avvisano, non bloccano. */
+    private function avviso(Turno $turno, Socio $socio): ?string
+    {
+        return implode(' ', array_filter([$this->abilitazioni->avviso($turno, $socio), $this->registroVolontari->avviso($turno, $socio)])) ?: null;
     }
 
     /**

@@ -10,6 +10,22 @@
 @if ($scoperte !== [])
     <div class="alert alert-danger">Le polizze valide oggi non bastano per: {{ implode(', ', $scoperte) }}. L'assicurazione è obbligatoria (art. 18 D.Lgs. 117/2017).</div>
 @endif
+@if ($daVerificare->isNotEmpty())
+    <div class="alert alert-warning"><strong>Da verificare: non sono più soci ma nel registro risultano in attività.</strong> Chi esce può restare volontario. Se ha smesso, scrivi la fine dell'attività e avvisa la compagnia.
+        <ul class="mb-0">@foreach ($daVerificare as $riga)<li>@can('update', $riga)<a href="{{ route('registro-volontari.edit', $riga) }}" class="alert-link">{{ $riga->nome_completo }}</a>@else{{ $riga->nome_completo }}@endcan, n. {{ $riga->numero }}</li>@endforeach</ul></div>
+@endif
+@if ($daIscrivere->isNotEmpty())
+    <details class="alert alert-info"><summary>{{ $daIscrivere->count() === 1 ? 'Un socio volontario non è' : $daIscrivere->count().' soci volontari non sono' }} nel registro</summary>
+        <ul class="list-unstyled mb-0 mt-2">@foreach ($daIscrivere as ['socio' => $socio, 'riga' => $riga])
+            <li class="d-flex flex-wrap gap-2 align-items-center mb-1">{{ $socio->cognome }} {{ $socio->nome }} (n. {{ $socio->numero_socio }})
+                @if ($riga)
+                    <span>nel registro c'è il n. {{ $riga->numero }} con il suo codice fiscale</span>
+                    @can('update', $riga)<a href="{{ route('registro-volontari.edit', [$riga, 'numero_socio' => $socio->numero_socio]) }}" class="btn btn-sm btn-outline-primary">Collega</a>@endcan
+                @else
+                    @can('create', \App\Models\VolontarioRegistro::class)<a href="{{ route('registro-volontari.index', ['numero_socio' => $socio->numero_socio]) }}#iscrivi" class="btn btn-sm btn-outline-primary">Precompila</a>@endcan
+                @endif</li>
+        @endforeach</ul></details>
+@endif
 <p>In attività: {{ $attivi['stabile'] ?? 0 }} non occasionali, {{ $attivi['occasionale'] ?? 0 }} occasionali.
     <a href="{{ route('registro-volontari.index', $tutti ? [] : ['stato' => 'tutti']) }}">{{ $tutti ? 'Mostra solo chi è in attività' : 'Mostra anche chi ha cessato' }}</a></p>
 <div class="table-responsive mb-3"><table class="table table-hover align-middle">
@@ -27,12 +43,12 @@
 </table></div>
 {{ $volontari->links() }}
 @can('create', \App\Models\VolontarioRegistro::class)
-<div class="card mb-4"><div class="card-body">
+<div class="card mb-4" id="iscrivi"><div class="card-body">
     <h2 class="h5">Iscrivi un volontario</h2>
     <form method="POST" action="{{ route('registro-volontari.store') }}">
         @csrf
         <div class="row g-2">
-            <div class="col-md-4"><label class="form-label" for="numero_socio">N. socio</label><input type="text" class="form-control" id="numero_socio" name="numero_socio" value="{{ old('numero_socio') }}" maxlength="50"><div class="form-text">Se è un socio, gli altri dati si prendono dalla scheda.</div></div>
+            <div class="col-md-4"><label class="form-label" for="numero_socio">N. socio</label><input type="text" class="form-control" id="numero_socio" name="numero_socio" value="{{ old('numero_socio', $numeroSocio) }}" maxlength="50"><div class="form-text">Se è un socio, gli altri dati si prendono dalla scheda.</div></div>
             <div class="col-md-4"><label class="form-label" for="sezione">Sezione</label><select class="form-select" id="sezione" name="sezione">@foreach (\App\Models\VolontarioRegistro::SEZIONI as $codice => $nome)<option value="{{ $codice }}" @selected((string) old('sezione', 'stabile') === (string) $codice)>{{ $nome }}</option>@endforeach</select></div>
             <div class="col-md-4"><label class="form-label" for="cognome">Cognome</label><input type="text" class="form-control" id="cognome" name="cognome" value="{{ old('cognome') }}" maxlength="100"></div>
             <div class="col-md-4"><label class="form-label" for="nome">Nome</label><input type="text" class="form-control" id="nome" name="nome" value="{{ old('nome') }}" maxlength="100"></div>

@@ -2,56 +2,7 @@
     /** @var \App\Models\Utente $utente */
     $utente = auth()->user();
     $ruoli = ['super_admin' => 'Super admin', 'admin_associazione' => 'Amministratore', 'operatore' => 'Operatore'];
-    // Senza il doppio fattore richiesto niente numeri: qui si arriva solo per attivarlo
-    $tenantAttivo = ! request()->attributes->getBoolean(\App\Http\Middleware\EnsureStaff2fa::BLOCCATO)
-        && (filled(session('associazione_id')) || (! $utente->isSuperAdmin() && filled($utente->associazione_id)));
-
-    // Cose da gestire: richieste dal sito pubblico in attesa
-    $daGestire = collect();
-    if ($tenantAttivo) {
-        if (\Illuminate\Support\Facades\Route::has('richieste-iscrizione.index') && ($utente->isSuperAdmin() || $utente->can('iscrizioni.view'))) {
-            $n = \App\Models\RichiestaIscrizione::query()->inAttesa()->count();
-            if ($n > 0) {
-                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'richiesta di iscrizione da approvare' : 'richieste di iscrizione da approvare', 'icona' => 'bi-person-plus', 'tono' => 'tone-2', 'url' => route('richieste-iscrizione.index')]);
-            }
-        }
-        if (\Illuminate\Support\Facades\Route::has('richieste-modifica-dati.index') && ($utente->isSuperAdmin() || $utente->can('soci.view'))) {
-            $n = \App\Models\RichiestaModificaDati::query()->inAttesa()->count();
-            if ($n > 0) {
-                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'modifica dati da verificare' : 'modifiche dati da verificare', 'icona' => 'bi-person-lines-fill', 'tono' => 'tone-1', 'url' => route('richieste-modifica-dati.index')]);
-            }
-        }
-        if (\Illuminate\Support\Facades\Route::has('tessere.index') && ($utente->isSuperAdmin() || $utente->can('tessere.view'))) {
-            $tenantScadenze = \App\Services\Rinnovi\TessereInScadenza::associazioneCorrente();
-            $giorniScadenze = \App\Services\Rinnovi\TessereInScadenza::giorni($tenantScadenze);
-            $n = \App\Services\Rinnovi\TessereInScadenza::soci($tenantScadenze);
-            if ($n > 0) {
-                $daGestire->push(['n' => $n, 'testo' => ($n === 1 ? 'tessera' : 'tessere').' in scadenza entro '.($giorniScadenze === 1 ? 'un giorno' : $giorniScadenze.' giorni'), 'icona' => 'bi-hourglass-split', 'tono' => 'tone-3', 'url' => $utente->isSuperAdmin() || $utente->can('soci.view') ? \App\Services\Rinnovi\TessereInScadenza::elenco() : route('campagna-rinnovi.index')]);
-            }
-        }
-        if (\Illuminate\Support\Facades\Route::has('quote.index') && ($utente->isSuperAdmin() || $utente->can('quote.view'))) {
-            $n = \App\Models\Quota::query()->whereNull('data_pagamento')->whereDate('data_scadenza', '<', now()->startOfDay())->count();
-            if ($n > 0) {
-                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'quota scaduta non pagata' : 'quote scadute non pagate', 'icona' => 'bi-exclamation-triangle', 'tono' => 'tone-danger', 'url' => route('quote.index', ['status' => \App\Models\Quota::STATO_SCADUTA])]);
-            }
-        }
-        if (\Illuminate\Support\Facades\Route::has('segreteria.index') && $utente->can('viewAny', \App\Models\RichiestaSegreteria::class)) {
-            $n = \App\Models\RichiestaSegreteria::query()->where('da_rispondere', true)->count();
-            if ($n > 0) {
-                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'richiesta di un socio a cui rispondere' : 'richieste dei soci a cui rispondere', 'icona' => 'bi-chat-left-text', 'tono' => 'tone-4', 'url' => route('segreteria.index', ['filtro' => 'da_rispondere'])]);
-            }
-            $n = \App\Models\Appuntamento::query()->diOggi()->count();
-            if ($n > 0) {
-                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'appuntamento di oggi ancora da fare' : 'appuntamenti di oggi ancora da fare', 'icona' => 'bi-calendar-check', 'tono' => 'tone-5', 'url' => route('appuntamenti.index')]);
-            }
-        }
-    }
-    if ($utente->isSuperAdmin()) {
-        $n = \App\Models\RichiestaRegistrazione::query()->daEsaminare()->count();
-        if ($n > 0) {
-            $daGestire->prepend(['n' => $n, 'testo' => $n === 1 ? 'associazione chiede di iscriversi' : 'associazioni chiedono di iscriversi', 'icona' => 'bi-buildings', 'tono' => 'tone-0', 'url' => route('richieste-registrazione.index')]);
-        }
-    }
+    // $tenantAttivo e $daGestire arrivano da AppServiceProvider
     $totaleDaGestire = $daGestire->sum('n');
     $inizialiUtente = mb_strtoupper(mb_substr((string) $utente->nome, 0, 1).mb_substr((string) $utente->cognome, 0, 1)) ?: 'U';
 @endphp

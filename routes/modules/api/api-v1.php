@@ -114,7 +114,14 @@ Route::post('/iscrizioni', [IscrizioneApiController::class, 'store'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':iscrizioni:write'])
     ->name('api.v1.iscrizioni.store');
 
-// Quote (sola lettura)
+// Quote: creare e incassare hanno permessi diversi (#374)
+Route::post('/quote', [QuotaApiController::class, 'store'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote:write'])
+    ->name('api.v1.quote.store');
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote.pagamenti:write'])->group(function () use ($uuidPattern) {
+    Route::post('/quote/dettaglio/{id}/paga', [QuotaApiController::class, 'paga'])->where('id', $uuidPattern)->name('api.v1.quote.paga');
+    Route::post('/quote/dettaglio/{id}/link-pagamento', [QuotaApiController::class, 'linkPagamento'])->where('id', $uuidPattern)->name('api.v1.quote.link');
+});
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote:read'])->group(function () use ($uuidPattern) {
     Route::get('/quote/{socio_id}', [QuotaApiController::class, 'perSocio'])
         ->where('socio_id', $uuidPattern)

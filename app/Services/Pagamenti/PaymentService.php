@@ -159,6 +159,76 @@ class PaymentService
     }
 
     /**
+     * Un incasso registrato da un'automazione (#374): come al banco, e in più
+     * attiva chi aspettava solo di pagare, con la stessa impostazione dei
+     * pagamenti online, perché nessun operatore aprirà la sua scheda.
+     *
+     * @param  array{nome?: string|null, codice_fiscale?: string|null}|null  $pagante
+     * @return bool vero se il socio è diventato attivo
+     */
+    public function registraIncassoAutomatico(Quota $quota, string $metodo, string $dataPagamento, ?Utente $utente = null, ?array $pagante = null): bool
+    {
+        $anno = ModalitaAsdAttiva::annoSociale($quota->associazione_id)->corrente();
+
+        return DB::transaction(function () use ($quota, $metodo, $dataPagamento, $utente, $pagante, $anno): bool {
+            // Stesso ordine del pagamento online: quota, socio, contatore delle tessere
+            Quota::allTenants()->lockForUpdate()->findOrFail($quota->id);
+            $socio = Socio::allTenants()->withTrashed()->lockForUpdate()->find($quota->socio_id);
+            $this->bloccaContatoreTessere($quota, $socio, $anno);
+
+            $this->registerOfflinePayment($quota, $metodo, $dataPagamento, $utente, $pagante);
+            if ($socio === null || ! $this->attivaDopoPagamento($socio, $quota, $anno, "Socio attivato dopo il pagamento ({$metodo}) registrato in automatico.")) {
+                return false;
+            }
+            $this->notifyBestEffort($socio, new BenvenutoSocioNotification($socio));
+
+            return true;
+        }, self::TENTATIVI_PAGAMENTO);
+    }
+
+    /**
+     * Attiva il socio in attesa che ha pagato la quota sociale e gli dà la
+     * tessera dell'anno, se l'associazione l'ha scelto. Pagare un corso o un
+     * carnet non rende socio (modalità ASD, issue #83).
+     */
+    private function attivaDopoPagamento(Socio $socio, Quota $quota, int $anno, string $descrizione): bool
+    {
+        if (PaymentGatewaySetting::forTenant($quota->associazione_id)?->auto_attivazione_pagamento !== true
+            || $socio->trashed() || ! $quota->isAssociativa() || $socio->stato !== Socio::STATO_IN_ATTESA_DI_PAGAMENTO) {
+            return false;
+        }
+        $socio->forceFill([
+            'stato' => Socio::STATO_ATTIVO,
+            'data_iscrizione' => now()->toDateString(),
+        ])->save();
+        $this->logSocioActivity($socio, 'Attivazione automatica', $descrizione);
+        $this->createTesseraForSocio($socio, $anno);
+
+        return true;
+    }
+
+    /**
+     * Contatore delle tessere dell'anno che il pagamento può emettere (rinnovo
+     * del socio attivo o attivazione di quello in attesa), bloccato subito
+     * dopo il socio e prima di ogni lettura non bloccante: l'attesa dietro i
+     * pagamenti concorrenti avviene prima che nasca lo snapshot, quindi con
+     * innodb_snapshot_isolation (MariaDB ≥ 11.6) il contatore aggiornato da
+     * loro non dà 1020. Solo la quota sociale emette tessere (issue #83): una
+     * quota di corso, carnet o centro estivo non blocca nessun contatore.
+     */
+    private function bloccaContatoreTessere(Quota $quota, ?Socio $socio, int $annoAttivazione): void
+    {
+        $anno = match ($socio?->trashed() === false && $quota->isAssociativa() ? $socio->stato : null) {
+            Socio::STATO_ATTIVO => (int) $quota->anno,
+            Socio::STATO_IN_ATTESA_DI_PAGAMENTO => $annoAttivazione,
+            default => null,
+        };
+        if ($anno !== null) {
+            app(TesseraIssuer::class)->bloccaContatore($quota->associazione_id, $anno);
+        }
+    }
+
+    /**
      * Pagamento manuale registrato comunque su una quota già pagata (issue
      * #62, conferma esplicita dell'operatore): la quota resta com'è, nessuna
      * seconda ricevuta né movimento; nasce un PagamentoDaVerificare.
@@ -1154,22 +1224,7 @@ class PaymentService
             /** @var Socio|null $socio */
             $socio = Socio::allTenants()->withTrashed()->lockForUpdate()->find($quota->socio_id);
 
-            // Contatore delle tessere dell'anno che il pagamento può emettere
-            // (rinnovo del socio attivo o attivazione di quello in attesa),
-            // bloccato subito dopo il socio e prima di ogni lettura non
-            // bloccante: l'attesa dietro i pagamenti concorrenti avviene prima
-            // che nasca lo snapshot, quindi con innodb_snapshot_isolation
-            // (MariaDB ≥ 11.6) il contatore aggiornato da loro non dà 1020
-            // Solo la quota sociale emette tessere (issue #83): una quota di
-            // corso, carnet o centro estivo non blocca nessun contatore
-            $annoTessera = match ($socio?->trashed() === false && $quota->isAssociativa() ? $socio->stato : null) {
-                Socio::STATO_ATTIVO => (int) $quota->anno,
-                Socio::STATO_IN_ATTESA_DI_PAGAMENTO => $annoAttivazione,
-                default => null,
-            };
-            if ($annoTessera !== null) {
-                app(TesseraIssuer::class)->bloccaContatore($quota->associazione_id, $annoTessera);
-            }
+            $this->bloccaContatoreTessere($quota, $socio, $annoAttivazione);
 
             $quota->forceFill([
                 'stato' => Quota::STATO_PAGATA,
@@ -1201,28 +1256,9 @@ class PaymentService
                 )
             );
 
-            $config = PaymentGatewaySetting::forTenant($associazioneId);
-
             $eraGiaAttivo = $socio->stato === Socio::STATO_ATTIVO;
 
-            // Attivazione automatica solo con la quota sociale: pagare un
-            // corso o un carnet non rende socio (modalità ASD, issue #83)
-            if ($config !== null && $config->auto_attivazione_pagamento
-                && $quota->isAssociativa()
-                && $socio->stato === Socio::STATO_IN_ATTESA_DI_PAGAMENTO) {
-                $socio->forceFill([
-                    'stato' => Socio::STATO_ATTIVO,
-                    'data_iscrizione' => now()->toDateString(),
-                ])->save();
-
-                $this->logSocioActivity(
-                    $socio,
-                    'Attivazione automatica',
-                    "Socio attivato dopo pagamento online ({$gateway})."
-                );
-
-                $this->createTesseraForSocio($socio, $annoAttivazione);
-
+            if ($this->attivaDopoPagamento($socio, $quota, $annoAttivazione, "Socio attivato dopo pagamento online ({$gateway}).")) {
                 $notifiche[] = [$socio, new BenvenutoSocioNotification($socio)];
             }
 
@@ -1318,7 +1354,7 @@ class PaymentService
         $this->logSocioActivity(
             $socio,
             'Generazione Tessera',
-            "Tessera {$tessera->numero_tessera} generata dopo pagamento online."
+            "Tessera {$tessera->numero_tessera} generata dopo il pagamento."
         );
 
         return $tessera;
@@ -1344,20 +1380,8 @@ class PaymentService
         ?int $anno = null,
         ?string $scadenza = null,
     ): Quota {
-        /** @var Associazione|null $associazione */
-        $associazione = Associazione::find($socio->associazione_id);
-
-        $annoSociale = AnnoSociale::per($associazione);
-        $anno ??= $annoSociale->corrente();
-
-        $dataScadenza = $associazione?->tesseramento()->scadenzaAnnuale()
-            ? now()->addYear()
-            : $annoSociale->fine($anno);
-        // Scadenza calcolata: se cade in un giorno chiuso per la sede del socio slitta (#35)
-        $dataScadenza = max(
-            $scadenza ?? app(CalendarioAperture::class)->slittaSeChiuso($dataScadenza, $socio->sede_id, $socio->associazione_id)->toDateString(),
-            now('Europe/Rome')->toDateString(),
-        );
+        $anno ??= AnnoSociale::per(Associazione::find($socio->associazione_id))->corrente();
+        $dataScadenza = self::scadenzaQuota($socio, $anno, $scadenza);
 
         $quota = new Quota([
             'socio_id' => $socio->id,
@@ -1373,6 +1397,20 @@ class PaymentService
         $quota->save();
 
         return $quota;
+    }
+
+    /** Entro quando va pagata una quota: la data indicata o quella dell'associazione, mai prima di oggi. */
+    public static function scadenzaQuota(Socio $socio, int $anno, ?string $scadenza = null): string
+    {
+        /** @var Associazione|null $associazione */
+        $associazione = Associazione::find($socio->associazione_id);
+        $data = $associazione?->tesseramento()->scadenzaAnnuale() ? now()->addYear() : AnnoSociale::per($associazione)->fine($anno);
+
+        // Scadenza calcolata: se cade in un giorno chiuso per la sede del socio slitta (#35)
+        return max(
+            $scadenza ?? app(CalendarioAperture::class)->slittaSeChiuso($data, $socio->sede_id, $socio->associazione_id)->toDateString(),
+            now('Europe/Rome')->toDateString(),
+        );
     }
 
     // ------------------------------------------------------------------

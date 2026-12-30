@@ -27,6 +27,9 @@ class QuotaData extends Data
         public ?string $tipo,
         public string $categoria,
         public ?string $note,
+        public ?string $codice_pagamento,
+        public bool $ricevuta_emessa,
+        public ?string $link_pagamento_scade_il,
         public string|Optional|null $nome,
         public string|Optional|null $cognome,
         public string|Optional|null $numero_socio,
@@ -47,6 +50,11 @@ class QuotaData extends Data
             tipo: $quota->tipo,
             categoria: (string) ($quota->categoria ?? Quota::CATEGORIA_ASSOCIATIVA),
             note: $quota->note,
+            // Le quote nate prima della 0.8.0 lo ricevono nel dettaglio: qui può mancare
+            codice_pagamento: $quota->codice_pagamento,
+            ricevuta_emessa: (bool) $quota->getAttribute('ricevuta_exists'),
+            // Solo se c'è e fino a quando vale: il link si chiede con il permesso sui pagamenti
+            link_pagamento_scade_il: $quota->hasValidPaymentToken() ? $quota->payment_token_expires?->toIso8601String() : null,
             nome: $conSocio ? $quota->socio?->nome : Optional::create(),
             cognome: $conSocio ? $quota->socio?->cognome : Optional::create(),
             numero_socio: $conSocio ? $quota->socio?->numero_socio : Optional::create(),

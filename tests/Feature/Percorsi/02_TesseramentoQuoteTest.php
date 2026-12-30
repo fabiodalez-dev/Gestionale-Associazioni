@@ -890,9 +890,9 @@ class Percorso02_TesseramentoQuoteTest extends TestCase
         $this->assertTrue($tesseraVecchia->fresh()->isScadutaEffettiva());
         $this->assertSame(Tessera::STATO_SCADUTA, $tesseraVecchia->fresh()->statoVisualizzato());
 
-        // Lista soci: di default solo chi ha la tessera in regola
+        // Lista soci: con «Attive» solo chi ha la tessera in regola
         $this->actingAs($this->admin)
-            ->get(route('soci.index'))
+            ->get(route('soci.index', ['tessera_stato' => 'attive']))
             ->assertOk()
             ->assertSee('Rinnovata')
             ->assertDontSee('Scaduto');

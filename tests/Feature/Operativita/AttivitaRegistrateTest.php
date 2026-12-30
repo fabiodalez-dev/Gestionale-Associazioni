@@ -458,7 +458,7 @@ class AttivitaRegistrateTest extends EmailTestCase
     public static function esportazioniConModello(): array
     {
         return [
-            'soci' => [['ricerca', 'stato della tessera'], static function (self $t, string $modello): string {
+            'soci' => [['ricerca'], static function (self $t, string $modello): string {
                 $t->socio();
 
                 return route('soci.export', ['modello' => $modello, 'search' => 'Bassi', 'tessera_stato' => 'all']);

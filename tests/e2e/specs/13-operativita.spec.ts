@@ -45,8 +45,7 @@ test.describe('Operatività quotidiana (Gestione 2, sezione A)', () => {
         const tag = `blocco${Date.now()}`;
         const emailA = `${tag}-a@example.com`;
         const emailB = `${tag}-b@example.com`;
-        // Entrambi con tessera attiva: la lista soci filtra di default
-        // su tessera_stato=attive
+        // Entrambi con tessera attiva, come due soci in regola
         creaSocioConTessera(emailA);
         creaSocioConTessera(emailB);
 

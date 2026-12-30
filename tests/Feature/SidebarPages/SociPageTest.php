@@ -12,9 +12,6 @@ use Tests\TestCase;
 
 /**
  * Pagina sidebar: /soci (Soci\SocioController@index).
- *
- * Nota: il filtro di default della lista è tessera_stato=attive, quindi
- * i soci compaiono in lista solo se hanno una tessera attiva.
  */
 class SociPageTest extends TestCase
 {

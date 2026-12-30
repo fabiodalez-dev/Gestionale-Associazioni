@@ -4,7 +4,8 @@
 
 @section('content')
     @php
-        $perStato = \App\Models\Socio::query()->selectRaw('stato, count(*) as n')->groupBy('stato')->pluck('n', 'stato');
+        // Come l'elenco: chi non è stato ammesso non è un socio (#372)
+        $perStato = \App\Models\Socio::query()->ammessi()->selectRaw('stato, count(*) as n')->groupBy('stato')->pluck('n', 'stato');
         $totaleSoci = (int) $perStato->sum();
         $tenantScadenze = \App\Services\Rinnovi\TessereInScadenza::associazioneCorrente();
         $giorniScadenze = \App\Services\Rinnovi\TessereInScadenza::giorni($tenantScadenze);
@@ -165,7 +166,7 @@
         {{-- Schede per stato: impostano il filtro "Stato" --}}
         <nav class="nav nav-tabs" aria-label="Filtra per stato">
             @foreach ($schede as [$valoreStato, $etichetta, $conteggio])
-                <a href="{{ route('soci.index', array_merge($filtri, ['status' => $valoreStato])) }}"
+                <a href="{{ route('soci.index', $filtroSoci->perScheda($valoreStato)) }}"
                    class="nav-link {{ $filtri['status'] === $valoreStato ? 'active' : '' }}" data-stato="{{ $valoreStato }}">
                     {{ $etichetta }} <span class="badge-count">{{ number_format($conteggio, 0, ',', '.') }}</span>
                 </a>
@@ -207,9 +208,9 @@
                     <div class="col-6 col-lg-2">
                         <label class="form-label small mb-1" for="tessera_stato">Stato tessera</label>
                         <select class="form-select" id="tessera_stato" name="tessera_stato">
+                            <option value="all" @selected($filtri['tessera_stato'] === 'all')>Tutte</option>
                             <option value="attive" @selected($filtri['tessera_stato'] === 'attive')>Attive</option>
                             <option value="scadute" @selected($filtri['tessera_stato'] === 'scadute')>Scadute</option>
-                            <option value="all" @selected($filtri['tessera_stato'] === 'all')>Tutte</option>
                         </select>
                     </div>
                     <div class="col-6 col-lg-2 d-flex gap-2">
@@ -457,6 +458,7 @@
         }));
         document.querySelectorAll('[data-stato]').forEach(function (scheda) {
             const indirizzo = new URLSearchParams(coppie);
+            @json(\App\Services\Soci\SociFilter::AZZERATI_DALLE_SCHEDE).forEach(k => indirizzo.set(k, 'all'));
             indirizzo.set('status', scheda.dataset.stato);
             scheda.href = '{{ route('soci.index') }}?' + indirizzo.toString();
             scheda.classList.toggle('active', scheda.dataset.stato === filtri.status);

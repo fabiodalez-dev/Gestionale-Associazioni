@@ -90,6 +90,12 @@ test.describe('Colonne e ordine dell\'elenco soci', () => {
         await expect(page.locator('#search')).toHaveValue('E2E');
         await page.locator('[data-stato="Attivo"]').click();
         await expect(page.locator('#status')).toHaveValue('Attivo');
+        // Il numero sulla scheda conta con e senza tessera: quel filtro si azzera (#372)
+        await expect(page.locator('#has_tessera')).toHaveValue('all');
+        // Con uno stato scelto i filtri avanzati sono già aperti
+        await expect(page.locator('#filtriAvanzati')).toHaveClass(/\bshow\b/);
+        await page.locator('#has_tessera').selectOption('yes');
+        await expect(page.locator('#avanzatiAttivi')).toHaveText('1');
 
         const nome = `Filtri in uso ${Date.now()}`;
         await page.getByPlaceholder('Nome preset').fill(nome);

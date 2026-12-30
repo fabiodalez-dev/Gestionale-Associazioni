@@ -3967,7 +3967,7 @@ CREATE TABLE `ricevute` (
   `anno_riferimento` varchar(9) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `importo` decimal(10,2) NOT NULL,
   `emessa_at` datetime NOT NULL,
-  `intestatario_nome` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `intestatario_nome` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `intestatario_cognome` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `intestatario_codice_fiscale` varchar(16) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `numero_socio` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -3987,14 +3987,17 @@ CREATE TABLE `ricevute` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `pagamento_prenotazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `donazione_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_ricevute_assoc_anno_numero` (`associazione_id`,`anno`,`numero`),
   UNIQUE KEY `ricevute_quota_id_unique` (`quota_id`),
   UNIQUE KEY `ricevute_prenotazione_id_unique` (`prenotazione_id`),
   UNIQUE KEY `ricevute_pagamento_prenotazione_id_unique` (`pagamento_prenotazione_id`),
+  UNIQUE KEY `ricevute_donazione_id_unique` (`donazione_id`),
   KEY `ricevute_associazione_id_index` (`associazione_id`),
   KEY `ricevute_socio_id_index` (`socio_id`),
   CONSTRAINT `ricevute_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `ricevute_donazione_id_foreign` FOREIGN KEY (`donazione_id`) REFERENCES `donazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_pagamento_prenotazione_id_foreign` FOREIGN KEY (`pagamento_prenotazione_id`) REFERENCES `pagamenti_prenotazione` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_prenotazione_id_foreign` FOREIGN KEY (`prenotazione_id`) REFERENCES `prenotazioni` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ricevute_quota_id_foreign` FOREIGN KEY (`quota_id`) REFERENCES `quote` (`id`) ON DELETE CASCADE
@@ -6026,6 +6029,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_120001_create_appuntamenti_tables', 1),
 ('2026_12_31_130001_create_passaggi_auto_tables', 1),
 ('2026_12_31_140001_add_lingua_to_soci_and_email_templates', 1),
-('2026_12_31_150001_add_promemoria_to_protocollo_table', 1);
+('2026_12_31_150001_add_promemoria_to_protocollo_table', 1),
+('2026_12_31_150002_add_donazione_to_ricevute_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

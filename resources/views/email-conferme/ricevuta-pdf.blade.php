@@ -6,8 +6,9 @@
 --}}
 @php
     $dati ??= $ricevuta->datiStampa($quota ?? null, $socio ?? null);
-    // Ricevuta di una prenotazione pagata (issue #61): la causale è nell'istantanea
-    $perPrenotazione = $ricevuta->isPerPrenotazione();
+    // Ricevuta di una prenotazione pagata (issue #61) o di una donazione (#379): la causale è nell'istantanea
+    $perDonazione = $ricevuta->donazione_id !== null;
+    $perPrenotazione = $perDonazione || $ricevuta->isPerPrenotazione();
     // Piede: quello salvato all'emissione (modalità ASD/SSD), la frase di sempre per le altre ricevute
     $piede = nl2br(htmlspecialchars($dati['piede'] ?? \App\Settings\AsdFiscoSettings::PIEDE_PREDEFINITO, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
     $euroRicevuta = fn ($valore) => '&euro; '.number_format((float) $valore, 2, ',', '.');
@@ -36,7 +37,7 @@
 </head>
 <body>
     <div class="header">
-        <h1>Ricevuta di pagamento n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }}</h1>
+        <h1>Ricevuta di {{ $perDonazione ? 'donazione' : 'pagamento' }} n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }}</h1>
         <div class="assoc">{{ $associazione?->nome ?? 'Associazione' }}</div>
         @if (filled($associazione?->indirizzo))
             <div>{{ $associazione->indirizzo }}@if (filled($associazione->citta)), {{ $associazione->cap }} {{ $associazione->citta }} ({{ $associazione->provincia }})@endif</div>
@@ -58,7 +59,7 @@
         Si attesta che <strong>{{ filled($dati['intestatario']) ? $dati['intestatario'] : '—' }}</strong>
         @if (filled($dati['numero_socio'])) (socio n. {{ $dati['numero_socio'] }}) @endif
         @if (filled($dati['codice_fiscale'])) &mdash; C.F. {{ $dati['codice_fiscale'] }} @endif
-        ha versato {{ $perPrenotazione ? "l'importo" : 'la quota' }} di seguito {{ $perPrenotazione ? 'dettagliato' : 'dettagliata' }}.
+        ha {{ $perDonazione ? 'donato' : 'versato' }} {{ $perPrenotazione ? "l'importo" : 'la quota' }} di seguito {{ $perPrenotazione ? 'dettagliato' : 'dettagliata' }}.
     </p>
     @if (filled($dati['pagante'] ?? null))
         <p>Pagamento effettuato da <strong>{{ $dati['pagante'] }}</strong>@if (filled($dati['pagante_codice_fiscale'] ?? null)) &mdash; C.F. {{ $dati['pagante_codice_fiscale'] }}@endif.</p>

@@ -108,6 +108,9 @@
                     <td>{{ $donazione->gateway ? ucfirst($donazione->gateway) : '—' }}</td>
                     <td class="text-muted small">{{ $donazione->transaction_id ?: '—' }}</td>
                     <td class="text-end">
+                        @if ($donazione->isPagata() && ($donazione->ricevuta || (filled($donazione->donatore_nome) && ! $donazione->rimborsata_il)))
+                            @can('update', $donazione)<a href="{{ route('donazioni.ricevuta', $donazione) }}" class="btn btn-sm btn-outline-primary mb-1"@if (! $donazione->ricevuta) data-conferma="Emettere la ricevuta? Prende il prossimo numero, nella stessa serie delle quote."@endif>{{ $donazione->ricevuta ? 'Ricevuta '.$donazione->ricevuta->numero_completo : 'Emetti la ricevuta' }}</a>@endcan
+                        @endif
                         @if ($donazione->rimborsata_il)
                             <span class="small text-muted">Rimborsata il {{ $donazione->rimborsata_il->format('d/m/Y') }}</span>
                         @elseif ($donazione->isPagata())

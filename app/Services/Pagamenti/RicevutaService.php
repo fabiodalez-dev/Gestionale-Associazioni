@@ -4,6 +4,7 @@ namespace App\Services\Pagamenti;
 
 use App\Models\Account;
 use App\Models\Associazione;
+use App\Models\Donazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
@@ -226,6 +227,68 @@ class RicevutaService
     }
 
     /**
+     * Emette (idempotente) la ricevuta di una donazione (#379): stessa
+     * numerazione, anno del pagamento. Null se non è pagata, se è stata
+     * restituita o se non si sa a chi intestarla. Una donazione anonima lo è
+     * per il pubblico: la ricevuta ha il nome di chi l'ha fatta.
+     */
+    public function emettiPerDonazione(Donazione $donazione): ?Ricevuta
+    {
+        $esistente = Ricevuta::allTenants()->where('donazione_id', $donazione->id)->first();
+        if ($esistente !== null) {
+            return $esistente;
+        }
+        $testo = Associazione::query()->find($donazione->associazione_id)?->datiDonazioni()->testo_attestazione ?? '';
+
+        try {
+            return DB::transaction(function () use ($donazione, $testo): ?Ricevuta {
+                $donazione = Donazione::allTenants()->lockForUpdate()->find($donazione->id);
+                if ($donazione === null || ! $donazione->isPagata() || $donazione->pagata_at === null || $donazione->rimborsata_il !== null || blank($donazione->donatore_nome)) {
+                    return null;
+                }
+                $anno = (int) $donazione->pagata_at->year;
+                $numero = $this->prossimoNumero($donazione->associazione_id, $anno);
+                $raccolta = $donazione->raccolta()->withoutGlobalScopes()->value('nome');
+
+                $ricevuta = Ricevuta::create([
+                    'associazione_id' => $donazione->associazione_id,
+                    'donazione_id' => $donazione->id,
+                    'numero' => $numero,
+                    'anno' => $anno,
+                    'importo' => $donazione->importo,
+                    'emessa_at' => now(),
+                    'intestatario_nome' => $donazione->donatore_nome,
+                    'intestatario_codice_fiscale' => $donazione->donatore_codice_fiscale,
+                    'tipo_quota' => mb_substr('Donazione'.($raccolta !== null ? ' per «'.$raccolta.'»' : ''), 0, 100),
+                    'metodo_pagamento' => $donazione->gateway,
+                    'data_pagamento' => $donazione->pagata_at->toDateString(),
+                    'riferimento_transazione' => $donazione->transaction_id,
+                    'nota_fiscale' => $donazione->isTracciabile() ? ($testo !== '' ? $testo : null) : 'Donazione in contanti, senza diritto a detrazione o deduzione.',
+                    // Non quello delle quote, che la dice non valida ai fini fiscali
+                    'piede' => $donazione->isTracciabile() ? 'Da conservare con la prova del pagamento (estratto conto, ricevuta della carta o del bonifico).' : '',
+                ]);
+                $this->verifiche->perRicevuta($ricevuta);
+
+                return $ricevuta;
+            }, self::TENTATIVI);
+        } catch (UniqueConstraintViolationException) {
+            return Ricevuta::allTenants()->where('donazione_id', $donazione->id)->first();
+        }
+    }
+
+    /** Il codice fiscale che la segreteria ha completato dopo: solo se sulla ricevuta manca. */
+    private function completaDonatore(Ricevuta $ricevuta): void
+    {
+        if ($ricevuta->donazione_id !== null && $ricevuta->intestatario_codice_fiscale === null) {
+            $codice = Donazione::allTenants()->whereKey($ricevuta->donazione_id)->value('donatore_codice_fiscale');
+            if ($codice !== null) {
+                $ricevuta->update(['intestatario_codice_fiscale' => $codice]);
+                $this->verifiche->aggiornaDonatore($ricevuta);
+            }
+        }
+    }
+
+    /**
      * Anno della serie di numerazione e anno di riferimento da stampare.
      * Senza stagione sportiva: l'anno della quota, come sempre (nessun
      * anno di riferimento a parte). Con la stagione: l'anno solare del
@@ -308,6 +371,7 @@ class RicevutaService
         // ASD/SSD): si completa ora se il dato è arrivato, altrimenti la
         // ricevuta si stampa senza la nota, mai con un codice fiscale vuoto
         $this->fisco->completaDetrazione($ricevuta);
+        $this->completaDonatore($ricevuta);
 
         $quota = $this->quota($ricevuta);
         $socio = $this->socio($quota);

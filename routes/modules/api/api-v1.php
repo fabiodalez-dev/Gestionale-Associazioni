@@ -132,6 +132,10 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':quote:read'])->
     Route::get('/quote', [QuotaApiController::class, 'index'])->name('api.v1.quote.index');
 });
 
+Route::get('/donazioni/{id}/ricevuta.pdf', [DonazioneApiController::class, 'ricevuta'])->where('id', $uuidPattern)
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':donazioni.ricevute:read'])
+    ->name('api.v1.donazioni.ricevuta');
+
 // Ciò che i webhook annunciano con il solo identificativo (#325)
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':donazioni:read'])->group(function () use ($uuidPattern) {
     Route::get('/donazioni', [DonazioneApiController::class, 'index'])->name('api.v1.donazioni.index');

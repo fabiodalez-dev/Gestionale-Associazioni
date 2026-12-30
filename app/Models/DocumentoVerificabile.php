@@ -42,6 +42,8 @@ class DocumentoVerificabile extends Model
 
     public const TIPO_RICEVUTA = 'ricevuta';
 
+    public const TIPO_RICEVUTA_DONAZIONE = 'ricevuta_donazione';
+
     public const TIPO_ATTESTATO_VOLONTARIATO = 'attestato_volontariato';
 
     public const TIPO_ATTESTATO_PARTECIPAZIONE = 'attestato_partecipazione';
@@ -111,6 +113,7 @@ class DocumentoVerificabile extends Model
     {
         return match ($this->tipo) {
             self::TIPO_RICEVUTA => 'Ricevuta di pagamento quota',
+            self::TIPO_RICEVUTA_DONAZIONE => 'Ricevuta di donazione',
             self::TIPO_ATTESTATO_VOLONTARIATO => 'Attestato di volontariato',
             self::TIPO_ATTESTATO_PARTECIPAZIONE => 'Attestato di partecipazione',
             self::TIPO_VERBALE => 'Verbale firmato con codice',

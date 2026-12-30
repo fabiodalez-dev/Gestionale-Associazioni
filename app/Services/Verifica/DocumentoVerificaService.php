@@ -16,16 +16,13 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Codici di verifica pubblica dei documenti PDF (#77): ricevute delle
- * quote, attestati annuali di volontariato e attestati di partecipazione.
+ * Codici di verifica pubblica dei documenti PDF (#77): ricevute di
+ * quote e donazioni (#379), attestati annuali di volontariato e attestati di partecipazione.
  *
  * Il codice è di 12 caratteri Crockford base32 (60 bit da random_bytes),
  * stampato come XXXX-XXXX-XXXX con un QR che punta alla pagina di
  * verifica. La rotta NON è firmata: il codice stesso fa da capability e
  * deve poter essere digitato a mano.
- *
- * Fuori scope per scelta: ricevute delle donazioni (solo email, nessun
- * PDF). La tabella le accoglierebbe con un nuovo `tipo`.
  */
 class DocumentoVerificaService
 {
@@ -44,8 +41,9 @@ class DocumentoVerificaService
      */
     public function perRicevuta(Ricevuta $ricevuta, ?Socio $socio = null): DocumentoVerificabile
     {
+        $tipo = $ricevuta->donazione_id !== null ? DocumentoVerificabile::TIPO_RICEVUTA_DONAZIONE : DocumentoVerificabile::TIPO_RICEVUTA;
         $esistente = $this->perOrigine($ricevuta)
-            ->where('tipo', DocumentoVerificabile::TIPO_RICEVUTA)
+            ->where('tipo', $tipo)
             ->oldest()
             ->first();
 
@@ -56,10 +54,10 @@ class DocumentoVerificaService
         $nome = $ricevuta->intestatario_nome ?? $socio?->nome;
         $cognome = $ricevuta->intestatario_cognome ?? $socio?->cognome;
 
-        return $this->crea($ricevuta, DocumentoVerificabile::TIPO_RICEVUTA, [
+        return $this->crea($ricevuta, $tipo, [
             'chiave_valida' => DocumentoVerificabile::TIPO_RICEVUTA.':'.$ricevuta->getKey(),
             'associazione_id' => $ricevuta->associazione_id,
-            'nominativo_abbreviato' => self::nominativoAbbreviato($nome, $cognome),
+            'nominativo_abbreviato' => $ricevuta->donazione_id !== null ? $this->donatore($ricevuta) : self::nominativoAbbreviato($nome, $cognome),
             'riferimento' => $ricevuta->numero.'/'.$ricevuta->anno,
             'data_documento' => ($ricevuta->emessa_at ?? now())->toDateString(),
             'importo' => $ricevuta->importo,
@@ -327,6 +325,34 @@ class DocumentoVerificaService
         $nominativo = trim($nome.' '.($cognome !== '' ? mb_strtoupper(mb_substr($cognome, 0, 1)).'.' : ''));
 
         return $nominativo !== '' ? mb_substr($nominativo, 0, 120) : null;
+    }
+
+    /** Il codice fiscale arrivato dopo può dire che il donatore è un ente, da scrivere per intero. */
+    public function aggiornaDonatore(Ricevuta $ricevuta): void
+    {
+        $this->perOrigine($ricevuta)->where('tipo', DocumentoVerificabile::TIPO_RICEVUTA_DONAZIONE)
+            ->update(['nominativo_abbreviato' => $this->donatore($ricevuta)]);
+    }
+
+    /**
+     * Il donatore nella verifica pubblica. Il nome è un campo solo e non si sa
+     * dove comincia il cognome: di una persona restano le iniziali. Un ente,
+     * che ha un codice fiscale di 11 cifre, si legge per intero.
+     */
+    private function donatore(Ricevuta $ricevuta): ?string
+    {
+        if ((bool) $ricevuta->donazione()->withoutGlobalScopes()->value('anonimo')) {
+            return 'Anonimo';
+        }
+        $nome = trim((string) $ricevuta->intestatario_nome);
+        if ($nome === '') {
+            return null;
+        }
+        if (preg_match('/^\d{11}$/', (string) $ricevuta->intestatario_codice_fiscale) !== 1) {
+            $nome = implode(' ', array_map(fn (string $parola): string => mb_strtoupper(mb_substr($parola, 0, 1)).'.', (array) preg_split('/\s+/', $nome)));
+        }
+
+        return mb_substr($nome, 0, 120);
     }
 
     /**

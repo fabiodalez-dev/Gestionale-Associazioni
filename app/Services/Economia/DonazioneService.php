@@ -4,7 +4,11 @@ namespace App\Services\Economia;
 
 use App\Models\Donazione;
 use App\Models\Movimento;
+use App\Models\Ricevuta;
 use App\Notifications\Economia\RicevutaDonazioneNotification;
+use App\Services\Pagamenti\RicevutaService;
+use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\RilanciaConflitti;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -19,7 +23,13 @@ use Illuminate\Validation\ValidationException;
  */
 class DonazioneService
 {
-    public function __construct(protected PrimaNotaService $primaNota) {}
+    use RilanciaConflitti;
+
+    public function __construct(
+        protected PrimaNotaService $primaNota,
+        private readonly RicevutaService $ricevute,
+        private readonly DocumentoVerificaService $verifiche,
+    ) {}
 
     /**
      * Marca la donazione come pagata (webhook). Ack SEMPRE al gateway
@@ -98,6 +108,11 @@ class DonazioneService
                 throw ValidationException::withMessages(['data' => 'Questa donazione non è pagata o è già stata rimborsata.']);
             }
             $bloccata->update(['rimborsata_il' => $data]);
+            // La ricevuta già consegnata, alla verifica, risulta annullata
+            $ricevuta = Ricevuta::allTenants()->where('donazione_id', $bloccata->id)->first();
+            if ($ricevuta !== null) {
+                $this->verifiche->annullaPerOrigine($ricevuta);
+            }
             Movimento::create([
                 'associazione_id' => $bloccata->associazione_id,
                 'tipo' => Movimento::TIPO_USCITA,
@@ -118,9 +133,25 @@ class DonazioneService
         // Movimento automatico in prima nota (f.13/f.15)
         $this->primaNota->registraDonazioneBestEffort($donazione);
 
+        // Prima dell'email, che la porta in allegato
+        $this->emettiRicevutaBestEffort($donazione);
+
         // Ricevuta email al donatore (best-effort)
         if ($ricevuta) {
             $this->inviaRicevutaBestEffort($donazione);
+        }
+    }
+
+    /** Ricevuta numerata, se l'associazione la vuole per ogni donazione (#379). */
+    private function emettiRicevutaBestEffort(Donazione $donazione): void
+    {
+        try {
+            if ($donazione->associazione?->datiDonazioni()->ricevute === true) {
+                $this->ricevute->emettiPerDonazione($donazione);
+            }
+        } catch (\Throwable $e) {
+            $this->rilanciaConflitto($e);
+            Log::warning('DonazioneService::emettiRicevutaBestEffort', ['donazione_id' => $donazione->id, 'error' => $e->getMessage()]);
         }
     }
 

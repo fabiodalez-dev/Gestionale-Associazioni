@@ -51,7 +51,7 @@
                             @if ($documento->nominativo_abbreviato)
                                 <p><strong>{{ __('Intestatario:') }}</strong> {{ $documento->nominativo_abbreviato }}</p>
                             @endif
-                            @if ($documento->tipo === 'ricevuta')
+                            @if (in_array($documento->tipo, ['ricevuta', 'ricevuta_donazione'], true))
                                 <p><strong>{{ __('Ricevuta n.:') }}</strong> {{ $documento->riferimento }}</p>
                                 @if ($documento->importo !== null)
                                     <p><strong>{{ __('Importo:') }}</strong> &euro; {{ number_format((float) $documento->importo, 2, ',', '.') }}</p>

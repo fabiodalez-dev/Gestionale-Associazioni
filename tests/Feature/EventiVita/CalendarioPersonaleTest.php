@@ -8,6 +8,7 @@ use App\Models\Abilitazione;
 use App\Models\Account;
 use App\Models\Adempimento;
 use App\Models\AdempimentoAnno;
+use App\Models\Appuntamento;
 use App\Models\Associazione;
 use App\Models\Bando;
 use App\Models\CalendarioFeedToken;
@@ -453,6 +454,42 @@ class CalendarioPersonaleTest extends TestCase
         $this->assertStringContainsString('SUMMARY:Abilitazione: 1 scadenza', $dellaSede);
         $tutte = $this->feed(CalendarioFeedToken::genera($this->staff('admin_associazione'), $this->associazione->id))->assertOk()->getContent();
         $this->assertStringContainsString('SUMMARY:Abilitazione: 2 scadenze', $tutte);
+    }
+
+    public function test_feed_staff_con_gli_appuntamenti_senza_nome_e_motivo(): void
+    {
+        $sede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Padova']);
+        $altraSede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
+        $this->socio->update(['sede_id' => $sede->id, 'cognome' => 'Quartararo']);
+        $lontano = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $altraSede->id]);
+        $giorno = now()->addDays(3)->toDateString();
+        $prendi = fn (Socio $socio, string $ora, array $dati = []) => Appuntamento::query()->create($dati + ['associazione_id' => $this->associazione->id, 'sede_id' => $socio->sede_id, 'socio_id' => $socio->id, 'inizio' => "{$giorno} {$ora}:00", 'fine' => "{$giorno} {$ora}:30", 'motivo' => 'Motivo riservato']);
+        $primo = $prendi($this->socio, '09');
+        $prendi($this->socio, '10', ['disdetto_il' => now()]);
+        $prendi($lontano, '11');
+        $altra = Associazione::factory()->create();
+        $prendi(Socio::factory()->create(['associazione_id' => $altra->id]), '12', ['associazione_id' => $altra->id, 'sede_id' => null]);
+
+        $ics = $this->feed(CalendarioFeedToken::genera($this->staff('segretario'), $this->associazione->id))->assertOk()->getContent();
+        $this->assertIcsValido($ics);
+        $testo = implode("\n", $this->righe($ics));
+        $this->assertSame(3, substr_count($testo, 'Appuntamento con un socio'));
+        $this->assertSame(1, substr_count($testo, 'SUMMARY:Annullato: Appuntamento con un socio'));
+        $this->assertStringContainsString('STATUS:CANCELLED', $testo);
+        $this->assertStringContainsString('LOCATION:Padova', $testo);
+        $this->assertStringContainsString('UID:appuntamento-staff-'.$primo->id.'@', $testo);
+        $this->assertStringContainsString(route('appuntamenti.index', ['dal' => $giorno]), $testo);
+        $this->assertStringNotContainsString('Quartararo', $testo);
+        $this->assertStringNotContainsString('Motivo riservato', $testo);
+
+        // Una sola sede: solo gli appuntamenti dei suoi soci
+        $limitato = $this->staff('segretario');
+        $limitato->assegnaSedi([$altraSede->id]);
+        $this->assertSame(1, substr_count($this->feed(CalendarioFeedToken::genera($limitato, $this->associazione->id))->assertOk()->getContent(), 'Appuntamento con un socio'));
+
+        $senza = $this->staff('segretario');
+        $senza->syncRoles([]);
+        $this->assertStringNotContainsString('Appuntamento con un socio', $this->feed(CalendarioFeedToken::genera($senza, $this->associazione->id))->assertOk()->getContent());
     }
 
     public function test_senza_permesso_sulle_quote_la_sezione_non_compare(): void

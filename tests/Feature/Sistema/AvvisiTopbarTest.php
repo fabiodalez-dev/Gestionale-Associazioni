@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Sistema;
 
+use App\Models\Appuntamento;
 use App\Models\Associazione;
 use App\Models\Quota;
+use App\Models\RichiestaSegreteria;
+use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
 use Database\Seeders\RolesSeeder;
@@ -31,6 +34,52 @@ class AvvisiTopbarTest extends TestCase
             ->assertSee('quota scaduta non pagata')
             ->assertSee('rel="manifest"', false)
             ->assertSee('service-worker.js', false);
+    }
+
+    public function test_richieste_dei_soci_e_appuntamenti_di_oggi_tra_gli_avvisi(): void
+    {
+        $this->seed(RolesSeeder::class);
+        // Le 10 in Italia
+        $this->travelTo('2027-03-02 09:00:00');
+        $associazione = Associazione::factory()->create();
+        [$centro, $mare] = [Sede::create(['associazione_id' => $associazione->id, 'nome' => 'Centro']), Sede::create(['associazione_id' => $associazione->id, 'nome' => 'Mare'])];
+        $staff = function (string $ruolo) use ($associazione): Utente {
+            $utente = Utente::factory()->operatore()->create(['associazione_id' => $associazione->id]);
+            $utente->syncRoles([$ruolo]);
+
+            return $utente;
+        };
+        $soci = [];
+        foreach ([$centro, $mare] as $sede) {
+            $soci[] = $socio = Socio::factory()->create(['associazione_id' => $associazione->id, 'sede_id' => $sede->id]);
+            RichiestaSegreteria::query()->create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'richiedente' => 'Anna', 'argomento' => 'altro', 'oggetto' => 'Prova', 'ultimo_messaggio_il' => now()]);
+        }
+        RichiestaSegreteria::query()->create(['associazione_id' => $associazione->id, 'socio_id' => $soci[0]->id, 'richiedente' => 'Anna', 'argomento' => 'altro', 'oggetto' => 'Già risposta', 'da_rispondere' => false, 'stato' => RichiestaSegreteria::IN_CORSO, 'ultimo_messaggio_il' => now()]);
+        $prendi = fn (Socio $socio, string $inizio, string $fine, bool $disdetto = false) => Appuntamento::query()->create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'inizio' => $inizio, 'fine' => $fine, 'disdetto_il' => $disdetto ? now() : null]);
+        // Finito, in corso, più tardi, disdetto, domani
+        $prendi($soci[0], '2027-03-02 09:00', '2027-03-02 09:30');
+        $prendi($soci[0], '2027-03-02 09:45', '2027-03-02 10:15');
+        $prendi($soci[1], '2027-03-02 18:00', '2027-03-02 18:30');
+        $prendi($soci[1], '2027-03-02 19:00', '2027-03-02 19:30', true);
+        $prendi($soci[0], '2027-03-03 09:00', '2027-03-03 09:30');
+
+        $this->actingAs($staff('segretario'))->get(route('dashboard'))->assertOk()
+            ->assertSee('<b>2</b> richieste dei soci a cui rispondere', false)->assertSee(e(route('segreteria.index', ['filtro' => 'da_rispondere'])), false)
+            ->assertSee('<b>2</b> appuntamenti di oggi ancora da fare', false);
+
+        // Chi segue una sola sede conta solo quelli dei suoi soci
+        $limitato = $staff('segretario');
+        $limitato->assegnaSedi([$centro->id]);
+        $this->actingAs($limitato->fresh())->get(route('dashboard'))->assertOk()
+            ->assertSee('<b>1</b> richiesta di un socio a cui rispondere', false)->assertSee('<b>1</b> appuntamento di oggi ancora da fare', false);
+
+        $senza = $staff('segretario');
+        $senza->syncRoles([]);
+        $this->actingAs($senza)->get(route('dashboard'))->assertOk()->assertDontSee('a cui rispondere')->assertDontSee('di oggi ancora da fare');
+
+        // A fine agenda l'avviso si spegne
+        $this->travelTo('2027-03-02 18:00:00');
+        $this->actingAs($staff('segretario'))->get(route('dashboard'))->assertOk()->assertDontSee('di oggi ancora da fare');
     }
 
     public function test_il_service_worker_non_salva_le_pagine(): void

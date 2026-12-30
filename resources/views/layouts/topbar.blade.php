@@ -35,6 +35,16 @@
                 $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'quota scaduta non pagata' : 'quote scadute non pagate', 'icona' => 'bi-exclamation-triangle', 'tono' => 'tone-danger', 'url' => route('quote.index', ['status' => \App\Models\Quota::STATO_SCADUTA])]);
             }
         }
+        if (\Illuminate\Support\Facades\Route::has('segreteria.index') && $utente->can('viewAny', \App\Models\RichiestaSegreteria::class)) {
+            $n = \App\Models\RichiestaSegreteria::query()->where('da_rispondere', true)->count();
+            if ($n > 0) {
+                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'richiesta di un socio a cui rispondere' : 'richieste dei soci a cui rispondere', 'icona' => 'bi-chat-left-text', 'tono' => 'tone-4', 'url' => route('segreteria.index', ['filtro' => 'da_rispondere'])]);
+            }
+            $n = \App\Models\Appuntamento::query()->diOggi()->count();
+            if ($n > 0) {
+                $daGestire->push(['n' => $n, 'testo' => $n === 1 ? 'appuntamento di oggi ancora da fare' : 'appuntamenti di oggi ancora da fare', 'icona' => 'bi-calendar-check', 'tono' => 'tone-5', 'url' => route('appuntamenti.index')]);
+            }
+        }
     }
     if ($utente->isSuperAdmin()) {
         $n = \App\Models\RichiestaRegistrazione::query()->daEsaminare()->count();

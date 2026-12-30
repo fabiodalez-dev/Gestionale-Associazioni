@@ -60,6 +60,19 @@ class Appuntamento extends Model
         return $query->whereNull('disdetto_il')->where('inizio', '>', OraItaliana::adesso()->toDateTimeString());
     }
 
+    /**
+     * Quelli di oggi non ancora finiti: l'avviso si spegne quando l'agenda è conclusa.
+     *
+     * @param  Builder<Appuntamento>  $query
+     * @return Builder<Appuntamento>
+     */
+    public function scopeDiOggi(Builder $query): Builder
+    {
+        $adesso = OraItaliana::adesso();
+
+        return $query->whereNull('disdetto_il')->where('fine', '>', $adesso->toDateTimeString())->where('inizio', '<=', $adesso->endOfDay()->toDateTimeString());
+    }
+
     /** «martedì 2 marzo alle 9:30», nella lingua della pagina. */
     public function quando(): string
     {

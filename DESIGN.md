@@ -25,7 +25,7 @@ Strategia: **Restrained**. Neutri tintati verso il hue dell'arancio brand (OKLCH
 
 ## Typography
 
-- Famiglia unica: **Inter** (woff2 variabile locale in `assets/fonts/`, fallback `system-ui, -apple-system, "Segoe UI", sans-serif`). Niente display font.
+- Famiglia unica: **Public Sans** (woff2 variabile locale in `assets/fonts/`, con la sua licenza OFL, fallback `system-ui, -apple-system, "Segoe UI", sans-serif`). Niente display font.
 - Scala fissa rem, ratio 1.2: 12.5 / 13.5 / 14 (body) / 16 / 19 / 23 / 28.
 - Pesi: 400 body, 500 label/nav, 600 heading e valori chiave. Mai 700+.
 - Dati numerici: `font-variant-numeric: tabular-nums` su tabelle e metriche.

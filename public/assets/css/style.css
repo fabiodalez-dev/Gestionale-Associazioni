@@ -4,15 +4,6 @@
  * Stile: Flat, minimale, SaaS moderno
  */
 
-/* === Inter Font (locale) === */
-@font-face {
-    font-family: 'Inter';
-    src: url('../fonts/InterVariable.woff2') format('woff2');
-    font-weight: 100 900;
-    font-style: normal;
-    font-display: swap;
-}
-
 /* === Design Tokens === */
 :root {
     /* Primary - verde acqua */
@@ -83,7 +74,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 0.875rem;
     line-height: 1.5;
     color: var(--text-primary);

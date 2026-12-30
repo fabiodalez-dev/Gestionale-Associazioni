@@ -33,6 +33,10 @@ class WebhookUscita extends Model
         'prenotazione.annullata' => 'Prenotazione annullata',
         'evento.pubblicato' => 'Evento pubblicato',
         'modulo.risposta_ricevuta' => 'Risposta a un modulo online',
+        'segreteria.richiesta_aperta' => 'Nuova richiesta di un socio alla segreteria',
+        'segreteria.messaggio_socio' => 'Nuovo messaggio di un socio in una richiesta già aperta',
+        'appuntamento.prenotato' => 'Appuntamento con la segreteria preso',
+        'appuntamento.disdetto' => 'Appuntamento con la segreteria disdetto',
     ];
 
     /** @var list<string> */

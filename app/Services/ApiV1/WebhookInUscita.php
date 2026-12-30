@@ -3,13 +3,16 @@
 namespace App\Services\ApiV1;
 
 use App\Jobs\ConsegnaWebhook;
+use App\Models\Appuntamento;
 use App\Models\Associazione;
 use App\Models\Cessazione;
 use App\Models\Donazione;
 use App\Models\Evento;
+use App\Models\MessaggioSegreteria;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
+use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use App\Models\Tessera;
@@ -30,6 +33,8 @@ class WebhookInUscita
 {
     /** Campi che cambiano con accessi e invii automatici, non con una modifica del socio */
     private const CAMPI_TECNICI = ['updated_at', 'password_hash', 'password_reset_token', 'password_reset_expires', 'rinnovo_token', 'rinnovo_token_expires', 'email_opt_out_token', 'remember_token'];
+
+    private const CAMPI_RICHIESTA = ['socio_id', 'argomento', 'stato', 'da_rispondere'];
 
     /** La coda è la stessa delle email. */
     public const MASSIMO_RIPROVE = 100;
@@ -235,6 +240,10 @@ class WebhookInUscita
             $modello instanceof Quota => [$modello->data_pagamento !== null && ($creato || ($modello->wasChanged('data_pagamento') && ($modello->getPrevious()['data_pagamento'] ?? null) === null)) ? 'quota.pagata' : null],
             $modello instanceof Donazione => [$diventato('stato', Donazione::STATO_PAGATA) ? 'donazione.ricevuta' : null],
             $modello instanceof Evento => [$diventato('stato_pubblicazione', Evento::STATO_PUBBLICATO) ? 'evento.pubblicato' : null],
+            $modello instanceof RichiestaSegreteria => [$creato ? 'segreteria.richiesta_aperta' : null],
+            // Il primo messaggio nasce con la richiesta, che ha già il suo evento
+            $modello instanceof MessaggioSegreteria => [$creato && ! $modello->dalla_segreteria && ! $modello->primo() ? 'segreteria.messaggio_socio' : null],
+            $modello instanceof Appuntamento => [$creato ? 'appuntamento.prenotato' : null, ! $creato && $modello->disdetto_il !== null && $modello->wasChanged('disdetto_il') ? 'appuntamento.disdetto' : null],
             default => [],
         }));
     }
@@ -257,6 +266,9 @@ class WebhookInUscita
             $modello instanceof Tessera => ['socio_id', 'numero_tessera', 'anno_validita', 'data_scadenza'],
             $modello instanceof RispostaModulo => ['modulo_id', 'socio_id'],
             $modello instanceof Evento => ['titolo', 'data_evento', 'luogo'],
+            // Mai oggetto, testo e motivo: li scrive il socio, e possono essere delicati
+            $modello instanceof RichiestaSegreteria => self::CAMPI_RICHIESTA,
+            $modello instanceof Appuntamento => ['socio_id', 'sede_id', 'inizio', 'fine'],
             default => [],
         };
 
@@ -264,9 +276,12 @@ class WebhookInUscita
         if ($modello instanceof RichiestaIscrizione) {
             return $dati + ['stato' => $modello->stato, 'socio_id' => $modello->socio_id] + array_intersect_key($modello->dati_form ?? [], ['nome' => true, 'cognome' => true, 'email' => true]);
         }
+        if ($modello instanceof MessaggioSegreteria) {
+            return $dati + ['richiesta_id' => $modello->richiesta_id] + ($modello->richiesta?->only(self::CAMPI_RICHIESTA) ?? []);
+        }
         foreach ($campi as $campo) {
             $valore = $modello->getAttribute($campo);
-            if ($campo === 'data_evento' && $valore instanceof \DateTimeInterface) {
+            if (in_array($campo, ['data_evento', 'inizio', 'fine'], true) && $valore instanceof \DateTimeInterface) {
                 $valore = OraItaliana::istante($valore);
             }
             $dati[$campo] = $valore instanceof \DateTimeInterface ? $valore->format(in_array($campo, ['data_pagamento', 'data', 'data_scadenza'], true) ? 'Y-m-d' : 'c') : $valore;

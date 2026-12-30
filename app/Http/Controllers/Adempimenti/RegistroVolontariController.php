@@ -62,6 +62,9 @@ class RegistroVolontariController extends Controller
             'attivi' => $attivi,
             'polizze' => $polizze,
             'scoperte' => $scoperte,
+            'daIscrivere' => $this->registro->daIscrivere(),
+            'daVerificare' => $this->registro->daVerificare(),
+            'numeroSocio' => $request->string('numero_socio')->limit(50, '')->toString(),
         ]);
     }
 
@@ -79,16 +82,24 @@ class RegistroVolontariController extends Controller
         }
         $dati = $this->registro->valida($request);
         $this->registro->unaSolaAttiva($socio?->id, $dati['cessato_il'] ?? null);
+        $senzaScheda = $socio === null ? null : $this->registro->aperte($socio)->whereNull('socio_id')->first();
+        if ($senzaScheda !== null) {
+            return back()->withErrors(['numero_socio' => "Nel registro c'è già il n. {$senzaScheda->numero} con questo codice fiscale: aprilo e scrivi il numero del socio."])->withInput();
+        }
         $this->registro->iscrivi((string) session('associazione_id'), $dati, $socio);
 
         return redirect()->route('registro-volontari.index')->with('success', 'Volontario iscritto. Comunicalo alla compagnia di assicurazione.');
     }
 
-    public function edit(VolontarioRegistro $volontario): View
+    public function edit(Request $request, VolontarioRegistro $volontario): View
     {
         $this->authorize('update', $volontario);
 
-        return view('adempimenti.volontario', ['volontario' => $volontario]);
+        return view('adempimenti.volontario', [
+            'volontario' => $volontario,
+            // Dal riquadro dei soci da iscrivere: il numero è già scritto, si salva dopo averlo controllato
+            'numeroSocio' => $volontario->socio()->withoutGlobalScopes()->value('numero_socio') ?? $request->string('numero_socio')->limit(50, '')->toString(),
+        ]);
     }
 
     public function update(Request $request, VolontarioRegistro $volontario): RedirectResponse

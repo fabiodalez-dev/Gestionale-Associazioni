@@ -204,9 +204,14 @@
         screenEvents.classList.toggle('d-none', name !== 'events');
         screenCheckin.classList.toggle('d-none', name !== 'checkin');
         if (name !== 'checkin' && scanner) {
-            scanner.stop().catch(function() {});
+            fermaScanner(scanner);
             scanner = null;
         }
+    }
+
+    // Senza fotocamera, o mentre si aspetta il permesso, stop() lancia un errore invece di restituirlo
+    function fermaScanner(quale) {
+        try { quale.stop().catch(function() {}); } catch (e) { /* non era partita */ }
     }
 
     // ---- Setup ----
@@ -289,8 +294,8 @@
     // ---- Eventi ----
     function loadEvents() {
         showScreen('events');
-        apiFetch('/eventi?limit=100')
-            .then(function(r) { return r.json(); })
+        // Con poco segnale una richiesta può restare appesa: dopo un po' si dice che manca la rete
+        (navigator.onLine ? conLimite('/eventi?limit=100') : Promise.reject(new Error('senza rete')))
             .then(function(data) {
                 if (!data.success || !data.eventi || data.eventi.length === 0) {
                     eventsList.textContent = '';
@@ -412,13 +417,16 @@
     // ---- Scanner QR ----
     function startScanner() {
         if (scanner) return;
-        scanner = new Html5Qrcode('qr-reader');
-        scanner.start(
+        var questo = scanner = new Html5Qrcode('qr-reader');
+        questo.start(
             { facingMode: 'environment' },
             { fps: 10, qrbox: { width: 250, height: 250 } },
             onQrScanned,
             function() {} // ignora gli errori di scansione
-        ).catch(function() {
+        ).then(function() {
+            // Permesso dato quando si era già usciti dallo scanner
+            if (scanner !== questo) fermaScanner(questo);
+        }).catch(function() {
             var el = document.getElementById('qr-reader');
             el.textContent = '';
             var warn = document.createElement('div');
@@ -490,17 +498,20 @@
 
     /** Fallisce solo se il server non risponde: una pagina che non è dell'API (Wi-Fi con login) torna senza dati. */
     function invia(evento, corpo) {
-        var stop = window.AbortController ? new AbortController() : null;
-        var tempo = setTimeout(function() { if (stop) stop.abort(); }, 15000);
-        return apiFetch('/eventi/' + encodeURIComponent(evento) + '/checkin', {
-            method: 'POST',
-            body: JSON.stringify(corpo),
-            signal: stop ? stop.signal : undefined
-        }).then(function(r) {
+        return conLimite('/eventi/' + encodeURIComponent(evento) + '/checkin', { method: 'POST', body: JSON.stringify(corpo) }, function(r) {
             return r.json().catch(function() { return null; }).then(function(dati) {
                 return { stato: r.status, dati: dati, attesa: parseInt(r.headers.get('Retry-After') || '0', 10) };
             });
-        }).finally(function() { clearTimeout(tempo); });
+        });
+    }
+
+    /** Richiesta all'API che si arrende dopo 15 secondi, lettura della risposta compresa. */
+    function conLimite(percorso, opzioni, leggi) {
+        var stop = window.AbortController ? new AbortController() : null;
+        var tempo = setTimeout(function() { if (stop) stop.abort(); }, 15000);
+        opzioni = opzioni || {};
+        if (stop) opzioni.signal = stop.signal;
+        return apiFetch(percorso, opzioni).then(leggi || function(r) { return r.json(); }).finally(function() { clearTimeout(tempo); });
     }
 
     function conta(evento, data) {

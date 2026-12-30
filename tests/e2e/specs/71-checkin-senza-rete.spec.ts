@@ -21,41 +21,58 @@ test.describe('Check-in senza rete', () => {
         await page.locator('#manualForm button[type="submit"]').click();
     }
 
-    test('le letture aspettano, sopravvivono alla ricarica e partono al ritorno della rete', async ({ page, context }) => {
-        const evento = creaEvento({ titolo: `Rifugio ${Date.now()}`, capienza: 50 });
-        const soci = [1, 2].map((i) => creaSocioConTessera(emailUnica(`rifugio-${i}`)));
-        await apri(page, evento.titolo);
+    // La suite blocca i service worker: qui sono loro a tenere la pagina senza rete
+    test.describe('con il service worker', () => {
+        test.use({ serviceWorkers: 'allow' });
 
-        await leggi(page, soci[0].numero_tessera!);
-        await expect(page.locator('#checkin-counter')).toHaveText('1');
+        test('le letture aspettano, sopravvivono alla ricarica e partono al ritorno della rete', async ({ page, context }) => {
+            const evento = creaEvento({ titolo: `Rifugio ${Date.now()}`, capienza: 50 });
+            const soci = [1, 2].map((i) => creaSocioConTessera(emailUnica(`rifugio-${i}`)));
+            await apri(page, evento.titolo);
 
-        // La pagina è al sicuro nella cache prima di perdere il segnale
-        await expect.poll(() => page.evaluate(async () => (await caches.match('/checkin')) !== undefined), { timeout: 15_000 }).toBe(true);
-        await context.setOffline(true);
-        await expect(page.locator('#testo-coda')).toContainText('Senza rete');
+            await leggi(page, soci[0].numero_tessera!);
+            await expect(page.locator('#checkin-counter')).toHaveText('1');
 
-        await leggi(page, soci[1].numero_tessera!);
-        await expect(page.locator('#result-overlay')).toContainText('non verificata');
-        await page.locator('#result-overlay').click();
-        await leggi(page, 'T-INESISTENTE');
-        await page.locator('#result-overlay').click();
-        // Lo stesso codice due volte aspetta una volta sola
-        await leggi(page, 't-inesistente');
-        await expect(page.locator('#result-overlay')).toContainText('Già in attesa');
-        await expect(page.locator('#testo-coda')).toContainText('2 letture da inviare');
-        await expect(page.locator('#checkin-counter')).toHaveText('1');
+            // La pagina è al sicuro nella cache prima di perdere il segnale
+            await expect.poll(() => page.evaluate(async () => (await caches.match('/checkin')) !== undefined), { timeout: 15_000 }).toBe(true);
+            await context.setOffline(true);
+            await expect(page.locator('#testo-coda')).toContainText('Senza rete');
 
-        // Ricaricata senza rete, la pagina riparte dallo stesso evento
-        await page.reload();
-        await expect(page.locator('#checkin-event-name')).toHaveText(evento.titolo);
-        await expect(page.locator('#testo-coda')).toContainText('2 letture da inviare');
+            await leggi(page, soci[1].numero_tessera!);
+            await expect(page.locator('#result-overlay')).toContainText('non verificata');
+            await page.locator('#result-overlay').click();
+            await leggi(page, 'T-INESISTENTE');
+            await page.locator('#result-overlay').click();
+            // Lo stesso codice due volte aspetta una volta sola
+            await leggi(page, 't-inesistente');
+            await expect(page.locator('#result-overlay')).toContainText('Già in attesa');
+            await expect(page.locator('#testo-coda')).toContainText('2 letture da inviare');
+            await expect(page.locator('#checkin-counter')).toHaveText('1');
 
-        await context.setOffline(false);
-        await expect(page.locator('#checkin-counter')).toHaveText('2', { timeout: 15_000 });
-        await expect(page.locator('#elenco-respinte')).toContainText('T-INESISTENTE');
-        await expect(page.locator('#btnSincronizza')).toBeHidden();
-        await page.locator('#btnRespinteViste').click();
-        await expect(page.locator('#stato-coda')).toBeHidden();
+            // Ricaricata senza rete, la pagina riparte dallo stesso evento
+            await page.reload();
+            await expect(page.locator('#checkin-event-name')).toHaveText(evento.titolo);
+            await expect(page.locator('#testo-coda')).toContainText('2 letture da inviare');
+
+            await context.setOffline(false);
+            await expect(page.locator('#checkin-counter')).toHaveText('2', { timeout: 15_000 });
+            await expect(page.locator('#elenco-respinte')).toContainText('T-INESISTENTE');
+            await expect(page.locator('#btnSincronizza')).toBeHidden();
+            await page.locator('#btnRespinteViste').click();
+            await expect(page.locator('#stato-coda')).toBeHidden();
+        });
+
+        test('la pagina resta disponibile senza rete anche se il service worker si aggiorna', async ({ page }) => {
+            await page.goto('/checkin');
+            const conservata = () => page.evaluate(async () => (await caches.match('/checkin')) !== undefined);
+            await expect.poll(conservata, { timeout: 15_000 }).toBe(true);
+            // Quello nuovo butta via la cache del vecchio e prende il controllo della pagina
+            await page.evaluate(async () => {
+                for (const nome of await caches.keys()) await caches.delete(nome);
+                navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+            });
+            await expect.poll(conservata, { timeout: 15_000 }).toBe(true);
+        });
     });
 
     test('la lettura resta dell\'evento in cui è stata fatta, e senza rete si può cambiare evento o uscire', async ({ page, context }) => {
@@ -87,18 +104,6 @@ test.describe('Check-in senza rete', () => {
         await expect(page.locator('#screen-setup')).toBeVisible();
         expect(await page.evaluate(() => localStorage.getItem('checkin_coda'))).toBeNull();
         await context.setOffline(false);
-    });
-
-    test('la pagina resta disponibile senza rete anche se il service worker si aggiorna', async ({ page }) => {
-        await page.goto('/checkin');
-        const conservata = () => page.evaluate(async () => (await caches.match('/checkin')) !== undefined);
-        await expect.poll(conservata, { timeout: 15_000 }).toBe(true);
-        // Quello nuovo butta via la cache del vecchio e prende il controllo della pagina
-        await page.evaluate(async () => {
-            for (const nome of await caches.keys()) await caches.delete(nome);
-            navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
-        });
-        await expect.poll(conservata, { timeout: 15_000 }).toBe(true);
     });
 
     test('uscire con letture in attesa chiede conferma', async ({ page, context }) => {

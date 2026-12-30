@@ -89,6 +89,13 @@
                    @checked(old('auto_conferma', $t->auto_conferma ?? false))>
             <label class="form-check-label" for="auto_conferma">Auto-conferma le candidature dei soci</label>
         </div>
+        <div class="form-check mt-2">
+            <input type="hidden" name="richiede_registro_volontari" value="0">
+            <input type="checkbox" class="form-check-input" id="richiede_registro_volontari" name="richiede_registro_volontari" value="1" aria-describedby="aiutoRegistro"
+                   @checked(old('richiede_registro_volontari', $t === null ? ($copertura ?? false) : $t->richiede_registro_volontari))>
+            <label class="form-check-label" for="richiede_registro_volontari">Solo chi è nel registro dei volontari</label>
+            <div class="form-text" id="aiutoRegistro">Chi non è iscritto da almeno il giorno prima del turno resta da confermare, anche con l'auto-conferma e nelle sostituzioni.</div>
+        </div>
     </div>
     <div class="col-md-6">
         <div class="form-check">

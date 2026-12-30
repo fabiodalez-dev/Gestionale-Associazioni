@@ -11,6 +11,7 @@ use App\Models\TurnoAssegnazione;
 use App\Services\VolontariTurni\CandidaturaService;
 use App\Services\VolontariTurni\Disponibilita;
 use App\Services\VolontariTurni\RegistroOreService;
+use App\Services\VolontariTurni\RegistroVolontari;
 use App\Services\VolontariTurni\SostituzioniTurno;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -66,16 +67,18 @@ class AreaSociVolontariatoController extends Controller
         $socio = $request->user('socio');
 
         try {
-            $this->candidature->candidati($turno, $socio);
+            $assegnazione = $this->candidature->candidati($turno, $socio);
         } catch (ValidationException $e) {
             return back()->with('error', $e->validator->errors()->first());
         }
 
         return redirect()
             ->route('area-soci.volontariato')
-            ->with('success', $turno->auto_conferma
-                ? 'Candidatura confermata. Grazie!'
-                : 'Candidatura inviata: attendi la conferma.');
+            ->with('success', match (true) {
+                $assegnazione->isConfermata() => 'Candidatura confermata. Grazie!',
+                app(RegistroVolontari::class)->daVerificarePrima($turno, $socio->id) => 'Candidatura inviata: la segreteria verificherà la copertura assicurativa prima di confermare il turno.',
+                default => 'Candidatura inviata: attendi la conferma.',
+            });
     }
 
     /**

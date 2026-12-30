@@ -59,6 +59,8 @@ class Turno extends Model
         'note',
         'stato',
         'auto_conferma',
+        // Conferma da sola solo chi è già nel registro dei volontari (#422)
+        'richiede_registro_volontari',
     ];
 
     protected function casts(): array
@@ -67,6 +69,7 @@ class Turno extends Model
             'data' => 'date',
             'posti' => 'integer',
             'auto_conferma' => 'boolean',
+            'richiede_registro_volontari' => 'boolean',
         ];
     }
 

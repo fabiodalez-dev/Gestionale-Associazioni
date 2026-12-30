@@ -38,6 +38,7 @@ class SostituzioniTurno
         private readonly Abilitazioni $abilitazioni,
         private readonly EmailService $email,
         private readonly NotifichePush $push,
+        private readonly RegistroVolontari $registro,
     ) {}
 
     public function attive(string $associazioneId): bool
@@ -368,10 +369,18 @@ class SostituzioniTurno
         return $scambio;
     }
 
-    /** Sempre per le mansioni che chiedono un'abilitazione; per le altre lo sceglie l'associazione. */
+    /** Uno dei due prenderebbe un turno che chiede l'iscrizione nel registro dei volontari, e non ce l'ha. */
+    public function copertureDaVerificare(ScambioTurno $scambio): bool
+    {
+        return ($scambio->sostituto_id !== null && $this->registro->daVerificarePrima($scambio->assegnazione->turno, $scambio->sostituto_id))
+            || ($scambio->inCambio !== null && $this->registro->daVerificarePrima($scambio->inCambio->turno, $scambio->assegnazione->socio_id));
+    }
+
+    /** Sempre per le mansioni che chiedono un'abilitazione e per chi non risulta coperto; per gli altri lo sceglie l'associazione. */
     private function serveOk(ScambioTurno $scambio): bool
     {
         return $this->impostazioni($scambio->associazione_id)->approva_sostituti
+            || $this->copertureDaVerificare($scambio)
             || collect([$scambio->assegnazione, $scambio->inCambio])->contains(fn (?TurnoAssegnazione $a): bool => $a?->turno->mansione?->requisiti()->exists() === true);
     }
 

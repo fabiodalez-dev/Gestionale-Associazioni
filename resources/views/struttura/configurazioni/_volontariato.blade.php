@@ -19,6 +19,12 @@
                 <label class="form-check-label" for="approva_sostituti">Ogni passaggio aspetta il mio ok</label>
                 <div class="form-text" id="approva_sostituti_aiuto">Se è spento il turno passa subito e tu ricevi un avviso. Per le mansioni che chiedono un'abilitazione il tuo ok serve sempre.</div>
             </div>
+            <div class="form-check form-switch mb-3">
+                <input type="hidden" name="copertura_turni" value="0">
+                <input class="form-check-input" type="checkbox" role="switch" id="copertura_turni" name="copertura_turni" value="1" @checked($regole->copertura_turni) aria-describedby="copertura_turni_aiuto">
+                <label class="form-check-label" for="copertura_turni">I turni nuovi confermano da soli solo chi è nel registro dei volontari</label>
+                <div class="form-text" id="copertura_turni_aiuto">È la scelta di partenza: si cambia in ogni turno.</div>
+            </div>
             <button type="submit" class="btn btn-primary">Salva</button>
         </form>
     </div>

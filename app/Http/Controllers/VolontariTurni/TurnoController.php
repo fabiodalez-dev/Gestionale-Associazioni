@@ -5,6 +5,7 @@ namespace App\Http\Controllers\VolontariTurni;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VolontariTurni\RegistraPresenzeRequest;
 use App\Http\Requests\VolontariTurni\StoreTurnoRequest;
+use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Mansione;
 use App\Models\Progetto;
@@ -20,6 +21,7 @@ use App\Services\VolontariTurni\RegistroOreService;
 use App\Services\VolontariTurni\RegistroVolontari;
 use App\Services\VolontariTurni\SostituzioniTurno;
 use App\Services\VolontariTurni\SuggerimentiVolontari;
+use App\Settings\VolontariatoSettings;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -115,6 +117,7 @@ class TurnoController extends Controller
             'fuoriRegistro' => $this->registroVolontari->perTurno($turno, $persone),
             'durataOre' => $turno->durataOre(),
             'scambi' => $this->sostituzioni->delTurno($turno),
+            'daVerificare' => fn (ScambioTurno $s): bool => $this->sostituzioni->copertureDaVerificare($s),
         ]);
     }
 
@@ -172,12 +175,16 @@ class TurnoController extends Controller
         $stato = $request->boolean('conferma')
             ? TurnoAssegnazione::STATO_CONFERMATO
             : TurnoAssegnazione::STATO_PROPOSTO;
+        $scoperto = $stato === TurnoAssegnazione::STATO_CONFERMATO && $this->registroVolontari->daVerificarePrima($turno, $socio->id);
+        if ($scoperto && ! $request->boolean('copertura_verificata')) {
+            return $this->chiediCopertura($turno, $socio, route('turni.assegna', $turno), ['socio_id' => $socio->id, 'conferma' => 1]);
+        }
 
         // Check posti + create/update serializzati sul mutex per-turno
         // (stesso helper dell'auto-candidatura): niente sovra-assegnazione
         // se due operatori — o un operatore e un socio — agiscono in parallelo.
         try {
-            $this->posti->occupa(
+            $assegnazione = $this->posti->occupa(
                 $turno,
                 $validated['socio_id'],
                 $stato,
@@ -186,6 +193,9 @@ class TurnoController extends Controller
             );
         } catch (ValidationException $e) {
             return back()->with('error', $e->validator->errors()->first('turno') ?: 'Non ci sono posti disponibili.');
+        }
+        if ($scoperto) {
+            $this->annotaCopertura($assegnazione);
         }
 
         return redirect()
@@ -197,10 +207,15 @@ class TurnoController extends Controller
     /**
      * Conferma una candidatura proposta.
      */
-    public function conferma(Turno $turno, TurnoAssegnazione $assegnazione): RedirectResponse
+    public function conferma(Request $request, Turno $turno, TurnoAssegnazione $assegnazione): RedirectResponse
     {
         $this->authorize('update', $turno);
         abort_unless($assegnazione->turno_id === $turno->id, 404);
+
+        $scoperto = ! $assegnazione->isConfermata() && $this->registroVolontari->daVerificarePrima($turno, $assegnazione->socio_id);
+        if ($scoperto && ! $request->boolean('copertura_verificata')) {
+            return $this->chiediCopertura($turno, $assegnazione->socio, route('turni.conferma', [$turno, $assegnazione]));
+        }
 
         // Conferma serializzata sul mutex per-turno: il ricontrollo posti
         // avviene DENTRO il lock (vedi PostiTurnoService::conferma).
@@ -208,6 +223,9 @@ class TurnoController extends Controller
             $this->posti->conferma($turno, $assegnazione);
         } catch (ValidationException $e) {
             return back()->with('error', $e->validator->errors()->first('turno') ?: 'Non ci sono posti disponibili per confermare.');
+        }
+        if ($scoperto) {
+            $this->annotaCopertura($assegnazione);
         }
 
         return back()->with('success', 'Candidatura confermata.')
@@ -233,7 +251,11 @@ class TurnoController extends Controller
         $this->authorize('update', $turno);
         abort_unless($scambio->assegnazione?->turno_id === $turno->id, 404);
         ['approva' => $approva, 'sostituto' => $sostituto] = $request->validate(['approva' => ['required', 'boolean'], 'sostituto' => ['required', 'uuid']]);
+        $scoperto = $approva && $this->sostituzioni->copertureDaVerificare($scambio);
         $this->sostituzioni->decidi($scambio, (bool) $approva, $sostituto);
+        if ($scoperto) {
+            $this->annotaCopertura($turno, 'Passaggio del turno approvato con la copertura assicurativa da verificare');
+        }
 
         return redirect()->route('turni.show', $turno)->with('success', $approva ? 'Turno passato.' : 'Passaggio rifiutato: i turni restano come prima.');
     }
@@ -250,6 +272,23 @@ class TurnoController extends Controller
         return redirect()
             ->route('turni.show', $turno)
             ->with('success', "Presenze registrate ({$registrate}).");
+    }
+
+    /**
+     * Il turno vuole persone già assicurate: si conferma lo stesso, ma scegliendolo.
+     * Che cosa manca nel registro lo dice solo l'avviso di chi può leggerlo.
+     *
+     * @param  array<string, string|int>  $campi
+     */
+    private function chiediCopertura(Turno $turno, ?Socio $socio, string $url, array $campi = []): RedirectResponse
+    {
+        return redirect()->route('turni.show', $turno)->with('copertura', ['nome' => $socio->nome_completo ?? 'questa persona', 'url' => $url, 'campi' => $campi]);
+    }
+
+    /** Resta scritto chi ha confermato una persona con la copertura da verificare. */
+    private function annotaCopertura(Turno|TurnoAssegnazione $su, string $testo = 'Confermato con la copertura assicurativa da verificare'): void
+    {
+        activity()->performedOn($su)->causedBy(auth()->user())->event('updated')->log($testo);
     }
 
     /** Abilitazioni che mancano e registro dei volontari: avvisano, non bloccano. */
@@ -269,6 +308,7 @@ class TurnoController extends Controller
             'spazi' => Spazio::query()->where('attivo', true)->orderBy('nome')->get(['id', 'nome']),
             // f.14 piano "Organizzazione 3": progetti del tenant per la select sul turno
             'progetti' => Progetto::query()->orderBy('nome')->get(['id', 'nome']),
+            'copertura' => Associazione::query()->find(Turno::currentAssociazioneId())?->impostazioni(VolontariatoSettings::class)->copertura_turni ?? false,
         ];
     }
 }

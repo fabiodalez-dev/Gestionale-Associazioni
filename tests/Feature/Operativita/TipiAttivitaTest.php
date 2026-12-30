@@ -20,6 +20,7 @@ use App\Models\Sede;
 use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\TagAssociazione;
+use App\Models\TurnoAssegnazione;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Models\Verbale;
@@ -72,6 +73,7 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/Struttura/SicurezzaStaffController.php' => Associazione::class,
         'Http/Controllers/Struttura/TagAssociazioneController.php' => TagAssociazione::class,
         'Http/Controllers/Struttura/TessereEmessePrimaController.php' => Associazione::class,
+        'Http/Controllers/VolontariTurni/TurnoController.php' => TurnoAssegnazione::class,
         'Models/Istruttore.php' => Istruttore::class,
         'Services/Accesso/AccessoEsterno.php' => Utente::class,
         'Services/Accesso/SessioniStaff.php' => Utente::class,

@@ -17,6 +17,7 @@ use App\Models\TipoAbilitazione;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
+use App\Models\VolontarioRegistro;
 use App\Notifications\VolontariTurni\RinunciaTurnoNotification;
 use App\Notifications\VolontariTurni\ScambioTurnoNotification;
 use App\Services\AnagraficaPro\MergeSociService;
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Feature\quote_pagamenti\ConfiguraTenantQuote;
 use Tests\TestCase;
 
@@ -328,6 +330,35 @@ class ScambioTurnoTest extends TestCase
         // Un secondo clic non fa niente
         $this->decide($scambio, '0')->assertSessionHasErrors('scambio');
         $this->assertSame([$carla->id], $this->coprono($this->turno));
+    }
+
+    public function test_chi_non_e_nel_registro_dei_volontari_aspetta_l_ok(): void
+    {
+        $riga = fn (Socio $s) => VolontarioRegistro::create(['associazione_id' => $this->associazione->id, 'socio_id' => $s->id, 'numero' => 1 + (int) VolontarioRegistro::query()->max('numero'), 'nome' => $s->nome, 'cognome' => $s->cognome, 'residenza' => 'Modena', 'iniziato_il' => '2027-01-01']);
+        $this->turno->update(['richiede_registro_volontari' => true]);
+        $scambio = $this->aperta();
+        $this->fa($this->bruno, $scambio, 'accetta')->assertSessionHasNoErrors();
+        $this->assertSame([ScambioTurno::DA_APPROVARE, [$this->ada->id]], [$scambio->fresh()->stato, $this->coprono($this->turno)]);
+
+        $this->entra($this->admin);
+        $this->get(route('turni.show', $this->turno))->assertOk()->assertSee('Prima di approvare controlla la copertura assicurativa');
+        $this->decide($scambio, '1')->assertSessionHas('success', 'Turno passato.');
+        $this->assertSame([$this->bruno->id], $this->coprono($this->turno));
+        $this->assertSame(1, Activity::query()->where('description', 'Passaggio del turno approvato con la copertura assicurativa da verificare')->count());
+
+        // Nello scambio contano tutti e due: qui manca chi riceve il turno in cambio
+        $riga($this->bruno);
+        $primo = $this->turno('2027-03-29', ['richiede_registro_volontari' => true]);
+        $secondo = $this->turno('2027-04-05', ['richiede_registro_volontari' => true]);
+        $diAda = $this->assegna($primo, $this->ada);
+        $diBruno = $this->assegna($secondo, $this->bruno);
+        $this->cerca($this->ada, $diAda)->assertSessionHasNoErrors();
+        $scambio = ScambioTurno::where('aperto', true)->sole();
+        $this->fa($this->bruno, $scambio, 'proponi', ['in_cambio' => $diBruno->id])->assertSessionHasNoErrors();
+        $servizio = app(SostituzioniTurno::class);
+        $this->assertTrue($servizio->copertureDaVerificare($scambio->fresh()));
+        $riga($this->ada);
+        $this->assertFalse($servizio->copertureDaVerificare($scambio->fresh()));
     }
 
     public function test_l_abilitazione_si_ricontrolla_quando_si_approva(): void

@@ -11,8 +11,12 @@ use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
 use App\Models\VolontarioRegistro;
+use App\Notifications\VolontariTurni\CandidaturaTurnoNotification;
 use App\Services\VolontariTurni\RegistroVolontari;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
+use Spatie\Activitylog\Models\Activity;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
 use Tests\TestCase;
 
@@ -46,7 +50,7 @@ class RegistroVolontariAvvisiTest extends TestCase
     /** @param  array<string, mixed>  $altro */
     private function volontario(string $nome, string $numero, array $altro = []): Socio
     {
-        return $this->creaSocio($altro + ['nome' => $nome, 'cognome' => 'Neri', 'numero_socio' => $numero, 'stato' => Socio::STATO_ATTIVO, 'volontario_attivo' => true, 'codice_fiscale' => null]);
+        return $this->creaSocio($altro + ['nome' => $nome, 'cognome' => 'Neri', 'numero_socio' => $numero, 'stato' => Socio::STATO_ATTIVO, 'volontario_attivo' => true, 'codice_fiscale' => null, 'password_hash' => 'segreta-123']);
     }
 
     /** @param  array<string, mixed>  $altro */
@@ -112,6 +116,107 @@ class RegistroVolontariAvvisiTest extends TestCase
 
         $altro = $this->turno('2026-12-29');
         $this->post(route('turni.assegna', $altro), ['socio_id' => $bea->id])->assertSessionHas('success')->assertSessionMissing('warning');
+    }
+
+    public function test_un_turno_che_chiede_il_registro_non_si_conferma_da_solo(): void
+    {
+        Notification::fake();
+        $turno = Turno::factory()->autoConferma()->create(['associazione_id' => $this->associazione->id, 'data' => '2026-12-28', 'posti' => 5, 'richiede_registro_volontari' => true]);
+        $siOffre = function (Socio $socio) use ($turno): TestResponse {
+            $this->app['auth']->forgetGuards();
+
+            return $this->actingAs($socio, 'socio')->post(route('area-soci.volontariato.candidati', $turno))->assertSessionHasNoErrors();
+        };
+        $stato = fn (Socio $socio): ?string => TurnoAssegnazione::query()->withoutGlobalScopes()->where('turno_id', $turno->id)->where('socio_id', $socio->id)->value('stato');
+
+        // Anche se l'associazione non ha ancora scritto nessuno nel registro
+        $siOffre($this->ada)->assertSessionHas('success', 'Candidatura inviata: la segreteria verificherà la copertura assicurativa prima di confermare il turno.');
+        $this->assertSame(TurnoAssegnazione::STATO_PROPOSTO, $stato($this->ada));
+
+        // Iscritta il giorno del turno no, dal giorno prima sì
+        $bea = $this->volontario('Bea', 'S2');
+        $ciro = $this->volontario('Ciro', 'S3');
+        $this->riga($bea, ['iniziato_il' => '2026-12-28']);
+        $this->riga($ciro, ['iniziato_il' => '2026-12-27']);
+        $siOffre($bea);
+        $siOffre($ciro)->assertSessionHas('success', 'Candidatura confermata. Grazie!');
+        $this->assertSame([TurnoAssegnazione::STATO_PROPOSTO, TurnoAssegnazione::STATO_CONFERMATO], [$stato($bea), $stato($ciro)]);
+
+        // Nell'email il rimando al registro solo a chi può aprirlo
+        $senzaRegistro = $this->creaUtenteSenzaPermessi();
+        Notification::assertSentTo($this->admin, CandidaturaTurnoNotification::class, function (CandidaturaTurnoNotification $n) use ($senzaRegistro): bool {
+            $righe = fn (Utente $u): string => implode(' ', $n->toMail($u)->introLines);
+
+            return $n->verificaCopertura && str_contains($righe($this->admin), route('registro-volontari.index'))
+                && str_contains($righe($senzaRegistro), 'copertura assicurativa') && ! str_contains($righe($senzaRegistro), route('registro-volontari.index'));
+        });
+        Notification::assertSentToTimes($this->admin, CandidaturaTurnoNotification::class, 2);
+
+        // Un avviso accodato prima dell'aggiornamento non ha il dato sulla copertura
+        $vecchio = unserialize(str_replace('s:17:"verificaCopertura"', 's:17:"verificaCopertur0"', serialize(new CandidaturaTurnoNotification(TurnoAssegnazione::query()->withoutGlobalScopes()->firstOrFail(), true))));
+        $this->assertStringNotContainsString('copertura assicurativa', implode(' ', $vecchio->toMail($this->admin)->introLines));
+
+        // Chi è già coperto, senza conferma automatica, aspetta solo la conferma
+        $turno->update(['auto_conferma' => false]);
+        $elio = $this->volontario('Elio', 'S5');
+        $this->riga($elio, ['iniziato_il' => '2026-12-01']);
+        $siOffre($elio)->assertSessionHas('success', 'Candidatura inviata: attendi la conferma.');
+        $turno->update(['auto_conferma' => true]);
+
+        // Senza l'opzione tutto resta com'era
+        $turno->update(['richiede_registro_volontari' => false]);
+        $dora = $this->volontario('Dora', 'S4');
+        $siOffre($dora);
+        $this->assertSame(TurnoAssegnazione::STATO_CONFERMATO, $stato($dora));
+    }
+
+    public function test_dal_pannello_si_conferma_lo_stesso_ma_scegliendolo(): void
+    {
+        $turno = Turno::factory()->create(['associazione_id' => $this->associazione->id, 'data' => '2026-12-28', 'posti' => 5, 'richiede_registro_volontari' => true]);
+        $assegna = fn (Socio $s, array $altro = []) => $this->post(route('turni.assegna', $turno), ['socio_id' => $s->id] + $altro);
+        // Proporre non è confermare
+        $assegna($this->ada)->assertSessionHas('success')->assertSessionMissing('copertura');
+        $proposta = TurnoAssegnazione::query()->where('socio_id', $this->ada->id)->sole();
+        $conferma = fn (array $dati = []) => $this->post(route('turni.conferma', [$turno, $proposta]), $dati);
+
+        $conferma()->assertRedirect(route('turni.show', $turno))->assertSessionHas('copertura.nome', $this->ada->nome_completo)->assertSessionMissing('success');
+        $this->assertFalse($proposta->fresh()->isConfermata());
+        $this->get(route('turni.show', $turno))->assertOk()->assertSee('Conferma lo stesso')->assertSee('action="'.route('turni.conferma', [$turno, $proposta]).'"', false);
+        $conferma(['copertura_verificata' => 1])->assertSessionHas('success');
+        $this->assertTrue($proposta->fresh()->isConfermata());
+        $annotate = fn (): int => Activity::query()->where('description', 'Confermato con la copertura assicurativa da verificare')->count();
+        $this->assertSame(1, $annotate());
+
+        // Assegnare già confermato chiede la stessa cosa
+        $bea = $this->volontario('Bea', 'S2');
+        $assegna($bea, ['conferma' => 1])->assertSessionHas('copertura.campi', ['socio_id' => $bea->id, 'conferma' => 1]);
+        $this->assertSame(0, TurnoAssegnazione::query()->where('socio_id', $bea->id)->count());
+        $assegna($bea, ['conferma' => 1, 'copertura_verificata' => 1])->assertSessionHas('success');
+        $this->assertSame(2, $annotate());
+
+        // Chi è iscritto passa subito, e non resta nessuna nota
+        $ciro = $this->volontario('Ciro', 'S3');
+        $this->riga($ciro);
+        $assegna($ciro, ['conferma' => 1])->assertSessionHas('success')->assertSessionMissing('copertura');
+        $this->assertSame(2, $annotate());
+    }
+
+    public function test_la_scelta_di_partenza_dei_turni_nuovi(): void
+    {
+        $spunta = fn (string $url): bool => preg_match('/id="richiede_registro_volontari"[^>]*\schecked/', (string) $this->get($url)->assertOk()->getContent()) === 1;
+        $this->assertFalse($spunta(route('turni.create')));
+        $this->post(route('configurazioni.volontariato'), ['copertura_turni' => '1'])->assertSessionHasNoErrors();
+        $this->assertTrue($spunta(route('turni.create')));
+
+        $dati = ['titolo' => 'Argine', 'data' => '2026-12-28', 'ora_inizio' => '09:00', 'ora_fine' => '12:00', 'posti' => 2];
+        $this->post(route('turni.store'), $dati + ['richiede_registro_volontari' => '1'])->assertSessionHasNoErrors();
+        $turno = Turno::query()->where('titolo', 'Argine')->sole();
+        $this->assertTrue($turno->richiede_registro_volontari);
+        $this->get(route('turni.show', $turno))->assertSee('Solo chi è nel registro dei volontari');
+        // In un turno già scritto conta la sua scelta, non quella di partenza
+        $this->put(route('turni.update', $turno), $dati + ['richiede_registro_volontari' => '0'])->assertSessionHasNoErrors();
+        $this->assertFalse($turno->fresh()->richiede_registro_volontari);
+        $this->assertFalse($spunta(route('turni.edit', $turno)));
     }
 
     public function test_il_registro_lo_legge_solo_chi_puo(): void

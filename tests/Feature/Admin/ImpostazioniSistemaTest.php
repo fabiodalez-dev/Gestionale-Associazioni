@@ -100,6 +100,7 @@ class ImpostazioniSistemaTest extends TestCase
     {
         $this->actingAs($this->superAdmin())
             ->put('/impostazioni-sistema/generale', [
+                'password' => 'password',
                 'APP_NAME' => 'Il Mio Gestionale',
                 'APP_URL' => 'https://gestionale.example.com/',
                 'APP_ENV' => 'production',
@@ -124,6 +125,7 @@ class ImpostazioniSistemaTest extends TestCase
     {
         $this->actingAs($this->superAdmin())
             ->put('/impostazioni-sistema/generale', [
+                'password' => 'password',
                 'APP_NAME' => 'X', 'APP_URL' => 'ftp://nope', 'APP_ENV' => 'hacker', 'APP_LOCALE' => 'it', 'LOG_LEVEL' => 'debug',
             ])
             ->assertSessionHasErrors(['APP_URL', 'APP_ENV']);
@@ -134,7 +136,7 @@ class ImpostazioniSistemaTest extends TestCase
     public function test_password_smtp_vuota_resta_invariata_e_valori_speciali_sopravvivono(): void
     {
         $dati = [
-            'MAIL_MAILER' => 'smtp', 'MAIL_HOST' => 'smtp.example.com', 'MAIL_PORT' => '587', 'MAIL_SCHEME' => '',
+            'password' => 'password', 'MAIL_MAILER' => 'smtp', 'MAIL_HOST' => 'smtp.example.com', 'MAIL_PORT' => '587', 'MAIL_SCHEME' => '',
             'MAIL_USERNAME' => 'utente@example.com', 'MAIL_PASSWORD' => '', 'MAIL_FROM_ADDRESS' => 'noreply@example.com',
             'MAIL_FROM_NAME' => "Associazione L'Ulivo #1",
         ];
@@ -169,6 +171,7 @@ class ImpostazioniSistemaTest extends TestCase
     {
         $this->actingAs($this->superAdmin())
             ->put('/impostazioni-sistema/database', [
+                'password' => 'password',
                 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '1', 'DB_DATABASE' => 'inesistente', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => 'x',
             ])
             ->assertSessionHas('error');
@@ -180,6 +183,7 @@ class ImpostazioniSistemaTest extends TestCase
     {
         $this->actingAs($this->superAdmin())
             ->put('/impostazioni-sistema/sicurezza', [
+                'password' => 'password',
                 'AUTH_LOGIN_ATTEMPTS' => '10', 'AUTH_LOCKOUT_MINUTES' => '15', 'AUTH_REMEMBER_DAYS' => '14', 'AUTH_RESET_MINUTES' => '30',
                 'ZXCVBN_MIN_SCORE' => '4', 'SESSION_LIFETIME' => '60', 'SESSION_ENCRYPT' => '1',
                 'HONEYPOT_ENABLED' => '1', 'CSP_ENABLED' => '1', 'ACTIVITYLOG_ENABLED' => '0',
@@ -201,7 +205,7 @@ class ImpostazioniSistemaTest extends TestCase
             $m->shouldReceive('write')->once()->andThrow(new RuntimeException('Il file .env non è scrivibile.'));
         });
         $this->actingAs($this->superAdmin())->from('/impostazioni-sistema/google')
-            ->put('/impostazioni-sistema/google', ['GOOGLE_LOGIN_CLIENT_ID' => 'prova.apps', 'GOOGLE_LOGIN_CLIENT_SECRET' => 'molto-segreto', 'GOOGLE_LOGIN_DOMAINS' => 'faro.it'])
+            ->put('/impostazioni-sistema/google', ['GOOGLE_LOGIN_CLIENT_ID' => 'prova.apps', 'GOOGLE_LOGIN_CLIENT_SECRET' => 'molto-segreto', 'GOOGLE_LOGIN_DOMAINS' => 'faro.it', 'password' => 'password'])
             ->assertRedirect('/impostazioni-sistema/google')->assertSessionHas('error', 'Il file .env non è scrivibile.')->assertSessionHasInput('GOOGLE_LOGIN_CLIENT_ID', 'prova.apps')->assertSessionMissing('success');
         $this->assertStringNotContainsString('molto-segreto', (string) json_encode(session()->all()));
     }

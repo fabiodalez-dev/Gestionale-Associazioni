@@ -350,7 +350,7 @@ class AccessoGoogleTest extends TestCase
         File::ensureDirectoryExists(dirname($file));
         file_put_contents($file, "APP_NAME=Prova\n");
         config(['installer.env_file' => $file]);
-        $dati = ['GOOGLE_LOGIN_CLIENT_ID' => '123-abc.apps.googleusercontent.com', 'GOOGLE_LOGIN_CLIENT_SECRET' => 'GOCSPX-prova', 'GOOGLE_LOGIN_DOMAINS' => 'faro.it, altra.org'];
+        $dati = ['GOOGLE_LOGIN_CLIENT_ID' => '123-abc.apps.googleusercontent.com', 'GOOGLE_LOGIN_CLIENT_SECRET' => 'GOCSPX-prova', 'GOOGLE_LOGIN_DOMAINS' => 'faro.it, altra.org', 'password' => 'password'];
 
         try {
             $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);

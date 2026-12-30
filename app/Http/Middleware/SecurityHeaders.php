@@ -28,6 +28,13 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('Permissions-Policy', 'geolocation=(), microphone='.($request->attributes->get(self::MICROFONO) ? '(self)' : '()').', camera=()');
 
+        // Solo se chi gestisce il server l'ha scelto: il browser ricorda la regola anche
+        // quando l'intestazione non arriva più, e 0 gliela fa dimenticare (#386)
+        $durata = config('sicurezza.hsts_max_age');
+        if ($durata !== null && app()->isProduction() && $request->isSecure()) {
+            $response->headers->set('Strict-Transport-Security', 'max-age='.$durata);
+        }
+
         return $response;
     }
 }

@@ -106,7 +106,7 @@ class PaginaPluginTest extends TestCase
         $nome = $this->plugin();
         $this->actingAs($this->super);
 
-        $this->post(route('gestione-plugin.accendi', $nome))->assertRedirect(route('gestione-plugin.index'))->assertSessionHas('success', '«Plugin di prova» è acceso.');
+        $this->post(route('gestione-plugin.accendi', $nome), ['password' => 'password'])->assertRedirect(route('gestione-plugin.index'))->assertSessionHas('success', '«Plugin di prova» è acceso.');
         $this->assertArrayHasKey($nome, app(StatoPlugin::class)->accesi());
         $this->post(route('gestione-plugin.spegni', $nome))->assertSessionHas('success');
         $this->assertSame([], app(StatoPlugin::class)->accesi());
@@ -120,7 +120,7 @@ class PaginaPluginTest extends TestCase
         $this->prova('La prova di avvio non è riuscita: classe mancante');
         $nome = $this->plugin();
 
-        $this->actingAs($this->super)->post(route('gestione-plugin.accendi', $nome))->assertSessionHas('error', 'La prova di avvio non è riuscita: classe mancante');
+        $this->actingAs($this->super)->post(route('gestione-plugin.accendi', $nome), ['password' => 'password'])->assertSessionHas('error', 'La prova di avvio non è riuscita: classe mancante');
 
         $this->assertSame([], app(StatoPlugin::class)->accesi());
         $this->assertSame(0, Activity::query()->where('event', 'acceso')->count());

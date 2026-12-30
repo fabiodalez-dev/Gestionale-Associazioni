@@ -16,7 +16,9 @@ test('un plugin si accende, si usa e si spegne', async ({ page }) => {
     await page.locator('#mainSidebar').getByRole('link', { name: 'Plugin' }).click();
     const scheda = page.getByTestId('plugin-registro-visite');
     await expect(scheda.getByText('Spento', { exact: true })).toBeVisible();
-    await scheda.getByRole('button', { name: 'Accendi' }).click();
+    await scheda.locator('summary', { hasText: 'Accendi' }).click();
+    await scheda.getByLabel('La tua password').fill(SUPER_ADMIN.password);
+    await scheda.getByRole('button', { name: 'Conferma: accendi' }).click();
     await expect(page.getByText('«Registro delle visite» è acceso.')).toBeVisible();
     await expect(scheda.getByRole('group', { name: 'Vedere e segnare le visite' }).getByLabel('Segretario')).toBeChecked();
 

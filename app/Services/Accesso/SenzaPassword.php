@@ -34,6 +34,20 @@ class SenzaPassword
     }
 
     /**
+     * Super admin senza verifica in due passaggi, dove non è obbligatoria: può
+     * confermare con la sola password, o rifacendo l'accesso. Chi l'ha attiva
+     * scrive sempre il codice, e chi entra solo con Google deve attivarla,
+     * perché non resterebbe nessuna prova.
+     */
+    public function bastaSenzaCodice(Utente $utente): bool
+    {
+        return $utente->isSuperAdmin()
+            && ! config('sicurezza.super_admin_2fa_obbligatoria', true)
+            && ! $utente->hasEnabledTwoFactorAuthentication()
+            && (! $this->riguarda($utente) || array_any($this->servizi($utente), fn (AccessoEsterno $a): bool => $a->chiedeDiNuovoLAccesso()));
+    }
+
+    /**
      * I servizi con cui può confermare la propria identità.
      *
      * @return list<AccessoEsterno>

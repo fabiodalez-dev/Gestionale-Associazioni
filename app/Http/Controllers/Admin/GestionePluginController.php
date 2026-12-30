@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ConfermaIdentita;
 use App\Http\Controllers\Controller;
 use App\Models\AmbitoPlugin;
 use App\Models\Associazione;
@@ -25,6 +26,8 @@ use Illuminate\Validation\Rule;
  */
 class GestionePluginController extends Controller
 {
+    use ConfermaIdentita;
+
     private const GUIDA = 'https://github.com/fabiodalez-dev/Gestionale-Associazioni/blob/main/docs/PLUGIN.md';
 
     public function index(Request $request, CatalogoPlugin $catalogo, PermessiPlugin $permessi, AmbitiPlugin $ambiti): View
@@ -50,6 +53,7 @@ class GestionePluginController extends Controller
     public function accendi(Request $request, string $nome, GestionePlugin $gestione): RedirectResponse
     {
         $utente = $this->superAdmin($request);
+        $this->confermaPrivilegi($request, $utente);
         try {
             $plugin = $gestione->accendi($nome);
         } catch (PluginNonValido $e) {

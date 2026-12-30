@@ -367,7 +367,7 @@ class AssociazioniTest extends TestCase
     {
         $associazione = Associazione::factory()->create();
         $utente = Utente::factory()->adminAssociazione()->create(['associazione_id' => $associazione->id]);
-        $this->actingAs(Utente::factory()->superAdmin()->create())->put(route('amministratori.update', $utente), ['nome' => 'Ada', 'cognome' => 'Sala', 'email' => $utente->email, 'ruolo' => Utente::RUOLO_SUPER_ADMIN, 'associazione_id' => $associazione->id])->assertSessionHasNoErrors();
+        $this->actingAs(Utente::factory()->superAdmin()->create())->put(route('amministratori.update', $utente), ['nome' => 'Ada', 'cognome' => 'Sala', 'email' => $utente->email, 'ruolo' => Utente::RUOLO_SUPER_ADMIN, 'associazione_id' => $associazione->id, 'conferma_password' => 'password'])->assertSessionHasNoErrors();
         $this->assertSame([Utente::RUOLO_SUPER_ADMIN, null], [$utente->fresh()->ruolo, $utente->fresh()->associazione_id]);
     }
 

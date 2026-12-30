@@ -84,7 +84,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Firma dei moduli pubblici (modalità ASD/SSD): un data URL fino a
         // 700 KB non va nella sessione con l'input da riproporre
-        $exceptions->dontFlash(['firma_png', 'segreto', 'bot_token']);
+        $exceptions->dontFlash([
+            'firma_png', 'segreto', 'bot_token', 'token', 'conferma_password',
+            // Impostazioni di sistema: se la conferma dell'identità non riesce i segreti scritti non restano nella sessione
+            'DB_PASSWORD', 'MAIL_PASSWORD', 'GOOGLE_LOGIN_CLIENT_SECRET', 'OIDC_LOGIN_CLIENT_SECRET', 'BACKUP_ARCHIVE_PASSWORD', 'UPDATE_GITHUB_TOKEN',
+        ]);
 
         // Un plugin che rompe una pagina del gestionale si spegne
         $exceptions->report(fn (Throwable $e) => app(CaricaPlugin::class)->eccezione($e));

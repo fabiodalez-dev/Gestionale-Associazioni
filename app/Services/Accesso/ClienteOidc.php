@@ -254,10 +254,10 @@ class ClienteOidc
         return Http::acceptJson()->withOptions($opzioni)->withoutRedirecting()->connectTimeout(5)->timeout(10);
     }
 
-    /** @return array<string, mixed>|null opzioni della connessione, null se l'indirizzo non è ammesso */
+    /** @return array<string, mixed>|null opzioni della connessione (mai attraverso il proxy del server), null se l'indirizzo non è ammesso */
     private static function opzioni(string $url): ?array
     {
-        return HostInterni::ammesso($url, config('services.oidc.host_privati')) ? [] : WebhookInUscita::connessione($url);
+        return HostInterni::ammesso($url, config('services.oidc.host_privati')) ? ['proxy' => ''] : WebhookInUscita::connessione($url);
     }
 
     /** @return array<string, mixed> */

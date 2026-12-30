@@ -1351,5 +1351,12 @@
     "Cerco la posizione…": "Standort wird gesucht…",
     "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Standort gefunden, auf etwa :metri Meter genau. Prüfe ihn vor dem Absenden.",
     "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "Der Browser gibt den Standort nicht frei: Prüfe die Berechtigung oder gib ihn von Hand ein.",
-    "Usa la mia posizione": "Meinen Standort verwenden"
+    "Usa la mia posizione": "Meinen Standort verwenden",
+    "Risultati dei progetti": "Projektergebnisse",
+    "Risultati dei progetti (CSV)": "Projektergebnisse (CSV)",
+    "Progetto": "Projekt",
+    "Risultato": "Ergebnis",
+    "Raggiunto": "Erreicht",
+    "Previsto": "Geplant",
+    "Aggiornato al": "Stand vom"
 }

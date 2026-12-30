@@ -1347,5 +1347,12 @@
     "Cerco la posizione…": "Recherche de la position…",
     "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Position trouvée, précise à environ :metri mètres. Vérifie-la avant d'envoyer.",
     "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "Le navigateur ne donne pas la position : vérifie l'autorisation, ou écris-la à la main.",
-    "Usa la mia posizione": "Utiliser ma position"
+    "Usa la mia posizione": "Utiliser ma position",
+    "Risultati dei progetti": "Résultats des projets",
+    "Risultati dei progetti (CSV)": "Résultats des projets (CSV)",
+    "Progetto": "Projet",
+    "Risultato": "Résultat",
+    "Raggiunto": "Atteint",
+    "Previsto": "Prévu",
+    "Aggiornato al": "Mis à jour le"
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Documento;
 use App\Models\ElencoTrasparenza;
+use App\Models\IndicatoreProgetto;
 use App\Models\VoceTrasparenza;
 use App\Support\CellaSicura;
 use Illuminate\Database\Eloquent\Collection;
@@ -56,6 +57,7 @@ class TrasparenzaController extends Controller
             'associazione' => $associazione,
             'gruppi' => $gruppi->filter(fn ($righe) => $righe->isNotEmpty()),
             'elenchi' => $this->elenchi($associazione),
+            'indicatori' => $this->indicatori($associazione),
         ]);
     }
 
@@ -67,7 +69,9 @@ class TrasparenzaController extends Controller
     public function esporta(Associazione $associazione, string $formato): StreamedResponse|JsonResponse
     {
         $righe = array_values($this->righe($associazione));
-        $nome = ($formato === 'elenchi' ? 'contributi-compensi-' : 'trasparenza-').$associazione->slug;
+        $nome = match ($formato) {
+            'elenchi' => 'contributi-compensi-', 'indicatori' => 'risultati-progetti-', default => 'trasparenza-'
+        }.$associazione->slug;
 
         if ($formato === 'json') {
             return response()->json([
@@ -89,6 +93,7 @@ class TrasparenzaController extends Controller
                         'causale' => $v->causale,
                     ])->all(),
                 ])->values()->all(),
+                'indicatori' => $this->indicatori($associazione),
             ], 200, ['Content-Disposition' => 'attachment; filename="'.$nome.'.json"'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
 
@@ -99,6 +104,11 @@ class TrasparenzaController extends Controller
             $righe = $this->elenchi($associazione)->toBase()->flatMap(fn (ElencoTrasparenza $e) => $e->voci->toBase()->map(fn (VoceTrasparenza $v) => [
                 $e->tipo, $e->anno, $v->soggetto, $e->tipo === ElencoTrasparenza::CONTRIBUTI ? $v->codice_fiscale : null, $v->importo, $v->incassato_il?->toDateString(), $v->causale,
             ]))->all();
+        }
+
+        if ($formato === 'indicatori') {
+            $intestazione = ['progetto', 'risultato', 'unita', 'raggiunto', 'previsto', 'aggiornato_al'];
+            $righe = $this->indicatori($associazione);
         }
 
         return response()->streamDownload(function () use ($righe, $intestazione): void {
@@ -123,6 +133,27 @@ class TrasparenzaController extends Controller
         return ElencoTrasparenza::allTenants()->where('associazione_id', $associazione->id)->whereNotNull('pubblicato_il')->whereNull('indirizzo_esterno')
             ->with(['voci' => fn ($q) => $q->withoutGlobalScopes()])
             ->orderByDesc('anno')->orderByDesc('tipo')->get();
+    }
+
+    /**
+     * Risultati dei progetti che l'associazione ha scelto di mostrare. Le note
+     * delle rilevazioni restano fuori: sono testo libero e possono fare nomi.
+     *
+     * @return list<array{progetto: string, risultato: string, unita: string, raggiunto: float, previsto: float|null, aggiornato_al: string|null}>
+     */
+    private function indicatori(Associazione $associazione): array
+    {
+        return IndicatoreProgetto::allTenants()->where('associazione_id', $associazione->id)->pubblicati()
+            ->with(['progetto' => fn ($q) => $q->withoutGlobalScopes(), 'rilevazioni' => fn ($q) => $q->withoutGlobalScopes()])->get()
+            ->sortBy(fn (IndicatoreProgetto $i): array => [mb_strtolower($i->progetto->nome), $i->ordine])
+            ->map(fn (IndicatoreProgetto $i): array => [
+                'progetto' => $i->progetto->nome,
+                'risultato' => $i->nome,
+                'unita' => $i->unita,
+                'raggiunto' => $i->raggiunto(),
+                'previsto' => $i->valore_previsto === null ? null : (float) $i->valore_previsto,
+                'aggiornato_al' => $i->rilevazioni->first()?->data->toDateString(),
+            ])->values()->all();
     }
 
     /**

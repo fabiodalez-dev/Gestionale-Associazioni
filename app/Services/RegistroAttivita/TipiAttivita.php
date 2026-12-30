@@ -71,6 +71,7 @@ use App\Models\FirmaDocumento;
 use App\Models\FirmaModulo;
 use App\Models\Giroconto;
 use App\Models\GruppoDinamico;
+use App\Models\IndicatoreProgetto;
 use App\Models\InterventoAttrezzatura;
 use App\Models\IscrizioneCorso;
 use App\Models\Istruttore;
@@ -124,6 +125,7 @@ use App\Models\RichiestaRecesso;
 use App\Models\RichiestaSegreteria;
 use App\Models\RiduzioneQuota;
 use App\Models\RigaBanca;
+use App\Models\RilevazioneIndicatore;
 use App\Models\RimborsoPrenotazione;
 use App\Models\RimborsoSpese;
 use App\Models\Riunione;
@@ -359,6 +361,8 @@ final class TipiAttivita
             ],
             'Progetti e contatti' => [
                 'Progetto' => new TipoAttivita(Progetto::class, Progetto::class, ['nome'], rotta: 'progetti.show'),
+                'Risultato di un progetto' => new TipoAttivita(IndicatoreProgetto::class, Progetto::class, ['nome'], 'progetto'),
+                'Valore di un risultato' => new TipoAttivita(RilevazioneIndicatore::class, Progetto::class, di: 'indicatore', nascosti: ['nota']),
                 'Tappa di un progetto' => new TipoAttivita(MilestoneProgetto::class, Progetto::class, ['titolo'], 'progetto'),
                 'Bando' => new TipoAttivita(Bando::class, Bando::class, ['titolo'], rotta: 'bandi.show'),
                 'Spesa di un bando' => new TipoAttivita(SpesaBando::class, Bando::class, ['voce'], 'bando'),

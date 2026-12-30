@@ -3600,6 +3600,42 @@ CREATE TABLE `progetti` (
   CONSTRAINT `progetti_responsabile_id_foreign` FOREIGN KEY (`responsabile_id`) REFERENCES `utenti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `progetti_indicatori`;
+CREATE TABLE `progetti_indicatori` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `progetto_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nome` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `unita` varchar(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `valore_previsto` decimal(12,2) DEFAULT NULL,
+  `pubblico` tinyint(1) NOT NULL DEFAULT '0',
+  `ordine` smallint unsigned NOT NULL DEFAULT '0',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `progetti_indicatori_associazione_id_foreign` (`associazione_id`),
+  KEY `progetti_indicatori_progetto_id_foreign` (`progetto_id`),
+  CONSTRAINT `progetti_indicatori_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `progetti_indicatori_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `progetti_rilevazioni`;
+CREATE TABLE `progetti_rilevazioni` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `indicatore_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `data` date NOT NULL,
+  `valore` decimal(12,2) NOT NULL,
+  `nota` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `progetti_rilevazioni_associazione_id_foreign` (`associazione_id`),
+  KEY `progetti_rilevazioni_indicatore_id_foreign` (`indicatore_id`),
+  CONSTRAINT `progetti_rilevazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `progetti_rilevazioni_indicatore_id_foreign` FOREIGN KEY (`indicatore_id`) REFERENCES `progetti_indicatori` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `promemoria_inviati`;
 CREATE TABLE `promemoria_inviati` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -6098,6 +6134,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_170003_add_richiede_registro_volontari_to_turni_table', 1),
 ('2026_12_31_170004_add_ritrovo_e_relazione_to_turni_table', 1),
 ('2026_12_31_170005_create_turni_contributi_table', 1),
-('2026_12_31_170006_add_istruttoria_to_moduli', 1);
+('2026_12_31_170006_add_istruttoria_to_moduli', 1),
+('2026_12_31_170007_create_progetti_indicatori_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -376,7 +376,8 @@ final class RegistroAttivita
     /** @return array{0: TipoAttivita, 1: Model}|null l'elemento a cui appartiene, con il suo tipo */
     private function padre(TipoAttivita $tipo, Model $scheda): ?array
     {
-        $padre = $tipo->di === null ? null : $scheda->getRelation($tipo->di);
+        // Si carica un livello solo: di un elemento a sua volta «figlio» basta il nome
+        $padre = $tipo->di === null || ! $scheda->relationLoaded($tipo->di) ? null : $scheda->getRelation($tipo->di);
         if (! $padre instanceof Model) {
             return null;
         }

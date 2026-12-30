@@ -20,6 +20,7 @@ use App\Services\Beneficiari\ServiziErogati;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\VolontariTurni\ValoreVolontariato;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -280,7 +281,7 @@ class BilancioSocialeService
     /** Condizione: il campo cade fra i due giorni, compresi. */
     private function tra(string $campo, string $dal, string $al): \Closure
     {
-        return fn (Builder $q) => $q->whereDate($campo, '>=', $dal)->whereDate($campo, '<=', $al);
+        return fn (Builder|Relation $q) => $q->whereDate($campo, '>=', $dal)->whereDate($campo, '<=', $al);
     }
 
     /**

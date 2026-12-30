@@ -65,6 +65,7 @@ class IndicatoriProgettoTest extends TestCase
         $this->get(route('progetti.show', $progetto))->assertOk()->assertSee('Sentieri puliti')->assertSee('5 di 12,5 km')->assertSee('(40%)');
         // La nota è testo libero: nel registro attività non entra
         $this->assertStringNotContainsString('Neri', Activity::query()->get()->toJson());
+        $this->get(route('registro-modifiche.index'))->assertOk()->assertSee('Valore di un risultato')->assertSee('Sentieri puliti');
 
         $this->put(route('progetti.indicatori.update', [$progetto, $indicatore]), ['nome' => 'Sentieri', 'unita' => 'km', 'valore_previsto' => '', 'pubblico' => '1'])->assertSessionHasNoErrors();
         $this->assertNull($indicatore->fresh()->percentuale());
@@ -94,6 +95,47 @@ class IndicatoriProgettoTest extends TestCase
             $this->indicatore($progetto, ['nome' => 'Voce '.$i]);
         }
         $this->post(route('progetti.indicatori.store', $progetto), ['nome' => 'Uno di troppo', 'unita' => 'kg'])->assertSessionHasErrors('nome');
+    }
+
+    public function test_la_percentuale_non_perde_un_punto(): void
+    {
+        $progetto = $this->progetto();
+        foreach ([['57', 100, 57], ['29', 100, 29], ['58', 100, 58], ['0.29', 1, 29], ['99.99', 100, 99], ['1', 3, 33]] as [$valore, $previsto, $attesa]) {
+            $this->assertSame($attesa, $this->indicatore($progetto, ['valore_previsto' => $previsto], ['2026-05-01' => $valore])->fresh()->percentuale(), $valore);
+        }
+    }
+
+    public function test_si_scrivono_i_numeri_come_li_mostra_la_pagina(): void
+    {
+        $progetto = $this->progetto();
+        $this->actingAs($this->admin);
+        foreach (['1.250,5' => '1250.50', '1.000' => '1000.00', '12.345.678,25' => '12345678.25', '2.5' => '2.50', '1250,5' => '1250.50'] as $scritto => $atteso) {
+            $indicatore = $this->indicatore($progetto);
+            $this->post(route('progetti.rilevazioni.store', [$progetto, $indicatore]), ['data' => '2026-01-01', 'valore' => (string) $scritto])->assertSessionHasNoErrors();
+            $this->assertSame($atteso, $indicatore->rilevazioni()->sole()->valore, (string) $scritto);
+        }
+        $this->put(route('progetti.indicatori.update', [$progetto, $indicatore]), ['nome' => 'X', 'unita' => 'kg', 'valore_previsto' => '1.000'])->assertSessionHasNoErrors();
+        $this->assertSame('1000.00', $indicatore->fresh()->valore_previsto);
+        $this->post(route('progetti.rilevazioni.store', [$progetto, $indicatore]), ['data' => '2026-01-01', 'valore' => '1.00,5'])->assertSessionHasErrors('valore');
+        $this->post(route('progetti.rilevazioni.store', [$progetto, $indicatore]), ['data' => '2026-01-01', 'valore' => '0.500'])->assertSessionHasErrors('valore');
+        $this->assertSame(1, $indicatore->rilevazioni()->count());
+    }
+
+    public function test_con_un_errore_si_riapre_il_modulo_giusto_con_quello_che_si_era_scritto(): void
+    {
+        $progetto = $this->progetto();
+        $indicatore = $this->indicatore($progetto);
+        $pagina = route('progetti.show', $progetto);
+        $this->actingAs($this->admin)->from($pagina)->followingRedirects()
+            ->put(route('progetti.indicatori.update', [$progetto, $indicatore]), ['_form' => 'risultato-'.$indicatore->id, 'nome' => 'Nome corretto', 'unita' => 'kg', 'valore_previsto' => '1,234', 'pubblico' => '0'])
+            ->assertOk()->assertSee('value="Nome corretto"', false)->assertSee('value="1,234"', false)
+            ->assertSee('open ><summary>Modifica</summary>', false)->assertDontSee('open ><summary>Nuovo risultato</summary>', false);
+        $this->from($pagina)->followingRedirects()
+            ->post(route('progetti.rilevazioni.store', [$progetto, $indicatore]), ['_form' => 'valore-'.$indicatore->id, 'data' => '2026-01-01', 'valore' => '0', 'nota' => 'Pesati due volte'])
+            ->assertOk()->assertSee('open ><summary>Valori', false)->assertSee('value="Pesati due volte"', false)->assertSee('compare nel PDF del progetto');
+        $this->from($pagina)->followingRedirects()
+            ->post(route('progetti.indicatori.store', $progetto), ['_form' => 'risultato-nuovo', 'nome' => 'Alberi', 'unita' => ''])
+            ->assertOk()->assertSee('open ><summary>Nuovo risultato</summary>', false)->assertSee('value="Alberi"', false);
     }
 
     public function test_solo_chi_modifica_il_progetto_e_solo_i_suoi_risultati(): void

@@ -62,10 +62,17 @@ class IndicatoreProgetto extends Model
     /** Quanto si è fatto del previsto, in percentuale; null se non c'è un previsto. */
     public function percentuale(): ?int
     {
-        return (float) $this->valore_previsto > 0 ? (int) floor($this->raggiunto() / (float) $this->valore_previsto * 100) : null;
+        // In centesimi interi: con i decimali 57 su 100 diventerebbe 56%
+        $previsto = (int) round((float) $this->valore_previsto * 100);
+
+        return $previsto > 0 ? intdiv((int) round($this->raggiunto() * 100) * 100, $previsto) : null;
     }
 
-    /** «1.250,5»: senza zeri inutili dopo la virgola. */
+    /**
+     * «1.250,5»: senza zeri inutili dopo la virgola.
+     *
+     * @api usata dalle viste
+     */
     public static function numero(float|string $valore): string
     {
         return rtrim(rtrim(number_format((float) $valore, 2, ',', '.'), '0'), ',');

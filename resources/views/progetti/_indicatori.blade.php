@@ -1,10 +1,17 @@
 {{-- Risultati misurabili del progetto --}}
-@php use App\Models\IndicatoreProgetto; @endphp
+@php
+    use App\Models\IndicatoreProgetto;
+    // Con un errore si riapre il modulo inviato, con quello che c'era scritto
+    $inviato = $errors->any() ? (string) old('_form') : '';
+@endphp
 <div class="card mb-3" id="risultati"><div class="card-body">
     <h2 class="h5 mb-2"><i class="bi bi-graph-up-arrow me-1" aria-hidden="true"></i>Risultati</h2>
     <p class="small text-muted">Quello che si può contare: kg di rifiuti raccolti, km di sentieri puliti, alberi piantati. Ogni valore ha la sua data, così il bilancio sociale prende solo quelli dell'anno.</p>
     @foreach ($progetto->indicatori as $indicatore)
-        @php $percentuale = $indicatore->percentuale(); @endphp
+        @php
+            $percentuale = $indicatore->percentuale();
+            $valore = $inviato === 'valore-'.$indicatore->id;
+        @endphp
         <div class="border rounded p-2 mb-2">
             <div class="d-flex justify-content-between gap-2">
                 <strong>{{ $indicatore->nome }}</strong>
@@ -12,7 +19,7 @@
             </div>
             <div>{{ IndicatoreProgetto::numero($indicatore->raggiunto()) }}@if ($indicatore->valore_previsto !== null) di {{ IndicatoreProgetto::numero($indicatore->valore_previsto) }}@endif {{ $indicatore->unita }}@if ($percentuale !== null) <span class="text-muted small">({{ $percentuale }}%)</span>@endif</div>
             @if ($indicatore->rilevazioni->isNotEmpty() || auth()->user()?->can('update', $progetto))
-                <details class="small mt-1"><summary>Valori ({{ $indicatore->rilevazioni->count() }})</summary>
+                <details class="small mt-1" @if ($valore) open @endif><summary>Valori ({{ $indicatore->rilevazioni->count() }})</summary>
                     <ul class="list-unstyled mb-2">
                         @foreach ($indicatore->rilevazioni as $rilevazione)
                             <li class="d-flex justify-content-between align-items-center gap-2 border-bottom py-1">
@@ -26,16 +33,17 @@
                     @can('update', $progetto)
                         <form method="POST" action="{{ route('progetti.rilevazioni.store', [$progetto, $indicatore]) }}" class="row g-2 align-items-end">
                             @csrf
-                            <div class="col-6"><label class="form-label mb-0" for="data-{{ $indicatore->id }}">Data</label><input type="date" class="form-control form-control-sm" id="data-{{ $indicatore->id }}" name="data" value="{{ now('Europe/Rome')->toDateString() }}" max="{{ now('Europe/Rome')->toDateString() }}" required></div>
-                            <div class="col-6"><label class="form-label mb-0" for="valore-{{ $indicatore->id }}">Quanto ({{ $indicatore->unita }})</label><input type="text" inputmode="decimal" class="form-control form-control-sm" id="valore-{{ $indicatore->id }}" name="valore" maxlength="13" required></div>
-                            <div class="col-12"><label class="form-label mb-0" for="nota-{{ $indicatore->id }}">Nota, che non si pubblica</label><input type="text" class="form-control form-control-sm" id="nota-{{ $indicatore->id }}" name="nota" maxlength="255"></div>
+                            <input type="hidden" name="_form" value="valore-{{ $indicatore->id }}">
+                            <div class="col-6"><label class="form-label mb-0" for="data-{{ $indicatore->id }}">Data</label><input type="date" class="form-control form-control-sm" id="data-{{ $indicatore->id }}" name="data" value="{{ $valore ? old('data') : now('Europe/Rome')->toDateString() }}" max="{{ now('Europe/Rome')->toDateString() }}" required></div>
+                            <div class="col-6"><label class="form-label mb-0" for="valore-{{ $indicatore->id }}">Quanto ({{ $indicatore->unita }})</label><input type="text" inputmode="decimal" class="form-control form-control-sm" id="valore-{{ $indicatore->id }}" name="valore" value="{{ $valore ? old('valore') : '' }}" maxlength="14" required></div>
+                            <div class="col-12"><label class="form-label mb-0" for="nota-{{ $indicatore->id }}">Nota (non va in Trasparenza, compare nel PDF del progetto)</label><input type="text" class="form-control form-control-sm" id="nota-{{ $indicatore->id }}" name="nota" value="{{ $valore ? old('nota') : '' }}" maxlength="255"></div>
                             <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Aggiungi il valore</button></div>
                         </form>
                     @endcan
                 </details>
             @endif
             @can('update', $progetto)
-                <details class="small mt-1"><summary>Modifica</summary>
+                <details class="small mt-1" @if ($inviato === 'risultato-'.$indicatore->id) open @endif><summary>Modifica</summary>
                     <form method="POST" action="{{ route('progetti.indicatori.update', [$progetto, $indicatore]) }}" class="mt-1">
                         @csrf @method('PUT')
                         @include('progetti._campi-indicatore', ['suffisso' => $indicatore->id])
@@ -48,7 +56,7 @@
     @endforeach
     @if ($progetto->indicatori->isEmpty())<p class="text-muted small">Ancora nessun risultato da contare.</p>@endif
     @can('update', $progetto)
-        <details @if ($errors->hasAny(['nome', 'unita', 'valore_previsto'])) open @endif><summary>Nuovo risultato</summary>
+        <details @if ($inviato === 'risultato-nuovo') open @endif><summary>Nuovo risultato</summary>
             <form method="POST" action="{{ route('progetti.indicatori.store', $progetto) }}" class="mt-2">
                 @csrf
                 @include('progetti._campi-indicatore', ['suffisso' => 'nuovo', 'indicatore' => null])

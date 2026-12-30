@@ -9,6 +9,7 @@ use App\Models\RilevazioneIndicatore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /** Risultati di un progetto: li cura chi può modificare il progetto (#423). */
@@ -45,12 +46,12 @@ class IndicatoreController extends Controller
     public function rileva(Request $request, Progetto $progetto, IndicatoreProgetto $indicatore): RedirectResponse
     {
         $this->controlla($progetto, $indicatore);
-        $request->merge(['valore' => $this->numero($request->input('valore'))]);
-        $dati = $request->validate([
+        // Su una copia: con un errore il modulo ripropone ciò che si era scritto
+        $dati = Validator::make(['valore' => $this->numero($request->input('valore'))] + $request->all(), [
             'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Europe/Rome')->toDateString()],
             'valore' => ['required', 'decimal:0,2', 'gt:0', 'max:999999999'],
             'nota' => ['nullable', 'string', 'max:255'],
-        ]);
+        ])->validate();
         $indicatore->rilevazioni()->create($dati + ['associazione_id' => $indicatore->associazione_id]);
 
         return $this->torna($progetto, 'Valore aggiunto.');
@@ -68,19 +69,25 @@ class IndicatoreController extends Controller
     /** @return array<string, mixed> */
     private function valida(Request $request): array
     {
-        $request->merge(['valore_previsto' => $this->numero($request->input('valore_previsto'))]);
-
-        return $request->validate([
+        return Validator::make(['valore_previsto' => $this->numero($request->input('valore_previsto'))] + $request->all(), [
             'nome' => ['required', 'string', 'max:150'],
             'unita' => ['required', 'string', 'max:40'],
             'valore_previsto' => ['nullable', 'decimal:0,2', 'gt:0', 'max:999999999'],
-        ], [], ['unita' => 'unità di misura', 'valore_previsto' => 'valore previsto']) + ['pubblico' => $request->boolean('pubblico')];
+        ], [], ['unita' => 'unità di misura', 'valore_previsto' => 'valore previsto'])->validate() + ['pubblico' => $request->boolean('pubblico')];
     }
 
-    /** La virgola decimale, come si scrive in Italia. */
+    /** Come si scrive in Italia e come lo mostra la pagina: «1.250,5», «1.000»; «2.5» resta due e mezzo e «0.500» non diventa cinquecento. */
     private function numero(mixed $valore): mixed
     {
-        return is_string($valore) ? str_replace(',', '.', trim($valore)) : $valore;
+        if (! is_string($valore)) {
+            return $valore;
+        }
+        $valore = trim($valore);
+        if (preg_match('/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/', $valore) === 1) {
+            $valore = str_replace('.', '', $valore);
+        }
+
+        return str_replace(',', '.', $valore);
     }
 
     private function controlla(Progetto $progetto, IndicatoreProgetto $indicatore): void

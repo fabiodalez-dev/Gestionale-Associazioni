@@ -223,8 +223,7 @@
         if (!key) return;
         setupError.classList.add('d-none');
 
-        apiFetchWithKey(key, '/')
-            .then(function(r) { return r.json(); })
+        provaChiave(key)
             .then(function(data) {
                 if (data.success) {
                     apiKey = key;
@@ -242,10 +241,9 @@
             });
     }
 
-    function apiFetchWithKey(key, path) {
-        return fetch(API_BASE + path, {
-            headers: { 'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json', 'Accept': 'application/json' }
-        });
+    // Con poco segnale la richiesta può restare appesa: anche qui ci si arrende
+    function provaChiave(key) {
+        return conLimite('/', { headers: { 'Authorization': 'Bearer ' + key } });
     }
 
     function showSetupError(msg) {
@@ -255,7 +253,7 @@
 
     // Auto-connessione se la chiave è salvata
     if (apiKey) {
-        apiFetchWithKey(apiKey, '/').then(function(r) { return r.json(); }).then(function(d) {
+        provaChiave(apiKey).then(function(d) {
             if (d.success) { loadEvents(); sincronizza(); }
             else { showScreen('setup'); }
         }).catch(function() { apriSenzaRete(); });

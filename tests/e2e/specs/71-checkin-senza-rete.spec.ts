@@ -106,6 +106,33 @@ test.describe('Check-in senza rete', () => {
         await context.setOffline(false);
     });
 
+    test('se il controllo della chiave resta appeso si torna allo scanner', async ({ page }) => {
+        const evento = creaEvento({ titolo: `Capanna ${Date.now()}`, capienza: 50 });
+        await apri(page, evento.titolo);
+
+        // Poco segnale: la richiesta parte ma la risposta non arriva mai
+        let richieste = 0;
+        await page.route('**/api/v1/', () => { richieste++; });
+        await page.clock.install();
+        await page.reload();
+        await expect.poll(() => richieste).toBe(1);
+        await expect(page.locator('#screen-checkin')).toBeHidden();
+        await page.clock.runFor(15_000);
+        await expect(page.locator('#checkin-event-name')).toHaveText(evento.titolo);
+        await expect(page.locator('#screen-checkin')).toBeVisible();
+
+        // Lo stesso con «Connetti», dopo aver chiuso la scheda
+        await page.evaluate(() => sessionStorage.clear());
+        await page.reload();
+        await page.locator('#apiKeyInput').fill('una-chiave');
+        await page.locator('#btnSetup').click();
+        await expect.poll(() => richieste).toBe(2);
+        await page.clock.runFor(15_000);
+        await expect(page.locator('#setup-error')).toContainText('Errore di connessione');
+        await page.locator('#btnSenzaRete').click();
+        await expect(page.locator('#checkin-event-name')).toHaveText(evento.titolo);
+    });
+
     test('uscire con letture in attesa chiede conferma', async ({ page, context }) => {
         const evento = creaEvento({ titolo: `Bivacco ${Date.now()}`, capienza: 50 });
         await apri(page, evento.titolo);

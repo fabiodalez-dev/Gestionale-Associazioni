@@ -355,7 +355,7 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 È una versione funzionale, con 4 migration che aggiungono solo tabelle e colonne; le variabili di configurazione nuove sono tutte facoltative. Prima di aggiornare, tieni presente che:
 
 - **chiavi API con «Accesso totale» (`*`)**: possono usare da subito anche i nuovi indirizzi, cioè leggere le conversazioni dei soci con la segreteria e gli appuntamenti, rispondere ai soci, scaricare i documenti del protocollo e le ricevute delle donazioni, creare quote e registrarne il pagamento. Rivedile in «API» e lascia solo ciò che serve. Le altre chiavi fanno quello che facevano prima;
-- **elenco soci**: si apre con tutti, anche chi non ha una tessera valida, e così l'esportazione senza filtri. Per vedere solo le tessere valide usa il filtro «Tessera»; un filtro già salvato resta com'è;
+- **elenco soci**: si apre con tutti, anche chi non ha una tessera valida, e così l'esportazione senza filtri. Per vedere solo le tessere valide scegli «Stato tessera: Attive» nei filtri; un filtro già salvato resta com'è;
 - **super admin**: per le impostazioni di sistema, i pacchetti caricati a mano, i plugin e gli altri super admin si chiede di nuovo la password, e il codice se lo usi. Chi entra solo con Google deve prima attivare la verifica in due passaggi;
 - **nascono spenti** promemoria del protocollo, ricevuta automatica delle donazioni, immagine su Telegram, HSTS e filtro sui gruppi dell'SSO;
 - **ricevute delle donazioni**: usano la stessa numerazione di quote e prenotazioni. Prima di accenderle chiedi al consulente se ti va bene;

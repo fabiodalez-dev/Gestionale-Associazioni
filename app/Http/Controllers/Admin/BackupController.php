@@ -10,10 +10,13 @@ use App\Models\Utente;
 use App\Services\Backup\ArchiviBackup;
 use App\Services\Backup\RegistroBackup;
 use App\Services\Sistema\CronDiRiserva;
+use App\Support\SpazioDisco;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Number;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -30,15 +33,18 @@ class BackupController extends Controller
 
     public function __construct(private readonly ArchiviBackup $archivi) {}
 
-    public function index(Request $request, RegistroBackup $registro, CronDiRiserva $cron): View
+    public function index(Request $request, RegistroBackup $registro, CronDiRiserva $cron, SpazioDisco $disco): View
     {
         $utente = $this->superAdmin($request);
         $chiave = $request->session()->get('chiave_sftp');
         $registro->chiudiInterrotti();
 
+        $archivi = $this->archivi->elenco();
+
         return view('backup.index', [
             'storia' => $this->archivi->storia(),
-            'archivi' => $this->archivi->elenco(),
+            'archivi' => $archivi,
+            'pocoSpazio' => $this->pocoSpazio($archivi, $disco->libero(Storage::disk('local')->path(''))),
             'avviso' => $this->archivi->avviso(),
             'inAttesa' => EsecuzioneBackup::query()->inAttesa()->latest()->first(),
             'senzaCron' => $cron->necessario(),
@@ -75,6 +81,19 @@ class BackupController extends Controller
         activity('accessi')->causedBy($utente)->event('scaricato')->withProperties(['file' => $nome, 'byte' => $archivi[$nome]['byte']])->log('Backup scaricato');
 
         return response()->download(Storage::disk('local')->path($archivi[$nome]['percorso']), $nome);
+    }
+
+    /**
+     * Mentre si crea, l'archivio occupa il doppio: la copia provvisoria e quella finale.
+     *
+     * @param  list<array{nome: string, percorso: string, byte: int, data: CarbonImmutable, completo: bool}>  $archivi
+     */
+    private function pocoSpazio(array $archivi, ?float $libero): ?string
+    {
+        $servono = 2 * max([0, ...array_column(array_filter($archivi, fn (array $a): bool => $a['completo']), 'byte')]);
+
+        return $libero === null || $libero >= $servono ? null
+            : 'Sul disco restano '.Number::fileSize($libero, 1).' liberi e il prossimo backup ne chiede circa '.Number::fileSize($servono, 1).': senza spazio non si riesce a farlo. Libera spazio o tieni gli archivi fuori dal server.';
     }
 
     private function superAdmin(Request $request): Utente

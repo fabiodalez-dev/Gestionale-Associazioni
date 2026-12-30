@@ -7,6 +7,8 @@ use App\Models\EsecuzioneBackup;
 use App\Models\Utente;
 use App\Services\Backup\ArchiviBackup;
 use App\Services\Update\DumpDatabasePhp;
+use App\Support\SpazioDisco;
+use Carbon\CarbonImmutable;
 use Exception;
 use Illuminate\Console\CacheCommandMutex;
 use Illuminate\Contracts\Console\Kernel;
@@ -16,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Mockery\MockInterface;
 use RuntimeException;
@@ -111,6 +114,23 @@ class PaginaBackupTest extends TestCase
         $this->actingAs($this->super)->get(route('backup.index'))->assertOk()->assertSee($riga->file)->assertSee('Riuscito')->assertDontSee('Backup in coda');
     }
 
+    public function test_un_backup_fallito_per_caso_si_riprova_una_volta(): void
+    {
+        $volte = 0;
+        $this->mock(DumpDatabasePhp::class, fn (MockInterface $m) => $m->shouldReceive('dump')->twice()->andReturnUsing(function (string $file) use (&$volte): string {
+            if (++$volte === 1) {
+                throw new RuntimeException('Un file è sparito');
+            }
+            file_put_contents($file, gzencode('-- tabelle'));
+
+            return $file;
+        }));
+        $this->actingAs($this->super)->post(route('backup.store'));
+        Artisan::call('backup:richiesto');
+        $this->assertSame(EsecuzioneBackup::RIUSCITO, EsecuzioneBackup::query()->sole()->stato);
+        $this->assertCount(1, Storage::disk('local')->files('Prova'));
+    }
+
     public function test_un_backup_non_riuscito_resta_scritto_con_il_motivo(): void
     {
         $this->mock(DumpDatabasePhp::class, fn (MockInterface $m) => $m->shouldReceive('dump')->andThrow(new RuntimeException('Spazio esaurito sul disco')));
@@ -172,6 +192,20 @@ class PaginaBackupTest extends TestCase
         $completi = array_column($this->app->make(ArchiviBackup::class)->elenco(), 'completo', 'nome');
         $this->assertFalse($completi['2027-01-04-02-00-00.zip']);
         $this->assertTrue($completi['2027-01-03-02-00-00.zip']);
+    }
+
+    public function test_la_pagina_avvisa_se_il_prossimo_backup_non_ci_sta(): void
+    {
+        $this->mock(ArchiviBackup::class, fn (MockInterface $m) => $m->shouldReceive(['storia' => [], 'avviso' => null, 'elenco' => [
+            ['nome' => 'ieri.zip', 'percorso' => 'Prova/ieri.zip', 'byte' => 100 * 1024 * 1024, 'data' => CarbonImmutable::now(), 'completo' => true],
+            ['nome' => 'solo-database.zip', 'percorso' => 'Prova/solo-database.zip', 'byte' => 900 * 1024 * 1024, 'data' => CarbonImmutable::now(), 'completo' => false],
+        ]]));
+        // Serve il doppio dell'archivio completo più grande; null: l'hosting non dice quanto è libero
+        $this->mock(SpazioDisco::class, fn (MockInterface $m) => $m->shouldReceive('libero')->andReturn(150.0 * 1024 * 1024, 200.0 * 1024 * 1024, null));
+        $pagina = fn (): TestResponse => $this->actingAs($this->super)->get(route('backup.index'))->assertOk();
+        $pagina()->assertSee('data-testid="poco-spazio"', false)->assertSee('150.0 MB')->assertSee('200.0 MB');
+        $pagina()->assertDontSee('data-testid="poco-spazio"', false);
+        $pagina()->assertDontSee('data-testid="poco-spazio"', false);
     }
 
     public function test_senza_cron_la_richiesta_viene_rifiutata(): void

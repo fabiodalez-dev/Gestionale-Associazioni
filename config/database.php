@@ -62,6 +62,8 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Backup coerente senza fermare chi sta scrivendo (mysqldump --single-transaction)
+            'dump' => ['useSingleTransaction' => true],
         ],
 
         /*
@@ -101,6 +103,8 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            // Backup coerente senza fermare chi sta scrivendo (mysqldump --single-transaction)
+            'dump' => ['useSingleTransaction' => true],
         ],
 
         'pgsql' => [

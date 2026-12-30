@@ -11,6 +11,9 @@
 @if ($avviso !== null)
     <div class="alert alert-warning" role="alert">{{ $avviso }}</div>
 @endif
+@if ($pocoSpazio !== null)
+    <div class="alert alert-warning" role="alert" data-testid="poco-spazio">{{ $pocoSpazio }}</div>
+@endif
 
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Fai un backup adesso</h2>

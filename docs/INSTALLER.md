@@ -59,6 +59,7 @@ Con Nginx, Caddy, Traefik, Docker o un tunnel davanti al gestionale, PHP riceve 
 
 1. Nel file `.env` scrivi `TRUSTED_PROXIES` con l'indirizzo o la rete del proxy, per esempio `127.0.0.1` oppure `172.18.0.0/16`, e controlla che `APP_URL` inizi con `https://` e che `SESSION_SECURE_COOKIE` sia `true`: l'installer li ricava dalla richiesta e senza il proxy attendibile li scrive per l'HTTP.
 2. Se la configurazione è in cache, esegui `php artisan config:clear`.
+   Se `SESSION_SECURE_COOKIE` manca, in produzione con `APP_URL` in `https://` vale `true`.
 3. Il proxy deve conservare l'`Host` originale e riscrivere sempre `X-Forwarded-For` e `X-Forwarded-Proto`. In Nginx: `proxy_set_header Host $http_host;` (con `$host` si perde la porta, e i link firmati non valgono se il sito non sta sulla 443), `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`, `proxy_set_header X-Forwarded-Proto $scheme;`. `X-Forwarded-Host` non viene letto.
 4. La porta interna deve essere raggiungibile solo dal proxy.
 

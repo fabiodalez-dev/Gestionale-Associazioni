@@ -5,9 +5,11 @@ namespace Tests\Feature\Admin;
 use App\Services\Installer\InstallerService;
 use App\Services\Installer\SchemaSql;
 use App\Services\Update\DumpDatabasePhp;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PDO;
+use PDOStatement;
 use RuntimeException;
 use Spatie\Backup\Tasks\Backup\DbDumperFactory;
 use Spatie\DbDumper\Compressors\GzipCompressor;
@@ -95,6 +97,52 @@ class DumpDatabasePhpMysqlTest extends TestCase
         }
     }
 
+    public function test_il_dump_fotografa_tutte_le_tabelle_nello_stesso_istante(): void
+    {
+        config(['database.default' => 'mysql', 'database.connections.mysql' => array_merge(config('database.connections.mysql'), $this->cfg)]);
+        DB::purge('mysql');
+        $this->server->exec("USE `{$this->cfg['database']}`");
+        foreach (['prova_a', 'prova_b'] as $tabella) {
+            $this->server->exec("CREATE TABLE {$tabella} (id INT PRIMARY KEY, nome VARCHAR(20)) ENGINE=InnoDB");
+            $this->server->exec("INSERT INTO {$tabella} VALUES (1, 'prima')");
+        }
+        $pdo = DB::connection('mysql')->getPdo();
+        // Mentre si legge la prima tabella, un altro salva in tutte e due
+        LetturaSpiata::$durante = function (): void {
+            $this->server->exec("INSERT INTO prova_a VALUES (2, 'durante')");
+            $this->server->exec("INSERT INTO prova_b VALUES (2, 'durante')");
+        };
+        $pdo->setAttribute(PDO::ATTR_STATEMENT_CLASS, [LetturaSpiata::class]);
+        $file = sys_get_temp_dir().'/dump_'.uniqid().'.sql.gz';
+        try {
+            (new DumpDatabasePhp)->dump($file);
+            $sql = (string) gzdecode((string) file_get_contents($file));
+            $this->assertNull(LetturaSpiata::$durante, 'Le righe sono state scritte durante il dump');
+            $this->assertSame(2, substr_count($sql, "'prima'"));
+            $this->assertStringNotContainsString("'durante'", $sql);
+
+            // Finito il dump la connessione torna com'era: niente transazione aperta, livello di prima
+            $this->assertSame(2, (int) $pdo->query('SELECT COUNT(*) FROM prova_b')->fetchColumn());
+            $this->server->exec("INSERT INTO prova_b VALUES (3, 'dopo')");
+            $this->assertSame(3, (int) $pdo->query('SELECT COUNT(*) FROM prova_b')->fetchColumn());
+
+            // Anche se si ferma a metà lettura
+            LetturaSpiata::$durante = fn () => throw new RuntimeException('Interrotto');
+            try {
+                (new DumpDatabasePhp)->dump($file);
+                $this->fail('Doveva fermarsi');
+            } catch (RuntimeException $e) {
+                $this->assertSame('Interrotto', $e->getMessage());
+            }
+            $this->assertFileDoesNotExist($file);
+            $this->server->exec("INSERT INTO prova_b VALUES (4, 'dopo')");
+            $this->assertSame(4, DB::connection('mysql')->table('prova_b')->count());
+        } finally {
+            LetturaSpiata::$durante = null;
+            File::delete($file);
+        }
+    }
+
     public function test_il_backup_senza_mysqldump_usa_il_dump_in_php(): void
     {
         app(InstallerService::class)->installaSchema($this->cfg);
@@ -115,5 +163,24 @@ class DumpDatabasePhpMysqlTest extends TestCase
     {
         $this->expectException(RuntimeException::class);
         (new DumpDatabasePhp)->dump(sys_get_temp_dir().'/mai.sql.gz', 'sqlite');
+    }
+}
+
+/** Chiama una funzione alla prima riga letta da una tabella intera. */
+class LetturaSpiata extends PDOStatement
+{
+    public static ?Closure $durante = null;
+
+    protected function __construct() {}
+
+    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+    {
+        $riga = parent::fetch($mode, $cursorOrientation, $cursorOffset);
+        if (self::$durante !== null && str_starts_with($this->queryString, 'SELECT * FROM')) {
+            [$fai, self::$durante] = [self::$durante, null];
+            $fai();
+        }
+
+        return $riga;
     }
 }

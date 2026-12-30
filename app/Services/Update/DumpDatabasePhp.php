@@ -5,6 +5,7 @@ namespace App\Services\Update;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PDO;
+use PDOException;
 use RuntimeException;
 
 /**
@@ -36,6 +37,7 @@ class DumpDatabasePhp
         // tabella grande (email_log, activity_log) finirebbe tutta in memoria
         $bufferizzato = $pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
         $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+        $stmt = null;
         $scrivi = function (string $testo) use ($gz, $file): void {
             if (gzwrite($gz, $testo) !== strlen($testo)) {
                 throw new RuntimeException('Scrittura del backup interrotta (spazio o quota esauriti): '.$file);
@@ -43,6 +45,12 @@ class DumpDatabasePhp
         };
 
         try {
+            // Tutte le tabelle allo stesso istante, senza fermare chi scrive: un
+            // pagamento salvato a metà lettura non deve comparire solo in parte.
+            // Senza SESSION il livello vale per questa transazione e basta
+            $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+
             $scrivi("-- Backup di {$db} generato dall'updater di Gestione Associazioni il ".date('Y-m-d H:i:s')."\n");
             $scrivi("SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;\n\n");
 
@@ -100,7 +108,15 @@ class DumpDatabasePhp
             @unlink($file);
             throw $e;
         } finally {
-            $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, (bool) $bufferizzato);
+            // Prima la lettura rimasta a metà: con una aperta MySQL non accetta altro
+            $stmt = null;
+            try {
+                $pdo->exec('ROLLBACK');
+                $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, (bool) $bufferizzato);
+            } catch (PDOException) {
+                // Connessione caduta: se ne apre un'altra alla prossima query
+                $conn->disconnect();
+            }
         }
 
         @chmod($file, 0600);

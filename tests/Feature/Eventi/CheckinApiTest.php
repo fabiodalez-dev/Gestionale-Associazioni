@@ -662,7 +662,7 @@ class CheckinApiTest extends TestCase
         $socio = $this->creaSocioAttivo(['numero_socio' => '77']);
         $tessera = Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'anno_validita' => 2026, 'data_scadenza' => '2026-12-31', 'stato' => Tessera::STATO_SCADUTA]);
 
-        $this->leggi($tessera->qr_code_url)->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::NON_CONSENTITO)->assertDontSee('scaduta');
+        $this->leggi(app(TesseraQrService::class)->verificationUrl($tessera))->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::NON_CONSENTITO)->assertDontSee('scaduta');
         $this->leggi('77', $lettrice)->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::TESSERA_NON_VALIDA);
         $this->assertSame(0, EventoPartecipante::withoutGlobalScopes()->count());
 

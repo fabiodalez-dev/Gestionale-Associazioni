@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Prenotazioni;
 
+use App\Models\Accesso;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
@@ -123,6 +124,10 @@ class AreaRiservataPrivacySocioTest extends TestCase
             'associazione_id' => $this->associazione->id,
         ]);
 
+        $riga = ['associazione_id' => $this->associazione->id, 'guard' => 'account', 'autenticabile_type' => $this->account->getMorphClass(), 'esito' => Accesso::ESITO_LOGIN, 'ip' => '203.0.113.7'];
+        Accesso::create($riga + ['autenticabile_id' => $this->account->id]);
+        $altro = Accesso::create($riga + ['autenticabile_id' => Account::factory()->create(['associazione_id' => $this->associazione->id])->id]);
+
         $this->actingAs($this->account, 'account')
             ->post($this->urlTenant('account/privacy/cancella'), [
                 'password' => 'passworD1234',
@@ -130,6 +135,9 @@ class AreaRiservataPrivacySocioTest extends TestCase
             ->assertRedirect($this->urlTenant());
 
         $this->assertGuest('account');
+        // Né gli accessi di prima né l'uscita appena fatta
+        $this->assertSame(0, Accesso::allTenants()->where('autenticabile_id', $this->account->id)->count());
+        $this->assertNotNull($altro->fresh());
 
         /** @var Account $account */
         $account = Account::allTenants()->withTrashed()->find($this->account->id);

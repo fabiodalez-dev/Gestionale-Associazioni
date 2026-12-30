@@ -5,6 +5,7 @@ namespace App\Services\Privacy;
 use App\Models\Account;
 use App\Models\MessaggioSegreteria;
 use App\Models\RichiestaSegreteria;
+use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -22,7 +23,31 @@ class ArchivioDatiPersonali
     /** Nome dei file sul disco: <id titolare>_<timestamp>_<64 caratteri casuali>.zip */
     public const FORMATO_NOME = '/^[0-9a-f-]{36}_\d{10}_[A-Za-z0-9]{64}\.zip$/';
 
+    private const ACCESSI_NEL_PDF = 20;
+
     public function __construct(private DatiPersonali $dati) {}
+
+    /**
+     * Un anno di accessi sono centinaia di tabelle, e il PDF non starebbe nella
+     * memoria di molti hosting: qui il totale e gli ultimi, tutti in dati.json.
+     *
+     * @param  array<string, mixed>  $dati
+     * @return array<string, mixed>
+     */
+    private function perPdf(array $dati): array
+    {
+        if (isset($dati['account_collegati'])) {
+            $dati['account_collegati'] = array_map($this->perPdf(...), $dati['account_collegati']);
+        }
+        $accessi = collect($dati['accessi'] ?? []);
+        if ($accessi->count() > self::ACCESSI_NEL_PDF) {
+            $dati['accessi'] = $accessi->sortByDesc('created_at')->take(self::ACCESSI_NEL_PDF)
+                ->map(fn (array $a): string => implode(', ', array_filter([$a['created_at']?->timezone('Europe/Rome')->format('d/m/Y H:i'), $a['esito'], $a['ip'], $a['user_agent']])))
+                ->prepend('In tutto '.$accessi->count().': qui gli ultimi '.self::ACCESSI_NEL_PDF.', l\'elenco completo è in dati.json.')->values()->all();
+        }
+
+        return $dati;
+    }
 
     public function riempi(PersonalDataSelection $selezione, Socio|Account $titolare): void
     {
@@ -31,7 +56,7 @@ class ArchivioDatiPersonali
         $selezione->add('dati.json', $dati);
         $selezione->add('riepilogo.pdf', Pdf::loadView('privacy.dati-personali-pdf', [
             'titolare' => $titolare,
-            'dati' => $dati,
+            'dati' => $this->perPdf($dati),
         ])->output());
 
         if ($titolare instanceof Socio) {
@@ -44,6 +69,15 @@ class ArchivioDatiPersonali
             foreach ($titolare->documenti()->get() as $documento) {
                 if (filled($documento->percorso_file) && $disco->exists($documento->percorso_file)) {
                     $selezione->add($this->dati->percorsoDocumento($documento), (string) $disco->get($documento->percorso_file));
+                }
+            }
+
+            // Scontrini e ricevute allegati ai rimborsi, con la nota spese se è già stata fatta
+            foreach (RimborsoSpese::query()->withoutGlobalScopes()->with('media')->where('socio_id', $titolare->id)->get() as $rimborso) {
+                foreach ($rimborso->media as $file) {
+                    if (is_file($file->getPath())) {
+                        $selezione->add(DatiPersonali::percorsoRimborso($rimborso, $file), (string) file_get_contents($file->getPath()));
+                    }
                 }
             }
 

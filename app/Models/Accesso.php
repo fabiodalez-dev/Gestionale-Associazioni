@@ -77,6 +77,12 @@ class Accesso extends Model
             ->where('created_at', '>=', now()->subMinutes($minuti));
     }
 
+    /** Accessi, uscite e tentativi di una persona che si cancella o si riduce: portano IP, browser ed email. */
+    public static function cancellaDi(Model $persona): void
+    {
+        self::query()->withoutGlobalScopes()->where('autenticabile_type', $persona->getMorphClass())->where('autenticabile_id', $persona->getKey())->toBase()->delete();
+    }
+
     /**
      * Utente/Socio/Account autenticato (NULL su tentativo senza match).
      *

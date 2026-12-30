@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Accesso;
 use App\Models\Importazione;
 use App\Services\Accesso\SessioniStaff;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -20,8 +21,7 @@ use Illuminate\Support\Facades\Storage;
  * - email_log: righe oltre 12 mesi, dopo averne sommato i totali per mese ed
  *   esito in email_log_conteggi (quelle senza sent_at contano da quando la
  *   pulizia le trova);
- * - accessi: solo i tentativi falliti oltre 90 giorni (login e logout
- *   restano: sono la traccia degli accessi riusciti dell'audit);
+ * - accessi: tentativi falliti oltre 90 giorni, login e logout oltre 12 mesi;
  * - dispositivi dello staff (sessioni_staff) non usati da oltre 12 mesi;
  * - log di sicurezza (se acceso): dopo 7 giorni il file si mette da parte e
  *   dopo altri 7 si cancella;
@@ -39,6 +39,8 @@ class LogPulisci extends Command
 
     public const GIORNI_ACCESSI_FALLITI = 90;
 
+    public const MESI_ACCESSI = 12;
+
     public const GIORNI_FILE_TEMPORANEI = 7;
 
     private const GIORNI_LOG_SICUREZZA = 7;
@@ -55,12 +57,13 @@ class LogPulisci extends Command
 
     protected $signature = 'log:pulisci';
 
-    protected $description = 'Cancella log email, accessi falliti e file temporanei oltre i tempi di conservazione';
+    protected $description = 'Cancella log email, accessi e file temporanei oltre i tempi di conservazione';
 
     public function handle(): int
     {
         $this->info('email_log: '.$this->pulisciEmailLog().' righe archiviate nei conteggi mensili e cancellate (oltre '.self::MESI_EMAIL_LOG.' mesi)');
-        $this->info('accessi: '.$this->pulisciAccessiFalliti().' tentativi falliti cancellati (oltre '.self::GIORNI_ACCESSI_FALLITI.' giorni)');
+        $this->info('accessi: '.$this->pulisciAccessi([Accesso::ESITO_FALLITO], now()->subDays(self::GIORNI_ACCESSI_FALLITI)).' tentativi falliti cancellati (oltre '.self::GIORNI_ACCESSI_FALLITI.' giorni)');
+        $this->info('accessi: '.$this->pulisciAccessi([Accesso::ESITO_LOGIN, Accesso::ESITO_LOGOUT], now()->subMonths(self::MESI_ACCESSI)).' entrate e uscite cancellate (oltre '.self::MESI_ACCESSI.' mesi)');
         $this->info('sessioni_staff: '.DB::table('sessioni_staff')->where('ultimo_uso_at', '<', now()->subMonths(SessioniStaff::MESI))->delete().' accessi da dispositivi cancellati (oltre '.SessioniStaff::MESI.' mesi)');
         $this->info('log di sicurezza: '.($this->giraLogSicurezza() ? 'file messo da parte' : 'niente da fare'));
         $this->info('file temporanei: '.$this->pulisciFileTemporanei().' file cancellati (oltre '.self::GIORNI_FILE_TEMPORANEI.' giorni)');
@@ -143,14 +146,14 @@ class LogPulisci extends Command
         }
     }
 
-    private function pulisciAccessiFalliti(): int
+    /** @param  list<string>  $esiti */
+    private function pulisciAccessi(array $esiti, CarbonInterface $limite): int
     {
-        $limite = now()->subDays(self::GIORNI_ACCESSI_FALLITI);
         $totale = 0;
 
         do {
             $id = DB::table('accessi')
-                ->where('esito', Accesso::ESITO_FALLITO)
+                ->whereIn('esito', $esiti)
                 ->where('created_at', '<', $limite)
                 ->limit(self::BLOCCO)
                 ->pluck('id');

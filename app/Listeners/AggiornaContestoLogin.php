@@ -26,6 +26,8 @@ class AggiornaContestoLogin
             return;
         }
 
+        // Serve a SessioniStaff, che può venire dopo
+        $utente->primoAccesso = $utente->last_login === null;
         $utente->forceFill(['last_login' => now()])->saveQuietly();
 
         // Contesto tenant in sessione (per super_admin resta vuoto: vista globale)

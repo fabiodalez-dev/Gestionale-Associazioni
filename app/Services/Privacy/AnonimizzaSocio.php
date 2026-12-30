@@ -3,6 +3,7 @@
 namespace App\Services\Privacy;
 
 use App\Models\Abilitazione;
+use App\Models\Accesso;
 use App\Models\Appuntamento;
 use App\Models\CalendarioFeedToken;
 use App\Models\CandidatoSeduta;
@@ -105,6 +106,7 @@ class AnonimizzaSocio
                 RubricaContatto::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('mittente_socio_id', $socio->id)->orWhere('destinatario_socio_id', $socio->id))->toBase()->delete();
                 CalendarioFeedToken::query()->withoutGlobalScopes()->where('proprietario_type', $socio->getMorphClass())->where('proprietario_id', $socio->id)->toBase()->delete();
                 LinkAccesso::query()->withoutGlobalScopes()->where('guard', 'socio')->where('persona_id', $socio->id)->toBase()->delete();
+                Accesso::cancellaDi($socio);
                 $this->presenze->anonimizzaSocio($socio);
                 // Restano le righe che servono altrove (trattative, compensi, firme, consensi), senza i recapiti
                 foreach (self::DA_SVUOTARE as $modello => $campi) {

@@ -58,6 +58,9 @@ class Utente extends Authenticatable implements HasLocalePreference
         self::RUOLO_OPERATORE,
     ];
 
+    /** Non è nel database: durante un login, vero se la persona non era mai entrata (AggiornaContestoLogin). */
+    public ?bool $primoAccesso = null;
+
     protected $table = 'utenti';
 
     protected $fillable = [

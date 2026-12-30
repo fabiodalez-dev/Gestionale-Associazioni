@@ -222,6 +222,7 @@ class Account extends Authenticatable implements ExportsPersonalData, HasLocaleP
             RichiestaRecesso::allTenants()->where('account_id', $this->id)->where('da_tutore', true)->update(['richiedente' => null]);
             PresaVisione::allTenants()->where('account_id', $this->id)->update(['confermata_da' => null]);
             Prenotazione::togliPartecipanti(Prenotazione::allTenants()->where('account_id', $this->id));
+            Accesso::cancellaDi($this);
 
             $this->forceFill([
                 'nome' => 'Account',

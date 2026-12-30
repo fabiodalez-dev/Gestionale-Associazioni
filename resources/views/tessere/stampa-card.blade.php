@@ -7,7 +7,7 @@
     <link href="{{ asset('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css') }}" rel="stylesheet">
     <style>
         body {
-            font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
+            font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
             margin: 0;
             padding: 0;
             background-color: #f0f2f5;

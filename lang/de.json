@@ -1336,5 +1336,11 @@
     "Arrivare con i mezzi pubblici": "Anreise mit öffentlichen Verkehrsmitteln",
     "1 ora": "1 Std.",
     ":ore ore": ":ore Std.",
-    "Equipaggiamento: :equipaggiamento": "Ausrüstung: :equipaggiamento"
+    "Equipaggiamento: :equipaggiamento": "Ausrüstung: :equipaggiamento",
+    "Chi avvisiamo in caso di emergenza? Meglio qualcuno che non partecipa. Puoi lasciare vuoto.": "Wen sollen wir im Notfall anrufen? Am besten jemanden, der nicht teilnimmt. Das Feld kann leer bleiben.",
+    "Nome e relazione": "Name und Beziehung",
+    "Telefono in caso di emergenza": "Telefon für den Notfall",
+    "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Notfallkontakte werden nur während des Ausflugs verwendet und :giorni Tage danach gelöscht.",
+    "contatto di emergenza": "Notfallkontakt",
+    "telefono del contatto di emergenza": "Telefon des Notfallkontakts"
 }

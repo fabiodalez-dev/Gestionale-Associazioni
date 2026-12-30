@@ -1332,5 +1332,11 @@
     "Arrivare con i mezzi pubblici": "Venir en transports en commun",
     "1 ora": "1 h",
     ":ore ore": ":ore h",
-    "Equipaggiamento: :equipaggiamento": "Équipement : :equipaggiamento"
+    "Equipaggiamento: :equipaggiamento": "Équipement : :equipaggiamento",
+    "Chi avvisiamo in caso di emergenza? Meglio qualcuno che non partecipa. Puoi lasciare vuoto.": "Qui prévenir en cas d'urgence ? De préférence une personne qui ne participe pas. Vous pouvez laisser vide.",
+    "Nome e relazione": "Nom et lien",
+    "Telefono in caso di emergenza": "Téléphone en cas d'urgence",
+    "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Les contacts d'urgence ne servent que pendant la sortie et sont supprimés :giorni jours après.",
+    "contatto di emergenza": "contact d'urgence",
+    "telefono del contatto di emergenza": "téléphone du contact d'urgence"
 }

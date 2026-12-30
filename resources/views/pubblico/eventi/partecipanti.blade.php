@@ -34,6 +34,17 @@
                                 </div>
                             @endforeach
                         </div>
+                        @if ($chiede['contatto_emergenza'])
+                            <div class="row g-3 mt-0" role="group" aria-labelledby="emergenza_{{ $i }}">
+                                <p class="col-12 mb-0 small text-muted" id="emergenza_{{ $i }}">{{ __('Chi avvisiamo in caso di emergenza? Meglio qualcuno che non partecipa. Puoi lasciare vuoto.') }}</p>
+                                @foreach (['emergenza_nome' => [__('Nome e relazione'), 'text', 100], 'emergenza_telefono' => [__('Telefono in caso di emergenza'), 'tel', 30]] as $campo => [$etichetta, $tipo, $lunghezza])
+                                    <div class="col-sm-6">
+                                        <label class="form-label" for="{{ $campo }}_{{ $i }}">{{ $etichetta }}</label>
+                                        <input type="{{ $tipo }}" class="form-control @error("partecipanti.$i.$campo") is-invalid @enderror" id="{{ $campo }}_{{ $i }}" name="partecipanti[{{ $i }}][{{ $campo }}]" value="{{ old("partecipanti.$i.$campo") }}" maxlength="{{ $lunghezza }}" autocomplete="off">
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                     </div></fieldset>
                 @endforeach
             @endif
@@ -57,7 +68,7 @@
             @endif
 
             @if ($chiede['raccogli'] || $chiede['telefono'])
-                <p class="small text-muted">{{ __('L\'associazione usa questi dati solo per organizzare l\'evento e per l\'assicurazione. Se scrivi i dati di altre persone, avvisale.') }}</p>
+                <p class="small text-muted">{{ __('L\'associazione usa questi dati solo per organizzare l\'evento e per l\'assicurazione. Se scrivi i dati di altre persone, avvisale.') }}@if ($chiede['contatto_emergenza']) {{ __('I contatti di emergenza servono solo durante l\'uscita e si cancellano :giorni giorni dopo.', ['giorni' => \App\Console\Commands\ContattiEmergenzaPulisci::GIORNI_DOPO]) }}@endif</p>
             @endif
 
             <div class="d-flex flex-wrap gap-2">

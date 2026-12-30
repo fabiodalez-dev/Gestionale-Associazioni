@@ -3381,6 +3381,8 @@ CREATE TABLE `prenotazione_partecipanti` (
   `tariffa` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `emergenza_nome` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `emergenza_telefono` varchar(30) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `prenotazione_partecipanti_associazione_id_foreign` (`associazione_id`),
   KEY `prenotazione_partecipanti_prenotazione_id_foreign` (`prenotazione_id`),
@@ -6057,6 +6059,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_150002_add_donazione_to_ricevute_table', 1),
 ('2026_12_31_160001_create_registri_archiviati_table', 1),
 ('2026_12_31_160002_add_telegram_inviato_at_to_raccolte_and_mansioni_tables', 1),
-('2026_12_31_170001_add_scheda_uscita_to_eventi_table', 1);
+('2026_12_31_170001_add_scheda_uscita_to_eventi_table', 1),
+('2026_12_31_170002_add_emergenza_to_prenotazione_partecipanti_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -14,7 +14,13 @@ class PrenotazionePartecipante extends Model
 
     protected $table = 'prenotazione_partecipanti';
 
-    protected $fillable = ['associazione_id', 'prenotazione_id', 'posto', 'nome', 'cognome', 'codice_fiscale', 'data_nascita', 'tariffa'];
+    protected $fillable = ['associazione_id', 'prenotazione_id', 'posto', 'nome', 'cognome', 'codice_fiscale', 'data_nascita', 'tariffa', 'emergenza_nome', 'emergenza_telefono'];
+
+    /** «Lucia, madre: 333 1234567», o null se non è stato indicato. */
+    public function contattoEmergenza(): ?string
+    {
+        return blank($this->emergenza_telefono) ? null : $this->emergenza_nome.': '.$this->emergenza_telefono;
+    }
 
     protected function casts(): array
     {

@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * Chi porta con sé l'accompagnatore di un'uscita: una riga per persona, con
  * chi ha prenotato dal sito e i soci iscritti dalla segreteria.
  *
- * @phpstan-type Riga array{nome: string, tariffa: string|null, telefono: string|null, nascita: string|null, cf: string|null, posizione: string|null}
+ * @phpstan-type Riga array{nome: string, tariffa: string|null, telefono: string|null, nascita: string|null, cf: string|null, emergenza: string|null, posizione: string|null}
  */
 class FoglioAccompagnatore
 {
@@ -42,6 +42,7 @@ class FoglioAccompagnatore
                 'telefono' => $visibili->has($s->id) ? $s->telefono : null,
                 'nascita' => $visibili->has($s->id) ? $s->data_nascita?->format('d/m/Y') : null,
                 'cf' => $visibili->has($s->id) ? $s->codice_fiscale : null,
+                'emergenza' => null,
                 'posizione' => $posizioni?->delSocio($s),
             ]);
         $righe = fn (Prenotazione $p): array => $this->righe($p, $posizioni);
@@ -68,12 +69,12 @@ class FoglioAccompagnatore
         $telefono = $prenotazione->telefono ?? $prenotazione->account?->telefono;
         $righe = [];
         foreach ($prenotazione->partecipanti as $p) {
-            $righe[] = ['nome' => $p->cognome.' '.$p->nome, 'tariffa' => $p->tariffa, 'telefono' => $telefono, 'nascita' => $p->data_nascita?->format('d/m/Y'), 'cf' => $p->codice_fiscale, 'posizione' => $posizioni?->delNominativo($p)];
+            $righe[] = ['nome' => $p->cognome.' '.$p->nome, 'tariffa' => $p->tariffa, 'telefono' => $telefono, 'nascita' => $p->data_nascita?->format('d/m/Y'), 'cf' => $p->codice_fiscale, 'emergenza' => $p->contattoEmergenza(), 'posizione' => $posizioni?->delNominativo($p)];
         }
         $chi = $prenotazione->socioTutelato ?? $prenotazione->account->socio ?? $prenotazione->account;
         $chi = $chi === null ? $prenotazione->codice : trim($chi->cognome.' '.$chi->nome);
         for ($i = count($righe) + 1; $i <= $prenotazione->posti; $i++) {
-            $righe[] = ['nome' => $chi.($prenotazione->posti > 1 ? " (posto {$i} di {$prenotazione->posti})" : ''), 'tariffa' => null, 'telefono' => $telefono, 'nascita' => null, 'cf' => null, 'posizione' => $posizioni === null ? null : $this->senzaNome($prenotazione, $posizioni)];
+            $righe[] = ['nome' => $chi.($prenotazione->posti > 1 ? " (posto {$i} di {$prenotazione->posti})" : ''), 'tariffa' => null, 'telefono' => $telefono, 'nascita' => null, 'cf' => null, 'emergenza' => null, 'posizione' => $posizioni === null ? null : $this->senzaNome($prenotazione, $posizioni)];
         }
 
         return $righe;

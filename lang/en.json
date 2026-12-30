@@ -1325,5 +1325,11 @@
     "Arrivare con i mezzi pubblici": "Getting there by public transport",
     "1 ora": "1 hour",
     ":ore ore": ":ore hours",
-    "Equipaggiamento: :equipaggiamento": "Equipment: :equipaggiamento"
+    "Equipaggiamento: :equipaggiamento": "Equipment: :equipaggiamento",
+    "Chi avvisiamo in caso di emergenza? Meglio qualcuno che non partecipa. Puoi lasciare vuoto.": "Who should we contact in an emergency? Preferably someone who is not taking part. You can leave this empty.",
+    "Nome e relazione": "Name and relationship",
+    "Telefono in caso di emergenza": "Emergency phone number",
+    "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Emergency contacts are only used during the outing and are deleted :giorni days afterwards.",
+    "contatto di emergenza": "emergency contact",
+    "telefono del contatto di emergenza": "emergency contact's phone"
 }

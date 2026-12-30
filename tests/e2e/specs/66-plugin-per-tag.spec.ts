@@ -29,7 +29,9 @@ test('un plugin segue il tag: chi entra lo riceve, chi esce lo perde', async ({ 
     await expect(page.getByText(`Tag «${tag}» creato.`)).toBeVisible();
 
     await page.goto('/gestione-plugin');
-    await plugin.getByRole('button', { name: 'Accendi' }).click();
+    await plugin.locator('summary', { hasText: 'Accendi' }).click();
+    await plugin.getByLabel('La tua password').fill(SUPER_ADMIN.password);
+    await plugin.getByRole('button', { name: 'Conferma: accendi' }).click();
     await expect(page.getByText('«Registro delle visite» è acceso.')).toBeVisible();
     // Le scelte compaiono solo con «Solo alcune»
     await expect(plugin.getByLabel(new RegExp(tag))).toBeHidden();

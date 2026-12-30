@@ -42,7 +42,18 @@
         @endif
         <div class="d-flex flex-wrap gap-2">
             @if ($m !== null && $p['stato'] !== 'acceso' && $attivi)
-                <form method="POST" action="{{ route('gestione-plugin.accendi', $nome) }}" @if ($p['stato'] === 'spento') data-conferma="Accendere «{{ $m->titolo }}»? Potrà leggere e modificare tutti i dati." @endif>@csrf<button type="submit" class="btn btn-primary">{{ ['spento' => 'Accendi', 'fermato' => 'Riprova ad accendere'][$p['stato']] ?? 'Verifica adesso' }}</button></form>
+                @php
+                    $azione = ['spento' => 'Accendi', 'fermato' => 'Riprova ad accendere'][$p['stato']] ?? 'Verifica adesso';
+                @endphp
+                <details>
+                    <summary class="btn btn-primary">{{ $azione }}</summary>
+                    <form method="POST" action="{{ route('gestione-plugin.accendi', $nome) }}" class="border rounded p-3 mt-2">
+                        @csrf
+                        <p class="mb-2">«{{ $m->titolo }}» potrà leggere e modificare tutti i dati. Per accenderlo conferma la tua identità.</p>
+                        @include('struttura.esportazione._conferma', ['id' => 'plugin-'.$nome, 'privilegi' => true])
+                        <button type="submit" class="btn btn-primary mt-3">Conferma: {{ mb_strtolower($azione) }}</button>
+                    </form>
+                </details>
             @endif
             @if ($inUso)
                 <form method="POST" action="{{ route('gestione-plugin.spegni', $nome) }}">@csrf<button type="submit" class="btn btn-outline-secondary">Spegni</button></form>

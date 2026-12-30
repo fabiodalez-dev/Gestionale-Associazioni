@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ConfermaIdentita;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PerformUpdateRequest;
 use App\Models\UpdateLog;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\Validator;
  */
 class UpdateController extends Controller
 {
+    use ConfermaIdentita;
+
     public function __construct(private readonly UpdateService $updater) {}
 
     public function index(Request $request, ArchiviBackup $archivi): View
@@ -107,14 +110,21 @@ class UpdateController extends Controller
             return redirect()->route('aggiornamenti.index')->withErrors($validatore);
         }
 
+        /** @var Utente $utente */
+        $utente = $request->user();
+        // Questo pacchetto non si confronta con l'impronta pubblicata su GitHub: è
+        // codice che parte sul server, una sessione lasciata aperta non basta (#386)
+        $this->confermaPrivilegi($request, $utente);
+
         $file = $request->file('pacchetto');
+        activity('sicurezza')->causedBy($utente)
+            ->withProperties(['sha256' => hash_file('sha256', $file->getRealPath())])
+            ->log('Pacchetto di aggiornamento caricato a mano');
         $cartella = storage_path('app/updates');
         $nome = 'caricato_'.now()->format('YmdHis').'.zip';
         $file->move($cartella, $nome);
         $percorso = $cartella.'/'.$nome;
 
-        /** @var Utente $utente */
-        $utente = $request->user();
         try {
             $esito = $this->updater->applicaAggiornamento('0.0.0', $utente, $percorso);
         } finally {
@@ -148,7 +158,14 @@ class UpdateController extends Controller
         if (! $env->isWritable()) {
             return redirect()->route('aggiornamenti.index')->withErrors(['update' => 'Il file .env non è scrivibile: imposta UPDATE_GITHUB_TOKEN a mano.']);
         }
+        /** @var Utente $utente */
+        $utente = $request->user();
+        // Come lo stesso campo in Impostazioni di sistema (#386)
+        $this->confermaPrivilegi($request, $utente);
         $env->write(['UPDATE_GITHUB_TOKEN' => (string) ($dati['token'] ?? '')]);
+        activity('sicurezza')->causedBy($utente)
+            ->withProperties(['sezione' => 'aggiornamenti', 'chiavi' => ['UPDATE_GITHUB_TOKEN']])
+            ->log('Impostazioni di sistema modificate');
 
         return redirect()->route('aggiornamenti.index')->with('success', filled($dati['token'] ?? null) ? 'Token GitHub salvato.' : 'Token GitHub rimosso.');
     }

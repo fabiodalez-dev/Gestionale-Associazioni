@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Struttura;
 
+use App\Http\Controllers\Concerns\ConfermaIdentita;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Struttura\StoreAmministratoreRequest;
 use App\Http\Requests\Struttura\UpdateAmministratoreRequest;
@@ -25,6 +26,8 @@ use Spatie\Permission\Models\Role;
  */
 class AmministratoreController extends Controller
 {
+    use ConfermaIdentita;
+
     public function __construct(private readonly CambioCariche $cambio, private readonly InvitoStaff $invito, private readonly SenzaPassword $senzaPassword, private readonly SoloSso $soloSso) {}
 
     public function index(Request $request): View
@@ -58,6 +61,7 @@ class AmministratoreController extends Controller
     public function store(StoreAmministratoreRequest $request): RedirectResponse
     {
         $dati = $request->validated();
+        $this->confermaSeSuperAdmin($request, $dati['ruolo']);
 
         // Super admin non sono mai legati a un'associazione (spec §3.3)
         $associazioneId = $dati['ruolo'] === Utente::RUOLO_SUPER_ADMIN
@@ -94,6 +98,7 @@ class AmministratoreController extends Controller
     public function update(UpdateAmministratoreRequest $request, Utente $utente): RedirectResponse
     {
         $dati = $request->validated();
+        $this->confermaSeSuperAdmin($request, $dati['ruolo'], $utente);
         [$associazionePrima, $ruoliPrima] = [$utente->associazione_id, $this->cambio->ruoli($utente)];
         $prima = $associazionePrima === ($dati['associazione_id'] ?? null) ? $ruoliPrima : [];
 
@@ -157,6 +162,19 @@ class AmministratoreController extends Controller
         }
 
         return redirect()->route('amministratori.index')->with('success', $messaggio);
+    }
+
+    /**
+     * Un super admin in più, o con un'altra password, aprirebbe tutto ciò che
+     * chiede la conferma dell'identità: vale la stessa regola (#386).
+     */
+    private function confermaSeSuperAdmin(Request $request, string $ruolo, ?Utente $utente = null): void
+    {
+        if ($ruolo === Utente::RUOLO_SUPER_ADMIN || $utente?->isSuperAdmin() === true) {
+            /** @var Utente $chi */
+            $chi = $request->user();
+            $this->confermaPrivilegi($request, $chi, 'conferma_password');
+        }
     }
 
     public function destroy(Request $request, Utente $utente): RedirectResponse

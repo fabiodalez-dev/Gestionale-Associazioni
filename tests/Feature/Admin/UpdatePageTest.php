@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
 /**
@@ -189,7 +190,7 @@ class UpdatePageTest extends TestCase
 
         $file = UploadedFile::fake()->createWithContent('gestionale-associazioni-v0.2.0.zip', "PK\x03\x04finto");
 
-        $this->actingAs($super)->post('/aggiornamenti/carica', ['pacchetto' => $file], ['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'])
+        $this->actingAs($super)->post('/aggiornamenti/carica', ['pacchetto' => $file, 'password' => 'password'], ['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()
             ->assertJsonFragment(['success' => true]);
 
@@ -235,12 +236,37 @@ class UpdatePageTest extends TestCase
         $env->shouldReceive('write')->once()->with(['UPDATE_GITHUB_TOKEN' => 'ghp_abc123']);
         $this->app->instance(EnvEditor::class, $env);
 
-        $this->actingAs($super)->post('/aggiornamenti/token', ['token' => 'ghp_abc123'])
+        // Senza conferma dell'identità non si scrive niente: write() è atteso una volta sola
+        $this->actingAs($super)->post('/aggiornamenti/token', ['token' => 'ghp_abc123'])->assertSessionHasErrors('password');
+        $this->actingAs($super)->post('/aggiornamenti/token', ['token' => 'ghp_abc123', 'password' => 'sbagliata'])->assertSessionHasErrors('password')
+            ->assertSessionMissing('_old_input.token');
+        $this->assertDatabaseMissing('activity_log', ['description' => 'Impostazioni di sistema modificate']);
+
+        $this->actingAs($super)->post('/aggiornamenti/token', ['token' => 'ghp_abc123', 'password' => 'password'])
             ->assertRedirect(route('aggiornamenti.index'))
             ->assertSessionHas('success');
 
         $this->actingAs($super)->post('/aggiornamenti/token', ['token' => 'non valido!'])
             ->assertSessionHasErrors('token');
+
+        $riga = Activity::query()->where('description', 'Impostazioni di sistema modificate')->sole();
+        $this->assertSame([$super->id, ['UPDATE_GITHUB_TOKEN']], [$riga->causer_id, $riga->properties['chiavi']]);
+        $this->assertStringNotContainsString('ghp_abc123', $riga->toJson());
+    }
+
+    public function test_i_tentativi_sul_token_non_fermano_aggiornamento_e_pacchetto(): void
+    {
+        $super = Utente::factory()->superAdmin()->create();
+        $this->actingAs($super);
+        for ($i = 0; $i < 10; $i++) {
+            $this->post('/aggiornamenti/token', ['token' => 'non valido!'])->assertSessionHasErrors('token');
+        }
+        $this->post('/aggiornamenti/token', ['token' => 'non valido!'])->assertTooManyRequests();
+        $this->assertNotSame(429, $this->post('/aggiornamenti/carica')->status());
+        for ($i = 0; $i < 3; $i++) {
+            $this->assertNotSame(429, $this->post('/aggiornamenti/applica')->status());
+        }
+        $this->post('/aggiornamenti/applica')->assertTooManyRequests();
     }
 
     public function test_i_backup_si_scaricano_solo_dalla_loro_pagina(): void

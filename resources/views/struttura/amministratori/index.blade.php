@@ -93,6 +93,9 @@
                         'ruoli' => $ruoli,
                         'associazioni' => $associazioni->pluck('nome', 'id')->all(),
                     ])])
+                    <hr>
+                    <p class="small text-muted mb-2">Solo per creare o modificare un super admin: conferma la tua identità.</p>
+                    @include('struttura.esportazione._conferma', ['id' => 'utente', 'privilegi' => true, 'nomePassword' => 'conferma_password', 'facoltativa' => true])
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>

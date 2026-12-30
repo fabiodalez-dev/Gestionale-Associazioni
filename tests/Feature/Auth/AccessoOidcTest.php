@@ -285,7 +285,7 @@ class AccessoOidcTest extends TestCase
                 return $this->copie;
             }
         });
-        $dati = ['OIDC_LOGIN_ISSUER' => self::ISSUER, 'OIDC_LOGIN_CLIENT_ID' => self::CLIENT, 'OIDC_LOGIN_CLIENT_SECRET' => 'chiaro-1', 'OIDC_LOGIN_NAME' => 'Faro ID'];
+        $dati = ['OIDC_LOGIN_ISSUER' => self::ISSUER, 'OIDC_LOGIN_CLIENT_ID' => self::CLIENT, 'OIDC_LOGIN_CLIENT_SECRET' => 'chiaro-1', 'OIDC_LOGIN_NAME' => 'Faro ID', 'password' => 'password'];
 
         $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
         $this->actingAs($admin)->put('/impostazioni-sistema/oidc', $dati)->assertForbidden();

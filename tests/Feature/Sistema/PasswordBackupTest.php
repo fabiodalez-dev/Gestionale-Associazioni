@@ -74,6 +74,7 @@ class PasswordBackupTest extends TestCase
 
         $this->actingAs($admin)
             ->put('/impostazioni-sistema/backup', [
+                'password' => 'password',
                 'BACKUP_NOTIFICATION_MAIL' => 'admin@example.com',
                 'BACKUP_ARCHIVE_PASSWORD' => '',
                 'BACKUP_ARCHIVE_PASSWORD_genera' => '1',
@@ -94,6 +95,7 @@ class PasswordBackupTest extends TestCase
 
         $this->actingAs($this->superAdmin())
             ->put('/impostazioni-sistema/backup', [
+                'password' => 'password',
                 'BACKUP_ARCHIVE_PASSWORD' => '',
                 'BACKUP_ARCHIVE_PASSWORD_genera' => '1',
             ])
@@ -107,6 +109,7 @@ class PasswordBackupTest extends TestCase
     {
         $this->actingAs($this->superAdmin())
             ->put('/impostazioni-sistema/backup', [
+                'password' => 'password',
                 'BACKUP_ARCHIVE_PASSWORD' => 'Scelta-Da-Me-123',
                 'BACKUP_ARCHIVE_PASSWORD_genera' => '1',
             ])

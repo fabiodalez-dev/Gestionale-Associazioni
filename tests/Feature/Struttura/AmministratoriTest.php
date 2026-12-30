@@ -64,6 +64,7 @@ class AmministratoriTest extends TestCase
             'email' => 'nuovo.super@example.com',
             'ruolo' => Utente::RUOLO_SUPER_ADMIN,
             'associazione_id' => $associazione->id, // deve essere ignorata
+            'conferma_password' => 'password',
             'password' => 'Lampione-Viola-Treno-42',
         ])->assertRedirect(route('amministratori.index'));
 
@@ -354,7 +355,7 @@ class AmministratoriTest extends TestCase
         $associazione = Associazione::factory()->create();
         $utente = Utente::factory()->adminAssociazione()->create(['associazione_id' => $associazione->id]);
         $salva = fn (string $ruolo, ?string $associazioneId) => $this->actingAs($superAdmin)->put('/amministratori/'.$utente->id, [
-            'nome' => $utente->nome, 'cognome' => $utente->cognome, 'email' => $utente->email, 'ruolo' => $ruolo, 'associazione_id' => $associazioneId,
+            'nome' => $utente->nome, 'cognome' => $utente->cognome, 'email' => $utente->email, 'ruolo' => $ruolo, 'associazione_id' => $associazioneId, 'conferma_password' => 'password',
         ]);
         $stato = fn (): array => [$utente->fresh()->ruolo, $utente->fresh()->associazione_id, $utente->fresh()->getRoleNames()->all()];
 

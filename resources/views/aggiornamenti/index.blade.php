@@ -133,19 +133,22 @@
                 <div class="card-header fw-semibold"><i class="bi bi-file-earmark-zip me-1"></i>Aggiornamento da pacchetto</div>
                 <div class="card-body">
                     <p class="small text-muted">Se il server non raggiunge GitHub, scarica tu il pacchetto <code>gestionale-associazioni-vX.Y.Z.zip</code> dalla release e caricalo qui: stesso flusso (backup, copia, migration, rollback), senza verifica del digest.</p>
-                    <form method="POST" action="{{ route('aggiornamenti.carica') }}" enctype="multipart/form-data" id="formCarica" class="d-flex gap-2 align-items-start">
+                    <form method="POST" action="{{ route('aggiornamenti.carica') }}" enctype="multipart/form-data" id="formCarica">
                         @csrf
-                        <input type="file" name="pacchetto" accept=".zip,application/zip" class="form-control form-control-sm" required @disabled(! $selfUpdate || $inCorso)>
-                        <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap" id="btnCarica" @disabled(! $selfUpdate || $inCorso)>Carica e aggiorna</button>
+                        <label class="visually-hidden" for="pacchetto">Pacchetto .zip</label>
+                        <input type="file" id="pacchetto" name="pacchetto" accept=".zip,application/zip" class="form-control form-control-sm mb-2" required @disabled(! $selfUpdate || $inCorso)>
+                        @include('struttura.esportazione._conferma', ['id' => 'carica', 'privilegi' => true])
+                        <button type="submit" class="btn btn-outline-primary btn-sm mt-2" id="btnCarica" @disabled(! $selfUpdate || $inCorso)>Carica e aggiorna</button>
                     </form>
                     <p class="small text-muted mt-2 mb-0">Da terminale, come proprietario dei file: <code>php artisan app:aggiorna --pacchetto=/percorso/file.zip</code> oppure <code>--versione=X.Y.Z</code>.</p>
 
                     <hr>
                     <div class="fw-semibold small mb-1">Token GitHub <span class="text-muted fw-normal">(facoltativo: alza il limite di richieste all'API)</span></div>
-                    <form method="POST" action="{{ route('aggiornamenti.token') }}" class="d-flex gap-2">
+                    <form method="POST" action="{{ route('aggiornamenti.token') }}">
                         @csrf
-                        <input type="password" name="token" class="form-control form-control-sm" autocomplete="off" placeholder="{{ $tokenPresente ? 'Token presente (lascia vuoto per rimuoverlo)' : 'ghp_…' }}">
-                        <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap">Salva</button>
+                        <input type="password" name="token" class="form-control form-control-sm mb-2" autocomplete="off" aria-label="Token GitHub" placeholder="{{ $tokenPresente ? 'Token presente (lascia vuoto per rimuoverlo)' : 'ghp_…' }}">
+                        @include('struttura.esportazione._conferma', ['id' => 'token', 'privilegi' => true])
+                        <button type="submit" class="btn btn-outline-secondary btn-sm mt-2">Salva</button>
                     </form>
                 </div>
             </div>

@@ -112,11 +112,16 @@
                                 </div>
                             @endforeach
                         </div>
+                        @if ($scrivibile)
+                            <hr>
+                            <p class="small text-muted mb-2">Per salvare conferma la tua identità.</p>
+                            @include('struttura.esportazione._conferma', ['id' => 'impostazioni', 'privilegi' => true])
+                        @endif
                     </div>
                     <div class="card-footer bg-transparent d-flex flex-wrap gap-2">
                         <button type="submit" class="btn btn-primary" @disabled(! $scrivibile)><i class="bi bi-check-lg me-1"></i>Salva</button>
                         @if ($attiva === 'database')
-                            <button type="submit" class="btn btn-outline-primary" formaction="{{ route('impostazioni-sistema.test-database') }}" formmethod="POST"><i class="bi bi-plug me-1"></i>Verifica connessione</button>
+                            <button type="submit" class="btn btn-outline-primary" formaction="{{ route('impostazioni-sistema.test-database') }}" formmethod="POST" formnovalidate><i class="bi bi-plug me-1"></i>Verifica connessione</button>
                         @endif
                     </div>
                 </form>
@@ -130,7 +135,7 @@
                             <p class="small text-muted">Invia un'email di prova con i valori del modulo, anche prima di salvarli.</p>
                             <label class="form-label" for="test_destinatario">Destinatario</label>
                             <input type="email" class="form-control mb-3" id="test_destinatario" name="test_destinatario" form="formImpostazioni" value="{{ old('test_destinatario', auth()->user()->email) }}">
-                            <button type="submit" class="btn btn-outline-primary w-100" form="formImpostazioni" formaction="{{ route('impostazioni-sistema.test-email') }}" formmethod="POST">
+                            <button type="submit" class="btn btn-outline-primary w-100" form="formImpostazioni" formaction="{{ route('impostazioni-sistema.test-email') }}" formmethod="POST" formnovalidate>
                                 <i class="bi bi-send me-1"></i>Invia email di prova
                             </button>
                         </div>

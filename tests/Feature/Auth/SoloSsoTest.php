@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Services\Accesso\AccessoGoogle;
 use App\Services\Accesso\AccessoOidc;
 use App\Services\Accesso\InvitoStaff;
+use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SoloSso;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,12 +23,13 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 use Mockery\MockInterface;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Concerns\CodiceDiVerificaFinto;
 use Tests\TestCase;
 
 /** «Solo SSO» (#306): il pannello si apre solo con Google o con il provider OpenID Connect. */
 class SoloSsoTest extends TestCase
 {
-    use EnvDiProva, ProviderOidcFinto, RefreshDatabase;
+    use CodiceDiVerificaFinto, EnvDiProva, ProviderOidcFinto, RefreshDatabase;
 
     private Associazione $associazione;
 
@@ -61,7 +63,7 @@ class SoloSsoTest extends TestCase
     private function sicurezza(bool $solo): array
     {
         return [
-            'AUTH_SOLO_SSO' => $solo ? '1' : '0', 'AUTH_LOGIN_ATTEMPTS' => '5', 'AUTH_LOCKOUT_MINUTES' => '1', 'AUTH_REMEMBER_DAYS' => '30', 'AUTH_RESET_MINUTES' => '60',
+            'password' => 'password', 'AUTH_SOLO_SSO' => $solo ? '1' : '0', 'AUTH_LOGIN_ATTEMPTS' => '5', 'AUTH_LOCKOUT_MINUTES' => '1', 'AUTH_REMEMBER_DAYS' => '30', 'AUTH_RESET_MINUTES' => '60',
             'ZXCVBN_MIN_SCORE' => '3', 'SESSION_LIFETIME' => '120', 'SESSION_ENCRYPT' => '0', 'HONEYPOT_ENABLED' => '1', 'CSP_ENABLED' => '1', 'ACTIVITYLOG_ENABLED' => '1',
         ];
     }
@@ -259,6 +261,8 @@ class SoloSsoTest extends TestCase
         $google = ['GOOGLE_LOGIN_CLIENT_ID' => 'prova.apps', 'GOOGLE_LOGIN_CLIENT_SECRET' => '', 'GOOGLE_LOGIN_DOMAINS' => 'faro.it'];
         config(['services.google' => ['client_id' => 'prova.apps', 'client_secret' => $this->segretoNellEnv('GOOGLE_LOGIN_CLIENT_SECRET', 'segreto'), 'domini' => 'faro.it'], 'services.oidc.client_id' => null]);
         app(AccessoGoogle::class)->collega($this->super, '123', '');
+        $this->conCodice($this->super);
+        $google['codice'] = '123456';
         $this->actingAs($this->super->fresh())->withSession([SoloSso::SESSIONE => $this->super->id]);
 
         foreach ([['GOOGLE_LOGIN_CLIENT_ID' => 'sbagliato.apps'], ['GOOGLE_LOGIN_CLIENT_SECRET' => 'sbagliato'], ['GOOGLE_LOGIN_DOMAINS' => 'altra.org']] as $sbagliato) {
@@ -277,6 +281,7 @@ class SoloSsoTest extends TestCase
         $this->preparaEnv();
         config(['services.oidc.client_secret' => $this->segretoNellEnv('OIDC_LOGIN_CLIENT_SECRET', 'segreto')]);
         $this->entraConSso($this->super);
+        $this->withSession([SenzaPassword::SESSIONE => ['utente' => $this->super->id, 'quando' => now()->getTimestamp()]]);
         $dati = ['OIDC_LOGIN_ISSUER' => self::ISSUER, 'OIDC_LOGIN_CLIENT_ID' => self::CLIENT, 'OIDC_LOGIN_NAME' => 'Faro ID'];
         $this->put('/impostazioni-sistema/oidc', ['OIDC_LOGIN_CLIENT_ID' => ''] + $dati)->assertSessionHas('error');
         // Con un altro issuer il collegamento non vale più

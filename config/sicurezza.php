@@ -42,6 +42,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Solo HTTPS (HSTS)
+    |--------------------------------------------------------------------------
+    |
+    | Per quanti secondi il browser deve aprire questo indirizzo solo in HTTPS.
+    | Vuoto = l'intestazione non si manda. 0 = i browser dimenticano la regola
+    | ricevuta prima. Vale per tutto l'host, anche per altre applicazioni sullo
+    | stesso dominio, e un certificato scaduto non si può più ignorare: conviene
+    | partire da un valore basso. Solo in produzione e in HTTPS.
+    |
+    */
+
+    'hsts_max_age' => is_numeric(env('HSTS_MAX_AGE')) ? max(0, (int) env('HSTS_MAX_AGE')) : null,
+
+    /*
+    |--------------------------------------------------------------------------
     | Log di sicurezza per Fail2ban e CrowdSec
     |--------------------------------------------------------------------------
     |

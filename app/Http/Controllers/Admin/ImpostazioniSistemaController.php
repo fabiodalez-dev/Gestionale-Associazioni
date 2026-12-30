@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Http\Controllers\Concerns\ConfermaIdentita;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Socio;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use PDO;
 use PDOException;
@@ -32,6 +34,8 @@ use Throwable;
  */
 class ImpostazioniSistemaController extends Controller
 {
+    use ConfermaIdentita;
+
     public function __construct(private readonly EnvEditor $env, private readonly SoloSso $soloSso, private readonly AccessiEsterni $accessi) {}
 
     public function index(Request $request, ?string $sezione = null): View
@@ -79,29 +83,41 @@ class ImpostazioniSistemaController extends Controller
             }
         }
 
-        if ($sezione === 'database') {
-            $errore = $this->verificaDatabase($modifiche);
-            if ($errore !== null) {
-                return back()->withInput($request->except('DB_PASSWORD'))->with('error', $errore.' La configurazione NON è stata salvata.');
-            }
-        }
-
         /** @var Utente $utente */
         $utente = $request->user();
         $problema = $this->soloSso->problema($request, $utente, $modifiche);
         if ($problema !== null) {
-            return back()->withInput($request->except($this->campiSegreti($campi)))->with('error', $problema.' La configurazione NON è stata salvata.');
+            return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('error', $problema.' La configurazione NON è stata salvata.');
         }
+
+        // Dopo i controlli, per non bruciare un codice su un errore di compilazione,
+        // ma prima di collegarsi al database scritto nel modulo (#386)
+        $this->confermaPrivilegi($request, $utente);
+
+        if ($sezione === 'database') {
+            $errore = $this->verificaDatabase($modifiche);
+            if ($errore !== null) {
+                return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('error', $errore.' La configurazione NON è stata salvata.');
+            }
+        }
+
+        $cambiate = $this->chiaviCambiate($campi, $modifiche);
 
         try {
             $this->env->write($modifiche);
         } catch (InvalidArgumentException|RuntimeException $e) {
-            return back()->withInput($request->except($this->campiSegreti($campi)))->with('error', $e->getMessage());
+            return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('error', $e->getMessage());
         }
 
         $soloSso = isset($modifiche['AUTH_SOLO_SSO']) ? $modifiche['AUTH_SOLO_SSO'] === 'true' : SoloSso::attivo();
         if ($soloSso !== SoloSso::attivo()) {
             $soloSso ? $this->soloSso->acceso($utente) : $this->soloSso->spento($utente);
+        }
+
+        if ($cambiate !== []) {
+            activity('sicurezza')->causedBy($utente)
+                ->withProperties(['sezione' => $sezione, 'chiavi' => $cambiate])
+                ->log('Impostazioni di sistema modificate');
         }
 
         if ($generati !== []) {
@@ -127,6 +143,7 @@ class ImpostazioniSistemaController extends Controller
         $dati = $request->validate(
             collect($campi)->mapWithKeys(fn (array $c, string $k) => [$k => $c['rules']])->all() + ['test_destinatario' => ['required', 'email']],
         );
+        $this->segretoSoloAlSuoServer($campi, $request, 'MAIL_PASSWORD', ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME']);
         $cfg = $this->modificheDaInput($campi, $dati, $request);
 
         try {
@@ -151,12 +168,12 @@ class ImpostazioniSistemaController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return back()->withInput($request->except('MAIL_PASSWORD'))->with('error', 'Invio di prova fallito: '.$e->getMessage());
+            return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('error', 'Invio di prova fallito: '.$e->getMessage());
         }
 
         $nota = $cfg['MAIL_MAILER'] === 'log' ? ' Con il mailer "log" l\'email è stata scritta nel log, non inviata davvero.' : '';
 
-        return back()->withInput($request->except('MAIL_PASSWORD'))->with('success', 'Email di prova inviata a '.$dati['test_destinatario'].'.'.$nota.' Ricordati di salvare la configurazione.');
+        return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('success', 'Email di prova inviata a '.$dati['test_destinatario'].'.'.$nota.' Ricordati di salvare la configurazione.');
     }
 
     /**
@@ -224,9 +241,10 @@ class ImpostazioniSistemaController extends Controller
 
         $campi = $this->sezioni()['database']['campi'];
         $dati = $request->validate(collect($campi)->mapWithKeys(fn (array $c, string $k) => [$k => $c['rules']])->all());
+        $this->segretoSoloAlSuoServer($campi, $request, 'DB_PASSWORD', ['DB_HOST', 'DB_PORT', 'DB_USERNAME']);
         $errore = $this->verificaDatabase($this->modificheDaInput($campi, $dati, $request));
 
-        return back()->withInput($request->except('DB_PASSWORD'))
+        return back()->withInput($request->except($this->daNonRiproporre($campi)))
             ->with($errore === null ? 'success' : 'error', $errore ?? 'Connessione al database riuscita.');
     }
 
@@ -284,6 +302,7 @@ class ImpostazioniSistemaController extends Controller
                     'HONEYPOT_ENABLED' => ['label' => 'Protezione antispam (honeypot) sui form pubblici', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
                     'CSP_ENABLED' => ['label' => 'Content Security Policy', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
                     'AUTH_SOLO_SSO' => ['label' => 'Solo SSO: il pannello si apre solo con Google o OpenID Connect', 'tipo' => 'bool', 'rules' => $bool, 'help' => 'La password non vale più per nessuno, super admin compresi, e chi è entrato con la password deve rientrare. L\'area soci e gli account del sito non cambiano. Le azioni più delicate chiedono di rifare l\'accesso e il codice di verifica; con Google, che non lo permette, solo il codice. Chi viene sospeso sul provider non può più entrare, ma una sessione aperta dura finché viene usata e i token API personali fino a 365 giorni: disattivalo anche in «Amministratori». Se il provider smette di funzionare si riapre solo dal server, con «php artisan admin:recupera-accesso --disattiva-solo-sso».'],
+                    'HSTS_MAX_AGE' => ['label' => 'Solo HTTPS (HSTS): per quanti secondi', 'tipo' => 'number', 'rules' => ['nullable', 'integer', 'min:0', 'max:63072000'], 'placeholder' => 'Spento', 'help' => 'Dopo una visita in HTTPS il browser non apre più il gestionale in HTTP. Vale per tutto il dominio, anche per altri programmi sullo stesso indirizzo, e un certificato scaduto non si può ignorare: prova con 86400 (un giorno), poi 2592000 (30 giorni). Per tornare indietro scrivi 0, non basta svuotare il campo.'],
                     'ACTIVITYLOG_ENABLED' => ['label' => 'Registro attività', 'tipo' => 'bool', 'rules' => $bool, 'default' => 'true'],
                 ],
             ],
@@ -408,9 +427,56 @@ class ImpostazioniSistemaController extends Controller
      * @param  array<string, array<string, mixed>>  $campi
      * @return list<string>
      */
-    private function campiSegreti(array $campi): array
+    private function daNonRiproporre(array $campi): array
     {
-        return array_keys(array_filter($campi, fn (array $c) => ! empty($c['segreto'])));
+        return ['password', 'codice', ...array_keys(array_filter($campi, fn (array $c) => ! empty($c['segreto'])))];
+    }
+
+    /**
+     * Le chiavi che cambiano davvero, per il registro: mai i valori.
+     *
+     * @param  array<string, array<string, mixed>>  $campi
+     * @param  array<string, string>  $modifiche
+     * @return list<string>
+     */
+    private function chiaviCambiate(array $campi, array $modifiche): array
+    {
+        $attuali = $this->env->read();
+
+        return array_keys(array_filter($modifiche, fn (string $valore, string $chiave): bool => $valore !== $this->attuale($attuali, $campi, $chiave), ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
+     * Le prove usano la password salvata se il campo resta vuoto: non deve
+     * arrivare a un server o a un utente diverso da quello per cui è stata
+     * scritta, altrimenti basterebbe una sessione aperta per leggerla (#386).
+     *
+     * @param  array<string, array<string, mixed>>  $campi
+     * @param  list<string>  $destinazione
+     */
+    private function segretoSoloAlSuoServer(array $campi, Request $request, string $segreto, array $destinazione): void
+    {
+        $attuali = $this->env->read();
+        if ($request->filled($segreto) || $request->boolean($segreto.'_rimuovi') || in_array(strtolower($attuali[$segreto] ?? ''), ['', 'null', '(null)', 'empty', '(empty)'], true)) {
+            return;
+        }
+        foreach ($destinazione as $chiave) {
+            if (trim((string) $request->input($chiave)) !== $this->attuale($attuali, $campi, $chiave)) {
+                throw ValidationException::withMessages([$segreto => 'Hai cambiato server, porta o utente: per la prova scrivi anche la password.']);
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $attuali
+     * @param  array<string, array<string, mixed>>  $campi
+     */
+    private function attuale(array $attuali, array $campi, string $chiave): string
+    {
+        $campo = $campi[$chiave];
+        $valore = (string) ($attuali[$chiave] ?? $campo['default'] ?? '');
+
+        return $campo['tipo'] === 'bool' ? (filter_var($valore, FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false') : $valore;
     }
 
     /**

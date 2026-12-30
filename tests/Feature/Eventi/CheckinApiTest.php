@@ -8,15 +8,21 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
+use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Tessere\SocioNonAmmessoException;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Concerns\ModalitaAsd;
 use Tests\TestCase;
 
 class CheckinApiTest extends TestCase
 {
+    use ModalitaAsd;
     use RefreshDatabase;
 
     private Associazione $associazione;
@@ -473,6 +479,140 @@ class CheckinApiTest extends TestCase
             'associazione_id' => $altraAssociazione->id,
             'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
         ]);
+    }
+
+    /** @param  array<string, mixed>  $dati */
+    private function biglietto(array $dati = []): Prenotazione
+    {
+        return Prenotazione::factory()->create($dati + ['associazione_id' => $this->associazione->id, 'evento_id' => $this->evento->id, 'posti' => 2]);
+    }
+
+    private function leggi(mixed $codice, ?string $chiave = null): TestResponse
+    {
+        return $this->postJson("/api/v1/eventi/{$this->evento->id}/checkin", ['codice' => $codice], $this->headers($chiave));
+    }
+
+    public function test_codice_riconosce_la_tessera_dal_qr_dal_numero_e_dal_numero_socio(): void
+    {
+        $socio = $this->creaSocioAttivo(['numero_socio' => '4711']);
+        $tessera = Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'numero_tessera' => 'T-2026-7']);
+        // Il QR vero delle tessere, con la firma: è quello che la pagina non riconosceva
+        $this->assertStringContainsString('signature=', $tessera->qr_code_url);
+
+        foreach ([$tessera->qr_code_url, 'https://vecchio.example/verifica-tessera.php?t='.$tessera->id, $tessera->id, ' T-2026-7 ', '4711', 4711] as $i => $codice) {
+            $this->leggi($codice)->assertOk()->assertJsonPath('already_checked_in', $i > 0)->assertJsonPath('socio.numero_socio', '4711');
+        }
+        $this->assertSame(1, EventoPartecipante::withoutGlobalScopes()->where('evento_id', $this->evento->id)->count());
+    }
+
+    public function test_codice_registra_il_biglietto_dal_qr_e_dal_codice(): void
+    {
+        $prenotazione = $this->biglietto();
+        $this->leggi('https://x.example/verifica-biglietto/'.$prenotazione->qr_token.'?signature=abc')->assertOk()
+            ->assertJson(['success' => true, 'already_checked_in' => false, 'posti_registrati' => 2])
+            ->assertJsonPath('biglietto.codice', $prenotazione->codice);
+        $prenotazione->refresh();
+        $this->assertSame(2, (int) $prenotazione->posti_entrati);
+        $this->assertSame(Prenotazione::CHECKIN_ORIGINE_BIGLIETTO, $prenotazione->checkin_origine);
+        $this->assertNull($prenotazione->checkin_utente_id);
+
+        $this->leggi(strtolower($prenotazione->codice))->assertOk()->assertJson(['already_checked_in' => true, 'posti_registrati' => 0]);
+        $this->leggi($this->biglietto(['stato' => Prenotazione::STATO_IN_ATTESA_PAGAMENTO])->codice)->assertStatus(409)->assertJsonPath('code', 'stato_non_valido');
+    }
+
+    public function test_codice_con_un_token_registra_chi_ha_fatto_entrare(): void
+    {
+        $this->seed(RolesSeeder::class);
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $admin->assignRole(Utente::RUOLO_ADMIN_ASSOCIAZIONE);
+        $prenotazione = $this->biglietto();
+        $this->leggi($prenotazione->codice, $admin->createToken('ingresso', ['eventi.checkin:write'])->plainTextToken)->assertOk();
+        $this->assertSame($admin->id, $prenotazione->refresh()->checkin_utente_id);
+    }
+
+    public function test_codice_non_esce_dall_associazione_ne_dall_evento(): void
+    {
+        $altra = Associazione::factory()->create();
+        $altrui = Evento::factory()->create(['associazione_id' => $altra->id]);
+        $mio = $this->biglietto(['codice' => 'PRN-STESSO']);
+        // Lo stesso codice può esistere in un'altra associazione
+        $suo = Prenotazione::factory()->create(['associazione_id' => $altra->id, 'evento_id' => $altrui->id, 'codice' => 'PRN-STESSO', 'posti' => 1]);
+        $soloSuo = Prenotazione::factory()->create(['associazione_id' => $altra->id, 'evento_id' => $altrui->id, 'posti' => 1]);
+
+        foreach ([$this->chiaveScoped, $this->chiaveGlobale] as $chiave) {
+            $this->leggi('PRN-STESSO', $chiave)->assertOk()->assertJsonPath('biglietto.posti', 2);
+            foreach ([$soloSuo->codice, $soloSuo->qr_token] as $codice) {
+                $this->leggi($codice, $chiave)->assertNotFound()->assertJsonPath('code', 'biglietto_not_found')->assertJsonMissingPath('biglietto');
+            }
+        }
+        $this->assertSame(2, (int) $mio->refresh()->posti_entrati);
+        $this->assertSame(0, (int) $suo->refresh()->posti_entrati);
+        $this->assertSame(0, (int) $soloSuo->refresh()->posti_entrati);
+
+        // Stessa associazione, altro evento: rifiutato senza dire di chi è
+        $dopo = $this->biglietto(['evento_id' => Evento::factory()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Cena riservata'])->id]);
+        $this->leggi($dopo->codice)->assertStatus(409)->assertJsonPath('code', 'evento_mismatch')->assertJsonMissingPath('biglietto')->assertDontSee('Cena riservata');
+        $this->assertSame(0, (int) $dopo->refresh()->posti_entrati);
+    }
+
+    public function test_codice_sconosciuto_o_illeggibile(): void
+    {
+        $this->leggi('https://www.example.org/pagina')->assertStatus(400)->assertJsonPath('code', 'codice_non_riconosciuto');
+        $this->leggi('PRN-'.str_repeat('X', 40))->assertStatus(400)->assertJsonPath('code', 'codice_non_riconosciuto');
+        $this->leggi('T-INESISTENTE')->assertNotFound()->assertJsonPath('code', 'socio_not_found');
+        // Senza un testo vale quello che c'era prima
+        foreach (['', '   ', ['T-1'], null] as $vuoto) {
+            $this->leggi($vuoto)->assertStatus(400)->assertJsonPath('code', 'missing_socio');
+        }
+        $socio = $this->creaSocioAttivo(['numero_socio' => '99']);
+        $this->postJson("/api/v1/eventi/{$this->evento->id}/checkin", ['codice' => 'T-INESISTENTE', 'numero_socio' => $socio->numero_socio], $this->headers())->assertNotFound();
+        $this->evento->forceFill(['annullato_at' => now()])->save();
+        $this->leggi($this->biglietto()->codice)->assertStatus(400)->assertJsonPath('code', 'evento_annullato');
+    }
+
+    public function test_il_motivo_sanitario_del_biglietto_solo_a_chi_legge_i_soci(): void
+    {
+        $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
+        $lettrice = 'sk_test_soci_00000000000000000000000000000000000000001';
+        ApiKey::create(['associazione_id' => $this->associazione->id, 'api_key' => $lettrice, 'nome' => 'Con i soci', 'permessi' => ['eventi.checkin:write', 'soci:read'], 'attiva' => true]);
+        $account = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $account->forceFill(['socio_id' => $this->creaSocioAttivo(['data_nascita' => '1990-05-01'])->id])->save();
+
+        $solo = $this->biglietto(['account_id' => $account->id, 'posti' => 1]);
+        $rifiuto = $this->leggi($solo->codice)->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::NON_CONSENTITO);
+        $gruppo = $this->leggi($this->biglietto(['account_id' => $account->id, 'posti' => 3])->codice)->assertOk()->assertJson(['posti_registrati' => 2, 'posti_da_verificare' => 1])->assertJsonMissingPath('socio_escluso');
+        foreach ([$rifiuto, $gruppo] as $risposta) {
+            $this->assertStringNotContainsString('ertificato', (string) $risposta->getContent());
+        }
+        $this->leggi($solo->codice, $lettrice)->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::CERTIFICATO_NON_VALIDO);
+
+        // Un token vale quanto chi lo possiede: il motivo solo per i soci delle sue sedi
+        $this->seed(RolesSeeder::class);
+        [$centro, $mare] = [Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Centro']), Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Mare'])];
+        Socio::withoutGlobalScopes()->whereKey($account->socio_id)->update(['sede_id' => $mare->id]);
+        foreach ([[$mare, SocioNonAmmessoException::CERTIFICATO_NON_VALIDO], [$centro, SocioNonAmmessoException::NON_CONSENTITO]] as [$sede, $atteso]) {
+            $responsabile = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+            $responsabile->syncRoles(['responsabile_sede']);
+            $responsabile->assegnaSedi([$sede->id]);
+            $this->app['auth']->forgetGuards();
+            $this->leggi($solo->codice, $responsabile->createToken('ingresso', ['eventi.checkin:write', 'soci:read'])->plainTextToken)->assertStatus(400)->assertJsonPath('code', $atteso);
+        }
+        $this->app['auth']->forgetGuards();
+
+        // In avviso si entra, e l'avviso segue la stessa regola
+        $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'avviso']);
+        $this->leggi($this->biglietto(['account_id' => $account->id, 'posti' => 1])->codice)->assertOk()->assertJsonMissingPath('avvisi');
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $altro = $this->biglietto(['account_id' => $account->id, 'posti' => 1, 'evento_id' => $evento->id]);
+        $this->postJson("/api/v1/eventi/{$evento->id}/checkin", ['codice' => $altro->codice], $this->headers($lettrice))->assertOk()->assertJsonCount(1, 'avvisi');
+    }
+
+    public function test_le_pagine_con_la_fotocamera_si_possono_ingrandire(): void
+    {
+        $this->get('/checkin')->assertOk()->assertSee('JSON.stringify({ codice: codice })', false)->assertDontSee('user-scalable', false);
+        foreach (glob(resource_path('views').'/{*,*/*,*/*/*}.blade.php', GLOB_BRACE) ?: [] as $vista) {
+            $this->assertDoesNotMatchRegularExpression('/user-scalable\s*=\s*no|maximum-scale/', (string) file_get_contents($vista), $vista);
+        }
     }
 
     public function test_pagina_checkin_pubblica_con_header_di_sicurezza(): void

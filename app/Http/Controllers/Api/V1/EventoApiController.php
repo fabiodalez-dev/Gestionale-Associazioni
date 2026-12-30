@@ -16,6 +16,8 @@ use App\Services\Asd\CarnetSenzaIngressiException;
 use App\Services\Asd\CarnetService;
 use App\Services\Asd\EsitoScalo;
 use App\Services\EventiVita\PresenzeSociService;
+use App\Services\Prenotazioni\CheckinBigliettoService;
+use App\Services\Tessere\CodiceCheckin;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Settings\AsdSettings;
@@ -161,7 +163,14 @@ class EventoApiController extends Controller
     }
 
     /**
-     * POST /api/v1/eventi/{id}/checkin — check-in di un socio (permesso eventi.checkin:write).
+     * POST /api/v1/eventi/{id}/checkin — check-in di un socio o di un
+     * biglietto (permesso eventi.checkin:write).
+     *
+     * Con `codice` si manda il testo così come l'ha letto lo scanner (il QR
+     * della tessera o del biglietto, un codice PRN-…, un numero di tessera o
+     * di socio): a riconoscerlo pensa il server, con le stesse regole di
+     * tutti gli scanner del gestionale. Gli altri campi restano per chi sa già
+     * che cosa manda.
      *
      * Il check-in È la transizione a "Confermato": idempotente se il socio
      * risulta già Confermato (nessuna modifica, conserva la data_conferma
@@ -187,10 +196,24 @@ class EventoApiController extends Controller
         // (rilevante per le chiavi globali).
         $associazioneId = $evento->associazione_id;
 
-        $socioId = $this->risolviSocioId($request, $associazioneId);
+        $dati = $request->all();
+        $codice = $request->input('codice');
+        $conCodice = (is_string($codice) || is_int($codice)) && trim((string) $codice) !== '';
+        if ($conCodice) {
+            $letto = CodiceCheckin::classifica((string) $codice);
+            if ($letto === null) {
+                return $this->error(400, 'codice_non_riconosciuto', 'Codice non riconosciuto: non è una tessera né un biglietto.');
+            }
+            if ($letto['tipo'] === CodiceCheckin::BIGLIETTO) {
+                return $this->checkinBiglietto($request, $evento, $letto['dati']);
+            }
+            $dati = $letto['dati'];
+        }
+
+        $socioId = $this->risolviSocioId($dati, $associazioneId);
 
         if ($socioId === null) {
-            return $this->error(
+            return $conCodice ? $this->error(404, 'socio_not_found', 'Nessun socio con questa tessera o questo numero.') : $this->error(
                 400,
                 'missing_socio',
                 'Socio non identificato. Fornisci socio_id, tessera_id, numero_tessera o numero_socio.'
@@ -346,6 +369,20 @@ class EventoApiController extends Controller
         ] + $extra);
     }
 
+    /** @param  array<string, string>  $identificativo */
+    private function checkinBiglietto(Request $request, Evento $evento, array $identificativo): JsonResponse
+    {
+        $proprietario = $request->attributes->get('api_utente');
+        $esito = app(CheckinBigliettoService::class)->registraPerEvento(
+            $evento,
+            $identificativo,
+            $proprietario instanceof Utente ? $proprietario->id : null,
+            $this->puo($request, 'soci:read'),
+        );
+
+        return response()->json($esito->corpo, $esito->stato);
+    }
+
     /** La credenziale ha anche questo permesso e, per un token, lo ha chi lo possiede. */
     private function puo(Request $request, string $permesso): bool
     {
@@ -385,15 +422,17 @@ class EventoApiController extends Controller
      * Risoluzione del socio dal body, in ordine di priorità (parità legacy):
      * socio_id → tessera_id → numero_tessera (vince l'anno_validita più alto)
      * → numero_socio. Tutte le lookup sono vincolate al tenant dell'evento.
+     *
+     * @param  array<string, mixed>  $dati
      */
-    private function risolviSocioId(Request $request, string $associazioneId): ?string
+    private function risolviSocioId(array $dati, string $associazioneId): ?string
     {
-        $socioId = $request->input('socio_id');
+        $socioId = $dati['socio_id'] ?? null;
         if (is_string($socioId) && $socioId !== '') {
             return $socioId;
         }
 
-        $tesseraId = $request->input('tessera_id');
+        $tesseraId = $dati['tessera_id'] ?? null;
         if (is_string($tesseraId) && $tesseraId !== '') {
             $found = Tessera::allTenants()
                 ->where('id', $tesseraId)
@@ -405,7 +444,7 @@ class EventoApiController extends Controller
             }
         }
 
-        $numeroTessera = $request->input('numero_tessera');
+        $numeroTessera = $dati['numero_tessera'] ?? null;
         if ((is_string($numeroTessera) || is_numeric($numeroTessera)) && (string) $numeroTessera !== '') {
             $found = Tessera::allTenants()
                 ->where('numero_tessera', (string) $numeroTessera)
@@ -418,7 +457,7 @@ class EventoApiController extends Controller
             }
         }
 
-        $numeroSocio = $request->input('numero_socio');
+        $numeroSocio = $dati['numero_socio'] ?? null;
         if ((is_string($numeroSocio) || is_numeric($numeroSocio)) && (string) $numeroSocio !== '') {
             $found = Socio::allTenants()
                 ->where('numero_socio', (string) $numeroSocio)

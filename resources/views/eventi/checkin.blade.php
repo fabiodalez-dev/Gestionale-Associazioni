@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     @include('partials.robots-meta')
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Check-in Evento</title>
     <meta name="theme-color" content="#0D9488">
     <link rel="apple-touch-icon" href="{{ asset('assets/icons/icon-192.png') }}">
@@ -117,7 +117,7 @@
 
         <!-- Inserimento manuale -->
         <form id="manualForm" class="d-flex gap-2 mb-4" style="max-width:400px;margin:0 auto">
-            <input type="text" id="manualInput" class="form-control" placeholder="Numero tessera...">
+            <input type="text" id="manualInput" class="form-control" placeholder="Tessera, socio o biglietto PRN-…" aria-label="Numero di tessera, di socio o codice del biglietto">
             <button type="submit" class="btn" style="background:var(--brand);color:#fff;white-space:nowrap"><i class="bi bi-check-lg"></i> OK</button>
         </form>
 
@@ -374,61 +374,44 @@
         scanCooldown = true;
         setTimeout(function() { scanCooldown = false; }, 2000);
 
-        // Parsing QR: URL con ?t=UUID (tessera) oppure numero_tessera grezzo
-        var payload = {};
-        try {
-            var url = new URL(text);
-            var tParam = url.searchParams.get('t');
-            if (tParam) {
-                payload.tessera_id = tParam;
-            } else {
-                payload.numero_tessera = text;
-            }
-        } catch (e) {
-            payload.numero_tessera = text;
-        }
-
-        doCheckin(payload);
+        doCheckin(text);
     }
 
     // ---- Inserimento manuale e lettori USB (issue #51) ----
     // LettoreCodici svuota il campo prima della richiesta, accoda le letture
     // e tiene il focus; il testo digitato a mano aspetta la conferma.
     var lettore = LettoreCodici.collega(manualInput, {
-        onCodice: function(val) {
-            var payload = {};
-            try {
-                var url = new URL(val);
-                var tParam = url.searchParams.get('t');
-                if (tParam) payload.tessera_id = tParam; else payload.numero_tessera = val;
-            } catch (e) {
-                payload.numero_tessera = val;
-            }
-            return doCheckin(payload);
-        }
+        onCodice: doCheckin
     });
 
     // ---- Chiamata API check-in ----
-    function doCheckin(payload) {
+    // Il testo letto parte così com'è: tessere e biglietti li riconosce il server
+    function doCheckin(codice) {
         return apiFetch('/eventi/' + encodeURIComponent(currentEventId) + '/checkin', {
             method: 'POST',
-            body: JSON.stringify(payload)
+            body: JSON.stringify({ codice: codice })
         })
         .then(function(r) { return r.json(); })
         .then(function(data) {
             if (data.success) {
-                var nome = (data.socio ? data.socio.cognome + ' ' + data.socio.nome : '');
+                var biglietto = data.biglietto;
+                var nome = data.socio ? data.socio.cognome + ' ' + data.socio.nome
+                    : (biglietto ? [biglietto.account_cognome, biglietto.account_nome].filter(Boolean).join(' ') || biglietto.codice : '');
+                // Del biglietto si legge il messaggio: quanti posti entrano e quanti restano
+                var esito = biglietto ? data.message : '';
                 // Avvisi (certificato medico, modalità ASD): check-in registrato, esito in giallo
                 var avviso = (data.avvisi || []).join(' ');
                 if (data.already_checked_in) {
-                    showResult('dup', nome, 'Già registrato' + (avviso ? '. ' + avviso : ''));
+                    showResult('dup', nome, (esito || 'Già registrato.') + (avviso ? ' ' + avviso : ''));
                     addRecent(nome, 'dup');
                 } else {
-                    checkinCount++;
+                    checkinCount += biglietto ? data.posti_registrati : 1;
                     checkinCounter.textContent = checkinCount;
                     sessionStorage.setItem('checkin_count_' + currentEventId, String(checkinCount));
-                    showResult(avviso ? 'dup' : 'ok', nome, avviso ? 'Check-in OK. ' + avviso : 'Check-in OK');
-                    addRecent(nome, avviso ? 'dup' : 'ok');
+                    // In giallo anche il biglietto con un posto rimasto fuori
+                    var attenzione = avviso || data.posti_da_verificare;
+                    showResult(attenzione ? 'dup' : 'ok', nome, (esito || 'Check-in OK.') + (avviso ? ' ' + avviso : ''));
+                    addRecent(nome, attenzione ? 'dup' : 'ok');
                 }
             } else {
                 showResult('err', '', data.error || 'Errore sconosciuto');

@@ -2538,6 +2538,7 @@ CREATE TABLE `mansioni` (
   `impegno` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `cosa_serve` varchar(500) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `sede_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `telegram_inviato_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_mansioni_assoc_nome` (`associazione_id`,`nome`),
   KEY `mansioni_associazione_id_index` (`associazione_id`),
@@ -3776,6 +3777,7 @@ CREATE TABLE `raccolte_fondi` (
   `pubblica` tinyint(1) NOT NULL DEFAULT '0',
   `testo` text COLLATE utf8mb4_unicode_ci,
   `obiettivo` decimal(10,2) DEFAULT NULL,
+  `telegram_inviato_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `raccolte_fondi_associazione_id_foreign` (`associazione_id`),
   CONSTRAINT `raccolte_fondi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
@@ -6052,6 +6054,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_140001_add_lingua_to_soci_and_email_templates', 1),
 ('2026_12_31_150001_add_promemoria_to_protocollo_table', 1),
 ('2026_12_31_150002_add_donazione_to_ricevute_table', 1),
-('2026_12_31_160001_create_registri_archiviati_table', 1);
+('2026_12_31_160001_create_registri_archiviati_table', 1),
+('2026_12_31_160002_add_telegram_inviato_at_to_raccolte_and_mansioni_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

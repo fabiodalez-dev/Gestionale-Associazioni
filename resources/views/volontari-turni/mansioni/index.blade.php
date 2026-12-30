@@ -65,6 +65,9 @@
                             <td class="text-center"><span class="badge bg-secondary">{{ $mansione->soci_count }}</span></td>
                             <td class="text-end text-nowrap">
                                 @can('update', $mansione)
+                                @if ($telegram && \App\Services\Comunicazione\CanaleTelegram::pubblicabile($mansione))
+                                    <a href="{{ route('mansioni.telegram.show', $mansione) }}" class="btn btn-sm btn-outline-primary" title="Invia sul canale Telegram{{ $mansione->telegram_inviato_at ? ' (già inviata)' : '' }}"><i class="bi bi-telegram"></i></a>
+                                @endif
                                 <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse"
                                         data-bs-target="#edit-{{ $mansione->id }}" title="Modifica"><i class="bi bi-pencil"></i></button>
                                 <form method="POST" action="{{ route('mansioni.destroy', $mansione) }}" class="d-inline"

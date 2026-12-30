@@ -74,6 +74,8 @@ final class RotteMobile
      */
     private const RECORD_CON = [
         'annunci/{annuncio}/telegram' => ['annuncio' => 'pubblicato_dal'],
+        'raccolte-fondi/{raccolta}/telegram' => ['raccolta' => 'testo'],
+        'mansioni/{mansione}/telegram' => ['mansione' => 'impegno'],
         'eventi/{evento}/serie' => ['evento' => 'serie_id'],
         'area-soci/spazi/{spazio}' => ['spazio' => 'soci_dalle'],
         'area-soci/lezioni/{lezione}' => ['lezione' => 'istruttore_id'],

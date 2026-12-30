@@ -4,6 +4,11 @@
     @if ($raccolta->pubblica && $associazione->isVisibilePubblicamente())
         @php($indirizzo = route('pubblico.raccolte.show', [$associazione->slug, $raccolta->id]))
         <p>Raccolti {{ $euro($raccolto) }}{{ $raccolta->obiettivo ? ' su '.$euro($raccolta->obiettivo) : '' }}. <a href="{{ $indirizzo }}" target="_blank" rel="noopener" class="text-break">{{ $indirizzo }}</a></p>
+        @can('update', $raccolta)
+            @if ($associazione->impostazioni(\App\Settings\TelegramSettings::class)->attivoEConfigurato() && \App\Services\Comunicazione\CanaleTelegram::pubblicabile($raccolta))
+                <p><a href="{{ route('raccolte.telegram.show', $raccolta) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-telegram me-1"></i>Invia sul canale Telegram{{ $raccolta->telegram_inviato_at ? ' (già inviata)' : '' }}</a></p>
+            @endif
+        @endcan
         @if (\App\Support\PaginaIncorporata::protetta() && \App\Support\RitornoSito::origine($associazione) !== null)
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-1">

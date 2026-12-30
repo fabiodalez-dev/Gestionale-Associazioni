@@ -3,13 +3,17 @@
  * Strategie: cache-first per i file statici in /assets, rete per tutto il resto.
  * Le pagine NON vengono mai salvate in cache (contengono dati personali e
  * resterebbero sul dispositivo dopo il logout): senza rete si mostra offline.html.
+ * Unica eccezione /checkin (#417): è uguale per tutti e senza dati, e serve ai
+ * punti di ritrovo senza segnale. La risposta si salva intera, intestazioni
+ * comprese, perché il nonce della CSP è quello degli script nella pagina.
  *
  * Path adattati alla webroot Laravel (public/): URL assoluti dalla root.
  * Bump CACHE_VERSION ad ogni release degli asset.
  */
 'use strict';
 
-var CACHE_VERSION = 'v6';
+var CACHE_VERSION = 'v7';
+var PAGINA_CHECKIN = '/checkin';
 var STATIC_CACHE = 'static-' + CACHE_VERSION;
 
 var PRECACHE_URLS = [
@@ -24,6 +28,10 @@ var PRECACHE_URLS = [
     '/assets/js/main.js',
     '/assets/js/aspetto.js',
     '/assets/js/tabelle-schede.js',
+    '/assets/js/lettore-codici.js',
+    '/assets/js/coda-checkin.js',
+    '/assets/vendor/html5-qrcode/html5-qrcode.min.js',
+    '/assets/vendor/bootstrap-icons/font/fonts/bootstrap-icons.woff2?dd67030699838ea613ee6dbda90effa6',
     '/assets/icons/icon.svg',
     '/assets/icons/icon-192.png',
     '/assets/icons/icon-512.png',
@@ -72,6 +80,18 @@ self.addEventListener('fetch', function(event) {
     // Network-only for API endpoints (dati sempre freschi: check-in, verify, ...)
     if (url.pathname.indexOf('/api/') !== -1) return;
 
+    if (request.mode === 'navigate' && url.pathname === PAGINA_CHECKIN) {
+        event.respondWith(
+            fetch(request).then(function(response) {
+                conservaCheckin(response);
+                return response;
+            }).catch(function() {
+                return caches.match(PAGINA_CHECKIN).then(function(pagina) { return pagina || caches.match('/offline.html'); });
+            })
+        );
+        return;
+    }
+
     // Navigazione: sempre dalla rete, offline.html se non c'è connessione (nessuna pagina in cache)
     if (request.mode === 'navigate') {
         event.respondWith(
@@ -102,6 +122,19 @@ self.addEventListener('fetch', function(event) {
             })
         );
         return;
+    }
+});
+
+function conservaCheckin(response) {
+    if (!response.ok || response.redirected) return;
+    var copia = response.clone();
+    return caches.open(STATIC_CACHE).then(function(cache) { return cache.put(PAGINA_CHECKIN, copia); });
+}
+
+// Alla prima visita di /checkin il service worker non c'era ancora: la pagina chiede di essere conservata
+self.addEventListener('message', function(event) {
+    if (event.origin === self.location.origin && event.data === 'conserva-checkin') {
+        event.waitUntil(fetch(PAGINA_CHECKIN, { credentials: 'omit' }).then(conservaCheckin).catch(function() {}));
     }
 });
 

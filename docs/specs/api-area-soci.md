@@ -179,6 +179,9 @@ Tabelle: `eventi` (id, titolo, descrizione, data_evento, luogo, associazione_id,
    3. `numero_tessera`: stessa lookup per numero, `ORDER BY anno_validita DESC LIMIT 1` (prende la tessera più recente con quel numero)
    4. `numero_socio`: `SELECT id FROM soci WHERE numero_socio = ? AND associazione_id = ?`
    - Nessuno risolve → 400 `missing_socio` con messaggio che elenca i 4 campi.
+   - In alternativa `codice`: il testo letto dallo scanner, riconosciuto dal server con `CodiceCheckin` (QR della tessera e del biglietto, `PRN-…`, UUID, numero di tessera o di socio). Se c'è, gli altri campi non contano. Un biglietto deve essere dell'evento (409 `evento_mismatch`) e la risposta ha `biglietto` e `posti_registrati`; un testo che non è né tessera né biglietto dà 400 `codice_non_riconosciuto`.
+   - `letto_il` (facoltativo, ISO 8601 con il fuso): quando è avvenuta una lettura fatta senza rete e mandata dopo, entro 30 giorni; l'ingresso porta quell'ora. Più vecchia o scritta male → 400 `letto_il_non_valido`; nel futuro vale l'ora di adesso.
+   - Con tutte le tessere scadute o annullate → 400 `tessera_non_valida`, o `checkin_non_consentito` senza `soci:read`.
 4. Verifica socio: deve esistere **nell'associazione dell'evento** → 404 `socio_not_found`. Deve avere `stato = 'Attivo'` → 400 `socio_not_active` (il messaggio include lo stato attuale).
 5. **Idempotenza**: cerca riga in `eventi_partecipanti` per `(evento_id, socio_id)`.
    - Esiste con `stato_partecipazione = 'Confermato'` → 200 `{ success: true, already_checked_in: true, message: "Socio già registrato per questo evento.", socio: {nome, cognome, numero_socio} }` (NON è un errore).

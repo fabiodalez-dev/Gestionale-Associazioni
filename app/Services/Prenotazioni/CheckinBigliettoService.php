@@ -3,6 +3,7 @@
 namespace App\Services\Prenotazioni;
 
 use App\Models\Associazione;
+use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Socio;
@@ -11,6 +12,9 @@ use App\Services\EventiVita\PresenzeSociService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Support\EsitoLettura;
+use Carbon\CarbonInterface;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,6 +41,9 @@ use Illuminate\Support\Facades\DB;
  */
 class CheckinBigliettoService
 {
+    /** Biglietto valido, ma per un evento diverso da quello scelto. */
+    public const ALTRO_EVENTO = 'evento_mismatch';
+
     public function __construct(
         private readonly PresenzeSociService $presenze,
         private readonly IdentificaSocio $identifica,
@@ -48,7 +55,36 @@ class CheckinBigliettoService
      */
     public function registra(array $identificativo, ?string $eventoId, ?string $utenteId, ?Utente $operatore = null): EsitoLettura
     {
-        $query = Prenotazione::query()->with([
+        return $this->conBiglietto(Prenotazione::query(), $identificativo, $eventoId, $utenteId, fn (Socio $socio): bool => $operatore !== null && $operatore->can('view', $socio), $operatore === null);
+    }
+
+    /**
+     * Dall'API, dove non c'è una sessione a fissare l'associazione: vale quella
+     * dell'evento, e chi legge i soci lo dice la credenziale (per un token,
+     * dentro le sedi di chi lo possiede). Di un biglietto per un altro evento
+     * non dice di chi è.
+     *
+     * @param  array{qr_token?: ?string, codice?: ?string}  $identificativo
+     * @param  CarbonInterface|null  $quando  ora della lettura, se fatta senza rete e inviata dopo
+     */
+    public function registraPerEvento(Evento $evento, array $identificativo, ?string $utenteId, bool $vedeSoci, ?CarbonInterface $quando = null): EsitoLettura
+    {
+        $esito = $this->conBiglietto(Prenotazione::query()->forAssociazione($evento->associazione_id), $identificativo, $evento->id, $utenteId, fn (Socio $socio): bool => $vedeSoci && Socio::query()->forAssociazione($socio->associazione_id)->whereKey($socio->id)->exists(), quando: $quando);
+
+        return ($esito->corpo['code'] ?? null) === self::ALTRO_EVENTO
+            ? new EsitoLettura($esito->esito, 'Il biglietto appartiene a un altro evento.', ['success' => false, 'error' => 'Il biglietto appartiene a un altro evento.', 'code' => self::ALTRO_EVENTO], $esito->stato)
+            : $esito;
+    }
+
+    /**
+     * @param  Builder<Prenotazione>  $query
+     * @param  array{qr_token?: ?string, codice?: ?string}  $identificativo
+     * @param  Closure(Socio): bool  $vede  chi registra può vedere il socio?
+     * @param  bool  $senzaOperatore  registrazione senza una persona: il motivo del rifiuto resta scritto
+     */
+    private function conBiglietto(Builder $query, array $identificativo, ?string $eventoId, ?string $utenteId, Closure $vede, bool $senzaOperatore = false, ?CarbonInterface $quando = null): EsitoLettura
+    {
+        $query->with([
             'evento' => fn ($q) => $q->withoutGlobalScope('associazione'),
             'account' => fn ($q) => $q->withoutGlobalScope('associazione'),
         ]);
@@ -76,7 +112,7 @@ class CheckinBigliettoService
                 $prenotazione,
                 'Il biglietto appartiene a un altro evento'
                     .($prenotazione->evento !== null ? ': '.$prenotazione->evento->titolo : '').'.',
-                'evento_mismatch',
+                self::ALTRO_EVENTO,
             );
         }
 
@@ -93,9 +129,10 @@ class CheckinBigliettoService
             return $this->giaUtilizzato($prenotazione);
         }
 
+        $giorno = IdentificaSocio::giornoLettura($prenotazione->evento, $quando);
         // Certificato medico del socio titolare (modalità ASD): in blocco
         // il suo posto resta fuori, gli altri entrano
-        [$socio, $rifiutoSocio] = $this->controlloCertificato($prenotazione, $operatore);
+        [$socio, $rifiutoSocio] = $this->controlloCertificato($prenotazione, fn (Socio $socio): bool => $senzaOperatore || $vede($socio), $giorno);
         $postiAmmessi = (int) $prenotazione->posti - ($rifiutoSocio !== null ? 1 : 0);
 
         if ($rifiutoSocio !== null && $postiAmmessi - (int) $prenotazione->posti_entrati <= 0) {
@@ -107,7 +144,7 @@ class CheckinBigliettoService
             ], $rifiutoSocio['status']);
         }
 
-        $adesso = now();
+        $adesso = $quando ?? now();
 
         // Check-in e registrazione del socio collegato all'account tra i
         // partecipanti confermati nella stessa transazione: se la seconda
@@ -159,7 +196,7 @@ class CheckinBigliettoService
 
             // Il socio escluso non risulta presente
             if ($rifiutoSocio === null) {
-                $this->presenze->registraSociDellePrenotazioni($prenotazione->evento, [$prenotazione->id]);
+                $this->presenze->registraSociDellePrenotazioni($prenotazione->evento, [$prenotazione->id], $adesso);
             }
 
             return $daEntrare;
@@ -188,10 +225,10 @@ class CheckinBigliettoService
         } elseif ($rifiutoSocio !== null) {
             $messaggio = 'Check-in registrato: '.$this->posti($postiRegistrati).' da far entrare. Il socio titolare del biglietto non entra: '
                 .lcfirst($rifiutoSocio['error']);
-        } elseif ($socio !== null && $operatore !== null && $operatore->can('view', $socio)) {
+        } elseif ($socio !== null && $vede($socio)) {
             // Avvisi sul certificato (modalità avviso, o in scadenza): dato
             // sanitario, solo a chi può vedere il socio
-            $avvisi = $this->identifica->avvisi($socio);
+            $avvisi = $this->identifica->avvisi($socio, giorno: $giorno);
         }
 
         return new EsitoLettura(EsitoLettura::REGISTRATO, $messaggio, [
@@ -217,9 +254,10 @@ class CheckinBigliettoService
      * Per chi non può vedere il socio il rifiuto è neutro ('nascosto'):
      * non nomina il titolare né il certificato.
      *
+     * @param  Closure(Socio): bool  $mostraMotivo
      * @return array{0: Socio|null, 1: array{error: string, code: string, status: int, nascosto: bool}|null}
      */
-    private function controlloCertificato(Prenotazione $prenotazione, ?Utente $operatore): array
+    private function controlloCertificato(Prenotazione $prenotazione, Closure $mostraMotivo, ?CarbonInterface $giorno): array
     {
         $socioId = $prenotazione->socio_tutelato_id ?? $prenotazione->account?->socio_id;
         $evento = $prenotazione->evento;
@@ -245,9 +283,9 @@ class CheckinBigliettoService
         }
 
         try {
-            $this->identifica->controllaCertificato($socio);
+            $this->identifica->controllaCertificato($socio, $giorno);
         } catch (SocioNonAmmessoException $e) {
-            if ($e->nascondeIlMotivoA($operatore)) {
+            if (! $mostraMotivo($socio)) {
                 return [$socio, [
                     'error' => 'Posto da verificare in segreteria: il biglietto non fa entrare altre persone.',
                     'code' => SocioNonAmmessoException::NON_CONSENTITO,
@@ -256,7 +294,7 @@ class CheckinBigliettoService
                 ]];
             }
 
-            return [$socio, $e->rifiutoPer($operatore) + ['nascosto' => false]];
+            return [$socio, ['error' => $e->getMessage(), 'code' => $e->codice, 'status' => $e->status, 'nascosto' => false]];
         }
 
         return [$socio, null];

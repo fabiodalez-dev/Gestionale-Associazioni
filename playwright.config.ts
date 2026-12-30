@@ -25,7 +25,8 @@ export default defineConfig({
         locale: 'it-IT',
         // Chromium (headless shell 1223, Playwright 1.60) va in crash se una prova si
         // chiude mentre la pagina installa il service worker: 10 crash su 180 prove,
-        // 0 su 180 con il blocco. Nessuna prova usa il service worker.
+        // 0 su 180 con il blocco. Lo riaccende solo la 71
+        // (check-in senza rete), che aspetta l'installazione prima di chiudersi.
         serviceWorkers: 'block',
     },
     webServer: {

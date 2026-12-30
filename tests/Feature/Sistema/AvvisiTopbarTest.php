@@ -265,5 +265,27 @@ class AvvisiTopbarTest extends TestCase
         $sw = (string) file_get_contents(public_path('service-worker.js'));
         $this->assertStringNotContainsString('DYNAMIC_CACHE', $sw);
         $this->assertStringContainsString("pathname.indexOf('/assets/') === 0", $sw);
+        // Una sola pagina fa eccezione, ed è uguale per tutti: quella del check-in (#417)
+        $this->assertSame(1, substr_count($sw, 'cache.put(PAGINA_CHECKIN'));
+        $this->assertStringContainsString("var PAGINA_CHECKIN = '/checkin';", $sw);
+        // Le navigazioni salvate in cache sono solo quelle
+        $this->assertSame(2, substr_count($sw, 'cache.put('));
+    }
+
+    public function test_i_file_del_check_in_senza_rete_ci_sono_tutti(): void
+    {
+        preg_match('/PRECACHE_URLS = \[(.*?)\];/s', (string) file_get_contents(public_path('service-worker.js')), $m);
+        preg_match_all("/'([^']+)'/", $m[1] ?? '', $url);
+        $this->assertNotEmpty($url[1]);
+        // Un solo file mancante e il service worker non si installa più
+        foreach ($url[1] as $indirizzo) {
+            $this->assertFileExists(public_path((string) parse_url($indirizzo, PHP_URL_PATH)), $indirizzo);
+        }
+        // Tutto quello che /checkin carica è tra i file salvati, font delle icone compreso
+        preg_match_all('#(?:src|href)="[^"]*?(/assets/(?:js|vendor)/[^"]+)"#', (string) $this->get('/checkin')->assertOk()->getContent(), $caricati);
+        $this->assertCount(5, $caricati[1]);
+        $this->assertSame([], array_diff($caricati[1], $url[1]));
+        preg_match('/url\("(fonts\/bootstrap-icons\.woff2\?[^"]+)"\)/', (string) file_get_contents(public_path('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css')), $font);
+        $this->assertContains('/assets/vendor/bootstrap-icons/font/'.$font[1], $url[1]);
     }
 }

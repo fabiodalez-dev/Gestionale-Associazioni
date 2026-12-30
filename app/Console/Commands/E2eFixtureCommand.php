@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Account;
 use App\Models\Adempimento;
 use App\Models\Annuncio;
+use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Attrezzatura;
 use App\Models\Carica;
@@ -96,6 +97,7 @@ class E2eFixtureCommand extends Command
             'verifica-account' => $this->verificaAccount(),
             'link-verifica' => $this->linkVerifica(),
             'crea-evento' => $this->creaEvento(),
+            'crea-chiave-checkin' => $this->creaChiaveCheckin(),
             'crea-account' => $this->creaAccount(),
             'stato-prenotazioni' => $this->statoPrenotazioni(),
             'annulla-prenotazione' => $this->annullaPrenotazione(),
@@ -339,6 +341,21 @@ class E2eFixtureCommand extends Command
         ]);
 
         return ['url' => $url];
+    }
+
+    /** @return array<string, mixed> */
+    private function creaChiaveCheckin(): array
+    {
+        $chiave = 'sk_e2e_'.Str::random(40);
+        ApiKey::create([
+            'associazione_id' => Associazione::where('slug', 'e2e')->firstOrFail()->id,
+            'api_key' => $chiave,
+            'nome' => 'Check-in e2e',
+            'permessi' => ['eventi:read', 'eventi.checkin:write'],
+            'attiva' => true,
+        ]);
+
+        return ['chiave' => $chiave];
     }
 
     /** @return array<string, mixed> */

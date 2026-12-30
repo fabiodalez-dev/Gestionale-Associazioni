@@ -102,7 +102,7 @@
                     <tr><td><code>POST /iscrizioni</code></td><td>Nuova domanda</td><td>Solo i campi di <code>/iscrizioni/schema</code>, con <code>privacy: true</code>. Di base chi si iscrive riceve l'email con il link di conferma (202) e la domanda nasce al clic. <code>conferma_email: false</code> se l'email è già verificata, solo con la preiscrizione (201). Facoltativi <code>ip_richiedente</code>, <code>referral_codice</code> e <code>versione</code>: con quella letta dallo schema, se nel frattempo i testi sono cambiati la domanda è rifiutata (409)</td></tr>
                     <tr><td><code>GET /eventi</code></td><td>Lista paginata</td><td><code>futuri=1</code>, <code>oggi=1</code></td></tr>
                     <tr><td><code>GET /eventi/{id}</code></td><td>Dettaglio</td><td>I <code>partecipanti</code> solo con <code>eventi.partecipanti:read</code></td></tr>
-                    <tr><td><code>POST /eventi/{id}/checkin</code></td><td>Check-in socio</td><td>Body: <code>socio_id</code> | <code>tessera_id</code> | <code>numero_tessera</code> | <code>numero_socio</code> (idempotente)</td></tr>
+                    <tr><td><code>POST /eventi/{id}/checkin</code></td><td>Check-in di un socio o di un biglietto</td><td>Body: <code>codice</code> (il testo letto dallo scanner) | <code>socio_id</code> | <code>tessera_id</code> | <code>numero_tessera</code> | <code>numero_socio</code> (idempotente)</td></tr>
                     <tr><td><code>GET /quote</code></td><td>Lista paginata</td><td><code>anno</code>, <code>stato</code>, <code>codice_pagamento</code> (quello della causale del bonifico: maiuscole e spazi non contano)</td></tr>
                     <tr><td><code>POST /quote</code></td><td>Crea una quota da pagare</td><td>Con il permesso <code>quote:write</code>. Body: <code>socio_id</code>, <code>anno</code>, <code>importo</code> (le riduzioni automatiche non si applicano), facoltativi <code>tipo</code>, <code>data_scadenza</code>, <code>note</code>. Con <code>non_duplicare: true</code>, se il socio ne ha già una dello stesso anno e tipo, anche pagata, risponde con quella (200). È sempre una quota associativa: pagandola un socio attivo riceve la tessera di quell'anno</td></tr>
                     <tr><td><code>GET /quote/{socio_id}</code></td><td>Quote di un socio</td><td>Senza paginazione</td></tr>
@@ -215,7 +215,11 @@ $data = json_decode(curl_exec($ch), true);</code></pre>
                 <li>Scansiona il QR: l'URL contiene l'UUID della tessera (ultimo segmento del percorso, <code>t</code>) e la firma (parametro <code>signature</code>).</li>
                 <li><strong>Verifica</strong> (senza autenticazione): <code>GET {{ $baseUrl }}/tessere/verify?tessera_id={t}&amp;signature={signature}</code> → campo <code>valid</code>. Il solo UUID non basta: senza firma valida la risposta è 403.</li>
                 <li><strong>Check-in evento</strong> (con API key, permesso <code>eventi.checkin:write</code>):
-                    <code>POST {{ $baseUrl }}/eventi/{evento_id}/checkin</code> con body <code>{"tessera_id": "{t}"}</code>.
+                    <code>POST {{ $baseUrl }}/eventi/{evento_id}/checkin</code> con body <code>{"codice": "testo letto"}</code>:
+                    il server riconosce il QR della tessera, quello del biglietto, i codici <code>PRN-…</code> e i numeri di tessera e di socio.
+                    Per un biglietto la risposta ha <code>biglietto</code> e <code>posti_registrati</code> al posto di <code>socio</code>.
+                    Per una lettura fatta senza rete aggiungi <code>letto_il</code> (es. <code>2027-05-10T09:00:00+02:00</code>): l'ingresso porta quell'ora, entro 30 giorni.
+                    Con la tessera scaduta il check-in è rifiutato (<code>tessera_non_valida</code>).
                     La risposta include <code>already_checked_in</code> (il check-in è idempotente).
                     Con la modalità ASD attiva il certificato medico scaduto o mancante può rifiutare il check-in
                     (<code>certificato_non_valido</code>) o aggiungere alla risposta l'elenco <code>avvisi</code>: motivo e avvisi

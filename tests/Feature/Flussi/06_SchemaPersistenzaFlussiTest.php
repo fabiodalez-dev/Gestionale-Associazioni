@@ -1989,7 +1989,6 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         $this->assertSame([], $problemi, "Tabelle di tenant incoerenti:\n".implode("\n", $problemi));
 
         // Il global scope isola davvero: l'admin di A non vede le righe di B
-        // (la lista mostra di default i soci con tessera attiva)
         foreach ([[$this->associazione, 'Visibilissimo'], [$this->altraAssociazione, 'Nascostissimo']] as [$assoc, $cognome]) {
             $s = $this->creaSocio(['cognome' => $cognome], $assoc);
             Tessera::factory()->create(['associazione_id' => $assoc->id, 'socio_id' => $s->id, 'numero_tessera' => '2026'.$cognome, 'anno_validita' => 2026, 'data_scadenza' => '2026-12-31', 'stato' => Tessera::STATO_ATTIVA]);

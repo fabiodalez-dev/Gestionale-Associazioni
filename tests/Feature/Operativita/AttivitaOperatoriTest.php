@@ -177,8 +177,8 @@ class AttivitaOperatoriTest extends EmailTestCase
         Activity::query()->delete();
 
         $attese = [
-            [route('soci.export', ['search' => 'Bassi', 'status' => 'Attivo', 'format' => 'csv', 'tessera_stato' => 'all']), Socio::class, 1, ['ricerca', 'stato', 'stato della tessera']],
-            [route('soci.export', ['tessera_stato' => 'all']), Socio::class, 2, ['stato della tessera']],
+            [route('soci.export', ['search' => 'Bassi', 'status' => 'Attivo', 'format' => 'csv', 'tessera_stato' => 'attive']), Socio::class, 1, ['ricerca', 'stato', 'stato della tessera']],
+            [route('soci.export', ['tessera_stato' => 'all']), Socio::class, 2, null],
             [route('libro-soci.pdf'), Socio::class, 2, null],
             [route('libro-soci.excel'), Socio::class, 2, null],
             [route('export-import.export', ['anno' => 2026]), Socio::class, 2, null],

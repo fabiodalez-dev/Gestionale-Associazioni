@@ -8,6 +8,7 @@ use App\Models\SavedFilter;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Services\Rinnovi\TessereInScadenza;
 use App\Services\Soci\SociFilter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -35,7 +36,7 @@ class SociFiltriTest extends TestCase
         return Socio::factory()->create(array_merge(['associazione_id' => $this->associazione->id], $attributes));
     }
 
-    public function test_default_lista_mostra_solo_soci_con_tessera_attiva(): void
+    public function test_l_elenco_aperto_dal_menu_mostra_tutti_e_il_filtro_tessera_si_sceglie(): void
     {
         $conTessera = $this->socio(['cognome' => 'Contessera']);
         Tessera::factory()->create(['socio_id' => $conTessera->id]);
@@ -48,15 +49,76 @@ class SociFiltriTest extends TestCase
         $this->actingAs($this->admin)->get('/soci')
             ->assertOk()
             ->assertSee('Contessera')
-            ->assertDontSee('Senzatessera')
-            ->assertDontSee('Scadutone');
-
-        // Con tessera_stato=all compaiono tutti
-        $this->actingAs($this->admin)->get('/soci?tessera_stato=all')
-            ->assertOk()
-            ->assertSee('Contessera')
             ->assertSee('Senzatessera')
             ->assertSee('Scadutone');
+
+        $this->actingAs($this->admin)->get('/soci?tessera_stato=attive')
+            ->assertOk()
+            ->assertSee('Contessera')
+            ->assertDontSee('Senzatessera')
+            ->assertDontSee('Scadutone');
+    }
+
+    /** #372: il numero su ogni scheda è quello delle righe che si aprono. */
+    public function test_il_numero_di_ogni_scheda_coincide_con_le_righe_da_qualsiasi_filtro_tessera(): void
+    {
+        foreach (range(1, 2) as $i) {
+            Tessera::factory()->create([
+                'socio_id' => $this->socio(['stato' => Socio::STATO_ATTIVO])->id, 'data_scadenza' => now()->addDays(5)->toDateString(),
+            ]);
+        }
+
+        foreach ([Socio::STATO_IN_ATTESA => 3, Socio::STATO_IN_ATTESA_DI_PAGAMENTO => 2, Socio::STATO_SOSPESO => 3, Socio::STATO_NON_AMMESSO => 1] as $stato => $quanti) {
+            foreach (range(1, $quanti) as $i) {
+                $this->socio(['stato' => $stato]);
+            }
+        }
+
+        $gruppo = GruppoDinamico::query()->create([
+            'associazione_id' => $this->associazione->id, 'nome_gruppo' => 'Sospesi',
+            'filtri_json' => ['stato' => Socio::STATO_SOSPESO],
+        ]);
+
+        foreach (['/soci', TessereInScadenza::elenco(), '/soci?has_tessera=yes', '/soci?tessera_stato=scadute', '/soci?tessera_template=x', '/soci?gruppo_id='.$gruppo->id] as $partenza) {
+            $schede = $this->schede((string) $this->actingAs($this->admin)->get($partenza)->assertOk()->getContent());
+
+            $this->assertSame(['all' => 10, 'Attivo' => 2, 'pending' => 5, 'Sospeso' => 3], array_map(fn (array $s): int => $s[1], $schede), $partenza);
+
+            foreach ($schede as $stato => [$indirizzo, $numero]) {
+                $this->assertSame($numero, $this->get($indirizzo.'&ajax=1')->assertOk()->json('count'), "{$partenza} → {$stato}");
+            }
+        }
+    }
+
+    public function test_cambiando_scheda_restano_i_filtri_che_non_riguardano_la_tessera(): void
+    {
+        $filtro = new SociFilter(['search' => 'Rossi', 'sede_id' => 'abc', 'nucleo' => 'con', 'ordina' => '-nome', 'tessera_scadenza' => 'in_scadenza', 'has_tessera' => 'yes', 'status' => 'Attivo']);
+
+        $scheda = $filtro->perScheda('pending');
+
+        $this->assertSame(['Rossi', 'abc', 'con', '-nome', 'pending'], [$scheda['search'], $scheda['sede_id'], $scheda['nucleo'], $scheda['ordina'], $scheda['status']]);
+
+        foreach (SociFilter::AZZERATI_DALLE_SCHEDE as $chiave) {
+            $this->assertSame('all', $scheda[$chiave], $chiave);
+        }
+
+        // Chi ha scelto i filtri li ritrova: la scheda non li tocca
+        $this->assertSame('in_scadenza', $filtro->params()['tessera_scadenza']);
+    }
+
+    /** Dopo un filtro applicato senza ricaricare, è lo script a riscrivere i link delle schede. */
+    public function test_anche_lo_script_della_pagina_azzera_i_filtri_della_tessera(): void
+    {
+        $this->actingAs($this->admin)->get('/soci')->assertOk()
+            ->assertSee(json_encode(SociFilter::AZZERATI_DALLE_SCHEDE).".forEach(k => indirizzo.set(k, 'all'))", false);
+    }
+
+    /** @return array<string, array{string, int}> stato => [indirizzo, numero] */
+    private function schede(string $html): array
+    {
+        preg_match_all('~<a href="([^"]+)"\s+class="nav-link[^"]*" data-stato="([^"]+)">.*?badge-count">([\d.]+)<~s', $html, $trovate, PREG_SET_ORDER);
+
+        return array_combine(array_column($trovate, 2), array_map(fn (array $t): array => [html_entity_decode($t[1]), (int) $t[3]], $trovate));
     }
 
     public function test_filtro_stato_pending_salta_il_filtro_tessera(): void

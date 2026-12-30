@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 /**
  * Filtri della lista soci (spec soci §1.9):
  * - ricerca full-text via Scout (miglioramento 14) su nome/cognome/email/CF/numero socio;
- * - default tessera_stato=attive (saltato per gli stati pending);
+ * - stato della tessera: senza una scelta esplicita vale «Tutte» (#372);
  * - gruppo dinamico esclusivo (ignora tutti gli altri filtri, whitelist colonne);
  * - filtri sull'ultima tessera (relazione ultimaTessera);
  * - modalità ASD/SSD (issue #83): qualifica, affiliazione e stagione del
@@ -38,7 +38,7 @@ class SociFilter
         'sede_id' => 'all',
         'categoria_ids' => [],
         'has_tessera' => 'all',
-        'tessera_stato' => 'attive',
+        'tessera_stato' => 'all',
         'tessera_template' => 'all',
         'tessera_scadenza' => 'all',
         'gruppo_id' => 'all',
@@ -61,6 +61,13 @@ class SociFilter
         'tessera_scadenza' => 'scadenza della tessera', 'gruppo_id' => 'gruppo', 'nucleo' => 'nucleo familiare',
         'qualifica' => 'qualifica', 'affiliazione' => 'affiliazione', 'stagione_sportiva' => 'stagione sportiva',
     ];
+
+    /**
+     * Filtri che le schede per stato riportano a «tutti»: il numero sulla scheda
+     * conta le persone in quello stato, con o senza tessera, e un gruppo
+     * dinamico non guarda lo stato (#372).
+     */
+    public const AZZERATI_DALLE_SCHEDE = ['tessera_stato', 'tessera_scadenza', 'tessera_template', 'has_tessera', 'gruppo_id'];
 
     /** Filtri che esistono solo con la modalità ASD accesa. */
     private const FILTRI_ASD = ['qualifica', 'affiliazione', 'stagione_sportiva'];
@@ -150,6 +157,12 @@ class SociFilter
     public function params(): array
     {
         return $this->params;
+    }
+
+    /** @return array<string, mixed> i filtri in uso con lo stato della scheda scelta */
+    public function perScheda(string $stato): array
+    {
+        return array_merge($this->params, array_fill_keys(self::AZZERATI_DALLE_SCHEDE, 'all'), ['status' => $stato]);
     }
 
     /** @return array<string, true> nomi dei filtri usati, senza i valori: nella ricerca ci sono dei nomi */
@@ -247,7 +260,7 @@ class SociFilter
 
         $oggi = Carbon::today()->toDateString();
 
-        // Filtro stato tessera (default 'attive'), saltato per gli stati pending (spec §1.9)
+        // Filtro stato tessera, saltato per gli stati pending (spec §1.9)
         // e per chi non è stato ammesso: una tessera non l'ha mai avuta
         if ($status !== 'pending' && ! in_array($status, [...$statiPending, Socio::STATO_NON_AMMESSO], true)) {
             if ($this->params['tessera_stato'] === 'attive') {

@@ -136,7 +136,7 @@ test.describe('Membri e piattaforma (Gestione 2, sezioni D ed E)', () => {
 
     test('cestino unificato: socio eliminato, elencato nel cestino e ripristinato', async ({ page }) => {
         const email = emailUnica('cestino');
-        // Con tessera attiva: la lista soci filtra di default su tessera_stato=attive
+        // Con tessera attiva, come un socio in regola
         const socio = creaSocioConTessera(email);
 
         await loginAdmin(page);

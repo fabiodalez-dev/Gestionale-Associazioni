@@ -128,6 +128,7 @@ class SocioController extends Controller
                     ->mapWithKeys(fn ($stagione) => [(int) $stagione => $annoSociale->etichetta((int) $stagione)])
                 : collect(),
             'filtri' => $filter->params(),
+            'filtroSoci' => $filter,
             'colonne' => $colonne,
             'associazione' => $associazione,
             'isSuperAdmin' => $isSuperAdmin,

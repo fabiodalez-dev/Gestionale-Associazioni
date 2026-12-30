@@ -2,12 +2,15 @@
 
 namespace App\Services\ApiV1;
 
+use App\Models\Appuntamento;
 use App\Models\Cessazione;
 use App\Models\Donazione;
 use App\Models\Evento;
+use App\Models\MessaggioSegreteria;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
+use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use App\Models\Tessera;
@@ -33,6 +36,8 @@ class EsempiWebhook
             'stato' => $stato, 'socio_id' => $socio, 'dati_form' => ['nome' => 'Mario', 'cognome' => 'Esempio', 'email' => 'mario@example.com'],
         ]);
         $prenotazione = fn (string $stato): Prenotazione => (new Prenotazione)->forceFill(['evento_id' => self::ALTRO, 'stato' => $stato, 'posti' => 2]);
+        $richiesta = (new RichiestaSegreteria)->forceFill(['id' => self::ALTRO, 'socio_id' => self::SOCIO, 'argomento' => 'tessera', 'stato' => RichiestaSegreteria::NUOVA, 'da_rispondere' => true]);
+        $appuntamento = (new Appuntamento)->forceFill(['socio_id' => self::SOCIO, 'sede_id' => self::ALTRO, 'inizio' => $anno.'-06-15 09:30:00', 'fine' => $anno.'-06-15 10:00:00']);
         $modello = match ($evento) {
             'socio.creato', 'socio.aggiornato' => (new Socio)->forceFill(['numero_socio' => '0001', 'nome' => 'Mario', 'cognome' => 'Esempio', 'email' => 'mario@example.com', 'stato' => Socio::STATO_ATTIVO]),
             'iscrizione.ricevuta' => $iscrizione(RichiestaIscrizione::STATO_IN_ATTESA),
@@ -46,6 +51,10 @@ class EsempiWebhook
             'prenotazione.annullata' => $prenotazione(Prenotazione::STATO_ANNULLATA),
             'evento.pubblicato' => (new Evento)->forceFill(['titolo' => 'Evento di esempio', 'data_evento' => $anno.'-06-15 18:30:00', 'luogo' => 'Sala di esempio']),
             'modulo.risposta_ricevuta' => (new RispostaModulo)->forceFill(['modulo_id' => self::ALTRO, 'socio_id' => self::SOCIO]),
+            'segreteria.richiesta_aperta' => $richiesta,
+            'segreteria.messaggio_socio' => (new MessaggioSegreteria)->forceFill(['richiesta_id' => self::ALTRO, 'dalla_segreteria' => false])->setRelation('richiesta', $richiesta),
+            'appuntamento.prenotato' => $appuntamento,
+            'appuntamento.disdetto' => $appuntamento->forceFill(['disdetto_il' => now()]),
             default => throw new InvalidArgumentException("Nessun esempio per l'evento {$evento}."),
         };
 

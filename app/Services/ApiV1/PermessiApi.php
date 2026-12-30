@@ -78,6 +78,12 @@ final class PermessiApi
             self::LETTURA => ['descrizione' => 'Elenco di attività e promemoria interni', 'proprietario' => 'attivita.gestire'],
             self::SCRITTURA => ['descrizione' => 'Nuove attività, modifica e completamento', 'proprietario' => 'attivita.gestire'],
         ]],
+        'segreteria' => ['nome' => 'Richieste dei soci', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Richieste dei soci alla segreteria, con i messaggi e gli allegati', 'proprietario' => 'segreteria.view'],
+        ]],
+        'appuntamenti' => ['nome' => 'Appuntamenti con la segreteria', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Agenda degli appuntamenti presi dai soci, con il motivo', 'proprietario' => 'segreteria.view'],
+        ]],
         // Come RegistrazioneProtocolloPolicy: chi vede solo i verbali non legge la posta
         'protocollo' => ['nome' => 'Protocollo della corrispondenza', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio delle registrazioni, con i nomi degli allegati', 'proprietario' => ['protocollo.view', 'verbali.view']],

@@ -32,6 +32,12 @@ class MessaggioSegreteria extends Model implements HasMedia
         return $this->belongsTo(RichiestaSegreteria::class, 'richiesta_id');
     }
 
+    /** Quello con cui la richiesta è stata aperta. */
+    public function primo(): bool
+    {
+        return ! self::allTenants()->where('richiesta_id', $this->richiesta_id)->whereKeyNot($this->id)->exists();
+    }
+
     public function allegato(): ?Media
     {
         return $this->getFirstMedia(self::COLLEZIONE_ALLEGATI);

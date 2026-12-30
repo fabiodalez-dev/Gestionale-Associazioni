@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AppuntamentoApiController;
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
 use App\Http\Controllers\Api\V1\AttivitaApiController;
 use App\Http\Controllers\Api\V1\AzioneEsternaApiController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Api\V1\NotaSocioApiController;
 use App\Http\Controllers\Api\V1\PrenotazioneApiController;
 use App\Http\Controllers\Api\V1\ProtocolloApiController;
 use App\Http\Controllers\Api\V1\QuotaApiController;
+use App\Http\Controllers\Api\V1\SegreteriaApiController;
 use App\Http\Controllers\Api\V1\SocioApiController;
 use App\Http\Controllers\Api\V1\TesseraApiController;
 use App\Http\Middleware\ApiV1\AuthenticateApiV1;
@@ -165,6 +167,16 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':attivita:write'
     Route::put('/attivita/{id}', [AttivitaApiController::class, 'update'])->where('id', $uuidPattern)->name('api.v1.attivita.update');
 });
 
+// Richieste dei soci e appuntamenti con la segreteria (#373)
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':segreteria:read'])->group(function () use ($uuidPattern) {
+    Route::get('/segreteria', [SegreteriaApiController::class, 'index'])->name('api.v1.segreteria.index');
+    Route::get('/segreteria/{id}', [SegreteriaApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.segreteria.show');
+    Route::get('/segreteria/{id}/messaggi/{messaggio}/allegato', [SegreteriaApiController::class, 'allegato'])->where(['id' => $uuidPattern, 'messaggio' => $uuidPattern])->name('api.v1.segreteria.allegato');
+});
+Route::get('/appuntamenti', [AppuntamentoApiController::class, 'index'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':appuntamenti:read'])
+    ->name('api.v1.appuntamenti.index');
+
 // Gettone delle azioni esterne
 Route::post('/azioni-esterne/verifica', [AzioneEsternaApiController::class, 'verifica'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':azioni-esterne:write'])
@@ -179,5 +191,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|attivita|protocollo|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|attivita|protocollo|segreteria|appuntamenti|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

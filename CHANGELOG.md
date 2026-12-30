@@ -4,6 +4,42 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.22.0] - 2026-12-30
+
+Segreteria, quote e protocollo anche per i programmi esterni, copie archiviate dei registri con codice di verifica, ricevute numerate delle donazioni, fascicolo per rendicontare i bandi e conferma dell'identità sulle azioni più delicate del super admin. 4 migration che aggiungono solo tabelle e colonne; variabili di configurazione nuove, tutte facoltative (`OIDC_LOGIN_GROUPS`, `OIDC_LOGIN_GROUPS_CLAIM`, `OIDC_LOGIN_SCOPES`, `HSTS_MAX_AGE`).
+
+### Sicurezza
+
+- **Conferma dell'identità per il super admin** (#386): prima di caricare un pacchetto di aggiornamento, salvare le impostazioni di sistema o il token GitHub, accendere un plugin, creare o modificare un super admin si riscrivono password e codice, o si rifà l'accesso con l'SSO. Le prove di email e database usano la password salvata solo verso il server per cui è stata salvata. Nel registro restano l'impronta del pacchetto e i nomi, mai i valori, delle impostazioni cambiate.
+- **HSTS facoltativo** (#386): si accende da *Impostazioni di sistema → Sicurezza*. Spento di base, perché un browser se lo ricorda a lungo.
+- **OpenID Connect** (#377, #386): l'accesso si può limitare ad alcuni gruppi del provider, e un provider nella rete interna non passa dal proxy del server.
+
+### Novità
+
+- **Copie archiviate dei registri** (#384): protocollo di un anno finito, libro soci e registro dei volontari si salvano in un PDF che non cambia più, con codice, QR e impronta SHA-256 da confrontare nella pagina pubblica di verifica. I libri lunghi si dividono in più PDF. La copia del libro soci non riporta gli indirizzi. Non dà una data certa verso terzi: il riquadro lo dice.
+- **Ricevuta numerata delle donazioni** (#379): PDF con codice di verifica pubblica, che non mostra il nome per intero. Si emette dall'elenco delle donazioni oppure, se l'associazione lo sceglie, a ogni incasso e in allegato al ringraziamento. Se la donazione si restituisce, la ricevuta risulta annullata.
+- **Fascicolo del bando** (#383): uno ZIP con il prospetto, l'elenco delle spese in CSV e i giustificativi, numerati allo stesso modo. La pagina del bando elenca le spese ancora senza giustificativo.
+- **Registro dei volontari** (#381): nei turni si vede chi non è iscritto nel registro, la pagina elenca i soci volontari che mancano e, registrando una cessazione, si chiude anche la riga del registro. Nessuna iscrizione nasce da sola.
+- **Foglio per l'accompagnatore** (#382): per ogni partecipante dice se è socio con tessera valida, socio senza, esterno o da verificare, e a richiesta elenca auto, passeggeri e chi è senza passaggio. La posizione è anche nel CSV.
+- **Ricerca globale** (#378): trova tutte le pagine del proprio menu e, oltre a prima, protocollo, verbali, inventario e mezzi, progetti, bandi e richieste dei soci, sempre con i permessi e le sedi di chi cerca.
+- **Campanella e calendario dello staff** (#373, #380): avvisi per le richieste dei soci a cui rispondere e gli appuntamenti di oggi; nel calendario personale entrano gli appuntamenti e le scadenze di tutti i moduli, contate per giorno, senza nomi né importi.
+- **Protocollo** (#375): un'email ricorda i termini sette giorni prima a chi può modificare il protocollo. Si accende in fondo alla pagina Protocollo.
+- **Pagine nel sito dell'associazione** (#376): anche corsi, convenzioni, volontariato e la pagina di una raccolta fondi. Pagamenti, iscrizioni e candidature si aprono a pagina intera, da cui si torna al sito.
+- **Canale Telegram** (#385): si pubblicano anche raccolte fondi e posizioni di volontariato e, con una spunta, l'immagine dell'evento o della raccolta.
+
+### API e webhook
+
+- **Segreteria e appuntamenti** (#373): lettura di richieste, messaggi, allegati e agenda; risposta al socio, incaricato e chiusura. La stessa risposta mandata due volte non parte due volte. Eventi `segreteria.richiesta_aperta`, `segreteria.messaggio_socio`, `appuntamento.prenotato` e `appuntamento.disdetto`.
+- **Quote** (#374): codice di pagamento e ricevuta in lettura; creazione di una quota, registrazione di un pagamento già ricevuto e link per pagare. Un importo diverso da quello della quota non la salda.
+- **Protocollo** (#375): scarico degli allegati con un permesso a parte, modifica di termine, evasione, risposta e progetto. Eventi `protocollo.registrato`, `protocollo.allegato_aggiunto` e `protocollo.annullato`.
+- **Donazioni** (#379): scarico della ricevuta numerata.
+
+### Correzioni
+
+- **Elenco soci** (#372): il numero su ogni scheda è quello delle righe che si aprono. L'elenco e l'esportazione senza filtri comprendono ora anche chi non ha una tessera valida.
+- **Passaggi in auto** (#382): se chi guida si ritira, i suoi passeggeri tornano tra quelli senza passaggio.
+- **Attivazione dopo il pagamento** (#374): un socio nel cestino non viene più attivato in automatico.
+
 ## [0.21.1] - 2026-12-30
 
 Unire due schede dello stesso socio non lascia più indietro turni, cariche, riunioni e il resto della vita associativa. Nessuna migration e nessuna nuova variabile di configurazione.

@@ -44,6 +44,9 @@ use InvalidArgumentException;
  * movimenti di prima nota, movimenti ricorrenti da registrare, quote da incassare, fatture emesse e ricevute, rimborsi ai volontari.
  * Abbinare una quota, una fattura o un rimborso ne registra anche il pagamento.
  *
+ * Dove l'utente può essere null lavora una chiave API: non ha permessi suoi, e
+ * quello della chiave l'ha già controllato la rotta (#408).
+ *
  * @phpstan-type Proposta array{valore: string, etichetta: string, sicura: bool}
  */
 class AbbinamentoBanca
@@ -83,9 +86,10 @@ class AbbinamentoBanca
      *
      * @param  list<array{data: string, importo: float, descrizione: string, iban?: string}>  $righe
      * @param  Conto|null  $scelto  null = dall'IBAN del file, se è di un conto censito
+     * @param  bool  $sposta  falso per una chiave API che può solo importare: i movimenti di una riga già abbinata restano sul loro conto
      * @return array{nuove: int, doppie: int, spostati: int} spostati = movimenti di righe già abbinate, portati ora sul loro conto
      */
-    public function importa(array $righe, string $nomeFile, Utente $utente, ?Conto $scelto = null): array
+    public function importa(array $righe, string $nomeFile, ?Utente $utente, ?Conto $scelto = null, bool $sposta = true): array
     {
         // Con più conti una riga senza conto si confonderebbe con quella uguale di un altro
         if ($scelto === null && collect($righe)->contains(fn (array $r) => ! isset($r['iban'])) && Conto::query()->where('attivo', true)->where('tipo', '!=', Conto::CASSA)->count() > 1) {
@@ -109,7 +113,7 @@ class AbbinamentoBanca
             $base = $riga['data'].'|'.number_format($riga['importo'], 2, '.', '').'|'.Str::lower($riga['descrizione']);
             $chi = $conto->id ?? $iban ?? '';
             $volta = $viste[$base.'|'.$chi] = ($viste[$base.'|'.$chi] ?? 0) + 1;
-            $nuove += $this->salva($riga + ['nome_file' => mb_substr($nomeFile, 0, 255)], $base.'|'.$volta, $conto, $iban, $conti, $utente, $spostati) ? 1 : 0;
+            $nuove += $this->salva($riga + ['nome_file' => mb_substr($nomeFile, 0, 255)], $base.'|'.$volta, $conto, $iban, $conti, $utente, $spostati, $sposta) ? 1 : 0;
         }
 
         return ['nuove' => $nuove, 'doppie' => count($righe) - $nuove, 'spostati' => $spostati];
@@ -121,7 +125,7 @@ class AbbinamentoBanca
      * @param  array{data: string, importo: float, descrizione: string, nome_file: string}  $riga
      * @param  Collection<int, Conto>  $conti
      */
-    private function salva(array $riga, string $chiave, ?Conto $conto, ?string $iban, Collection $conti, Utente $utente, int &$spostati): bool
+    private function salva(array $riga, string $chiave, ?Conto $conto, ?string $iban, Collection $conti, ?Utente $utente, int &$spostati, bool $sposta): bool
     {
         $impronta = fn (?string $chi): string => hash('sha256', $chiave.($chi === null ? '' : '|'.$chi));
         if ($conto === null && $iban !== null) {
@@ -141,10 +145,13 @@ class AbbinamentoBanca
         $vecchia = RigaBanca::query()->whereIn('impronta', [$impronta(null), $impronta($iban ?? self::iban($conto->iban))])->first();
         if ($vecchia !== null) {
             try {
-                $spostati += DB::transaction(function () use ($vecchia, $conto, $impronta, $utente): int {
+                $spostati += DB::transaction(function () use ($vecchia, $conto, $impronta, $utente, $sposta): int {
                     $vecchia->update(['impronta' => $impronta($conto->id), 'conto_id' => $conto->id]);
+                    if (! $sposta && $this->movimentiDi($vecchia->movimento_id, $vecchia->distinta_id, $vecchia->pagamento_cumulativo_id)->exists()) {
+                        throw new AuthorizationException;
+                    }
 
-                    return $this->portaSulConto($vecchia, $utente);
+                    return $this->portaSulConto($vecchia, true, $utente);
                 });
             } catch (ValidationException|AuthorizationException) {
                 // Il suo movimento non si può spostare: resta senza conto anche la riga, o i due direbbero cose diverse
@@ -165,10 +172,12 @@ class AbbinamentoBanca
      * Proposte per riga, le più probabili per prime.
      *
      * @param  Collection<int, RigaBanca>  $righe
+     * @param  bool  $conChiave  le chiede una chiave API, che non ha i permessi di un utente
      * @return array<string, list<Proposta>>
      */
-    public function proposte(Collection $righe): array
+    public function proposte(Collection $righe, bool $conChiave = false): array
     {
+        $vede = fn (string $modello): bool => $conChiave || Gate::allows('viewAny', $modello);
         $importi = $righe->map(fn (RigaBanca $r) => number_format(abs((float) $r->importo), 2, '.', ''))->unique()->values()->all();
         if ($importi === []) {
             return [];
@@ -188,11 +197,11 @@ class AbbinamentoBanca
             ->get();
         $distinte = DistintaSepa::query()->with('addebiti')->whereNotNull('esito_il')->whereBetween('addebito_il', [$dal, $al])
             ->whereNotIn('id', RigaBanca::query()->whereNotNull('distinta_id')->select('distinta_id'))->get();
-        $quote = Gate::allows('viewAny', Quota::class)
+        $quote = $vede(Quota::class)
             ? Quota::query()->with('socio')->whereNull('data_pagamento')->whereIn('importo', $importi)->orderBy('data_scadenza')->limit(2000)->get()
             : collect();
         // Da incassare, o già incassati con un bonifico non ancora abbinato; solo se si vedono tutte le quote
-        $cumulativi = Gate::allows('viewAny', Quota::class)
+        $cumulativi = $vede(Quota::class)
             ? PagamentoCumulativo::query()->with('righe.quota')->whereIn('importo', $importi)
                 ->where(fn ($q) => $q->whereNull('incassato_il')->orWhere('gateway', 'bonifico'))
                 ->whereNotIn('id', RigaBanca::query()->whereNotNull('pagamento_cumulativo_id')->select('pagamento_cumulativo_id'))
@@ -202,7 +211,7 @@ class AbbinamentoBanca
         $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
         $ricevute = FatturaRicevuta::query()->whereNull('pagata_il')->get();
 
-        $rimborsi = Gate::allows('viewAny', RimborsoSpese::class)
+        $rimborsi = $vede(RimborsoSpese::class)
             ? RimborsoSpese::query()->with(['socio' => fn ($q) => $q->withTrashed()])->where('stato', RimborsoSpese::STATO_APPROVATO)->whereIn('totale', $importi)->get()
             : collect();
 
@@ -324,13 +333,14 @@ class AbbinamentoBanca
     /**
      * Abbina tutte le righe con una sola proposta sicura.
      *
+     * @param  bool  $automatico  come i pagamenti registrati dall'API: attiva anche chi aspettava solo di pagare
      * @return int righe abbinate
      */
-    public function abbinaSicure(Utente $utente): int
+    public function abbinaSicure(?Utente $utente, bool $automatico = false): int
     {
         $sicure = [];
-        RigaBanca::query()->where('stato', RigaBanca::STATO_NUOVA)->orderBy('data')->orderBy('id')->chunk(200, function (Collection $righe) use (&$sicure): void {
-            foreach ($this->proposte($righe) as $id => $proposte) {
+        RigaBanca::query()->where('stato', RigaBanca::STATO_NUOVA)->orderBy('data')->orderBy('id')->chunk(200, function (Collection $righe) use (&$sicure, $utente): void {
+            foreach ($this->proposte($righe, $utente === null) as $id => $proposte) {
                 $sicura = collect($proposte)->firstWhere('sicura', true);
                 if ($sicura !== null) {
                     $sicure[$id] = $sicura['valore'];
@@ -342,7 +352,7 @@ class AbbinamentoBanca
         $abbinate = 0;
         foreach (array_filter($sicure, fn (string $valore) => $volte[$valore] === 1) as $id => $valore) {
             try {
-                $this->abbina(RigaBanca::query()->findOrFail($id), $valore, $utente);
+                $this->abbina(RigaBanca::query()->findOrFail($id), $valore, $utente, $automatico);
                 $abbinate++;
             } catch (ValidationException|AuthorizationException|ModelNotFoundException|QuotaGiaPagataException) {
                 // La riga resta da abbinare a mano
@@ -373,14 +383,14 @@ class AbbinamentoBanca
     }
 
     /** @param  string  $valore  "movimento:{id}", "ricorrente:{id}", "distinta:{id}", "cumulativo:{id}", "quota:{id}", "emessa:{id}", "ricevuta:{id}" o "rimborso:{id}" */
-    public function abbina(RigaBanca $riga, string $valore, Utente $utente): void
+    public function abbina(RigaBanca $riga, string $valore, ?Utente $utente, bool $automatico = false): void
     {
         [$tipo, $id] = array_pad(explode(':', $valore, 2), 2, '');
         $data = $riga->data->toDateString();
         $importo = abs((float) $riga->importo);
         $entrata = (float) $riga->importo > 0;
 
-        $this->registra($riga, function () use ($riga, $tipo, $id, $data, $importo, $entrata, $utente): ?string {
+        $this->registra($riga, function () use ($riga, $tipo, $id, $data, $importo, $entrata, $utente, $automatico): ?string {
             if ($tipo === 'distinta') {
                 $distinta = DistintaSepa::query()->whereNotNull('esito_il')->lockForUpdate()->findOrFail($id);
                 $this->pretendi($entrata && abs($distinta->incassato() - $importo) < 0.005, 'La distinta ha un altro totale incassato.');
@@ -394,7 +404,7 @@ class AbbinamentoBanca
                 $this->pretendi($entrata && abs((float) $unico->importo - $importo) < 0.005, 'Il pagamento unico ha un altro importo.');
                 $this->pretendi(RigaBanca::query()->where('pagamento_cumulativo_id', $id)->doesntExist(), 'Il pagamento unico è già abbinato a un\'altra riga.');
                 if ($unico->gateway !== 'bonifico') {
-                    $this->unici->registraBonifico($unico, $data, $utente);
+                    $this->unici->registraBonifico($unico, $data, $utente, $automatico);
                 }
                 RigaBanca::query()->whereKey($riga->id)->update(['pagamento_cumulativo_id' => $unico->id]);
 
@@ -410,43 +420,43 @@ class AbbinamentoBanca
             if ($tipo === 'ricorrente') {
                 $proposta = PropostaMovimento::query()->findOrFail($id);
                 $ricorrente = $proposta->ricorrente()->firstOrFail();
-                Gate::forUser($utente)->authorize('registra', $ricorrente);
+                $this->autorizza($utente, 'registra', $ricorrente);
                 $this->pretendi(($ricorrente->tipo === Movimento::TIPO_ENTRATA) === $entrata, 'Il movimento ricorrente ha il segno opposto.');
 
                 // Giorno e importo veri sono quelli della banca
-                return $this->ricorrenti->registra($proposta, $data, number_format($importo, 2, '.', ''), $utente->id, $riga->metodo())->id;
+                return $this->ricorrenti->registra($proposta, $data, number_format($importo, 2, '.', ''), $utente?->id, $riga->metodo())->id;
             }
             if ($tipo === 'quota') {
                 // Quota e socio bloccati prima di ogni altra lettura: i pagamenti
                 // dello stesso socio si mettono in fila invece di incrociarsi
                 $quota = Quota::query()->lockForUpdate()->findOrFail($id);
                 Socio::query()->withoutGlobalScopes()->whereKey($quota->socio_id)->lockForUpdate()->first();
-                Gate::forUser($utente)->authorize('registraPagamento', $quota);
+                $this->autorizza($utente, 'registraPagamento', $quota);
                 $this->pretendi($entrata && abs((float) $quota->importo - $importo) < 0.005, 'La quota ha un altro importo.');
-                $this->pagamenti->registerOfflinePayment($quota, 'bonifico', $data, $utente);
+                $automatico ? $this->pagamenti->registraIncassoAutomatico($quota, 'bonifico', $data, $utente) : $this->pagamenti->registerOfflinePayment($quota, 'bonifico', $data, $utente);
 
                 return $quota->movimento()->value('id');
             }
             if ($tipo === 'rimborso') {
                 $rimborso = RimborsoSpese::query()->findOrFail($id);
-                Gate::forUser($utente)->authorize('update', $rimborso);
+                $this->autorizza($utente, 'update', $rimborso);
                 $this->pretendi(! $entrata && abs((float) $rimborso->totale - $importo) < 0.005, 'Il rimborso ha un altro importo.');
-                $this->rimborsi->paga($rimborso, $data, $riga->metodo(), $utente->id);
+                $this->rimborsi->paga($rimborso, $data, $riga->metodo(), $utente?->id);
 
                 return Movimento::query()->withoutGlobalScope('sede')->where('origine_type', $rimborso->getMorphClass())->where('origine_id', $rimborso->id)->value('id');
             }
             $fattura = $tipo === 'emessa' ? FatturaEmessa::query()->findOrFail($id) : FatturaRicevuta::query()->findOrFail($id);
-            Gate::forUser($utente)->authorize('update', $fattura);
+            $this->autorizza($utente, 'update', $fattura);
             if ($fattura instanceof FatturaEmessa) {
                 $this->pretendi(($fattura->tipo === FatturaEmessa::TIPO_FATTURA) === $entrata && abs($fattura->daIncassare() - $importo) < 0.005, 'La fattura ha un altro importo.');
-                $this->fatture->incassa($fattura, $data, $riga->metodo(), $utente->id);
+                $this->fatture->incassa($fattura, $data, $riga->metodo(), $utente?->id);
             } else {
                 $this->pretendi($fattura->isNotaCredito() === $entrata && abs($fattura->daPagare() - $importo) < 0.005, 'La fattura ha un altro importo.');
-                $this->fatture->paga($fattura, $data, $riga->metodo(), $fattura->categoria_id, $utente->id);
+                $this->fatture->paga($fattura, $data, $riga->metodo(), $fattura->categoria_id, $utente?->id);
             }
 
             return Movimento::query()->where('origine_type', $fattura->getMorphClass())->where('origine_id', $fattura->id)->value('id');
-        }, in_array($tipo, ['movimento', 'distinta', 'cumulativo'], true) ? $utente : null);
+        }, in_array($tipo, ['movimento', 'distinta', 'cumulativo'], true), $utente);
     }
 
     /** Movimento nuovo di prima nota dalla riga (spese del conto, bonifici senza quota…). */
@@ -539,17 +549,17 @@ class AbbinamentoBanca
      * L'azione può ripartire da capo: rilegge dal database ciò che modifica.
      *
      * @param  Closure(): (string|null)  $azione
-     * @param  Utente|null  $sposta  chi abbina movimenti che c'erano già, null se nascono adesso
+     * @param  bool  $cerano  si abbinano movimenti che c'erano già, falso se nascono adesso
      */
-    private function registra(RigaBanca $riga, Closure $azione, ?Utente $sposta = null): void
+    private function registra(RigaBanca $riga, Closure $azione, bool $cerano = false, ?Utente $utente = null): void
     {
-        DB::transaction(function () use ($riga, $azione, $sposta): void {
+        DB::transaction(function () use ($riga, $azione, $cerano, $utente): void {
             $presa = RigaBanca::query()->whereKey($riga->id)->where('stato', RigaBanca::STATO_NUOVA)->update(['stato' => RigaBanca::STATO_ABBINATA]);
             $this->pretendi($presa === 1, 'Questa riga è già stata trattata.');
 
             $movimentoId = $azione();
             $riga->refresh()->update(['movimento_id' => $movimentoId]);
-            $this->portaSulConto($riga, $sposta);
+            $this->portaSulConto($riga, $cerano, $utente);
         }, self::TENTATIVI);
     }
 
@@ -560,7 +570,7 @@ class AbbinamentoBanca
      *
      * @return int movimenti spostati
      */
-    private function portaSulConto(RigaBanca $riga, ?Utente $sposta): int
+    private function portaSulConto(RigaBanca $riga, bool $cerano, ?Utente $utente): int
     {
         if ($riga->conto_id === null) {
             return 0;
@@ -568,9 +578,9 @@ class AbbinamentoBanca
 
         return $this->movimentiDi($riga->movimento_id, $riga->distinta_id, $riga->pagamento_cumulativo_id)
             ->where(fn ($q) => $q->whereNull('conto_id')->orWhere('conto_id', '!=', $riga->conto_id))
-            ->get()->each(function (Movimento $movimento) use ($riga, $sposta): void {
-                if ($sposta !== null) {
-                    Gate::forUser($sposta)->authorize('update', $movimento);
+            ->get()->each(function (Movimento $movimento) use ($riga, $cerano, $utente): void {
+                if ($cerano) {
+                    $this->autorizza($utente, 'update', $movimento);
                     $this->pretendi($movimento->conto_id === null || Conto::query()->whereKey($movimento->conto_id)->exists(), 'Il movimento è sul conto di un\'altra sede.');
                 }
                 $movimento->update(['conto_id' => $riga->conto_id]);
@@ -603,6 +613,13 @@ class AbbinamentoBanca
             ->whereNotNull('conto_id')->where('conto_id', '!=', $riga->conto_id)->value('conto_id');
 
         return $conto === null ? '' : ' (quote ora su '.(Conto::query()->find($conto)->nome ?? 'un altro conto').', si sposteranno qui)';
+    }
+
+    private function autorizza(?Utente $utente, string $azione, Model $su): void
+    {
+        if ($utente !== null) {
+            Gate::forUser($utente)->authorize($azione, $su);
+        }
     }
 
     private function pretendi(bool $vero, string $altrimenti): void

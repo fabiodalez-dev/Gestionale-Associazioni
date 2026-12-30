@@ -158,8 +158,11 @@ class PagamentiCumulativi
      * Pagamento unico arrivato con un bonifico, da chiamare in una
      * transazione. Le quote nel frattempo pagate, eliminate o cambiate vanno
      * fra i pagamenti da verificare con la loro parte.
+     *
+     * @param  Utente|null  $utente  null con una chiave API, che ha già il suo permesso
+     * @param  bool  $automatico  attiva anche chi aspettava solo di pagare
      */
-    public function registraBonifico(PagamentoCumulativo $pagamento, string $data, Utente $utente): void
+    public function registraBonifico(PagamentoCumulativo $pagamento, string $data, ?Utente $utente, bool $automatico = false): void
     {
         $pagamento = PagamentoCumulativo::query()->lockForUpdate()->findOrFail($pagamento->id);
         if ($pagamento->incassato_il !== null) {
@@ -174,13 +177,15 @@ class PagamentiCumulativi
         $pagamento->update(['gateway' => 'bonifico', 'incassato_il' => now()]);
         foreach ($pagamento->righe as $riga) {
             $quota = $quote->get((string) $riga->quota_id);
-            Gate::forUser($utente)->authorize('registraPagamento', $quota ?? new Quota);
+            if ($utente !== null) {
+                Gate::forUser($utente)->authorize('registraPagamento', $quota ?? new Quota);
+            }
             $motivo = PaymentService::parteNonAccreditabile($quota, $riga);
             if ($motivo === null && $quota !== null) {
-                $this->pagamenti->registerOfflinePayment($quota, 'bonifico', $data, $utente);
+                $automatico ? $this->pagamenti->registraIncassoAutomatico($quota, 'bonifico', $data, $utente) : $this->pagamenti->registerOfflinePayment($quota, 'bonifico', $data, $utente);
                 $riga->update(['esito' => PagamentoCumulativoRiga::PAGATA]);
             } else {
-                $this->pagamenti->parteDaVerificare($riga, 'bonifico', null, (string) $motivo, $data, $utente->id);
+                $this->pagamenti->parteDaVerificare($riga, 'bonifico', null, (string) $motivo, $data, $utente?->id);
             }
         }
         $this->pagamenti->riepilogoPagamentoUnico($pagamento);

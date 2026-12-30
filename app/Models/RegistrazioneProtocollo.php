@@ -51,6 +51,16 @@ class RegistrazioneProtocollo extends Model implements HaScadenze, HasMedia
         'registrata_da',
     ];
 
+    protected static function booted(): void
+    {
+        // Termine nuovo: il promemoria riparte
+        static::updating(function (self $registrazione): void {
+            if ($registrazione->isDirty('scadenza_il')) {
+                $registrazione->promemoria_inviato_at = null;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -60,6 +70,7 @@ class RegistrazioneProtocollo extends Model implements HaScadenze, HasMedia
             'annullata_il' => 'datetime',
             'scadenza_il' => 'date',
             'evasa_il' => 'datetime',
+            'promemoria_inviato_at' => 'datetime',
         ];
     }
 

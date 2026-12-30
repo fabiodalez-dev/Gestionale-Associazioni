@@ -19,6 +19,7 @@ use App\Models\Evento;
 use App\Models\MessaggioSegreteria;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RegistrazioneProtocollo;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
@@ -141,6 +142,7 @@ class AppServiceProvider extends ServiceProvider
         Cessazione::observe(WebhookObserver::class);
         Tessera::observe(WebhookObserver::class);
         RispostaModulo::observe(WebhookObserver::class);
+        RegistrazioneProtocollo::observe(WebhookObserver::class);
         RichiestaSegreteria::observe(WebhookObserver::class);
         MessaggioSegreteria::observe(WebhookObserver::class);
         Appuntamento::observe(WebhookObserver::class);

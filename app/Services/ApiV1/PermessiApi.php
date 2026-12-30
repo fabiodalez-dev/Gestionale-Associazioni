@@ -25,7 +25,7 @@ final class PermessiApi
     public const ASSOCIAZIONI = 'associazioni:read';
 
     /** Dati di tutta l'associazione: non li legge il token di chi è limitato ad alcune sedi. */
-    private const DI_TUTTE_LE_SEDI = ['donazioni', 'moduli.risposte', 'protocollo'];
+    private const DI_TUTTE_LE_SEDI = ['donazioni', 'moduli.risposte', 'protocollo', 'protocollo.allegati'];
 
     /**
      * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: string|list<string>|null}>}>
@@ -78,6 +78,9 @@ final class PermessiApi
             self::LETTURA => ['descrizione' => 'Elenco di attività e promemoria interni', 'proprietario' => 'attivita.gestire'],
             self::SCRITTURA => ['descrizione' => 'Nuove attività, modifica e completamento', 'proprietario' => 'attivita.gestire'],
         ]],
+        'protocollo.allegati' => ['nome' => 'Documenti del protocollo', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Scarico dei file allegati alle registrazioni', 'proprietario' => ['protocollo.view', 'verbali.view']],
+        ]],
         'segreteria' => ['nome' => 'Richieste dei soci', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Richieste dei soci alla segreteria, con i messaggi e gli allegati', 'proprietario' => 'segreteria.view'],
             self::SCRITTURA => ['descrizione' => 'Risposte ai soci, che arrivano per email, incaricato e chiusura', 'proprietario' => 'segreteria.update'],
@@ -88,7 +91,7 @@ final class PermessiApi
         // Come RegistrazioneProtocolloPolicy: chi vede solo i verbali non legge la posta
         'protocollo' => ['nome' => 'Protocollo della corrispondenza', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio delle registrazioni, con i nomi degli allegati', 'proprietario' => ['protocollo.view', 'verbali.view']],
-            self::SCRITTURA => ['descrizione' => 'Nuove registrazioni, che prendono un numero, e i loro allegati', 'proprietario' => 'verbali.create'],
+            self::SCRITTURA => ['descrizione' => 'Nuove registrazioni, che prendono un numero, i loro allegati, i termini e i collegamenti', 'proprietario' => 'verbali.create'],
         ]],
         'azioni-esterne' => ['nome' => 'Azioni esterne', 'azioni' => [
             self::SCRITTURA => ['descrizione' => 'Verifica il gettone di un\'azione esterna', 'proprietario' => null],

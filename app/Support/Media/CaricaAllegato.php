@@ -4,6 +4,7 @@ namespace App\Support\Media;
 
 use App\Http\Controllers\AllegatiController;
 use App\Models\Verbale;
+use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Spatie\MediaLibrary\HasMedia;
@@ -25,7 +26,7 @@ final class CaricaAllegato
         // Solo le immagini (JPEG, PNG, WebP) vengono ridotte e ripulite
         RiduciImmagine::applica($file);
 
-        $modello->addMedia($file)
+        $allegato = $modello->addMedia($file)
             ->usingName(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
             ->usingFileName(NomeFileSicuro::per($file, '', explode(',', AllegatiController::ESTENSIONI)))
             ->withCustomProperties(array_filter([
@@ -34,6 +35,8 @@ final class CaricaAllegato
                 'nome_originale' => self::etichetta($file->getClientOriginalName()),
             ] + $extra))
             ->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
+        // Qui e non alla creazione della riga: il file ora c'è, e chi riceve l'avviso lo può scaricare
+        app(WebhookInUscita::class)->modificato($allegato->setRelation('model', $modello), true);
     }
 
     /** Nome originale ripulito da separatori di percorso e caratteri di controllo. */

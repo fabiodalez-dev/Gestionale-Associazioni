@@ -11,6 +11,7 @@ use App\Models\Evento;
 use App\Models\MessaggioSegreteria;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RegistrazioneProtocollo;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
@@ -21,10 +22,12 @@ use App\Models\WebhookUscita;
 use App\Rules\HostSmtpPubblico;
 use App\Support\ContestoDiSistema;
 use App\Support\HostInterni;
+use App\Support\Media\CaricaAllegato;
 use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Traduce le modifiche ai dati negli eventi dei webhook e accoda le consegne.
@@ -47,7 +50,8 @@ class WebhookInUscita
     public function modificato(Model $modello, bool $creato): void
     {
         $eventi = $this->eventi($modello, $creato);
-        $associazioneId = (string) $modello->getAttribute('associazione_id');
+        // Un file non ha un'associazione sua: conta quella di ciò a cui è allegato
+        $associazioneId = (string) ($modello instanceof Media ? $modello->model : $modello)?->getAttribute('associazione_id');
         if ($eventi === [] || $associazioneId === '') {
             return;
         }
@@ -240,6 +244,8 @@ class WebhookInUscita
             $modello instanceof Quota => [$modello->data_pagamento !== null && ($creato || ($modello->wasChanged('data_pagamento') && ($modello->getPrevious()['data_pagamento'] ?? null) === null)) ? 'quota.pagata' : null],
             $modello instanceof Donazione => [$diventato('stato', Donazione::STATO_PAGATA) ? 'donazione.ricevuta' : null],
             $modello instanceof Evento => [$diventato('stato_pubblicazione', Evento::STATO_PUBBLICATO) ? 'evento.pubblicato' : null],
+            $modello instanceof RegistrazioneProtocollo => [$creato ? 'protocollo.registrato' : null, $modello->annullata_il !== null && ! $creato && $modello->wasChanged('annullata_il') ? 'protocollo.annullato' : null],
+            $modello instanceof Media => [$creato && $modello->model instanceof RegistrazioneProtocollo ? 'protocollo.allegato_aggiunto' : null],
             $modello instanceof RichiestaSegreteria => [$creato ? 'segreteria.richiesta_aperta' : null],
             // Il primo messaggio nasce con la richiesta, che ha già il suo evento
             $modello instanceof MessaggioSegreteria => [$creato && ! $modello->dalla_segreteria && ! $modello->primo() ? 'segreteria.messaggio_socio' : null],
@@ -266,6 +272,8 @@ class WebhookInUscita
             $modello instanceof Tessera => ['socio_id', 'numero_tessera', 'anno_validita', 'data_scadenza'],
             $modello instanceof RispostaModulo => ['modulo_id', 'socio_id'],
             $modello instanceof Evento => ['titolo', 'data_evento', 'luogo'],
+            // Oggetto e corrispondente restano nel gestionale e nell'API
+            $modello instanceof RegistrazioneProtocollo => ['numero_completo', 'anno', 'numero', 'verso', 'mezzo', 'data'],
             // Mai oggetto, testo e motivo: li scrive il socio, e possono essere delicati
             $modello instanceof RichiestaSegreteria => self::CAMPI_RICHIESTA,
             $modello instanceof Appuntamento => ['socio_id', 'sede_id', 'inizio', 'fine'],
@@ -275,6 +283,11 @@ class WebhookInUscita
         $dati = ['id' => $modello->getKey()];
         if ($modello instanceof RichiestaIscrizione) {
             return $dati + ['stato' => $modello->stato, 'socio_id' => $modello->socio_id] + array_intersect_key($modello->dati_form ?? [], ['nome' => true, 'cognome' => true, 'email' => true]);
+        }
+        if ($modello instanceof Media) {
+            // L'identificativo è quello della registrazione, come negli altri eventi del protocollo
+            return ['id' => $modello->model_id, 'numero_completo' => $modello->model?->getAttribute('numero_completo'),
+                'allegato' => ['id' => $modello->getKey(), 'dimensione' => (int) $modello->size, 'sha256' => $modello->getCustomProperty(CaricaAllegato::IMPRONTA)]];
         }
         if ($modello instanceof MessaggioSegreteria) {
             return $dati + ['richiesta_id' => $modello->richiesta_id] + ($modello->richiesta?->only(self::CAMPI_RICHIESTA) ?? []);

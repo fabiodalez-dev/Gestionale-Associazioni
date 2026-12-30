@@ -24,6 +24,12 @@ class RegistrazioneProtocolloPolicy
         return $utente->can('protocollo.view') && $this->puo($utente, 'view', $modello);
     }
 
+    /** Il promemoria manda email a tutti quelli che gestiscono il protocollo: lo accende uno di loro. */
+    public function impostazioni(Utente $utente): bool
+    {
+        return $utente->can('protocollo.view') && $this->puo($utente, 'update');
+    }
+
     protected function modulo(): string
     {
         return 'verbali';

@@ -10,6 +10,7 @@ use App\Models\RegistrazioneProtocollo;
 use App\Services\Adempimenti\LetturaEmail;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
+use App\Settings\ProtocolloSettings;
 use App\Support\Media\CaricaAllegato;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Closure;
@@ -51,6 +52,7 @@ class ProtocolloController extends Controller
             'progetti' => $progetti,
             'progetto' => $progetto,
             'rispondi' => $rispondi,
+            'promemoria' => $this->associazione()->impostazioni(ProtocolloSettings::class)->promemoria,
             'aperti' => RegistrazioneProtocollo::query()->daRiscontrare()->count(),
             'registrazioni' => RegistrazioneProtocollo::query()->with(['precedente', 'seguiti', 'progetto:id,nome'])
                 // Un numero intero, i termini aperti e un progetto si cercano in tutti gli anni
@@ -137,6 +139,15 @@ class ProtocolloController extends Controller
         $registrazione->update($this->collegamenti($dati) + ['evasa_il' => $request->boolean('evasa') ? ($registrazione->evasa_il ?? now()) : null]);
 
         return redirect()->route('protocollo.index', ['anno' => $registrazione->anno, 'cerca' => $registrazione->numero_completo])->with('success', 'Termine e collegamenti salvati.');
+    }
+
+    public function impostazioni(Request $request): RedirectResponse
+    {
+        $this->authorize('impostazioni', RegistrazioneProtocollo::class);
+        $request->validate(['promemoria' => ['boolean']]);
+        $this->associazione()->impostazioni(ProtocolloSettings::class)->aggiorna(['promemoria' => $request->boolean('promemoria')]);
+
+        return redirect()->route('protocollo.index')->with('success', 'Impostazioni salvate.');
     }
 
     public function annulla(Request $request, RegistrazioneProtocollo $registrazione): RedirectResponse

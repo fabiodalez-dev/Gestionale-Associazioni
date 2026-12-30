@@ -688,7 +688,7 @@ class CheckinApiTest extends TestCase
 
     public function test_le_pagine_con_la_fotocamera_si_possono_ingrandire(): void
     {
-        $this->get('/checkin')->assertOk()->assertSee('JSON.stringify({ codice: codice })', false)->assertDontSee('user-scalable', false);
+        $this->get('/checkin')->assertOk()->assertSee('invia(evento, { codice: codice })', false)->assertDontSee('user-scalable', false);
         foreach (glob(resource_path('views').'/{*,*/*,*/*/*}.blade.php', GLOB_BRACE) ?: [] as $vista) {
             $this->assertDoesNotMatchRegularExpression('/user-scalable\s*=\s*no|maximum-scale/', (string) file_get_contents($vista), $vista);
         }

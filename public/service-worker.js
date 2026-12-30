@@ -133,7 +133,7 @@ function conservaCheckin(response) {
 
 // Alla prima visita di /checkin il service worker non c'era ancora: la pagina chiede di essere conservata
 self.addEventListener('message', function(event) {
-    if (event.data === 'conserva-checkin') {
+    if (event.origin === self.location.origin && event.data === 'conserva-checkin') {
         event.waitUntil(fetch(PAGINA_CHECKIN, { credentials: 'omit' }).then(conservaCheckin).catch(function() {}));
     }
 });

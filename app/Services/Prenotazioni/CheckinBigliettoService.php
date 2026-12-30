@@ -129,9 +129,10 @@ class CheckinBigliettoService
             return $this->giaUtilizzato($prenotazione);
         }
 
+        $giorno = IdentificaSocio::giornoLettura($prenotazione->evento, $quando);
         // Certificato medico del socio titolare (modalità ASD): in blocco
         // il suo posto resta fuori, gli altri entrano
-        [$socio, $rifiutoSocio] = $this->controlloCertificato($prenotazione, fn (Socio $socio): bool => $senzaOperatore || $vede($socio));
+        [$socio, $rifiutoSocio] = $this->controlloCertificato($prenotazione, fn (Socio $socio): bool => $senzaOperatore || $vede($socio), $giorno);
         $postiAmmessi = (int) $prenotazione->posti - ($rifiutoSocio !== null ? 1 : 0);
 
         if ($rifiutoSocio !== null && $postiAmmessi - (int) $prenotazione->posti_entrati <= 0) {
@@ -227,7 +228,7 @@ class CheckinBigliettoService
         } elseif ($socio !== null && $vede($socio)) {
             // Avvisi sul certificato (modalità avviso, o in scadenza): dato
             // sanitario, solo a chi può vedere il socio
-            $avvisi = $this->identifica->avvisi($socio);
+            $avvisi = $this->identifica->avvisi($socio, giorno: $giorno);
         }
 
         return new EsitoLettura(EsitoLettura::REGISTRATO, $messaggio, [
@@ -256,7 +257,7 @@ class CheckinBigliettoService
      * @param  Closure(Socio): bool  $mostraMotivo
      * @return array{0: Socio|null, 1: array{error: string, code: string, status: int, nascosto: bool}|null}
      */
-    private function controlloCertificato(Prenotazione $prenotazione, Closure $mostraMotivo): array
+    private function controlloCertificato(Prenotazione $prenotazione, Closure $mostraMotivo, ?CarbonInterface $giorno): array
     {
         $socioId = $prenotazione->socio_tutelato_id ?? $prenotazione->account?->socio_id;
         $evento = $prenotazione->evento;
@@ -282,7 +283,7 @@ class CheckinBigliettoService
         }
 
         try {
-            $this->identifica->controllaCertificato($socio);
+            $this->identifica->controllaCertificato($socio, $giorno);
         } catch (SocioNonAmmessoException $e) {
             if (! $mostraMotivo($socio)) {
                 return [$socio, [

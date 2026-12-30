@@ -265,22 +265,20 @@ class EventoApiController extends Controller
         $certificato = $asd === null || $asd->certificatoPerCheckin($lezione);
 
         $identifica = app(IdentificaSocio::class);
+        $giorno = IdentificaSocio::giornoLettura($evento, $lettoIl);
         $vedeSoci = $this->puo($request, 'soci:read');
         try {
             // Come gli scanner del gestionale: con le tessere tutte scadute non si entra
-            // L'ora arriva dal telefono e non basta: la tessera deve valere almeno il
-            // giorno dell'evento, o adesso se l'evento deve ancora venire
-            $giorno = CarbonImmutable::parse($evento->data_evento->toDateString());
-            $identifica->controllaTessera($socio, $lettoIl === null || $giorno->isFuture() ? null : $lettoIl->max($giorno));
+            $identifica->controllaTessera($socio, $giorno);
             if ($certificato) {
-                $identifica->controllaCertificato($socio);
+                $identifica->controllaCertificato($socio, $giorno);
             }
         } catch (SocioNonAmmessoException $e) {
             return $vedeSoci
                 ? $this->error(400, $e->codice, $e->getMessage())
                 : $this->error(400, SocioNonAmmessoException::NON_CONSENTITO, SocioNonAmmessoException::MESSAGGIO_NON_CONSENTITO);
         }
-        $avvisi = $vedeSoci ? $identifica->avvisi($socio, $certificato) : [];
+        $avvisi = $vedeSoci ? $identifica->avvisi($socio, $certificato, $giorno) : [];
         $carnet = app(CarnetService::class);
 
         try {

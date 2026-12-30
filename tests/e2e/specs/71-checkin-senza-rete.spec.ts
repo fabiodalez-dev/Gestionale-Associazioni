@@ -58,6 +58,49 @@ test.describe('Check-in senza rete', () => {
         await expect(page.locator('#stato-coda')).toBeHidden();
     });
 
+    test('la lettura resta dell\'evento in cui è stata fatta, e senza rete si può cambiare evento o uscire', async ({ page, context }) => {
+        const primo = creaEvento({ titolo: `Malga ${Date.now()}`, capienza: 50 });
+        const secondo = creaEvento({ titolo: `Baita ${Date.now()}`, capienza: 50 });
+        await apri(page, primo.titolo);
+
+        // Il server tiene in sospeso la risposta mentre l'operatore cambia evento
+        let rispondi = (): void => undefined;
+        const attesa = new Promise<void>((fatto) => { rispondi = fatto; });
+        await page.route('**/api/v1/eventi/*/checkin', async (r) => { await attesa; await r.fulfill({ status: 503, body: 'manutenzione' }); });
+        await leggi(page, 'T-SOSPESO');
+        await page.locator('#btnChangeEvent').click();
+        await page.locator('.event-card', { hasText: secondo.titolo }).click();
+        rispondi();
+        await expect(page.locator('#testo-coda')).toContainText('1 lettura da inviare');
+        const coda = await page.evaluate(() => JSON.parse(localStorage.getItem('checkin_coda') ?? '[]'));
+        expect(coda.map((r: { evento: string; titolo: string }) => [r.evento, r.titolo])).toEqual([[primo.evento_id, primo.titolo]]);
+        await page.locator('#result-overlay').click();
+
+        await context.setOffline(true);
+        await page.locator('#btnChangeEvent').click();
+        await expect(page.locator('#events-list')).toContainText('forse manca la rete');
+        await page.locator('#btnTornaScanner').click();
+        await expect(page.locator('#checkin-event-name')).toHaveText(secondo.titolo);
+        await page.locator('#btnChangeEvent').click();
+        page.once('dialog', (d) => d.accept());
+        await page.locator('#btnLogout').click();
+        await expect(page.locator('#screen-setup')).toBeVisible();
+        expect(await page.evaluate(() => localStorage.getItem('checkin_coda'))).toBeNull();
+        await context.setOffline(false);
+    });
+
+    test('la pagina resta disponibile senza rete anche se il service worker si aggiorna', async ({ page }) => {
+        await page.goto('/checkin');
+        const conservata = () => page.evaluate(async () => (await caches.match('/checkin')) !== undefined);
+        await expect.poll(conservata, { timeout: 15_000 }).toBe(true);
+        // Quello nuovo butta via la cache del vecchio e prende il controllo della pagina
+        await page.evaluate(async () => {
+            for (const nome of await caches.keys()) await caches.delete(nome);
+            navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+        });
+        await expect.poll(conservata, { timeout: 15_000 }).toBe(true);
+    });
+
     test('uscire con letture in attesa chiede conferma', async ({ page, context }) => {
         const evento = creaEvento({ titolo: `Bivacco ${Date.now()}`, capienza: 50 });
         await apri(page, evento.titolo);

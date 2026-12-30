@@ -3,11 +3,14 @@
 namespace App\Services\Tessere;
 
 use App\Models\Associazione;
+use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Asd\CertificatiMedici;
 use App\Settings\AsdSettings;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 
 /**
  * Identificazione del socio per i check-in (eventi, kiosk delle presenze in
@@ -127,21 +130,37 @@ class IdentificaSocio
     }
 
     /**
+     * Lettura fatta senza rete e mandata dopo: tessera e certificato devono
+     * valere quel giorno, non quello dell'invio. L'ora arriva dal telefono e
+     * non basta: conta almeno il giorno dell'evento, o adesso (null) se
+     * l'evento deve ancora venire.
+     */
+    public static function giornoLettura(Evento $evento, ?CarbonInterface $lettaIl): ?CarbonInterface
+    {
+        $giorno = CarbonImmutable::parse($evento->data_evento->toDateString());
+
+        return $lettaIl === null || $giorno->isFuture() ? null : $lettaIl->max($giorno);
+    }
+
+    /**
      * Certificato medico (modalità ASD in blocco): scaduto o mancante non
      * entra. Il socio va nell'eccezione perché chi non può vederlo riceva il
      * rifiuto generico: il certificato è un dato sanitario.
      *
+     * @param  CarbonInterface|null  $giorno  il giorno a cui deve valere (vedi giornoLettura), null per oggi
+     *
      * @throws SocioNonAmmessoException
      */
-    public function controllaCertificato(Socio $socio): void
+    public function controllaCertificato(Socio $socio, ?CarbonInterface $giorno = null): void
     {
         $asd = $this->impostazioniAsd($socio);
         if ($asd === null || $asd->certificato_blocco_checkin !== AsdSettings::CHECKIN_BLOCCO) {
             return;
         }
 
-        $documento = $this->certificati->documentoCorrente($socio);
-        $stato = $this->certificati->valuta($socio, $documento, $asd);
+        $oggi = $giorno === null ? null : Carbon::parse($giorno->toDateString());
+        $documento = $this->certificati->documentoCorrente($socio, $oggi);
+        $stato = $this->certificati->valuta($socio, $documento, $asd, $oggi);
         if (in_array($stato, CertificatiMedici::STATI_NON_VALIDI, true)) {
             throw new SocioNonAmmessoException(
                 $this->certificati->descrizione($stato, $documento).' Check-in non consentito.',
@@ -161,15 +180,16 @@ class IdentificaSocio
      * @param  bool  $attivitaSportiva  il check-in è per un'attività per cui vale il certificato medico
      * @return list<string>
      */
-    public function avvisi(Socio $socio, bool $attivitaSportiva = true): array
+    public function avvisi(Socio $socio, bool $attivitaSportiva = true, ?CarbonInterface $giorno = null): array
     {
         $asd = $this->impostazioniAsd($socio);
         if (! $attivitaSportiva || $asd === null || $asd->certificato_blocco_checkin === AsdSettings::CHECKIN_NESSUNO) {
             return [];
         }
 
-        $documento = $this->certificati->documentoCorrente($socio);
-        $stato = $this->certificati->valuta($socio, $documento, $asd);
+        $oggi = $giorno === null ? null : Carbon::parse($giorno->toDateString());
+        $documento = $this->certificati->documentoCorrente($socio, $oggi);
+        $stato = $this->certificati->valuta($socio, $documento, $asd, $oggi);
 
         if ($stato === CertificatiMedici::STATO_IN_SCADENZA || in_array($stato, CertificatiMedici::STATI_NON_VALIDI, true)) {
             return [$this->certificati->descrizione($stato, $documento)];

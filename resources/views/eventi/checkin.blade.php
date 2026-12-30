@@ -359,10 +359,20 @@
                 alert.className = 'col-12';
                 var inner = document.createElement('div');
                 inner.className = 'alert alert-danger';
-                inner.textContent = 'Errore nel caricamento eventi.';
+                inner.textContent = 'L\'elenco degli eventi non si carica: forse manca la rete.';
                 alert.appendChild(inner);
+                eventsEmpty.classList.add('d-none');
                 eventsList.appendChild(alert);
-                apriSenzaRete();
+                // Si resta qui, dove c'è «Esci»: allo scanner si torna con il pulsante
+                var evento = CodaCheckin.evento();
+                if (!evento) return;
+                var torna = document.createElement('button');
+                torna.type = 'button';
+                torna.id = 'btnTornaScanner';
+                torna.className = 'btn btn-primary';
+                torna.textContent = 'Continua senza rete: ' + evento.titolo;
+                torna.addEventListener('click', apriSenzaRete);
+                alert.appendChild(torna);
             });
     }
 
@@ -437,16 +447,18 @@
     // ---- Chiamata API check-in ----
     // Il testo letto parte così com'è: tessere e biglietti li riconosce il server
     function doCheckin(codice) {
+        // Presi adesso: la risposta può arrivare quando si è già cambiato evento
         var evento = currentEventId;
+        var titolo = currentEventName;
         // Senza chiave non si può inviare: la lettura aspetta in coda
-        if (!navigator.onLine || !apiKey) return Promise.resolve(accoda(codice, ''));
+        if (!navigator.onLine || !apiKey) return Promise.resolve(accoda(evento, titolo, codice, ''));
 
         return invia(evento, { codice: codice })
         .then(function(risposta) {
             var data = risposta.dati;
             if (CodaCheckin.daRitentare(risposta.stato, data)) {
                 if (risposta.stato === 401 || risposta.stato === 403) chiaveRifiutata = true;
-                accoda(codice, data && data.error ? data.error : '');
+                accoda(evento, titolo, codice, data && data.error ? data.error : '');
                 return;
             }
             if (data.success) {
@@ -472,7 +484,7 @@
             }
         })
         .catch(function() {
-            accoda(codice, '');
+            accoda(evento, titolo, codice, '');
         });
     }
 
@@ -501,8 +513,8 @@
     }
 
     // ---- Letture senza rete (coda-checkin.js) ----
-    function accoda(codice, motivo) {
-        var esito = CodaCheckin.aggiungi(currentEventId, currentEventName, codice);
+    function accoda(evento, titolo, codice, motivo) {
+        var esito = CodaCheckin.aggiungi(evento, titolo, codice);
         if (esito === 'piena') {
             showResult('err', '', 'Non salvata: il telefono non ha spazio per le letture. Segnala il nome a mano.');
             return;
@@ -569,9 +581,14 @@
     window.addEventListener('offline', function() { aggiornaCoda(); });
     aggiornaCoda();
 
-    // La pagina, senza dati personali, resta disponibile senza rete
+    // La pagina, senza dati personali, resta disponibile senza rete. Un service
+    // worker aggiornato cancella la cache del precedente: si chiede di nuovo
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.ready.then(function(r) { if (r.active) r.active.postMessage('conserva-checkin'); });
+        var conserva = function() {
+            navigator.serviceWorker.ready.then(function(r) { if (r.active) r.active.postMessage('conserva-checkin'); });
+        };
+        conserva();
+        navigator.serviceWorker.addEventListener('controllerchange', conserva);
     }
 
     // ---- Overlay esito (costruito via DOM per sicurezza XSS) ----

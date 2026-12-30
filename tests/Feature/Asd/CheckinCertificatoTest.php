@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Asd;
 
+use App\Models\Account;
 use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Corso;
 use App\Models\Evento;
+use App\Models\Prenotazione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
@@ -121,6 +123,33 @@ class CheckinCertificatoTest extends TestCase
 
         $this->assertDatabaseMissing('eventi_partecipanti', ['evento_id' => $this->evento->id, 'socio_id' => $socio->id]);
         $this->assertDatabaseMissing('presenze_sede', ['socio_id' => $socio->id]);
+    }
+
+    /** Letta senza rete e mandata dopo: il certificato deve valere il giorno dell'evento, non quello dell'invio. */
+    public function test_lettura_mandata_dopo_vale_il_certificato_del_giorno_dell_evento(): void
+    {
+        $this->travelTo('2027-05-10 08:00:00');
+        $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
+        $giorno = now()->startOfDay();
+        $this->evento->update(['data_evento' => $giorno->copy()->setTime(9, 0)]);
+        [$regolare, $tessera] = $this->socioConTessera();
+        $this->certificato($regolare, ['data_scadenza' => $giorno->toDateString()]);
+        [$scaduto, $altra] = $this->socioConTessera();
+        $this->certificato($scaduto, ['data_scadenza' => $giorno->copy()->subDay()->toDateString()]);
+        [$titolare] = $this->socioConTessera();
+        $this->certificato($titolare, ['data_scadenza' => $giorno->toDateString()]);
+        $account = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $account->forceFill(['socio_id' => $titolare->id])->save();
+        $biglietto = Prenotazione::factory()->create(['evento_id' => $this->evento->id, 'account_id' => $account->id, 'stato' => Prenotazione::STATO_CONFERMATA, 'posti' => 1, 'codice' => 'PRN-CERT01']);
+
+        $this->travelTo($giorno->copy()->addDays(2)->setTime(8, 0));
+        $manda = fn (array $dati): TestResponse => $this->postJson("/api/v1/eventi/{$this->evento->id}/checkin", $dati, ['Authorization' => 'Bearer '.self::CHIAVE_SOCI, 'Accept' => 'application/json']);
+        $ora = $giorno->copy()->setTime(9, 5)->toIso8601String();
+        $manda(['tessera_id' => $tessera->id])->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::CERTIFICATO_NON_VALIDO);
+        $manda(['tessera_id' => $tessera->id, 'letto_il' => $ora])->assertOk()->assertJsonPath('success', true);
+        // Già scaduto quel giorno, anche se il telefono dice un'ora di prima
+        $manda(['tessera_id' => $altra->id, 'letto_il' => $giorno->copy()->subDays(3)->toIso8601String()])->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::CERTIFICATO_NON_VALIDO);
+        $manda(['codice' => $biglietto->codice, 'letto_il' => $ora])->assertOk()->assertJsonPath('posti_registrati', 1)->assertJsonMissingPath('socio_escluso');
     }
 
     public function test_blocco_certificato_mancante_e_motivo_nascosto_a_chi_non_vede_il_socio(): void

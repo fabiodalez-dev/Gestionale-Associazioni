@@ -174,10 +174,13 @@ class FattureService
         });
     }
 
-    /** @param  bool  $contoConfermato  il bonifico è andato sull'IBAN della fattura, che da ora è un conto conosciuto */
-    public function paga(FatturaRicevuta $fattura, string $data, ?string $metodo, ?string $categoriaId, ?string $utenteId, bool $contoConfermato = false): void
+    /**
+     * @param  bool  $conBonifico  lo dice la banca o la distinta dei bonifici, non chi registra a mano
+     * @param  bool  $contoConfermato  il bonifico è andato sull'IBAN della fattura, che da ora è un conto conosciuto
+     */
+    public function paga(FatturaRicevuta $fattura, string $data, ?string $metodo, ?string $categoriaId, ?string $utenteId, bool $conBonifico = false, bool $contoConfermato = false): void
     {
-        DB::transaction(function () use ($fattura, $data, $metodo, $categoriaId, $utenteId, $contoConfermato): void {
+        DB::transaction(function () use ($fattura, $data, $metodo, $categoriaId, $utenteId, $conBonifico, $contoConfermato): void {
             $fattura = FatturaRicevuta::query()->lockForUpdate()->findOrFail($fattura->id);
             if ($fattura->pagata_il !== null) {
                 throw ValidationException::withMessages(['fattura' => 'La fattura risulta già pagata.']);
@@ -191,6 +194,7 @@ class FattureService
             if ($fattura->daPagare() <= 0) {
                 throw ValidationException::withMessages(['fattura' => 'Non resta niente da pagare: controlla totale e ritenuta.']);
             }
+            $conto = $fattura->pagamentoDi($data, $conBonifico, 'fattura');
             $tipo = $fattura->isNotaCredito() ? Movimento::TIPO_ENTRATA : Movimento::TIPO_USCITA;
             $categoria = $categoriaId !== null ? CategoriaMovimento::query()->where('tipo', $tipo)->find($categoriaId) : null;
             $fattura->update(['pagata_il' => $data, 'categoria_id' => $categoria->id ?? null, 'iban_confermato' => $contoConfermato && $fattura->iban !== null]);
@@ -203,6 +207,7 @@ class FattureService
                 'categoria_id' => $categoria->id ?? null,
                 'descrizione' => ($fattura->isNotaCredito() ? 'Nota di credito ' : 'Fattura ').$fattura->numero.' — '.$fattura->fornitore,
                 'metodo' => $metodo,
+                'conto_id' => $conto,
                 'registrato_da' => $utenteId,
             ]);
         });
@@ -214,6 +219,9 @@ class FattureService
         DB::transaction(function () use ($fattura): void {
             $this->primaNota->annullaDocumento($fattura);
             $fattura->update($fattura instanceof FatturaEmessa ? ['incassata_il' => null] : ['pagata_il' => null, 'iban_confermato' => false]);
+            if ($fattura instanceof FatturaRicevuta) {
+                $fattura->annullaBonifico();
+            }
         });
     }
 

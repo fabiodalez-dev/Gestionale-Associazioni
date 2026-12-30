@@ -50,9 +50,11 @@
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-outline-warning">Annulla il pagamento</button>
                                 </form>
+                            @elseif ($distinta = $fattura->bonificoInCorso?->distinta)
+                                <p class="mb-0">È nella <a href="{{ route('bonifici.show', $distinta) }}">distinta dei bonifici del {{ $distinta->esecuzione_il->format('d/m/Y') }}</a>: registra lì il pagamento.</p>
                             @else
                                 @foreach ($avvisi as $avviso)<div class="alert alert-warning py-2 small">{{ $avviso }}</div>@endforeach
-                                @if ($fattura->ibanMaiUsato($noti))<p class="small text-muted">Nessun pagamento precedente sul conto {{ $fattura->iban }}: prima di usarlo controlla che sia del fornitore.</p>@endif
+                                @if ($fattura->ibanMaiUsato($noti))<p class="small text-muted">Nessun pagamento precedente sul conto {{ $fattura->contoDaPagare() }}: prima di usarlo controlla che sia del fornitore.</p>@endif
                                 <form method="POST" action="{{ route('fatture-ricevute.paga', $fattura) }}" class="row g-2 align-items-end mb-3">
                                     @csrf
                                     <div class="col-6 col-md-2"><label class="form-label small mb-1" for="data-{{ $fattura->id }}">Pagata il</label><input type="date" class="form-control form-control-sm" id="data-{{ $fattura->id }}" name="data" value="{{ now()->toDateString() }}" required></div>

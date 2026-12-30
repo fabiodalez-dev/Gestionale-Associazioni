@@ -49,6 +49,8 @@ class RigaBanca extends Model
         'pagamento_cumulativo_id',
         'nome_file',
         'conto_id',
+        'distinta_bonifici_id',
+        'riferimento',
     ];
 
     protected function casts(): array
@@ -98,6 +100,16 @@ class RigaBanca extends Model
     public function distinta(): BelongsTo
     {
         return $this->belongsTo(DistintaSepa::class, 'distinta_id');
+    }
+
+    /**
+     * Distinta di bonifici in uscita addebitata in un importo solo.
+     *
+     * @return BelongsTo<DistintaBonifici, $this>
+     */
+    public function distintaBonifici(): BelongsTo
+    {
+        return $this->belongsTo(DistintaBonifici::class, 'distinta_bonifici_id');
     }
 
     /**

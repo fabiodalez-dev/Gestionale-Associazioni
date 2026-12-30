@@ -10,6 +10,7 @@ use App\Models\FatturaRicevuta;
 use App\Rules\Iban;
 use App\Services\Fatture\FattureService;
 use App\Services\Fatture\LetturaFattura;
+use Closure;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class FatturaRicevutaController extends Controller
         $daPagare = $request->boolean('da_pagare');
 
         return view('fatture.ricevute', [
-            'fatture' => FatturaRicevuta::query()->with('contattoEsterno')->withCount('media')
+            'fatture' => FatturaRicevuta::query()->with(['contattoEsterno', 'bonificoInCorso.distinta'])->withCount('media')
                 ->when($daPagare, fn ($q) => $q->whereNull('pagata_il')->orderBy('scadenza'), fn ($q) => $q->whereYear('data', $anno)->orderByDesc('data'))
                 ->paginate(25)->withQueryString(),
             'anno' => $anno,
@@ -130,13 +131,15 @@ class FatturaRicevutaController extends Controller
     public function update(Request $request, FatturaRicevuta $fattura): RedirectResponse
     {
         $this->authorize('update', $fattura);
-        abort_if($fattura->pagata_il !== null, 403, 'Una fattura pagata non si modifica: annulla prima il pagamento.');
+        $messaggio = 'Una fattura pagata non si modifica: annulla prima il pagamento.';
+        abort_if($fattura->pagata_il !== null, 403, $messaggio);
+        $fattura->fermaSeInDistinta('fattura');
 
         $dati = $this->valida($request);
         if ($this->doppia($dati['fornitore'], $dati['numero'], $dati['data'], $fattura)) {
             throw ValidationException::withMessages(['numero' => 'Questa fattura è già registrata.']);
         }
-        $fattura->update($dati);
+        $this->seAperta($fattura, $messaggio, fn (FatturaRicevuta $f) => $f->update($dati));
 
         return redirect()->route('fatture-ricevute.index')->with('success', 'Fattura aggiornata.');
     }
@@ -144,11 +147,25 @@ class FatturaRicevutaController extends Controller
     public function destroy(FatturaRicevuta $fattura): RedirectResponse
     {
         $this->authorize('delete', $fattura);
-        abort_if($fattura->pagata_il !== null, 403, 'Una fattura pagata non si elimina: annulla prima il pagamento.');
-
-        $fattura->delete();
+        $this->seAperta($fattura, 'Una fattura pagata non si elimina: annulla prima il pagamento.', fn (FatturaRicevuta $f) => $f->delete());
 
         return redirect()->route('fatture-ricevute.index')->with('success', 'Fattura eliminata.');
+    }
+
+    /**
+     * Riletta e bloccata: intanto può essere stata pagata o finita in una
+     * distinta di bonifici, che ne ha copiato IBAN e importo.
+     *
+     * @param  Closure(FatturaRicevuta): mixed  $azione
+     */
+    private function seAperta(FatturaRicevuta $fattura, string $pagata, Closure $azione): void
+    {
+        DB::transaction(function () use ($fattura, $pagata, $azione): void {
+            $bloccata = FatturaRicevuta::query()->lockForUpdate()->findOrFail($fattura->id);
+            abort_if($bloccata->pagata_il !== null, 403, $pagata);
+            $bloccata->fermaSeInDistinta('fattura');
+            $azione($bloccata);
+        });
     }
 
     public function paga(Request $request, FatturaRicevuta $fattura): RedirectResponse

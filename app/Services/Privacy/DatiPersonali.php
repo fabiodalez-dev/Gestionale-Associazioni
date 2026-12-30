@@ -7,6 +7,7 @@ use App\Models\Accesso;
 use App\Models\Account;
 use App\Models\Appuntamento;
 use App\Models\AttestatoPartecipazione;
+use App\Models\Bonifico;
 use App\Models\CandidatoSeduta;
 use App\Models\CandidaturaVolontario;
 use App\Models\Carnet;
@@ -116,6 +117,8 @@ class DatiPersonali
             'pagamenti_unici' => $this->pagamentiUnici('socio_id', $socio->id),
             'rimborsi_spese' => RimborsoSpese::query()->withoutGlobalScopes()->with('media')->where('socio_id', $socio->id)->orderBy('created_at')->get()
                 ->map(fn (RimborsoSpese $r) => $this->riga($r, ['file_nell_archivio' => $r->media->map(fn (Media $f): array => ['percorso' => self::percorsoRimborso($r, $f), 'nome_originale' => $f->getCustomProperty('nome_originale', $f->file_name)])->values()->all()], ['deciso_da', 'media']))->all(),
+            'bonifici_dei_rimborsi' => $this->righe(Bonifico::query()->withoutGlobalScopes()->where('documento_type', (new RimborsoSpese)->getMorphClass())
+                ->whereIn('documento_id', RimborsoSpese::query()->withoutGlobalScopes()->select('id')->where('socio_id', $socio->id))->orderBy('created_at')->get(), ['distinta_id', 'documento_type', 'documento_id']),
             'registro_volontari' => $this->righe(VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('numero')->get()),
             'candidature_volontari' => $this->righe(CandidaturaVolontario::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()),
             'prenotazioni_spazi' => PrenotazioneSpazio::query()->withoutGlobalScopes()->with(['spazio' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('dal')->get()

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AreaSoci\RimborsiController;
+use App\Http\Controllers\Banca\BonificiController;
 use App\Http\Controllers\Banca\EstrattoBancaController;
 use App\Http\Controllers\Economia\AccreditoController;
 use App\Http\Controllers\Economia\CinquePerMilleController;
@@ -184,6 +185,17 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::put('/rimborsi-spese/{rimborso}/iban', [RimborsoSpeseController::class, 'iban'])->name('rimborsi.iban');
     Route::post('/rimborsi-spese/{rimborso}/paga', [RimborsoSpeseController::class, 'paga'])->name('rimborsi.paga');
     Route::post('/rimborsi-spese/{rimborso}/annulla', [RimborsoSpeseController::class, 'annulla'])->name('rimborsi.annulla');
+
+    // Bonifici in uscita con un file per la banca
+    Route::prefix('bonifici')->name('bonifici.')->group(function (): void {
+        Route::get('/', [BonificiController::class, 'index'])->name('index');
+        Route::post('/', [BonificiController::class, 'store'])->name('store');
+        Route::put('/impostazioni', [BonificiController::class, 'impostazioni'])->name('impostazioni');
+        Route::get('/{distinta}', [BonificiController::class, 'show'])->name('show')->whereUuid('distinta');
+        Route::get('/{distinta}/file', [BonificiController::class, 'file'])->name('file');
+        Route::post('/{distinta}/eseguita', [BonificiController::class, 'esegui'])->name('esegui');
+        Route::delete('/{distinta}', [BonificiController::class, 'destroy'])->name('destroy');
+    });
 
     // Rimborsi forfettari dei volontari sportivi (modalità ASD/SSD)
     Route::prefix('rimborsi-sportivi')->name('rimborsi-sportivi.')->middleware('asd')->group(function (): void {

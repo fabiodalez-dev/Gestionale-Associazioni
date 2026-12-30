@@ -15,6 +15,7 @@ use App\Models\Convocato;
 use App\Models\Convocazione;
 use App\Models\Corso;
 use App\Models\DichiarazioneInteressi;
+use App\Models\DistintaBonifici;
 use App\Models\DistintaSepa;
 use App\Models\DocumentoSocio;
 use App\Models\Donazione;
@@ -396,6 +397,12 @@ class AttivitaRegistrateTest extends EmailTestCase
                 $t->come($t->admin)->post(route('sepa.store'), $t->addebito())->assertSessionHasNoErrors();
 
                 return route('sepa.file', DistintaSepa::query()->sole());
+            }],
+            'file dei bonifici' => ['File dei bonifici per la banca', DistintaBonifici::class, 1, [], static function (self $t): string {
+                $distinta = DistintaBonifici::query()->create(['associazione_id' => $t->associazione->id, 'iban' => self::IBAN, 'esecuzione_il' => '2026-12-28', 'messaggio' => 'GAPROVA', 'totale' => 12]);
+                $distinta->bonifici()->create(['associazione_id' => $t->associazione->id, 'beneficiario' => 'Tipografia', 'iban' => self::IBAN, 'importo' => 12, 'causale' => 'Fattura 1']);
+
+                return route('bonifici.file', $distinta);
             }],
             'righe scartate di un\'importazione' => ['Righe scartate di un\'importazione', Socio::class, 2, [], static function (self $t): string {
                 $importazione = Importazione::query()->create(['associazione_id' => $t->associazione->id, 'utente_id' => $t->admin->id, 'tipo' => Importazione::TIPO_SOCI, 'stato' => Importazione::STATO_COMPLETATA, 'nome_file' => 'soci.csv', 'intestazioni' => ['cognome', 'email']]);

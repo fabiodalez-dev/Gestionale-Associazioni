@@ -32,6 +32,7 @@ use App\Models\Corso;
 use App\Models\CorsoIstruttore;
 use App\Models\Discussione;
 use App\Models\DiscussioneSpazio;
+use App\Models\DistintaBonifici;
 use App\Models\DistintaSepa;
 use App\Models\DonazioneRicorrente;
 use App\Models\Elezione;
@@ -424,6 +425,8 @@ final class RotteMobileDati
         $mandato = MandatoSepa::withoutGlobalScopes()->create(['associazione_id' => $id, 'socio_id' => $socio->id, 'intestatario' => 'Socio Mobile', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M260101MOBILE', 'firmato_il' => today()->subMonth()]);
         DistintaSepa::withoutGlobalScopes()->create(['associazione_id' => $id, 'addebito_il' => today(), 'messaggio' => 'GAMOBILE0001', 'totale' => 30])
             ->addebiti()->create(['associazione_id' => $id, 'mandato_id' => $mandato->id, 'importo' => 30, 'descrizione' => 'Quota associativa del socio con la descrizione lunga']);
+        DistintaBonifici::withoutGlobalScopes()->create(['associazione_id' => $id, 'iban' => 'IT60X0542811101000000123456', 'esecuzione_il' => today(), 'messaggio' => 'GAMOBILE0002', 'totale' => 80])
+            ->bonifici()->create(['associazione_id' => $id, 'beneficiario' => 'Tipografia del centro storico S.r.l.', 'iban' => 'IT60X0542811101000000123456', 'importo' => 80, 'causale' => 'Fattura 12/2026 con una causale piuttosto lunga']);
         DonazioneRicorrente::withoutGlobalScopes()->create(['associazione_id' => $id, 'donatore_nome' => 'Sostenitore', 'donatore_email' => 'sostenitore-mobile@example.com', 'importo' => 10, 'stato' => DonazioneRicorrente::STATO_ATTIVA]);
 
         // Fattura in bozza: la pagina di modifica si apre solo da bozza

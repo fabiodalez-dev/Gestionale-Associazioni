@@ -112,6 +112,7 @@ class RimborsiVolontari
                     ? 'Il rimborso è già approvato: per cambiare il conto scrivi alla segreteria.'
                     : 'La richiesta è già chiusa: il conto non si cambia più.']);
             }
+            $bloccato->fermaSeInDistinta('iban');
             $prima = $bloccato->iban;
             $bloccato->update($conto);
             if ($prima === $bloccato->iban && ! $bloccato->wasChanged('intestatario_conto')) {
@@ -131,19 +132,22 @@ class RimborsiVolontari
         DB::transaction(function () use ($rimborso, $stato, $motivazione, $utenteId): void {
             // Riletto con il blocco: un pagamento nel frattempo non va sovrascritto
             $bloccato = RimborsoSpese::query()->lockForUpdate()->findOrFail($rimborso->id);
-            if (! in_array($bloccato->stato, [RimborsoSpese::STATO_RICHIESTO, RimborsoSpese::STATO_APPROVATO], true)) {
+            if (! $bloccato->daPagare()) {
                 throw ValidationException::withMessages(['stato' => 'La richiesta è già chiusa o pagata.']);
             }
+            $bloccato->fermaSeInDistinta('stato');
             $bloccato->update(['stato' => $stato, 'motivazione' => $motivazione, 'deciso_da' => $utenteId, 'deciso_il' => now()]);
         });
     }
 
     /**
      * Segna il rimborso pagato e crea l'uscita in prima nota.
+     *
+     * @param  bool  $conBonifico  lo dice la banca o la distinta dei bonifici, non chi registra a mano
      */
-    public function paga(RimborsoSpese $rimborso, string $data, string $metodo, ?string $utenteId): void
+    public function paga(RimborsoSpese $rimborso, string $data, string $metodo, ?string $utenteId, bool $conBonifico = false): void
     {
-        DB::transaction(function () use ($rimborso, $data, $metodo, $utenteId): void {
+        DB::transaction(function () use ($rimborso, $data, $metodo, $utenteId, $conBonifico): void {
             $bloccato = RimborsoSpese::query()->lockForUpdate()->findOrFail($rimborso->id);
             if ($bloccato->stato !== RimborsoSpese::STATO_APPROVATO) {
                 throw ValidationException::withMessages(['data' => 'Si pagano solo i rimborsi approvati e non ancora pagati.']);
@@ -154,6 +158,7 @@ class RimborsiVolontari
             if ($bloccato->tipo === RimborsoSpese::TIPO_FORFETTARIO && $socio !== null) {
                 RimborsiSportivi::rifiutaRetribuiti($socio);
             }
+            $conto = $bloccato->pagamentoDi($data, $conBonifico, 'data');
             $bloccato->update(['stato' => RimborsoSpese::STATO_PAGATO, 'pagato_il' => $data]);
             $this->primaNota->registraDocumento($bloccato, [
                 'associazione_id' => $bloccato->associazione_id,
@@ -163,6 +168,7 @@ class RimborsiVolontari
                 'categoria_id' => $this->primaNota->categoria($bloccato->associazione_id, PrimaNotaService::CATEGORIA_RIMBORSI_VOLONTARI, Movimento::TIPO_USCITA)?->id,
                 'descrizione' => ($bloccato->tipo === RimborsoSpese::TIPO_FORFETTARIO ? 'Rimborso volontario sportivo — ' : 'Rimborso spese — ').$socio?->nome_completo.', '.$bloccato->descrizione,
                 'metodo' => $metodo,
+                'conto_id' => $conto,
                 'registrato_da' => $utenteId,
             ]);
         });
@@ -180,6 +186,7 @@ class RimborsiVolontari
             }
             $bloccato->update(['stato' => RimborsoSpese::STATO_APPROVATO, 'pagato_il' => null]);
             $this->primaNota->annullaDocumento($bloccato);
+            $bloccato->annullaBonifico();
             $bloccato->clearMediaCollection(RimborsoSpese::COLLEZIONE_DISTINTA);
         });
     }

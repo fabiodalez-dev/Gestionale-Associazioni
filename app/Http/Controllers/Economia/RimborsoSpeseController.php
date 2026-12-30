@@ -114,7 +114,7 @@ class RimborsoSpeseController extends Controller
     {
         $this->authorize('view', $rimborso);
 
-        return view('economia.rimborsi.show', ['rimborso' => $rimborso->load(['socio', 'deciso'])]);
+        return view('economia.rimborsi.show', ['rimborso' => $rimborso->load(['socio', 'deciso', 'bonificoInCorso.distinta'])]);
     }
 
     public function decidi(Request $request, RimborsoSpese $rimborso): RedirectResponse

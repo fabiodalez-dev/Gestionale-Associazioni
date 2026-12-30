@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  */
 class FileSepa
 {
-    private DOMDocument $documento;
+    use ScriveIso20022;
 
     public function genera(DistintaSepa $distinta, Associazione $associazione): string
     {
@@ -82,23 +82,6 @@ class FileSepa
         $this->nodo($this->nodo($riga, 'Dbtr'), 'Nm', self::testo($mandato->intestatario, 70));
         $this->nodo($this->nodo($this->nodo($riga, 'DbtrAcct'), 'Id'), 'IBAN', $mandato->iban);
         $this->nodo($this->nodo($riga, 'RmtInf'), 'Ustrd', self::testo($addebito->descrizione, 140));
-    }
-
-    /** Con il solo IBAN la banca si indica come "NOTPROVIDED". */
-    private function banca(DOMElement $padre, string $nome): void
-    {
-        $this->nodo($this->nodo($this->nodo($this->nodo($padre, $nome), 'FinInstnId'), 'Othr'), 'Id', 'NOTPROVIDED');
-    }
-
-    private function nodo(DOMElement $padre, string $nome, ?string $valore = null): DOMElement
-    {
-        $nodo = $this->documento->createElementNS((string) $padre->namespaceURI, $nome);
-        if ($valore !== null) {
-            $nodo->appendChild($this->documento->createTextNode($valore));
-        }
-        $padre->appendChild($nodo);
-
-        return $nodo;
     }
 
     /** Solo i caratteri ammessi dallo schema SEPA. */

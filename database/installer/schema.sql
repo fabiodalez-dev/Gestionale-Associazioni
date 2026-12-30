@@ -546,6 +546,28 @@ CREATE TABLE `bilanci_sociali` (
   CONSTRAINT `bilanci_sociali_verbale_id_foreign` FOREIGN KEY (`verbale_id`) REFERENCES `verbali` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `bonifici`;
+CREATE TABLE `bonifici` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `distinta_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `documento_type` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `documento_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `beneficiario` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `iban` text COLLATE utf8mb4_unicode_ci,
+  `importo` decimal(12,2) NOT NULL,
+  `causale` varchar(140) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `esito` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_corso',
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `bonifici_associazione_id_foreign` (`associazione_id`),
+  KEY `bonifici_distinta_id_foreign` (`distinta_id`),
+  KEY `bonifici_documento_type_documento_id_index` (`documento_type`,`documento_id`),
+  CONSTRAINT `bonifici_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `bonifici_distinta_id_foreign` FOREIGN KEY (`distinta_id`) REFERENCES `distinte_bonifici` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `cache`;
 CREATE TABLE `cache` (
   `key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1400,6 +1422,25 @@ CREATE TABLE `discussioni_spazi` (
   CONSTRAINT `discussioni_spazi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `discussioni_spazi_gruppo_dinamico_id_foreign` FOREIGN KEY (`gruppo_dinamico_id`) REFERENCES `gruppi_dinamici` (`id`) ON DELETE SET NULL,
   CONSTRAINT `discussioni_spazi_tag_id_foreign` FOREIGN KEY (`tag_id`) REFERENCES `tags` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `distinte_bonifici`;
+CREATE TABLE `distinte_bonifici` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `conto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `iban` varchar(34) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `esecuzione_il` date NOT NULL,
+  `messaggio` varchar(35) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `totale` decimal(12,2) NOT NULL,
+  `eseguita_il` date DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `distinte_bonifici_associazione_id_foreign` (`associazione_id`),
+  KEY `distinte_bonifici_conto_id_foreign` (`conto_id`),
+  CONSTRAINT `distinte_bonifici_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `distinte_bonifici_conto_id_foreign` FOREIGN KEY (`conto_id`) REFERENCES `conti` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `distinte_sepa`;
@@ -4415,6 +4456,8 @@ CREATE TABLE `righe_banca` (
   `updated_at` timestamp NULL DEFAULT NULL,
   `pagamento_cumulativo_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `conto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `distinta_bonifici_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `riferimento` varchar(35) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `righe_banca_associazione_id_impronta_unique` (`associazione_id`,`impronta`),
   KEY `righe_banca_movimento_id_foreign` (`movimento_id`),
@@ -4422,8 +4465,10 @@ CREATE TABLE `righe_banca` (
   KEY `righe_banca_associazione_id_stato_data_index` (`associazione_id`,`stato`,`data`),
   KEY `righe_banca_pagamento_cumulativo_id_foreign` (`pagamento_cumulativo_id`),
   KEY `righe_banca_conto_id_foreign` (`conto_id`),
+  KEY `righe_banca_distinta_bonifici_id_foreign` (`distinta_bonifici_id`),
   CONSTRAINT `righe_banca_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `righe_banca_conto_id_foreign` FOREIGN KEY (`conto_id`) REFERENCES `conti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `righe_banca_distinta_bonifici_id_foreign` FOREIGN KEY (`distinta_bonifici_id`) REFERENCES `distinte_bonifici` (`id`) ON DELETE SET NULL,
   CONSTRAINT `righe_banca_distinta_id_foreign` FOREIGN KEY (`distinta_id`) REFERENCES `distinte_sepa` (`id`) ON DELETE SET NULL,
   CONSTRAINT `righe_banca_movimento_id_foreign` FOREIGN KEY (`movimento_id`) REFERENCES `movimenti` (`id`) ON DELETE SET NULL,
   CONSTRAINT `righe_banca_pagamento_cumulativo_id_foreign` FOREIGN KEY (`pagamento_cumulativo_id`) REFERENCES `pagamenti_cumulativi` (`id`) ON DELETE SET NULL
@@ -6169,6 +6214,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_170008_add_webhook_inviato_at_to_annunci', 1),
 ('2026_12_31_180001_add_socio_to_utenti_table', 1),
 ('2026_12_31_180002_create_passkey_soci_table', 1),
-('2026_12_31_190001_add_iban_to_rimborsi_e_fatture', 1);
+('2026_12_31_190001_add_iban_to_rimborsi_e_fatture', 1),
+('2026_12_31_190002_create_bonifici_tables', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

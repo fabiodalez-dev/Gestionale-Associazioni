@@ -39,7 +39,9 @@
                 </div>
             </form>
         @endif
-        @if ($rimborso->daPagare())
+        @if ($distinta = $rimborso->bonificoInCorso?->distinta)
+            <p class="alert alert-info">È nella <a href="{{ route('bonifici.show', $distinta) }}">distinta dei bonifici del {{ $distinta->esecuzione_il->format('d/m/Y') }}</a>: registra lì il pagamento.</p>
+        @elseif ($rimborso->daPagare())
             <details class="mb-3" @if ($errors->hasAny(['iban', 'intestatario_conto'])) open @endif><summary>{{ $rimborso->iban ? 'Cambia il conto' : 'Scrivi l\'IBAN per il bonifico' }}</summary>
                 <form method="POST" action="{{ route('rimborsi.iban', $rimborso) }}" class="mt-2">@csrf @method('PUT')
                     @include('economia.rimborsi._conto', ['conto' => $rimborso])
@@ -47,7 +49,7 @@
                 </form>
             </details>
         @endif
-        @if ($rimborso->stato === 'approvato')
+        @if ($rimborso->stato === 'approvato' && ! $distinta)
             <form method="POST" action="{{ route('rimborsi.paga', $rimborso) }}" class="row g-2 align-items-end">
                 @csrf
                 <div class="col-6 col-md-3"><label class="form-label" for="data">Pagato il</label><input type="date" class="form-control" id="data" name="data" required value="{{ today()->toDateString() }}"></div>

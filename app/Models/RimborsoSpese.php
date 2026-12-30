@@ -6,6 +6,7 @@ use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Models\Concerns\PagatoConBonifico;
 use App\Services\Economia\RimborsiSportivi;
 use App\Settings\RimborsiSportiviSettings;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -28,6 +29,7 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
     }
     use HasDefaultActivityLog;
     use HasUuids;
+    use PagatoConBonifico;
 
     /** Autocertificazione: massimi per giorno e per mese (art. 17 comma 4). */
     public const LIMITE_GIORNO = 10;
@@ -113,6 +115,13 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
     public function ibanDalVolontario(): bool
     {
         return $this->stato === self::STATO_RICHIESTO || ($this->stato === self::STATO_APPROVATO && $this->iban === null);
+    }
+
+    /** Toglie il conto, anche dalle copie nelle distinte dei bonifici. */
+    public function togliConto(): void
+    {
+        $this->update(['iban' => null, 'intestatario_conto' => null]);
+        $this->bonifici()->get()->each->update(['iban' => null, 'beneficiario' => null]);
     }
 
     public function registerMediaCollections(): void

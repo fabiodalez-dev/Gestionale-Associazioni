@@ -25,7 +25,9 @@ class PuntiSegnalati
     /** @return Collection<int, RispostaModulo> */
     public function risposte(ModuloOnline $modulo): Collection
     {
-        return $modulo->risposteConservate()->whereIn('stato', RispostaModulo::VERIFICATE)->orderBy('created_at')->orderBy('id')->get()
+        return $modulo->risposteConservate()->with('protocollo')->whereIn('stato', RispostaModulo::VERIFICATE)->orderBy('created_at')->orderBy('id')->get()
+            // Registrazione annullata: la segnalazione aspetta di nuovo, e può non averla verificata nessuno
+            ->reject(fn (RispostaModulo $r): bool => $r->stato === RispostaModulo::PROTOCOLLATA && $r->daProtocollare())
             ->filter(fn (RispostaModulo $r): bool => $r->punti() !== [])->values();
     }
 
@@ -50,7 +52,12 @@ class PuntiSegnalati
             foreach ($nomi as $id => $nome) {
                 $voce = $risposta->dati[$id] ?? null;
                 // Una domanda che prima era un testo libero ha ancora risposte scritte a mano
-                $dati[$nome] = $voce !== null && in_array($voce['tipo'], self::TIPI, true) ? $voce['valore'] : null;
+                $valore = $voce !== null && in_array($voce['tipo'], self::TIPI, true) ? $voce['valore'] : null;
+                // Un numero come testo, in QGIS, non si ordina; uno troppo grande non sta in un JSON
+                if ($voce !== null && $voce['tipo'] === 'number' && is_numeric($valore)) {
+                    $valore = is_finite((float) $valore) ? $valore + 0 : null;
+                }
+                $dati[$nome] = $valore;
             }
             foreach ($risposta->punti() as $punto) {
                 [$lat, $lon] = array_map(floatval(...), explode(', ', $punto));

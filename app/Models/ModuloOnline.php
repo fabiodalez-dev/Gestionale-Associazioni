@@ -134,10 +134,10 @@ class ModuloOnline extends Model
         };
     }
 
-    /** Impronta di quello che si accetta inviando: informativa e giorni di conservazione. */
+    /** Impronta di quello che si legge inviando: informativa, giorni di conservazione e risposta senza socio. */
     public function condizioni(): string
     {
-        return hash('sha256', $this->giorni_conservazione."\n".$this->informativa);
+        return hash('sha256', $this->giorni_conservazione."\n".$this->informativa.($this->senza_socio ? "\nsenza socio" : ''));
     }
 
     public function haCampo(string $tipo): bool

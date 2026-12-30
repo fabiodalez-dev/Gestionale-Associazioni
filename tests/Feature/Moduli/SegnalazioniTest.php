@@ -172,11 +172,15 @@ class SegnalazioniTest extends TestCase
             $xmp = "http://ns.adobe.com/xap/1.0/\0".'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="45,26.0N"/></rdf:RDF></x:xmpmeta>';
             file_put_contents($percorso, substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($xmp) + 2).$xmp.substr($jpeg, 2));
 
-            return new UploadedFile($percorso, 'foto.jpg', null, null, true);
+            return new UploadedFile($percorso, 'telefono di Ada Neri.jpg', null, null, true);
         };
         $modulo = $this->modulo(['senza_socio' => true]);
         $this->invia($modulo, ['a' => '45.4, 9.1', 'e' => $foto()])->assertSessionHasNoErrors();
-        $salvata = RispostaModulo::query()->withoutGlobalScopes()->sole()->file(self::CAMPO.'e');
+        $risposta = RispostaModulo::query()->withoutGlobalScopes()->sole();
+        $salvata = $risposta->file(self::CAMPO.'e');
+        // Nemmeno il nome del file dice di chi è
+        $this->assertSame('allegato.jpg', $risposta->testo(self::CAMPO.'e'));
+        $this->assertStringNotContainsString('Neri', (string) json_encode([$risposta->getAttributes(), $salvata?->getAttributes()]));
         $this->assertStringNotContainsString('GPSLatitude', (string) file_get_contents((string) $salvata?->getPath()));
 
         // Un server senza le librerie per le immagini non le ripulisce
@@ -188,6 +192,17 @@ class SegnalazioniTest extends TestCase
             RiduciImmagine::$estensioni = $prima;
         }
         $this->assertSame(1, RispostaModulo::query()->withoutGlobalScopes()->count());
+    }
+
+    public function test_se_l_opzione_cambia_mentre_si_compila_si_rilegge(): void
+    {
+        $modulo = $this->modulo(['senza_socio' => true]);
+        $letto = ModuloOnline::query()->withoutGlobalScopes()->findOrFail($modulo->id);
+        $modulo->update(['senza_socio' => false]);
+        // Chi ha letto «non viene collegata a nessun socio» non può risultare collegato
+        $this->invia($letto, ['a' => '45.4, 9.1'])->assertSessionHasErrors('condizioni');
+        $this->assertSame(0, RispostaModulo::query()->withoutGlobalScopes()->count());
+        $this->invia($modulo, ['a' => '45.4, 9.1'])->assertSessionHasNoErrors();
     }
 
     public function test_le_due_opzioni_che_non_stanno_insieme(): void
@@ -275,6 +290,20 @@ class SegnalazioniTest extends TestCase
         $this->assertSame(['Tipo' => null], json_decode($testo, true)['features'][0]['properties']);
     }
 
+    public function test_i_numeri_escono_come_numeri(): void
+    {
+        $modulo = $this->modulo();
+        $modulo->update(['campi' => array_map(fn (array $c): array => $c['etichetta'] === 'Tipo' ? ['tipo' => 'number', 'etichetta' => 'Quanti'] + $c : $c, $modulo->campi)]);
+        foreach (['12', '2.5', null, '1e400'] as $valore) {
+            $risposta = $this->risposta($modulo, dati: ['stato' => 'verificata']);
+            $risposta->update(['dati' => array_replace_recursive($risposta->dati, [self::CAMPO.'b' => ['tipo' => 'number', 'valore' => $valore]])]);
+        }
+        $this->staff();
+        $punti = json_decode((string) $this->get(route('moduli-online.geojson', [$modulo, 'campi' => [self::CAMPO.'b']]))->assertOk()->getContent(), true)['features'];
+        $this->assertEqualsCanonicalizing([12, 2.5, null, null], array_map(fn (array $p): mixed => $p['properties']['Quanti'], $punti));
+        $this->assertContains(12, array_map(fn (array $p): mixed => $p['properties']['Quanti'], $punti));
+    }
+
     public function test_in_protocollo_non_passa_niente_di_chi_segnala_e_resta_dopo_la_cancellazione(): void
     {
         $modulo = $this->modulo();
@@ -297,10 +326,15 @@ class SegnalazioniTest extends TestCase
         // Una volta sola, a meno che la registrazione non sia annullata
         $this->post(route('protocollo.store'), $dati)->assertSessionHasErrors('risposta_modulo_id');
         $this->assertSame(1, RegistrazioneProtocollo::query()->count());
+        $punti = fn (): int => count(json_decode((string) $this->get(route('moduli-online.geojson', $modulo))->assertOk()->getContent(), true)['features']);
+        $this->assertSame(1, $punti());
         $registrazione->update(['annullata_il' => now(), 'motivo_annullo' => 'Errore']);
+        // Era nuova: senza la registrazione nessuno l'ha verificata, e il punto non esce più
+        $this->assertSame(0, $punti());
         $this->post(route('protocollo.store'), $dati)->assertSessionHasNoErrors();
         $seconda = RegistrazioneProtocollo::query()->whereNull('annullata_il')->sole();
         $this->assertSame($seconda->id, $risposta->fresh()->protocollo_id);
+        $this->assertSame(1, $punti());
 
         $risposta->delete();
         $this->assertSame(2, RegistrazioneProtocollo::query()->count());

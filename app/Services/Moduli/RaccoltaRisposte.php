@@ -29,6 +29,15 @@ class RaccoltaRisposte
             'firma_png.required_without' => __('Firma il modulo nel riquadro, oppure scrivi il tuo nome e spunta "Firmo scrivendo il mio nome".'),
         ], $this->nomi($modulo));
 
+        if ($modulo->senza_socio) {
+            // Il nome che il file aveva nel telefono o nel computer può dire di chi è
+            foreach ($dati['risposte'] ?? [] as $campo => $valore) {
+                if ($valore instanceof UploadedFile) {
+                    $dati['risposte'][$campo] = new UploadedFile($valore->getRealPath(), 'allegato.'.$valore->guessExtension(), $valore->getMimeType(), test: true);
+                }
+            }
+        }
+
         return DB::transaction(function () use ($modulo, $socio, $dati): RispostaModulo {
             // Il limite e «una risposta sola» valgono anche con due invii insieme
             $modulo = ModuloOnline::query()->withoutGlobalScopes()->whereKey($modulo->id)->lockForUpdate()->firstOrFail();

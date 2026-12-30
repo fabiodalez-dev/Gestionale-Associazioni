@@ -15,7 +15,8 @@
     <p class="text-muted">
         Gruppi di soci con la stessa email, lo stesso codice fiscale oppure stessi nome, cognome e data di nascita
         (valori normalizzati). Per ogni gruppo scegli il socio <strong>principale</strong> e il <strong>duplicato</strong> da unire:
-        tessere, quote, prenotazioni, documenti e storico passano al principale, il duplicato finisce nel cestino.
+        tessere, quote, prenotazioni, documenti, turni, cariche, presenze alle riunioni, note, consensi e storico passano al principale,
+        il duplicato finisce nel cestino. Se qualcosa non può passare, te lo dice l'avviso dopo l'unione: leggilo subito, perché il cestino si svuota da solo dopo 90 giorni.
     </p>
 
     @forelse ($gruppi as $indice => $gruppo)

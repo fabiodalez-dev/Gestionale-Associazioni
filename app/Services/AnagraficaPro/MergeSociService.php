@@ -70,7 +70,8 @@ use InvalidArgumentException;
  * pagamenti da verificare (con le righe di credito dell'estratto conto),
  * tesseramenti sportivi, iscrizioni ai corsi, carnet, schede istruttore e
  * firme dei moduli pubblici (modalità ASD/SSD)
- * del duplicato, completa i campi anagrafici mancanti e soft-elimina il
+ * del duplicato, turni, cariche, riunioni e il resto della vita associativa
+ * (UnioneVitaAssociativa), completa i campi anagrafici mancanti e soft-elimina il
  * duplicato.
  */
 class MergeSociService
@@ -78,7 +79,7 @@ class MergeSociService
     /** Campi anagrafici copiati dal duplicato se vuoti sul principale. */
     private const CAMPI_COMPLETABILI = [
         'email', 'telefono', 'codice_fiscale', 'data_nascita',
-        'indirizzo', 'citta', 'provincia', 'cap',
+        'indirizzo', 'citta', 'provincia', 'cap', 'nucleo_id',
     ];
 
     /**
@@ -90,10 +91,11 @@ class MergeSociService
     public function __construct(
         private readonly SocioActivityLogger $activityLogger,
         private readonly EstrattoContoService $estrattoConto,
+        private readonly UnioneVitaAssociativa $vitaAssociativa,
     ) {}
 
     /**
-     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, istruttori: int, firme_modulo: int, account_spostato: bool, avvisi: list<string>}
+     * @return array{tessere: int, quote: int, documenti: int, storico: int, partecipazioni: int, presenze: int, pagamenti: int, tesseramenti_sportivi: int, iscrizioni_corso: int, carnet: int, istruttori: int, firme_modulo: int, cariche: int, turni: int, riunioni: int, account_spostato: bool, avvisi: list<string>}
      */
     public function merge(Socio $principale, Socio $duplicato, ?Utente $autore = null): array
     {
@@ -266,6 +268,12 @@ class MergeSociService
                 ->whereNotIn('evento_id', $eventiPrincipale)
                 ->update(['socio_id' => $principale->id]);
 
+            // Chi aveva confermato solo con la scheda doppia risulta confermato
+            foreach (EventoPartecipante::allTenants()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->where('stato_partecipazione', EventoPartecipante::STATO_CONFERMATO)->get() as $conferma) {
+                EventoPartecipante::allTenants()->where('evento_id', $conferma->evento_id)->where('socio_id', $principale->id)->where('stato_partecipazione', '!=', EventoPartecipante::STATO_CONFERMATO)
+                    ->update(['stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO, 'data_conferma' => $conferma->data_conferma]);
+            }
+
             $conflittiPartecipazioni = EventoPartecipante::allTenants()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
@@ -372,6 +380,11 @@ class MergeSociService
             // Completa i campi anagrafici vuoti del principale con quelli del duplicato
             $this->completaCampiMancanti($principale, $duplicato);
 
+            // Turni, cariche, riunioni, note, consensi e il resto della vita
+            // associativa: dopo i campi, perché guarda il nucleo del principale
+            $vita = $this->vitaAssociativa->sposta($principale, $duplicato);
+            $avvisi = [...$avvisi, ...$vita['avvisi']];
+
             // Traccia l'unione nello storico del principale
             $this->activityLogger->log(
                 $principale,
@@ -392,6 +405,9 @@ class MergeSociService
                     'carnet' => $carnet,
                     'istruttori' => $istruttori,
                     'firme_modulo' => $firmeModulo,
+                    'cariche' => $vita['cariche'],
+                    'turni' => $vita['turni'],
+                    'riunioni' => $vita['riunioni'],
                 ]
             );
 
@@ -411,6 +427,9 @@ class MergeSociService
                 'carnet' => $carnet,
                 'istruttori' => $istruttori,
                 'firme_modulo' => $firmeModulo,
+                'cariche' => $vita['cariche'],
+                'turni' => $vita['turni'],
+                'riunioni' => $vita['riunioni'],
                 'account_spostato' => $accountSpostato,
                 'avvisi' => $avvisi,
             ];

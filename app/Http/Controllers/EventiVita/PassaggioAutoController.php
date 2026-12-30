@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Convocazione;
 use App\Models\Evento;
-use App\Models\PassaggioAuto;
 use App\Models\Socio;
 use App\Services\EventiVita\PassaggiAuto;
 use App\Settings\VitaSocialeSettings;
@@ -31,7 +30,7 @@ class PassaggioAutoController extends Controller
         // Gli eventi con il filtro della sede, le gare con il permesso dei corsi
         $eventi = Evento::query()->whereKey($voci->whereInstanceOf(Evento::class)->pluck('id')->all())->pluck('id');
         $voci = $voci->filter(fn (Evento|Convocazione $v): bool => $v instanceof Evento ? $eventi->contains($v->id) : ($request->user()?->can('view', $v) ?? false))
-            ->map(fn (Evento|Convocazione $v): array => ['voce' => $v, 'passaggi' => $passaggi->per($v), 'aPiedi' => $passaggi->aPiedi($v)])
+            ->map(fn (Evento|Convocazione $v): array => ['voce' => $v, 'passaggi' => $passaggi->equipaggi($v), 'aPiedi' => $passaggi->aPiedi($v)])
             ->values();
 
         return view('eventi-vita.passaggi', [
@@ -39,8 +38,8 @@ class PassaggioAutoController extends Controller
             'puoAccendere' => $this->puoAccendere($request),
             'voci' => $voci,
             // Con il filtro della sede: chi è di altre sedi si conta soltanto
-            'nomi' => Socio::query()->whereKey($voci->flatMap(fn (array $r) => $r['aPiedi']->merge($r['passaggi']->pluck('socio_id'))
-                ->merge($r['passaggi']->flatMap(fn (PassaggioAuto $p) => $p->occupati->pluck('socio_id'))))->unique()->all())->get()->pluck('nome_completo', 'id'),
+            'nomi' => Socio::query()->whereKey($voci->flatMap(fn (array $r) => $r['aPiedi']->merge($r['passaggi']->map(fn (array $a) => $a['passaggio']->socio_id))
+                ->merge($r['passaggi']->flatMap(fn (array $a) => $a['aBordo']->pluck('socio_id'))))->unique()->all())->get()->pluck('nome_completo', 'id'),
         ]);
     }
 

@@ -319,7 +319,7 @@ class PassaggiAutoTest extends TestCase
         $auto = $this->auto($this->anna);
         $this->sale($this->bruno, $auto);
         $this->assertSame([$nora->id], app(PassaggiAuto::class)->aPiedi($this->gita)->all());
-        $this->come($this->admin)->get(route('passaggi.index'))->assertSee('Gita al lago')->assertSee('Anna Neri da Stazione: posti occupati 1 su 2')->assertSee('Senza passaggio: 1')->assertSee('Nora Neri')->assertDontSee('333 111')->assertDontSee('333 222');
+        $this->come($this->admin)->get(route('passaggi.index'))->assertSee('Gita al lago')->assertSee('Anna Neri da Stazione: posti occupati 1 su 2')->assertSee('Soci senza passaggio: 1')->assertSee('Nora Neri')->assertDontSee('333 111')->assertDontSee('333 222');
 
         // Chi vede una sede conta tutti ma legge solo i nomi dei suoi
         $sud = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sud']);

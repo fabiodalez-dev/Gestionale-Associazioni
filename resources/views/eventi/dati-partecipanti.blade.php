@@ -57,13 +57,19 @@
     <div class="d-flex flex-wrap align-items-center gap-2">
         <form method="GET" action="{{ route('eventi.dati-partecipanti.foglio', $evento) }}" class="d-flex flex-wrap align-items-center gap-2">
             <div class="form-check mb-0"><input type="checkbox" class="form-check-input" id="con_cf" name="con_cf" value="1"><label class="form-check-label small" for="con_cf">con il codice fiscale</label></div>
+            @if ($conAuto)<div class="form-check mb-0"><input type="checkbox" class="form-check-input" id="con_auto" name="con_auto" value="1"><label class="form-check-label small" for="con_auto">con i passaggi in auto</label></div>@endif
             <button type="submit" class="btn btn-outline-primary"><i class="bi bi-printer me-1"></i>Foglio per l'accompagnatore</button>
         </form>
-        @if ($prenotazioni->isNotEmpty())
+        @if ($conAuto)<a href="{{ route('passaggi.index') }}" class="btn btn-outline-secondary"><i class="bi bi-car-front me-1"></i>Passaggi in auto</a>@endif
+        @if ($prenotazioni->isNotEmpty() || array_sum($posizioni ?? []) > 0)
             <a href="{{ route('eventi.dati-partecipanti.export', $evento) }}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i>Esporta CSV</a>
         @endif
     </div>
 </div>
+@if (array_sum($posizioni ?? []) > 0)
+    <p class="mb-1">{{ collect($posizioni)->map(fn ($n, $nome) => $nome.': '.$n)->join(' · ') }}</p>
+    <p class="text-muted small">Fra confermati e acconti, fino all'ultimo giorno dell'evento. Chi è «da verificare» non ha i dati per riconoscerlo.</p>
+@endif
 <p class="text-muted small">Senza le prenotazioni annullate o scadute; chi ha prenotato prima della scelta qui sopra non ha dati. @if ($mesi)Questi dati si possono cancellare {{ $mesi }} mesi dopo l'evento, da «Conservazione dei dati».@endif</p>
 <div class="card"><div class="table-responsive">
     <table class="table align-middle mb-0">

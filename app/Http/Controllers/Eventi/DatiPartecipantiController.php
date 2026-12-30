@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Eventi;
 
 use App\Http\Controllers\Controller;
 use App\Models\Evento;
+use App\Models\PassaggioAuto;
 use App\Models\Prenotazione;
 use App\Models\RegolaConservazione;
 use App\Models\Socio;
+use App\Services\EventiVita\PassaggiAuto;
 use App\Services\Prenotazioni\DatiPartecipanti;
 use App\Services\Prenotazioni\FoglioAccompagnatore;
+use App\Services\Prenotazioni\PosizionePartecipanti;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use App\Support\Media\TracciaGpx;
@@ -38,7 +41,7 @@ class DatiPartecipantiController extends Controller
 
     public function __construct(private readonly DatiPartecipanti $dati) {}
 
-    public function show(Evento $evento): View
+    public function show(Evento $evento, FoglioAccompagnatore $foglio): View
     {
         Gate::authorize('update', $evento);
 
@@ -49,6 +52,8 @@ class DatiPartecipantiController extends Controller
             'documenti' => $this->daLeggere($evento),
             'altreDate' => $evento->serie_id === null ? 0 : $this->altreDate($evento)->count(),
             'prenotazioni' => $this->prenotazioni($evento)->paginate(50),
+            'posizioni' => Gate::allows('viewAny', Socio::class) ? $foglio->per($evento, true)['posizioni'] : null,
+            'conAuto' => PassaggiAuto::attivi($evento->associazione) && PassaggioAuto::query()->where('evento_id', $evento->id)->exists(),
             'mesi' => RegolaConservazione::query()->where('associazione_id', $evento->associazione_id)->where('categoria', 'partecipanti_eventi')->value('mesi'),
         ]);
     }
@@ -110,25 +115,40 @@ class DatiPartecipantiController extends Controller
         return $indietro->with('success', 'Copiato sulle altre date: '.$date->count().'.');
     }
 
-    public function export(Evento $evento): StreamedResponse
+    public function export(Evento $evento, FoglioAccompagnatore $foglio): StreamedResponse
     {
         Gate::authorize('update', $evento);
         $righe = [];
-        foreach ($this->prenotazioni($evento)->get() as $p) {
+        $prenotazioni = $this->prenotazioni($evento)->with(['account.socio' => fn ($q) => $q->withoutGlobalScope('sede'), 'socioTutelato' => fn ($q) => $q->withoutGlobalScope('sede')])->get();
+        $vedeSoci = Gate::allows('viewAny', Socio::class);
+        $posizioni = PosizionePartecipanti::per($evento, $prenotazioni->toBase()->flatMap(fn (Prenotazione $p) => $p->partecipanti));
+        foreach ($prenotazioni as $p) {
             $fisse = [$p->telefono, $this->conferma($p), $p->account?->trashed() ? null : $p->account?->email];
             foreach ($p->partecipanti as $c) {
-                $righe[] = [$p->codice, $p->stato, $c->cognome, $c->nome, $c->codice_fiscale, $c->data_nascita?->format('d/m/Y'), $c->tariffa, ...$fisse];
+                $righe[] = [$p->codice, $p->stato, $c->cognome, $c->nome, $c->codice_fiscale, $c->data_nascita?->format('d/m/Y'), $c->tariffa, ...$fisse, $posizioni->delNominativo($c)];
             }
             if ($p->partecipanti->isEmpty()) {
-                $righe[] = [$p->codice, $p->stato, null, null, null, null, null, ...$fisse];
+                $righe[] = [$p->codice, $p->stato, null, null, null, null, null, ...$fisse, $foglio->senzaNome($p, $posizioni)];
             }
+        }
+        // Come nel foglio: anche i soci iscritti dalla segreteria, senza ripetere chi ha già un posto a suo nome
+        $nominativi = $prenotazioni->toBase()->whereIn('stato', [Prenotazione::STATO_CONFERMATA, Prenotazione::STATO_ACCONTO_PAGATO])->flatMap(fn (Prenotazione $p) => $p->partecipanti);
+        $segreteria = $foglio->soloSegreteria($evento, $nominativi);
+        $visibili = $foglio->visibili($segreteria);
+        foreach ($segreteria as $s) {
+            $righe[] = [null, 'iscritto dalla segreteria', $s->cognome, $s->nome, ...($visibili->has($s->id) ? [$s->codice_fiscale, $s->data_nascita?->format('d/m/Y'), null, $s->telefono] : [null, null, null, null]), null, null, $posizioni->delSocio($s)];
+        }
+        $testata = ['Prenotazione', 'Stato', 'Cognome', 'Nome', 'Codice fiscale', 'Data di nascita', 'Tariffa', 'Telefono', 'Presa visione', 'Email di chi ha prenotato', 'Posizione'];
+        if (! $vedeSoci) {
+            // Chi non vede i soci non deve scoprire da qui chi lo è
+            [$testata, $righe] = [array_slice($testata, 0, -1), array_map(fn (array $r): array => array_slice($r, 0, -1), $righe)];
         }
         Annota::esportazione($evento, 'Dati dei partecipanti', count($righe), []);
 
-        return response()->streamDownload(function () use ($righe): void {
+        return response()->streamDownload(function () use ($righe, $testata): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            foreach ([['Prenotazione', 'Stato', 'Cognome', 'Nome', 'Codice fiscale', 'Data di nascita', 'Tariffa', 'Telefono', 'Presa visione', 'Email di chi ha prenotato'], ...$righe] as $riga) {
+            foreach ([$testata, ...$righe] as $riga) {
                 fputcsv($out, CellaSicura::riga($riga), ';');
             }
             fclose($out);
@@ -136,15 +156,28 @@ class DatiPartecipantiController extends Controller
     }
 
     /** Per chi guida l'uscita, da stampare. Il codice fiscale solo se lo si chiede. */
-    public function foglio(Request $request, Evento $evento, FoglioAccompagnatore $foglio): Response
+    public function foglio(Request $request, Evento $evento, FoglioAccompagnatore $foglio, PassaggiAuto $passaggi): Response
     {
         Gate::authorize('update', $evento);
         $righe = $foglio->per($evento, Gate::allows('viewAny', Socio::class));
         $conCf = $request->boolean('con_cf');
-        Annota::esportazione($evento, 'Foglio accompagnatore', count($righe['confermati']) + count($righe['da_saldare']), ['codice fiscale' => $conCf]);
+        // I telefoni di chi offre o prende un passaggio non ci sono: li vedono solo loro
+        $auto = null;
+        if ($request->boolean('con_auto') && PassaggiAuto::attivi($evento->associazione)) {
+            $equipaggi = $passaggi->equipaggi($evento)->where('parte', true)->values();
+            $aPiedi = $passaggi->aPiedi($evento);
+            $auto = [
+                'equipaggi' => $equipaggi,
+                'aPiedi' => $aPiedi,
+                // Come in «Passaggi in auto»: di chi è di altre sedi si dice solo che c'è
+                'nomi' => Socio::query()->whereKey($equipaggi->flatMap(fn (array $e) => [$e['passaggio']->socio_id, ...$e['aBordo']->pluck('socio_id')])->merge($aPiedi)->unique()->values()->all())
+                    ->get(['id', 'nome', 'cognome'])->pluck('nome_completo', 'id'),
+            ];
+        }
+        Annota::esportazione($evento, 'Foglio accompagnatore', count($righe['confermati']) + count($righe['da_saldare']), ['codice fiscale' => $conCf] + ($auto === null ? [] : ['passaggi in auto' => true]));
 
         return Pdf::loadView('eventi.pdf.foglio-accompagnatore', [
-            'evento' => $evento, 'foglio' => $righe, 'conCf' => $conCf, 'conNascita' => $evento->datiPartecipanti()['data_nascita'],
+            'evento' => $evento, 'foglio' => $righe, 'conCf' => $conCf, 'conNascita' => $evento->datiPartecipanti()['data_nascita'], 'auto' => $auto,
         ])->setPaper('a4', $conCf ? 'landscape' : 'portrait')->setOption('defaultFont', 'DejaVu Sans')
             ->download('accompagnatore-'.(Str::slug($evento->titolo) ?: 'evento').'.pdf');
     }

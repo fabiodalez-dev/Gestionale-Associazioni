@@ -362,10 +362,10 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 
 È una versione di correzioni: nessuna migration e nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:
 
-- **calendario pubblico**: chi si era abbonato dal proprio telefono non vede più gli eventi riservati ai soci. I soci li trovano nel calendario della loro area;
+- **calendario pubblico**: chi si era abbonato dal proprio telefono non vede più gli eventi riservati ai soci. Il calendario personale dell'area soci ha solo quelli a cui la persona partecipa o che ha prenotato;
 - **informativa privacy**: se ne hai scritta una tua, aggiungi che login e logout si conservano 12 mesi e gli accessi falliti 90 giorni. Quella predefinita lo dice già. Gli accessi più vecchi si cancellano da soli la notte dopo l'aggiornamento;
-- **check-in dall'API**: un programma esterno ora riceve un rifiuto (`tessera_non_valida`) per chi ha solo tessere scadute o annullate;
-- **email non riuscite**: non ripartono più ogni notte. Dopo quattro tentativi restano in *Coda Invio*, da cui si rimandano a mano;
+- **check-in dall'API**: un programma esterno ora riceve un rifiuto per chi ha solo tessere scadute o annullate: `tessera_non_valida` se la chiave può leggere i soci (`soci:read`), altrimenti `checkin_non_consentito`;
+- **email non riuscite**: non ripartono più ogni notte. Dopo quattro tentativi restano per 7 giorni in *Sistema → Job falliti*, da cui il super admin le rilancia a mano;
 - **webhook**: la coda nuova la svuota lo scheduler, quindi non c'è niente da cambiare. Se hai un worker sempre acceso, continua con lo stesso comando;
 - **cookie di sessione**: se `APP_URL` è in `https://` ma il sito si apre anche in `http://`, da lì non si entra più. Per tornare come prima scrivi `SESSION_SECURE_COOKIE=false` nel `.env`.
 

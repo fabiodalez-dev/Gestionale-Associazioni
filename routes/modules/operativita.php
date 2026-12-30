@@ -24,12 +24,12 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware(['auth', 'tenant'])->group(function () {
-    // ---- f.1 Ricerca globale (command palette ⌘K) ----
-    Route::get('/ricerca-globale', RicercaGlobaleController::class)
-        ->middleware('throttle:30,1')
-        ->name('ricerca-globale');
+// ---- f.1 Ricerca globale (command palette ⌘K): dalla vista globale trova le pagine di sistema ----
+Route::get('/ricerca-globale', RicercaGlobaleController::class)
+    ->middleware(['auth', 'tenant:facoltativa', 'throttle:30,1'])
+    ->name('ricerca-globale');
 
+Route::middleware(['auth', 'tenant'])->group(function () {
     // ---- f.2 Azioni in blocco sulla lista soci ----
     Route::post('/soci/azioni-blocco', [AzioniBloccoSociController::class, 'applica'])
         ->name('soci.azioni-blocco');

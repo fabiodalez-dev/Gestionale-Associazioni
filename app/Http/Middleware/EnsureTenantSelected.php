@@ -13,11 +13,12 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * - admin_associazione / operatore: associazione_id dell'utente, riflessa in sessione;
  * - super_admin: deve aver selezionato un'associazione (session('associazione_id')),
- *   altrimenti redirect alla dashboard (vista globale) con messaggio.
+ *   altrimenti redirect alla dashboard (vista globale) con messaggio. Con
+ *   «tenant:facoltativa» passa lo stesso: la pagina deve distinguere i due casi.
  */
 class EnsureTenantSelected
 {
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, ?string $scelta = null): Response
     {
         $user = $request->user();
 
@@ -38,6 +39,10 @@ class EnsureTenantSelected
                     return $next($request);
                 }
                 session()->forget(['associazione_id', 'associazione_nome']);
+            }
+
+            if ($user->isSuperAdmin() && $scelta === 'facoltativa') {
+                return $next($request);
             }
         } elseif ($user !== null && ! empty($user->associazione_id)) {
             // Guard 'socio': il tenant è quello del socio autenticato

@@ -152,6 +152,25 @@ class AppuntamentiSegreteria
         );
     }
 
+    /** Per il calendario di chi riceve: senza il nome del socio, che finirebbe da chi ospita il calendario. */
+    public function vocePerLoStaff(Appuntamento $appuntamento): VoceCalendario
+    {
+        $disdetto = $appuntamento->disdetto_il !== null;
+
+        return new VoceCalendario(
+            uid: 'appuntamento-staff-'.$appuntamento->id.'@'.$this->ics->dominioUid(),
+            inizio: $appuntamento->inizio,
+            // Non tutti i calendari mostrano che la voce è annullata
+            titolo: ($disdetto ? 'Annullato: ' : '').'Appuntamento con un socio',
+            fine: $appuntamento->fine,
+            luogo: $appuntamento->sede?->nome,
+            url: route('appuntamenti.index', ['dal' => $appuntamento->inizio->toDateString()]),
+            aggiornatoIl: $appuntamento->updated_at,
+            revisione: $disdetto ? 1 : 0,
+            annullata: $disdetto,
+        );
+    }
+
     public function luogo(Appuntamento $appuntamento): ?string
     {
         return $appuntamento->sede_id === null ? null : Sede::query()->withoutGlobalScopes()->whereKey($appuntamento->sede_id)->value('nome');

@@ -5,12 +5,14 @@ namespace App\Services\EventiVita;
 use App\Models\Account;
 use App\Models\Adempimento;
 use App\Models\AdempimentoAnno;
+use App\Models\Appuntamento;
 use App\Models\Associazione;
 use App\Models\Carica;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RichiestaSegreteria;
 use App\Models\Riunione;
 use App\Models\RiunionePartecipante;
 use App\Models\Scadenza;
@@ -217,6 +219,18 @@ class CalendarioPersonaleService
 
         if ($utente->can('viewAny', Riunione::class)) {
             $this->aggiungiRiunioni($voci, $associazione, null);
+        }
+
+        if ($utente->can('viewAny', RichiestaSegreteria::class)) {
+            $appuntamenti = Appuntamento::query()->forAssociazione($associazione->id)
+                ->with(['sede' => fn ($q) => $q->withoutGlobalScopes()])
+                ->where('inizio', '>=', $dal)
+                ->orderBy('inizio')
+                ->get();
+
+            foreach ($appuntamenti as $appuntamento) {
+                $voci->push($this->appuntamenti->vocePerLoStaff($appuntamento));
+            }
         }
 
         $this->aggiungiModuli($voci, $utente, $associazione, $dal);

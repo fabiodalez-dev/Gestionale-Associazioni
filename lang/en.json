@@ -571,7 +571,6 @@
     "Ottobre": "October",
     "Novembre": "November",
     "Dicembre": "December",
-    "Aggiungi al tuo calendario (.ics)": "Add to your calendar (.ics)",
     "Precedente": "Previous",
     "Oggi": "Today",
     "Successivo": "Next",
@@ -1307,5 +1306,10 @@
     "Al momento non ci sono corsi aperti.": "There are no open courses at the moment.",
     "Al momento non ci sono convenzioni.": "There are no member discounts at the moment.",
     "Al momento non ci sono posizioni aperte.": "There are no open positions at the moment.",
-    "Dona ora": "Donate now"
+    "Dona ora": "Donate now",
+    "Iscriviti al calendario": "Subscribe to the calendar",
+    "Copia indirizzo": "Copy address",
+    "Copiato": "Copied",
+    "Scarica (.ics)": "Download (.ics)",
+    "Gli eventi riservati ai soci non ci sono: si vedono in questa pagina.": "Members-only events are not included: you can see them on this page."
 }

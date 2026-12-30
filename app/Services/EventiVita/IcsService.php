@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Export iCalendar (RFC 5545) degli eventi (f.7 del piano Vita sociale):
- * .ics del singolo evento e feed calendario.ics dei soli pubblicati.
+ * .ics del singolo evento e feed calendario.ics degli eventi aperti a tutti.
  *
  * Date in UTC (suffisso Z), testo con escaping RFC (\\ \; \, \n) e line
  * folding a 75 ottetti: compatibile con Google Calendar / Apple Calendar
@@ -91,13 +91,14 @@ class IcsService
     }
 
     /**
-     * Voce di calendario di un Evento (URL pubblico se c'è l'associazione).
+     * Voce di calendario di un Evento (URL pubblico se il sito è acceso: a
+     * sito spento la scheda dell'evento risponde 404).
      */
     public function voceEvento(Evento $evento, ?Associazione $associazione = null): VoceCalendario
     {
         $url = null;
 
-        if ($associazione !== null && filled($associazione->slug)) {
+        if ($associazione !== null && filled($associazione->slug) && $associazione->isVisibilePubblicamente()) {
             $url = route('pubblico.eventi.show', [
                 'associazione' => $associazione->slug,
                 'evento' => $evento->id,

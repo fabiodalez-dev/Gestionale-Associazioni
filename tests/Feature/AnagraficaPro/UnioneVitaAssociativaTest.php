@@ -40,6 +40,7 @@ use App\Models\RiunionePartecipante;
 use App\Models\RubricaContatto;
 use App\Models\RubricaScheda;
 use App\Models\ScambioTurno;
+use App\Models\SchedaMinore;
 use App\Models\Socio;
 use App\Models\Sondaggio;
 use App\Models\StoricoAttivitaSocio;
@@ -59,6 +60,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -321,7 +323,29 @@ class UnioneVitaAssociativaTest extends TestCase
         $this->assertSame([4, 4, 3], [VotanteRiunione::query()->withoutGlobalScopes()->count(), VotoRiunione::query()->withoutGlobalScopes()->count(), VotanteElezione::query()->withoutGlobalScopes()->count()]);
         $this->assertSame([$this->principale->id, $this->doppia->id], [$sua->fresh()->socio_id, $altra->fresh()->socio_id]);
         $this->assertStringContainsString('In 2 votazioni avevano votato entrambe', $this->avvisi($esito));
-        $this->assertStringContainsString('1 elezioni con una candidatura per ciascuna scheda', $this->avvisi($esito));
+        // Nessuna delle due è sulla scheda di voto: non c'è niente da dividere
+        $this->assertStringNotContainsString('compare due volte fra i candidati', $this->avvisi($esito));
+    }
+
+    public function test_candidato_due_volte_resta_una_candidatura_votabile(): void
+    {
+        $candidature = [];
+        foreach ([Elezione::STATO_CANDIDATURE, Elezione::STATO_VOTO, Elezione::STATO_PROCLAMATA] as $stato) {
+            $elezione = $this->crea(Elezione::class, ['riunione_id' => $this->riunione()->id, 'organo' => 'Consiglio direttivo', 'posti' => 3, 'max_preferenze' => 2, 'candidature_dal' => now()->subMonth(), 'candidature_al' => now()->addWeek(), 'stato' => $stato]);
+            foreach ([$this->principale, $this->doppia] as $socio) {
+                $candidature[$stato][] = $this->crea(Candidatura::class, ['elezione_id' => $elezione->id, 'origine' => 'segreteria', 'socio_id' => $socio->id, 'accettata_at' => now()]);
+            }
+        }
+
+        $avvisi = $this->avvisi($this->unisci());
+
+        $valide = fn (string $stato): array => array_map(fn (Candidatura $c): bool => $c->fresh()->isValida(), $candidature[$stato]);
+        $this->assertSame([true, false], $valide(Elezione::STATO_CANDIDATURE));
+        // A voto aperto, o a elezione chiusa, le schede di voto non si toccano
+        $this->assertSame([true, true], $valide(Elezione::STATO_VOTO));
+        $this->assertSame([true, true], $valide(Elezione::STATO_PROCLAMATA));
+        $this->assertStringContainsString('In 1 elezioni il socio era candidato con entrambe le schede', $avvisi);
+        $this->assertStringContainsString('In 1 elezioni già al voto il socio compare due volte', $avvisi);
     }
 
     public function test_note_consensi_email_e_richieste_passano(): void
@@ -537,7 +561,10 @@ class UnioneVitaAssociativaTest extends TestCase
 
         $terza = $this->socio();
         $altra = $foto($terza);
-        app(MergeSociService::class)->merge($this->principale->fresh(), $terza);
+        $rubrica = [$this->crea(RubricaScheda::class, ['socio_id' => $this->principale->id, 'attiva' => true]), $this->crea(RubricaScheda::class, ['socio_id' => $terza->id, 'attiva' => true])];
+        $esito = app(MergeSociService::class)->merge($this->principale->fresh(), $terza);
+        $this->assertSame([$this->principale->id, $terza->id], [$rubrica[0]->fresh()->socio_id, $rubrica[1]->fresh()->socio_id]);
+        $this->assertStringContainsString('restano sulla scheda nel cestino: la scheda della rubrica, la foto.', $this->avvisi($esito));
         $this->assertSame([$sua->id], $this->principale->fresh()->getMedia(Socio::COLLEZIONE_FOTO)->modelKeys());
         $this->assertSame($terza->id, $altra->fresh()->model_id);
     }
@@ -550,8 +577,9 @@ class UnioneVitaAssociativaTest extends TestCase
         $risposta($entrambe, $this->principale);
         $seconda = $risposta($entrambe, $this->doppia);
 
-        $this->unisci();
+        $esito = $this->unisci();
 
+        $this->assertStringContainsString('le risposte a 1 sondaggi', $this->avvisi($esito));
         $this->assertDelPrincipale($passa, 'votante_id');
         $this->assertSame($this->doppia->id, $seconda->fresh()->votante_id);
     }
@@ -566,27 +594,119 @@ class UnioneVitaAssociativaTest extends TestCase
         $this->assertStringContainsString('La cessazione registrata sul duplicato resta', $this->avvisi($esito));
 
         $uscita = $this->socio(['stato' => Socio::STATO_RADIATO]);
+        $uscita->forceFill(['cessazione_da_registrare' => true])->saveQuietly();
         $altra = $this->socio(['stato' => Socio::STATO_RADIATO]);
         $sua = Cessazione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $altra->id]);
         app(MergeSociService::class)->merge($uscita, $altra);
         $this->assertSame($uscita->id, $sua->fresh()->socio_id);
+        $this->assertFalse($uscita->fresh()->cessazione_da_registrare, 'la stessa uscita si registrerebbe due volte');
+    }
+
+    public function test_un_uscita_piu_vecchia_non_chiude_quella_da_registrare(): void
+    {
+        $uscita = $this->socio(['stato' => Socio::STATO_RADIATO]);
+        $uscita->forceFill(['cessazione_da_registrare' => true])->saveQuietly();
+        $vecchia = $this->socio(['stato' => Socio::STATO_RADIATO]);
+        $cessazione = fn (Socio $socio, string $data): Cessazione => Cessazione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'data' => $data]);
+        $cessazione($uscita, '2024-05-01');
+        $passa = $cessazione($vecchia, '2022-05-01');
+
+        app(MergeSociService::class)->merge($uscita, $vecchia);
+
+        $this->assertSame($uscita->id, $passa->fresh()->socio_id);
+        $this->assertTrue($uscita->fresh()->cessazione_da_registrare);
     }
 
     public function test_una_domanda_in_attesa_non_passa_a_chi_e_gia_socio(): void
     {
         $invitata = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'referral_codice' => $this->doppia->codice_referral]);
         $domanda = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->doppia->id]);
+        $account = Account::query()->withoutGlobalScopes()->findOrFail($domanda->account_id);
+        $account->forceFill(['richiesta_socio_at' => now()])->save();
+        Notification::fake();
 
         $esito = $this->unisci();
 
-        $this->assertSame($this->doppia->id, $domanda->fresh()->socio_id);
-        $this->assertStringContainsString('domanda di iscrizione ancora in attesa', $this->avvisi($esito));
+        // Si chiude da sola: rifiutarla eliminerebbe la scheda e scriverebbe a chi è già socio
+        $domanda->refresh();
+        $this->assertSame([RichiestaIscrizione::STATO_RIFIUTATA, RichiestaIscrizione::MOTIVO_UNITA, null], [$domanda->stato, $domanda->motivo_rifiuto, $domanda->socio_id]);
+        $this->assertNull($account->fresh()->richiesta_socio_at);
+        $this->assertSoftDeleted($this->doppia);
+        Notification::assertNothingSent();
+        $this->assertStringContainsString('in attesa del duplicato è stata chiusa', $this->avvisi($esito));
         $this->assertSame($this->principale->codice_referral, $invitata->fresh()->referral_codice);
 
         [$prima, $seconda] = [$this->socio(['stato' => Socio::STATO_IN_ATTESA]), $this->socio(['stato' => Socio::STATO_IN_ATTESA])];
         $altra = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $seconda->id]);
         app(MergeSociService::class)->merge($prima, $seconda);
         $this->assertSame($prima->id, $altra->fresh()->socio_id);
+        $this->assertTrue($altra->fresh()->isInAttesa());
+    }
+
+    public function test_la_domanda_di_chi_vuole_rientrare_non_si_chiude(): void
+    {
+        foreach ([Socio::STATO_RADIATO, Socio::STATO_NON_AMMESSO] as $stato) {
+            $uscito = $this->socio(['stato' => $stato]);
+            $rientra = $this->socio(['stato' => Socio::STATO_IN_ATTESA]);
+            $domanda = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $rientra->id]);
+
+            $esito = app(MergeSociService::class)->merge($uscito, $rientra);
+
+            $this->assertTrue($domanda->fresh()->isInAttesa(), $stato);
+            $this->assertSame($rientra->id, $domanda->fresh()->socio_id);
+            $this->assertStringContainsString('Non rifiutarla', $this->avvisi($esito));
+        }
+    }
+
+    public function test_la_delibera_di_ammissione_passa_solo_se_manca(): void
+    {
+        $approvata = fn (Socio $socio, string $numero): RichiestaIscrizione => RichiestaIscrizione::factory()->approvata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'delibera_numero' => $numero, 'delibera_data' => '2025-03-01']);
+        $sua = $approvata($this->doppia, '12/2025');
+
+        $esito = $this->unisci();
+
+        $this->assertDelPrincipale($sua);
+        $this->assertStringContainsString('La delibera di ammissione (12/2025) era solo sul duplicato', $this->avvisi($esito));
+
+        $terza = $this->socio();
+        $altra = $approvata($terza, '30/2025');
+        $esito = app(MergeSociService::class)->merge($this->principale->fresh(), $terza);
+        $this->assertSame($terza->id, $altra->fresh()->socio_id);
+        $this->assertStringContainsString('La delibera di ammissione del duplicato (30/2025) resta', $this->avvisi($esito));
+
+        // Chi è ancora in attesa non risulta già ammesso
+        [$inAttesa, $ammessa] = [$this->socio(['stato' => Socio::STATO_IN_ATTESA]), $this->socio()];
+        $resta = $approvata($ammessa, '31/2025');
+        app(MergeSociService::class)->merge($inAttesa, $ammessa);
+        $this->assertSame($ammessa->id, $resta->fresh()->socio_id);
+    }
+
+    public function test_chi_aveva_rifiutato_le_email_con_una_scheda_non_le_riceve(): void
+    {
+        $this->doppia->forceFill(['email_opt_out' => true])->save();
+        $esito = $this->unisci();
+        $this->assertTrue($this->principale->fresh()->email_opt_out);
+        $this->assertStringContainsString('aveva rifiutato le email', $this->avvisi($esito));
+
+        // Il rifiuto già dato sul principale resta, e non c'è niente da segnalare
+        $esito = app(MergeSociService::class)->merge($this->principale->fresh(), $this->socio());
+        $this->assertTrue($this->principale->fresh()->email_opt_out);
+        $this->assertSame([], $esito['avvisi']);
+    }
+
+    public function test_con_due_schede_del_minore_si_avvisa(): void
+    {
+        $scheda = fn (Socio $socio, string $allergie): SchedaMinore => $this->crea(SchedaMinore::class, ['socio_id' => $socio->id, 'dati' => ['allergie' => $allergie], 'aggiornata_il' => now(), 'compilata_da' => 'Segreteria']);
+        $sua = $scheda($this->doppia, 'Arachidi');
+        $this->assertStringNotContainsString('scheda del minore', $this->avvisi($this->unisci()));
+        $this->assertDelPrincipale($sua);
+
+        $terza = $this->socio();
+        $altra = $scheda($terza, 'Latte');
+        $esito = app(MergeSociService::class)->merge($this->principale->fresh(), $terza);
+        $this->assertSame($terza->id, $altra->fresh()->socio_id);
+        $this->assertStringContainsString('Entrambi avevano la scheda del minore', $this->avvisi($esito));
+        $this->assertStringNotContainsString('Latte', $this->avvisi($esito));
     }
 
     public function test_chi_aveva_confermato_un_evento_solo_con_la_scheda_doppia_risulta_confermato(): void

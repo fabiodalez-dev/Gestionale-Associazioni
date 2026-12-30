@@ -40,6 +40,9 @@ class RichiestaIscrizione extends Model implements HaScadenze
     /** Chiusa perché il titolare dell'email si è iscritto da sé: nessuno l'ha rifiutata. */
     public const MOTIVO_SOSTITUITA = 'Sostituita dalla domanda inviata dal titolare dell\'email.';
 
+    /** Chiusa unendo la scheda a quella che la persona aveva già. */
+    public const MOTIVO_UNITA = 'Chiusa unendo due schede della stessa persona: nessuno l\'ha rifiutata.';
+
     public const RICORSO_ACCOLTO = 'accolto';
 
     public const RICORSO_RESPINTO = 'respinto';

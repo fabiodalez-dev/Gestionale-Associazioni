@@ -265,10 +265,12 @@ class WebhookInUscitaTest extends TestCase
         $this->assertStringNotContainsString('riservato', (string) json_encode($rifiuto = $nuovi()));
         $this->assertSame(['iscrizione.rifiutata'], array_keys($rifiuto));
         // Chi rifà la domanda di persona non è stato rifiutato da nessuno
-        $sostituita = $domanda(RichiestaIscrizione::STATO_IN_ATTESA);
-        $nuovi();
-        $sostituita->update(['stato' => RichiestaIscrizione::STATO_RIFIUTATA, 'motivo_rifiuto' => RichiestaIscrizione::MOTIVO_SOSTITUITA]);
-        $this->assertSame([], $nuovi());
+        foreach ([RichiestaIscrizione::MOTIVO_SOSTITUITA, RichiestaIscrizione::MOTIVO_UNITA] as $motivo) {
+            $sostituita = $domanda(RichiestaIscrizione::STATO_IN_ATTESA);
+            $nuovi();
+            $sostituita->update(['stato' => RichiestaIscrizione::STATO_RIFIUTATA, 'motivo_rifiuto' => $motivo]);
+            $this->assertSame([], $nuovi());
+        }
 
         $cessazione = Cessazione::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'tipo' => 'espulsione', 'data' => '2027-01-05', 'motivo' => 'Motivo riservato', 'registrata_da' => $this->admin->id]);
         $this->assertSame(['socio.cessato' => ['id' => $cessazione->id, 'socio_id' => $socio->id, 'tipo' => 'espulsione', 'data' => '2027-01-05']], $nuovi());

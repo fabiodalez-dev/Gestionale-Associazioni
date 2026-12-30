@@ -9,6 +9,7 @@ use App\Health\PluginCheck;
 use App\Health\RiferimentiOrfaniCheck;
 use App\Health\RiscrittureCheck;
 use App\Health\SchemaAllineatoCheck;
+use App\Http\Middleware\EnsureStaff2fa;
 use App\Listeners\RegistraAccesso;
 use App\Listeners\ScriviLogSicurezza;
 use App\Models\Account;
@@ -25,6 +26,7 @@ use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Utente;
 use App\Models\Verbale;
 use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
@@ -39,6 +41,7 @@ use App\Services\Calendario\CalendarioEsterno;
 use App\Services\Calendario\GoogleCalendarSpatie;
 use App\Services\Email\SmtpPinnedTransport;
 use App\Services\Installer\AllineamentoSchemaService;
+use App\Services\Operativita\AvvisiTopbar;
 use App\Services\Sistema\ComuniItalianiService;
 use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
@@ -53,7 +56,9 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View as ViewFacade;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\View;
 use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Backup\Events\BackupWasSuccessful;
 use Spatie\Backup\Tasks\Backup\DbDumperFactory;
@@ -101,6 +106,18 @@ class AppServiceProvider extends ServiceProvider
         DbDumperFactory::extend('mariadb', fn (): DumpMariaDb => new DumpMariaDb);
 
         $this->registerHealthChecks();
+
+        // La campanella di ogni pagina del gestionale
+        ViewFacade::composer('layouts.topbar', function (View $vista): void {
+            $utente = auth()->user();
+            if (! $utente instanceof Utente) {
+                return;
+            }
+            // Senza il doppio fattore richiesto niente numeri: qui si arriva solo per attivarlo
+            $conAssociazione = ! request()->attributes->getBoolean(EnsureStaff2fa::BLOCCATO)
+                && (filled(session('associazione_id')) || (! $utente->isSuperAdmin() && filled($utente->associazione_id)));
+            $vista->with(['tenantAttivo' => $conAssociazione, 'daGestire' => app(AvvisiTopbar::class)->per($utente, $conAssociazione)]);
+        });
 
         // Dopo un migrate l'allineamento dello schema non aspetta che scada
         // l'esito "migration in sospeso" messo in cache

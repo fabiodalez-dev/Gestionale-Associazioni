@@ -2,11 +2,7 @@
     /** @var \App\Models\Utente $utente */
     $utente = auth()->user();
     $ruoli = ['super_admin' => 'Super admin', 'admin_associazione' => 'Amministratore', 'operatore' => 'Operatore'];
-    // Senza il doppio fattore richiesto niente numeri: qui si arriva solo per attivarlo
-    $tenantAttivo = ! request()->attributes->getBoolean(\App\Http\Middleware\EnsureStaff2fa::BLOCCATO)
-        && (filled(session('associazione_id')) || (! $utente->isSuperAdmin() && filled($utente->associazione_id)));
-
-    $daGestire = app(\App\Services\Operativita\AvvisiTopbar::class)->per($utente, $tenantAttivo);
+    // $tenantAttivo e $daGestire arrivano da AppServiceProvider
     $totaleDaGestire = $daGestire->sum('n');
     $inizialiUtente = mb_strtoupper(mb_substr((string) $utente->nome, 0, 1).mb_substr((string) $utente->cognome, 0, 1)) ?: 'U';
 @endphp

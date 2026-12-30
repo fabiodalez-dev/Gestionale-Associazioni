@@ -28,6 +28,11 @@ class ConsegnaWebhook implements ShouldQueue
 
     public int $tries = 5;
 
+    private const IN_PAUSA = 'In attesa: il server non risponde o ha chiesto di aspettare.';
+
+    /** Tentativi già fatti prima di una pausa; con un valore di partenza, per i lavori accodati da una versione precedente. */
+    public int $fatti = 0;
+
     public function __construct(public string $consegnaId)
     {
         $this->onQueue(self::CODA);
@@ -58,9 +63,19 @@ class ConsegnaWebhook implements ShouldQueue
             return;
         }
 
-        // Se il server non risponde, per un minuto non lo si richiama e le altre
-        // consegne vanno al prossimo tentativo: non fanno aspettare gli altri webhook
+        // Se il server non risponde, per un minuto non lo si richiama: le altre
+        // consegne aspettano senza perdere un tentativo e senza fermare gli altri webhook
         $muto = self::muto($webhook);
+        $inCoda = ! ($this->job instanceof SyncJob);
+        if ($inCoda && Cache::has($muto) && $consegna->created_at?->gt(now()->subDay())) {
+            $consegna->update(['errore' => self::IN_PAUSA]);
+            $dopo = new self($consegna->id);
+            $dopo->fatti = $this->fatti + $this->attempts() - 1;
+            // Sparse, così non ripartono tutte nello stesso momento
+            dispatch($dopo->delay(self::ATTESE[0] + random_int(0, 120)));
+
+            return;
+        }
         [$risposta, $errore] = Cache::has($muto)
             ? [null, InvioFirmato::MUTO]
             : InvioFirmato::manda($webhook->url, $webhook->segreto, $consegna->id, $consegna->evento, $consegna->contenuto);
@@ -69,7 +84,8 @@ class ConsegnaWebhook implements ShouldQueue
         }
         $tentativi = $consegna->tentativi + 1;
         $riuscita = $errore === null;
-        $riprova = ! $riuscita && ! ($this->job instanceof SyncJob) && $this->attempts() < $this->tries;
+        $fatti = $this->fatti + $this->attempts();
+        $riprova = ! $riuscita && $inCoda && $fatti < $this->tries;
         $consegna->update([
             'stato' => $riuscita ? 'consegnata' : ($riprova ? 'in_attesa' : 'fallita'),
             'tentativi' => $tentativi,
@@ -77,7 +93,7 @@ class ConsegnaWebhook implements ShouldQueue
             'errore' => $errore,
         ]);
         if ($riprova) {
-            $this->release(self::ATTESE[$this->attempts() - 1] ?? 21600);
+            $this->release(self::ATTESE[$fatti - 1] ?? 21600);
         }
     }
 }

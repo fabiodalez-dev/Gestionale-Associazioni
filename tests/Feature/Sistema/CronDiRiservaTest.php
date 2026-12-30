@@ -392,6 +392,8 @@ class CronDiRiservaTest extends TestCase
         // Accodata per prima, parte per ultima
         ConsegnaWebhook::dispatch((string) Str::uuid());
         dispatch(function (): void {});
+        // Due giri: oltre i 128 MB di PHPUnit il worker si ferma dopo il primo lavoro
+        app(CronDiRiserva::class)->esegui();
         app(CronDiRiserva::class)->esegui();
         $this->assertSame(['default', ConsegnaWebhook::CODA], $ordine);
     }

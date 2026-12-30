@@ -19,6 +19,7 @@ use App\Services\ApiV1\WebhookInUscita;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -168,7 +169,8 @@ class WebhookInUscitaTest extends TestCase
         }
         // Una sola attesa: le altre consegne non bussano a un server muto
         $this->assertSame(1, $chiamate);
-        $this->assertSame(['Nessuna risposta dal server.'], WebhookConsegna::query()->distinct()->pluck('errore')->all());
+        $this->assertSame('Nessuna risposta dal server.', $consegne[0]->fresh()->errore);
+        $this->assertStringStartsWith('In attesa', $consegne[1]->fresh()->errore);
         $this->travel(1)->minutes();
         (new ConsegnaWebhook($consegne[1]->id))->withFakeQueueInteractions()->handle();
         $this->assertSame(2, $chiamate);
@@ -203,11 +205,50 @@ class WebhookInUscitaTest extends TestCase
             (new ConsegnaWebhook($consegna->id))->withFakeQueueInteractions()->handle();
         }
         Http::assertSentCount($pausa ? 1 : 2);
+        // Chi aspetta non ha consumato un tentativo, e torna in coda da solo
+        $this->assertSame([1, $pausa ? 0 : 1], [$consegne[0]->fresh()->tentativi, $consegne[1]->fresh()->tentativi]);
         $this->assertSame([$stato, 'in_attesa'], [$consegne[0]->fresh()->codice_http, $consegne[0]->fresh()->stato]);
         // Finita la pausa si torna a chiamare
         $this->travel(1)->minutes();
         (new ConsegnaWebhook($consegne[1]->id))->withFakeQueueInteractions()->handle();
         Http::assertSentCount($pausa ? 2 : 3);
+    }
+
+    public function test_la_pausa_non_consuma_i_tentativi_gia_contati(): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response('', 503)]);
+        $webhook = $this->webhook(['quota.pagata']);
+        app(WebhookInUscita::class)->accoda($this->associazione->id, $webhook->id, 'prova', []);
+        $consegna = WebhookConsegna::query()->sole();
+        $lavoro = function (int $fatti) use ($consegna): ConsegnaWebhook {
+            $lavoro = (new ConsegnaWebhook($consegna->id))->withFakeQueueInteractions();
+            $lavoro->fatti = $fatti;
+            $lavoro->handle();
+
+            return $lavoro;
+        };
+
+        // In pausa: un lavoro nuovo, fra uno e tre minuti, che ricorda i tre tentativi fatti
+        Cache::put(ConsegnaWebhook::muto($webhook), true, 55);
+        $lavoro(3)->assertNotReleased();
+        Http::assertNothingSent();
+        Queue::assertPushed(ConsegnaWebhook::class, fn (ConsegnaWebhook $l): bool => $l->fatti === 3 && $l->delay >= 60 && $l->delay <= 180);
+        $this->assertSame(['in_attesa', 0], [$consegna->fresh()->stato, $consegna->fresh()->tentativi]);
+
+        // Il quarto riprova dopo sei ore, il quinto è l'ultimo
+        Cache::forget(ConsegnaWebhook::muto($webhook));
+        $lavoro(3)->assertReleased(21600);
+        Cache::forget(ConsegnaWebhook::muto($webhook));
+        $lavoro(4)->assertNotReleased();
+        $this->assertSame('fallita', $consegna->fresh()->stato);
+
+        // Dopo un giorno anche la pausa conta: una consegna non resta in coda per sempre
+        $consegna->update(['stato' => 'in_attesa']);
+        $this->travel(25)->hours();
+        Cache::put(ConsegnaWebhook::muto($webhook), true, 55);
+        $lavoro(0)->assertReleased(60);
+        Http::assertSentCount(2);
     }
 
     public function test_le_consegne_hanno_una_coda_loro(): void

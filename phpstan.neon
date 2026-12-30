@@ -97,12 +97,14 @@ parameters:
             identifier: shipmonk.deadProperty.neverRead
             path: app/Mail/*
 
-        # Job in coda: $tries, $backoff, $uniqueFor (e simili) sono letti dal
+        # Job e notifiche in coda: $tries, $backoff, $uniqueFor (e simili) sono letti dal
         # worker e dal middleware ShouldBeUnique tramite riflessione.
         -
             identifier: shipmonk.deadProperty.neverRead
             message: '#::\$(tries|backoff|uniqueFor|timeout|maxExceptions)\b#'
-            path: app/Jobs/*
+            paths:
+                - app/Jobs/*
+                - app/Notifications/*
 
         # DTO spatie/laravel-data delle risposte API v1: le proprietà pubbliche
         # sono serializzate in JSON per riflessione, nessuna lettura esplicita.

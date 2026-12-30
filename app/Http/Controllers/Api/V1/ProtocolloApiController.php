@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\AllegatiController;
 use App\Http\Controllers\Api\V1\Concerns\ElencoApi;
+use App\Http\Controllers\Api\V1\Concerns\FileApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApiV1\Concerns\CorpoJson;
 use App\Models\Associazione;
@@ -19,13 +20,15 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * REST API v1 — protocollo della corrispondenza (permessi protocollo:read /
- * protocollo:write, #331). Un numero assegnato non si elimina: per questo
+ * REST API v1 — protocollo della corrispondenza (permessi protocollo:read,
+ * protocollo:write e protocollo.allegati:read, #331 e #375). Un numero assegnato non si elimina: per questo
  * ogni invio porta l'identificativo del messaggio, e lo stesso messaggio non
  * prende mai due numeri.
  */
@@ -33,6 +36,7 @@ class ProtocolloApiController extends Controller
 {
     use CorpoJson;
     use ElencoApi;
+    use FileApi;
 
     /**
      * GET /api/v1/protocollo — filtri anno, verso, mezzo, cerca e identificativo_messaggio.
@@ -164,7 +168,72 @@ class ProtocolloApiController extends Controller
             }
             $allegato = $gia ?? $trova();
 
-            return response()->json(['success' => true, 'allegato' => $allegato === null ? null : $this->allegato($allegato)], $gia === null ? 201 : 200);
+            return response()->json(['success' => true, 'allegato' => $allegato === null ? null : $this->rigaAllegato($allegato)], $gia === null ? 201 : 200);
+        });
+    }
+
+    /** GET /api/v1/protocollo/{id}/allegati/{allegato} — il documento, con il suo permesso (protocollo.allegati:read). */
+    public function allegato(Request $request, string $id, int $allegato): JsonResponse|StreamedResponse
+    {
+        $registrazione = $this->query($request)->find($id);
+        $media = $registrazione?->getMedia(Verbale::COLLEZIONE_ALLEGATI)->firstWhere('id', $allegato);
+        // Controllato prima: a risposta iniziata si potrebbe solo mandare un file vuoto
+        if ($registrazione === null || $media === null || ! Storage::disk($media->disk)->exists($media->getPathRelativeToRoot())) {
+            return $this->apiError(404, 'not_found', 'Allegato non trovato.');
+        }
+        $this->registraScarico($request, $registrazione, 'Documento del protocollo scaricato');
+
+        return response()->streamDownload(function () use ($media): void {
+            $stream = $media->stream();
+            fpassthru($stream);
+            fclose($stream);
+        }, AllegatiController::nomeAllegato($media), $this->intestazioniFile($media->mime_type ?: 'application/octet-stream'));
+    }
+
+    /**
+     * PUT /api/v1/protocollo/{id} — termine, risposta e progetto; il resto di una
+     * registrazione numerata non cambia. Ciò che manca resta com'era, null svuota.
+     */
+    public function update(Request $request, string $id): JsonResponse
+    {
+        $registrazione = $this->query($request)->find($id);
+        if ($registrazione === null) {
+            return $this->nonTrovata();
+        }
+        $utente = $this->proprietario($request);
+        if ($utente !== null && ! $utente->can('update', $registrazione)) {
+            return $this->apiError(403, 'permission_denied', 'Il proprietario del token non può modificare il protocollo.');
+        }
+        $dati = $this->valida($this->pulisci($this->corpoJson($request)), [
+            'scadenza_il' => ['sometimes', 'nullable', 'string', 'date_format:Y-m-d'],
+            'evasa' => ['sometimes', 'required', 'boolean'],
+            'precedente_id' => ['bail', 'sometimes', 'nullable', 'uuid', function (string $campo, mixed $valore, Closure $fail) use ($registrazione): void {
+                $precedente = RegistrazioneProtocollo::allTenants()->where('associazione_id', $registrazione->associazione_id)->find($valore);
+                if ($precedente === null) {
+                    $fail('non è una registrazione di questa associazione.');
+                } elseif ([$precedente->anno, $precedente->numero] >= [$registrazione->anno, $registrazione->numero]) {
+                    // Così non si creano catene che tornano al punto di partenza
+                    $fail('si può rispondere solo a una registrazione precedente.');
+                }
+            }],
+            'progetto_id' => $utente === null || $utente->can('viewAny', Progetto::class)
+                ? ['sometimes', 'nullable', 'uuid', Rule::exists('progetti', 'id')->where('associazione_id', $registrazione->associazione_id)] : ['missing'],
+        ]);
+        if ($dati === []) {
+            return $this->apiError(400, 'no_valid_fields', 'Nessun campo aggiornabile presente nel body.');
+        }
+
+        return DB::transaction(function () use ($registrazione, $dati): JsonResponse {
+            $registrazione = RegistrazioneProtocollo::allTenants()->lockForUpdate()->findOrFail($registrazione->id);
+            if ($registrazione->annullata_il !== null) {
+                return $this->apiError(409, 'protocollo_annullato', 'La registrazione è annullata: non si modifica.');
+            }
+            $registrazione->update(array_diff_key($dati, ['evasa' => 1])
+                // Ripetere «evasa» non cambia quando è stata evasa
+                + (isset($dati['evasa']) ? ['evasa_il' => $dati['evasa'] ? ($registrazione->evasa_il ?? now()) : null] : []));
+
+            // Solo ciò che si può cambiare: chi scrive e non legge non ricava oggetto e corrispondente
+            return response()->json(['success' => true, 'registrazione' => array_intersect_key($this->riga($registrazione), ['id' => 1, 'numero_completo' => 1, 'scadenza_il' => 1, 'evasa_il' => 1, 'precedente_id' => 1, 'progetto_id' => 1])]);
         });
     }
 
@@ -216,11 +285,11 @@ class ProtocolloApiController extends Controller
     /** @return array<string, mixed> */
     private function conAllegati(RegistrazioneProtocollo $registrazione): array
     {
-        return $this->riga($registrazione) + ['allegati' => $registrazione->getMedia(Verbale::COLLEZIONE_ALLEGATI)->map($this->allegato(...))->values()->all()];
+        return $this->riga($registrazione) + ['allegati' => $registrazione->getMedia(Verbale::COLLEZIONE_ALLEGATI)->map($this->rigaAllegato(...))->values()->all()];
     }
 
     /** @return array{id: int|string, nome: string, dimensione: int, sha256: string|null} */
-    private function allegato(Media $allegato): array
+    private function rigaAllegato(Media $allegato): array
     {
         $impronta = $allegato->getCustomProperty(CaricaAllegato::IMPRONTA);
 

@@ -73,6 +73,12 @@
     </tbody>
 </table></div>
 {{ $registrazioni->links() }}
+@can('impostazioni', \App\Models\RegistrazioneProtocollo::class)
+<form method="POST" action="{{ route('protocollo.impostazioni') }}" class="d-flex flex-wrap align-items-center gap-3 mt-3">@csrf @method('PUT')
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="promemoria" name="promemoria" value="1" @checked($promemoria)><label class="form-check-label" for="promemoria">Ricorda per email i termini di risposta, {{ \App\Services\Adempimenti\PromemoriaProtocollo::GIORNI }} giorni prima, a chi gestisce il protocollo</label></div>
+    <button type="submit" class="btn btn-sm btn-outline-primary">Salva</button>
+</form>
+@endcan
 @endsection
 @can('create', \App\Models\RegistrazioneProtocollo::class)
 @push('scripts')

@@ -155,8 +155,13 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo:read
 });
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo:write'])->group(function () use ($uuidPattern) {
     Route::post('/protocollo', [ProtocolloApiController::class, 'store'])->name('api.v1.protocollo.store');
+    Route::put('/protocollo/{id}', [ProtocolloApiController::class, 'update'])->where('id', $uuidPattern)->name('api.v1.protocollo.update');
     Route::post('/protocollo/{id}/allegati', [ProtocolloApiController::class, 'allega'])->where('id', $uuidPattern)->name('api.v1.protocollo.allegati.store');
 });
+
+Route::get('/protocollo/{id}/allegati/{allegato}', [ProtocolloApiController::class, 'allegato'])->where(['id' => $uuidPattern, 'allegato' => '[0-9]{1,18}'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo.allegati:read'])
+    ->name('api.v1.protocollo.allegati.show');
 
 // Attività della segreteria (#329)
 Route::get('/attivita', [AttivitaApiController::class, 'index'])

@@ -3701,6 +3701,7 @@ CREATE TABLE `protocollo` (
   `scadenza_il` date DEFAULT NULL,
   `evasa_il` datetime DEFAULT NULL,
   `identificativo_messaggio` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `promemoria_inviato_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `protocollo_associazione_id_anno_numero_unique` (`associazione_id`,`anno`,`numero`),
   KEY `protocollo_registrata_da_foreign` (`registrata_da`),
@@ -6024,6 +6025,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_110001_create_richieste_prestito_table', 1),
 ('2026_12_31_120001_create_appuntamenti_tables', 1),
 ('2026_12_31_130001_create_passaggi_auto_tables', 1),
-('2026_12_31_140001_add_lingua_to_soci_and_email_templates', 1);
+('2026_12_31_140001_add_lingua_to_soci_and_email_templates', 1),
+('2026_12_31_150001_add_promemoria_to_protocollo_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

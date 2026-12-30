@@ -60,6 +60,10 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::post('/annunci/{annuncio}/telegram', [CanaleTelegramController::class, 'inviaAnnuncio'])->middleware('throttle:10,1')->name('annunci.telegram.invia');
     Route::get('/eventi/{evento}/telegram', [CanaleTelegramController::class, 'evento'])->name('eventi.telegram.show');
     Route::post('/eventi/{evento}/telegram', [CanaleTelegramController::class, 'inviaEvento'])->middleware('throttle:10,1')->name('eventi.telegram.invia');
+    Route::get('/raccolte-fondi/{raccolta}/telegram', [CanaleTelegramController::class, 'raccolta'])->name('raccolte.telegram.show');
+    Route::post('/raccolte-fondi/{raccolta}/telegram', [CanaleTelegramController::class, 'inviaRaccolta'])->middleware('throttle:10,1')->name('raccolte.telegram.invia');
+    Route::get('/mansioni/{mansione}/telegram', [CanaleTelegramController::class, 'mansione'])->name('mansioni.telegram.show');
+    Route::post('/mansioni/{mansione}/telegram', [CanaleTelegramController::class, 'inviaMansione'])->middleware('throttle:10,1')->name('mansioni.telegram.invia');
 
     // f.8 — newsletter composta da annunci pubblicati + storico invii
     Route::get('/newsletter', [NewsletterController::class, 'index'])->name('newsletter.index');

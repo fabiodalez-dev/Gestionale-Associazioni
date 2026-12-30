@@ -56,6 +56,7 @@ class RaccoltaFondi extends Model implements HaScadenze, HasMedia
             'depositata_il' => 'date',
             'pubblica' => 'boolean',
             'obiettivo' => 'decimal:2',
+            'telegram_inviato_at' => 'datetime',
         ];
     }
 

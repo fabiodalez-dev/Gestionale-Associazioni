@@ -25,6 +25,16 @@
                     @error('di_nuovo')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
             @endif
+            @if ($immagine !== null)
+                <div class="mb-3">
+                    <img src="{{ $immagine }}" alt="Immagine da allegare" class="img-fluid rounded border mb-2" style="max-height: 18rem">
+                    <div class="form-check"><input class="form-check-input" type="checkbox" id="immagine" name="immagine" value="1"><label class="form-check-label" for="immagine">Allega l'immagine al messaggio</label></div>
+                    @if ($didascalia !== $testo)
+                        <div class="form-text">Con l'immagine il testo si accorcia, perché Telegram ammette 1024 caratteri. Parte questo:</div>
+                        <div class="border rounded p-3 mt-1 bg-body-tertiary text-break small" style="white-space: pre-wrap" id="didascalia-telegram">{{ $didascalia }}</div>
+                    @endif
+                </div>
+            @endif
             <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i>Invia nel canale</button>
         </form>
     </div>

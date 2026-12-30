@@ -36,7 +36,7 @@ class Mansione extends Model
 
     protected function casts(): array
     {
-        return ['valore_orario' => 'decimal:2', 'pubblica' => 'boolean'];
+        return ['valore_orario' => 'decimal:2', 'pubblica' => 'boolean', 'telegram_inviato_at' => 'datetime'];
     }
 
     /**

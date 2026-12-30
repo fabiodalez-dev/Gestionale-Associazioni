@@ -9,6 +9,7 @@ use App\Models\Associazione;
 use App\Models\Mansione;
 use App\Models\Sede;
 use App\Services\VolontariTurni\CandidatureVolontari;
+use App\Settings\TelegramSettings;
 use App\Support\PerimetroSedi;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,7 @@ class MansioneController extends Controller
             'mansioni' => $mansioni,
             'sedi' => Sede::query()->orderBy('nome')->get(['id', 'nome']),
             'soloAlcuneSedi' => PerimetroSedi::limitato(),
+            'telegram' => $associazione?->impostazioni(TelegramSettings::class)->attivoEConfigurato() ?? false,
             'paginaSito' => $associazione?->isVisibilePubblicamente() ? route('pubblico.volontariato.index', $associazione->slug) : null,
         ]);
     }

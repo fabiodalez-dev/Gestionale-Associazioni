@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\LogPulisci;
+use App\Jobs\ConsegnaWebhook;
 use App\Models\AzioneEsternaChiamata;
 use App\Models\EsecuzioneBackup;
 use App\Models\Importazione;
@@ -12,6 +13,7 @@ use App\Services\Importazioni\ImportSociABlocchi;
 use App\Services\Pdf\PdfABlocchi;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schedule;
 use Spatie\Health\Commands\DispatchQueueCheckJobsCommand;
 use Spatie\Health\Commands\RunHealthChecksCommand;
@@ -90,13 +92,23 @@ Schedule::command('backup:monitor')
 | Coda Laravel (jobs asincroni) — miglioramento n. 18
 |--------------------------------------------------------------------------
 |
-| Il worker gira in modo continuativo via supervisor (vedi docs/PIANO-
-| MIGRAZIONE.md): qui solo retry periodico dei job falliti e potatura.
+| Il worker gira in modo continuativo via supervisor o dal cron: qui le
+| consegne dei webhook, che hanno una coda loro, e la potatura.
+|
+| I job falliti non si rilanciano da soli (#414): le email si riprovano nei
+| minuti dopo (RitentativiEmail), quello che resta lo decide una persona dalla
+| pagina «Job falliti». Un rilancio notturno di tutto spedirebbe link scaduti
+| e avvisi vecchi di giorni.
 |
 */
-Schedule::command('queue:retry all')
-    ->dailyAt('03:30')
-    ->withoutOverlapping();
+
+// Una coda a parte: un server lento non deve far aspettare email e codici. Da
+// qui, così chi aggiorna non deve toccare il comando del proprio worker
+Schedule::command('queue:work --queue='.ConsegnaWebhook::CODA.' --stop-when-empty --max-time=50')
+    ->everyMinute()
+    ->when(fn (): bool => ! in_array(config('queue.default'), ['sync', 'null'], true) && rescue(fn (): bool => Queue::size(ConsegnaWebhook::CODA) > 0, false, false))
+    ->withoutOverlapping(5)
+    ->runInBackground();
 
 // Chi aggiorna copiando i file: i plugin accesi si riprovano e ripartono da soli
 Schedule::command('plugin:verifica')
@@ -104,9 +116,8 @@ Schedule::command('plugin:verifica')
     ->when(fn (): bool => is_file((string) config('plugin.stato')))
     ->withoutOverlapping();
 
-// I failed_jobs più vecchi di 7 giorni vengono eliminati (sono già stati
-// ritentati dal retry quotidiano: se falliscono ancora dopo una settimana
-// restano tracciati nei log applicativi). La durata sta in LogPulisci con le
+// I failed_jobs più vecchi di 7 giorni vengono eliminati (restano tracciati
+// nei log applicativi). La durata sta in LogPulisci con le
 // altre regole di conservazione (#70): failed_jobs non ha uno stato
 // "risolto", retry ed elimina tolgono già la riga.
 Schedule::command('queue:prune-failed', ['--hours' => LogPulisci::ORE_JOB_FALLITI])

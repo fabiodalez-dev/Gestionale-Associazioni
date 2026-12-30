@@ -43,6 +43,7 @@ use App\Services\Sistema\ComuniItalianiService;
 use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
 use App\Support\ModalitaAsdAttiva;
+use App\Support\RitentativiEmail;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\ScheduledTaskFinished;
@@ -99,6 +100,8 @@ class AppServiceProvider extends ServiceProvider
 
         DbDumperFactory::extend('mysql', fn (): DumpMySql => new DumpMySql);
         DbDumperFactory::extend('mariadb', fn (): DumpMariaDb => new DumpMariaDb);
+
+        RitentativiEmail::registra();
 
         $this->registerHealthChecks();
 

@@ -314,6 +314,10 @@ Su hosting condiviso, dove un worker permanente non si può tenere acceso, basta
 cd /home/utente/public_html && php artisan schedule:run >> /dev/null 2>&1 && php artisan queue:work --queue=default,stampa --stop-when-empty --max-time=50 >> /dev/null 2>&1
 ```
 
+Le consegne dei webhook hanno una coda loro, `webhooks`: la smaltisce lo scheduler, un minuto alla volta, senza far aspettare email e codici di firma. Il comando del worker non cambia.
+
+Un'email che non parte si riprova da sola dopo 1, 5 e 15 minuti. Quello che fallisce ancora resta per 7 giorni in **Sistema → Job falliti**, dove si rilancia a mano: non riparte più da solo la notte.
+
 Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si ferma per più di un giorno, l'avviso in dashboard del super admin.
 
 **Senza cron.** Se lo scheduler non dà segni di vita da più di 5 minuti, una visita al sito al minuto recupera dopo la risposta, entro 20 secondi, le attività che sarebbero dovute partire: prima le scadenze delle prenotazioni (con l'avanzamento della lista d'attesa) e la coda email, poi le altre, ciascuna una volta sola anche se ne ha saltate diverse, infine la coda dei job (non la stampa massiva delle tessere, che ha una coda sua lasciata al cron: senza cron la stampa oltre le 500 tessere viene rifiutata). I comandi girano nello stesso processo PHP, quindi funziona anche dove `exec` e `proc_open` sono disabilitati. Serve però PHP-FPM o LiteSpeed, che chiudono la risposta prima del lavoro: con Apache mod_php o CGI il visitatore aspetterebbe fino alla fine, quindi lì il recupero dal web resta spento e serve il cron. Restano fuori il backup (`backup:run`, troppo lungo per una richiesta web) e i battiti di `/health`, che così continua a segnalare che il cron manca. Le attività partono solo quando qualcuno apre il sito, quindi in ritardo nelle ore senza visite: per questo il cron resta consigliato.

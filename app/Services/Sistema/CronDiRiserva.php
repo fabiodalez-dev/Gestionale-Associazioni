@@ -2,6 +2,7 @@
 
 namespace App\Services\Sistema;
 
+use App\Jobs\ConsegnaWebhook;
 use App\Support\ContestoDiSistema;
 use App\Support\LockNominato;
 use Cron\CronExpression;
@@ -34,8 +35,8 @@ use function Illuminate\Support\defer;
  *   binario PHP può essere php-fpm e proc_open spesso è disabilitato.
  * - Prima le attività che non possono aspettare (scadenze delle
  *   prenotazioni, coda email), poi le altre, poi queue:work con il tempo che
- *   resta, solo sulla coda predefinita: la stampa massiva ha una coda sua
- *   (StampaMassivaInCoda::CODA) che resta al cron vero. Quello che non ci
+ *   resta, sulla coda predefinita e poi su quella dei webhook: la stampa
+ *   massiva ha una coda sua (StampaMassivaInCoda::CODA) che resta al cron vero. Quello che non ci
  *   sta nel budget passa alla visita successiva.
  * - Girano in un contesto di sistema (ContestoDiSistema): né l'utente né
  *   la sessione né il tenant pubblico della visita che le fa partire.
@@ -195,11 +196,11 @@ class CronDiRiserva
             $restante = (int) floor($budgetSecondi - (microtime(true) - $inizio));
             if ($restante >= 1 && ! in_array(config('queue.default'), ['sync', 'null'], true)) {
                 try {
-                    // Solo la coda predefinita: i job lunghi (stampa massiva,
+                    // Prima la coda predefinita, poi i webhook: i job lunghi (stampa massiva,
                     // StampaMassivaInCoda::CODA) supererebbero il tempo della
                     // richiesta e verrebbero uccisi a metà. Restano al cron vero
                     Artisan::call('queue:work', [
-                        '--queue' => StatoCron::codaPredefinita(),
+                        '--queue' => StatoCron::codaPredefinita().','.ConsegnaWebhook::CODA,
                         '--stop-when-empty' => true,
                         '--max-time' => $restante,
                     ]);

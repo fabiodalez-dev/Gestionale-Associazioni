@@ -58,6 +58,9 @@ class Utente extends Authenticatable implements HasLocalePreference
         self::RUOLO_OPERATORE,
     ];
 
+    /** Collegamento con la propria scheda socio, da togliere (#411). */
+    public const SENZA_SOCIO = ['socio_id' => null, 'socio_impronta' => null];
+
     /** Non è nel database: durante un login, vero se la persona non era mai entrata (AggiornaContestoLogin). */
     public ?bool $primoAccesso = null;
 
@@ -84,6 +87,7 @@ class Utente extends Authenticatable implements HasLocalePreference
         'oidc_issuer',
         'oidc_sub',
         'oidc_email',
+        'socio_impronta',
     ];
 
     /** @var list<string> attributi esclusi dall'activity log */
@@ -96,6 +100,8 @@ class Utente extends Authenticatable implements HasLocalePreference
         'oidc_issuer',
         'oidc_sub',
         'oidc_email',
+        'socio_id',
+        'socio_impronta',
     ];
 
     protected function casts(): array
@@ -120,13 +126,17 @@ class Utente extends Authenticatable implements HasLocalePreference
      */
     protected static function booted(): void
     {
-        // Il collegamento con Google o con l'SSO apre il pannello senza password: cade
+        // Il collegamento con Google o con l'SSO apre il pannello senza password, e
+        // quello con la scheda socio apre l'area soci: cadono
         // quando l'account passa di mano (nuova email), viene disattivato o
         // riceve una password da altri (recupero, invito, super admin)
         static::updating(function (self $utente): void {
             if ($utente->isDirty('email') || ($utente->isDirty('attivo') && ! $utente->attivo)
                 || ($utente->isDirty('password_hash') && auth('web')->id() !== $utente->id)) {
-                $utente->forceFill(array_fill_keys(['google_sub', 'google_email', 'oidc_issuer', 'oidc_sub', 'oidc_email'], null));
+                $utente->forceFill(array_fill_keys(['google_sub', 'google_email', 'oidc_issuer', 'oidc_sub', 'oidc_email'], null) + self::SENZA_SOCIO);
+            }
+            if ($utente->isDirty('associazione_id')) {
+                $utente->forceFill(self::SENZA_SOCIO);
             }
             if ($utente->isDirty('password_hash')) {
                 $utente->senza_password = false;

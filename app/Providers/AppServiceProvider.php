@@ -36,6 +36,7 @@ use App\Observers\EventoGoogleCalendarObserver;
 use App\Observers\PrenotazioneObserver;
 use App\Observers\QuotaObserver;
 use App\Observers\WebhookObserver;
+use App\Services\Accesso\PonteAreaSoci;
 use App\Services\Backup\MariaDb as DumpMariaDb;
 use App\Services\Backup\MySql as DumpMySql;
 use App\Services\Backup\RegistroBackup;
@@ -50,11 +51,15 @@ use App\Services\Sistema\CronDiRiserva;
 use App\Support\LegameSessione;
 use App\Support\ModalitaAsdAttiva;
 use App\Support\RitentativiEmail;
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -136,6 +141,11 @@ class AppServiceProvider extends ServiceProvider
 
         $this->forzaUrlApplicazione();
 
+        // Il socio dell'area soci è chi è entrato: le sedi assegnate a chi ha aperto anche
+        // il pannello nello stesso browser non lo devono nascondere
+        Auth::provider('soci', fn (Application $app, array $config): EloquentUserProvider => (new EloquentUserProvider($app->make('hash'), $config['model']))
+            ->withQuery(fn (Builder $query) => $query->withoutGlobalScope('sede')));
+
         // Audit accessi (f.25 piano "Gestione 2"): Login/Failed/Logout
         // di tutte le guard registrati best-effort nella tabella accessi
         Event::subscribe(RegistraAccesso::class);
@@ -153,6 +163,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, function (Login $evento): void {
             if (in_array($evento->guard, ['web', 'account', 'socio'], true) && app()->bound('request') && request()->hasSession()) {
                 LegameSessione::aggiorna(request(), $evento->guard, $evento->user);
+                if ($evento->guard === 'socio') {
+                    // Un accesso proprio non dipende più dal pannello
+                    request()->session()->forget(PonteAreaSoci::SESSIONE);
+                }
             }
         });
 

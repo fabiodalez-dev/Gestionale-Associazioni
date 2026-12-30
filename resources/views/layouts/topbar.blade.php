@@ -56,6 +56,12 @@
                 </div>
                 <div class="dropdown-divider"></div>
                 <a class="dropdown-item" href="{{ route('profile.show') }}"><i class="bi bi-person-gear"></i>Profilo e sicurezza</a>
+                @if (app(\App\Services\Accesso\PonteAreaSoci::class)->socio($utente) !== null)
+                    <form method="POST" action="{{ route('profile.area-soci') }}" class="m-0">
+                        @csrf
+                        <button type="submit" class="dropdown-item"><i class="bi bi-person-badge"></i>La mia area soci</button>
+                    </form>
+                @endif
                 @if (\Illuminate\Support\Facades\Route::has('configurazioni.index') && $tenantAttivo && ($utente->isSuperAdmin() || $utente->isAdminAssociazione()))
                     <a class="dropdown-item" href="{{ route('configurazioni.index') }}"><i class="bi bi-gear"></i>Impostazioni associazione</a>
                 @endif

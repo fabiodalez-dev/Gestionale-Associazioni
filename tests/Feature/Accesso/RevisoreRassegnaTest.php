@@ -41,6 +41,8 @@ class RevisoreRassegnaTest extends TestCase
         'two-factor.enable', 'two-factor.confirm', 'two-factor.disable', 'two-factor.regenerate-recovery-codes',
         'profile.riepilogo', 'profile.aspetto', 'profile.dispositivi.chiudi-tutti', 'google.scollega', 'oidc.scollega',
         'calendario-personale.genera', 'calendario-personale.revoca',
+        // La propria area soci: si collega solo con i due accessi aperti (PonteAreaSociTest)
+        'profile.area-soci', 'profile.area-soci.collega', 'profile.area-soci.scollega',
         'fascicolo.store',
         // Il PDF dei verbali che può già leggere
         'verbali.libro.store',

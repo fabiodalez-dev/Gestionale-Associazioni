@@ -5563,12 +5563,16 @@ CREATE TABLE `utenti` (
   `oidc_sub` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
   `oidc_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `senza_password` tinyint(1) NOT NULL DEFAULT '0',
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `socio_impronta` varchar(64) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `utenti_email_unique` (`email`),
   UNIQUE KEY `utenti_google_sub_unique` (`google_sub`),
   UNIQUE KEY `utenti_oidc_issuer_oidc_sub_unique` (`oidc_issuer`,`oidc_sub`),
+  UNIQUE KEY `utenti_socio_id_unique` (`socio_id`),
   KEY `utenti_associazione_id_index` (`associazione_id`),
-  CONSTRAINT `utenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+  CONSTRAINT `utenti_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `utenti_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `valori_campi_personalizzati`;
@@ -6137,6 +6141,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_170005_create_turni_contributi_table', 1),
 ('2026_12_31_170006_add_istruttoria_to_moduli', 1),
 ('2026_12_31_170007_create_progetti_indicatori_tables', 1),
-('2026_12_31_170008_add_webhook_inviato_at_to_annunci', 1);
+('2026_12_31_170008_add_webhook_inviato_at_to_annunci', 1),
+('2026_12_31_180001_add_socio_to_utenti_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

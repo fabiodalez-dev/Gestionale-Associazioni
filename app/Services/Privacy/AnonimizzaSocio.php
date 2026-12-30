@@ -43,6 +43,7 @@ use App\Models\SocioTag;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\TurnoContributo;
 use App\Models\Tutela;
+use App\Models\Utente;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Models\VerbaleFirmatario;
 use App\Models\ViaggioMezzo;
@@ -107,6 +108,7 @@ class AnonimizzaSocio
                 foreach (self::DA_CANCELLARE as $modello) {
                     $modello::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->toBase()->delete();
                 }
+                Utente::query()->where('socio_id', $socio->id)->toBase()->update(Utente::SENZA_SOCIO);
                 Prenotazione::togliPartecipanti(Prenotazione::query()->withoutGlobalScopes()->delBeneficiario($socio->associazione_id, $socio->id));
                 RubricaContatto::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('mittente_socio_id', $socio->id)->orWhere('destinatario_socio_id', $socio->id))->toBase()->delete();
                 CalendarioFeedToken::query()->withoutGlobalScopes()->where('proprietario_type', $socio->getMorphClass())->where('proprietario_id', $socio->id)->toBase()->delete();

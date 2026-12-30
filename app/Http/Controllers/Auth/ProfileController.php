@@ -11,6 +11,7 @@ use App\Models\Utente;
 use App\Services\Accesso\AccessiEsterni;
 use App\Services\Accesso\AccessoEsterno;
 use App\Services\Accesso\ObbligoDoppioFattore;
+use App\Services\Accesso\PonteAreaSoci;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Privacy\DatiPersonali;
@@ -23,7 +24,7 @@ class ProfileController extends Controller
     /**
      * Pagina profilo: cambio password, gestione 2FA (TOTP) e dispositivi connessi.
      */
-    public function show(Request $request, AccessiEsterni $accessi, SenzaPassword $senzaPassword, SessioniStaff $sessioni, ObbligoDoppioFattore $obbligo): View
+    public function show(Request $request, AccessiEsterni $accessi, SenzaPassword $senzaPassword, SessioniStaff $sessioni, ObbligoDoppioFattore $obbligo, PonteAreaSoci $ponte): View
     {
         /** @var Utente $utente */
         $utente = $request->user();
@@ -55,6 +56,8 @@ class ProfileController extends Controller
             'staffBloccato' => $request->attributes->getBoolean(EnsureStaff2fa::BLOCCATO),
             'messaggioBlocco' => EnsureStaff2fa::MESSAGGIO,
             'twoFactorChiesta' => $obbligo->riguarda($utente),
+            'socioCollegato' => $ponte->socio($utente),
+            'socioDaCollegare' => $ponte->daCollegare($request, $utente),
             'dispositivi' => $sessioni->elenco($request, $utente),
             'sessioneCorrente' => $sessioni->corrente($request, $utente),
         ]);

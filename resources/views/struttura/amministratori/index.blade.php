@@ -48,6 +48,16 @@
                             <span class="badge {{ $u->attivo ? 'bg-success' : 'bg-secondary' }}">{{ $u->attivo ? 'Attivo' : 'Disattivo' }}</span>
                         </td>
                         <td class="text-end">
+                            @if ($u->socio_id !== null)
+                                <form method="POST" action="{{ route('amministratori.area-soci.scollega', $u) }}" class="d-inline"
+                                      data-conferma="Scollegare la scheda socio? Per aprire l'area soci dovrà entrare con la sua password e collegarla di nuovo.">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="btn btn-sm btn-outline-secondary" type="submit" title="Scollega la scheda socio">
+                                        <i class="bi bi-person-dash"></i>
+                                    </button>
+                                </form>
+                            @endif
                             <form method="POST" action="{{ route('amministratori.reinvia-invito', $u) }}" class="d-inline">
                                 @csrf
                                 <button class="btn btn-sm btn-outline-secondary" type="submit" title="Reinvia invito">

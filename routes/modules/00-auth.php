@@ -4,6 +4,7 @@ use App\Http\Controllers\AspettoController;
 use App\Http\Controllers\Auth\AccessoGoogleController;
 use App\Http\Controllers\Auth\AccessoOidcController;
 use App\Http\Controllers\Auth\ConfermaCodiceController;
+use App\Http\Controllers\Auth\PonteAreaSociController;
 use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\Auth\RiepilogoController;
 use App\Http\Controllers\Auth\SessioniStaffController;
@@ -39,6 +40,11 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/profilo/dispositivi/{sessione}', [SessioniStaffController::class, 'chiudi'])->whereUuid('sessione')->name('profile.dispositivi.chiudi');
     Route::put('/profilo/aspetto', AspettoController::class)->defaults('guardia', 'web')->name('profile.aspetto');
     Route::get('/profilo/dati-personali', [ProfileController::class, 'dati'])->name('profile.dati');
+
+    // «La mia area soci» per chi è anche socio (#411)
+    Route::post('/profilo/area-soci', [PonteAreaSociController::class, 'entra'])->middleware('throttle:20,1')->name('profile.area-soci');
+    Route::delete('/profilo/area-soci', [PonteAreaSociController::class, 'scollega'])->name('profile.area-soci.scollega');
+    Route::post('/profilo/area-soci/collega', [PonteAreaSociController::class, 'collega'])->middleware('password.confirm')->name('profile.area-soci.collega');
 
     // Selettore associazione del super_admin (sidebar)
     Route::post('/tenant/switch', TenantSwitchController::class)->name('tenant.switch');

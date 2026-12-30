@@ -6,17 +6,29 @@ use App\Data\ApiV1\QuotaData;
 use App\Http\Controllers\Api\V1\Concerns\ApiV1Responses;
 use App\Http\Controllers\Api\V1\Concerns\FileApi;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ApiV1\Concerns\CorpoJson;
+use App\Http\Requests\Quote\RegistraPagamentoRequest;
+use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Models\Socio;
+use App\Models\Utente;
 use App\Services\ApiV1\ApiClientContext;
 use App\Services\Asd\NotaFiscaleRicevuta;
+use App\Services\Pagamenti\BonificoQuota;
+use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\RicevutaService;
+use App\Services\Quote\CalcoloQuota;
+use App\Services\Quote\TermineQuota;
+use App\Support\ModalitaAsdAttiva;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\Exceptions\InvalidFilterQuery;
@@ -24,11 +36,13 @@ use Spatie\QueryBuilder\Exceptions\InvalidSortQuery;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
- * REST API v1 — quote (sola lettura, permesso quote:read).
+ * REST API v1 — quote: lettura (quote:read), creazione (quote:write) e
+ * pagamenti (quote.pagamenti:write, #374).
  */
 class QuotaApiController extends Controller
 {
     use ApiV1Responses;
+    use CorpoJson;
     use FileApi;
 
     /** Stati filtro ammessi (parità legacy). */
@@ -60,6 +74,7 @@ class QuotaApiController extends Controller
         $quote = Quota::allTenants()
             ->where('socio_id', $socio->id)
             ->where('associazione_id', $socio->associazione_id)
+            ->withExists($this->conRicevuta())
             ->orderByDesc('anno')
             ->get();
 
@@ -86,9 +101,12 @@ class QuotaApiController extends Controller
     {
         $client = $this->apiClient($request);
         $quota = $this->quota($client, $id)
-            ->with(['socio' => fn ($q) => $q->withoutGlobalScope('associazione'), 'associazione:id,nome'])->first();
+            ->with(['socio' => fn ($q) => $q->withoutGlobalScope('associazione'), 'associazione:id,nome'])->withExists($this->conRicevuta())->first();
         if ($quota === null) {
             return $this->apiError(404, 'not_found', 'Quota non trovata.');
+        }
+        if (! $quota->isPagata()) {
+            $quota->codicePagamento();
         }
 
         return response()->json(['success' => true, 'quota' => QuotaData::fromQuota($quota, conSocio: true, globale: $client->isGlobale())->toArray() + [
@@ -131,6 +149,172 @@ class QuotaApiController extends Controller
             + ['Content-Disposition' => 'attachment; filename="'.$ricevute->nomeFile($ricevuta).'"']);
     }
 
+    /**
+     * POST /api/v1/quote — una quota da pagare. L'importo è quello scritto:
+     * le riduzioni automatiche non si applicano. Con non_duplicare, se il
+     * socio ne ha già una dello stesso anno e tipo risponde con quella.
+     */
+    public function store(Request $request): JsonResponse
+    {
+        $corpo = $this->pulisci($this->corpoJson($request));
+        $associazione = $this->associazioneScelta($request, $corpo['associazione_id'] ?? null);
+        if ($associazione instanceof JsonResponse) {
+            return $associazione;
+        }
+        $dati = $this->valida($corpo, [
+            // Con la sede di chi possiede il token: resta lo scope del modello
+            'socio_id' => ['bail', 'required', 'uuid', function (string $campo, mixed $id, Closure $fail) use ($associazione): void {
+                if (! Socio::allTenants()->where('associazione_id', $associazione->id)->whereKey($id)->exists()) {
+                    $fail('non trovato in questa associazione.');
+                }
+            }],
+            'anno' => ['required', 'integer', 'between:2000,2100'],
+            'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999.99'],
+            'data_scadenza' => ['nullable', 'string', 'date_format:Y-m-d'],
+            'tipo' => ['nullable', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:1000'],
+            'non_duplicare' => ['sometimes', 'required', 'boolean'],
+        ]);
+        $chiave = ['associazione_id' => $associazione->id, 'socio_id' => $dati['socio_id'], 'anno' => (int) $dati['anno'], 'tipo' => $dati['tipo'] ?? 'Quota Associativa'];
+
+        $quota = DB::transaction(function () use ($chiave, $dati, $associazione): Quota {
+            // Due invii insieme: il secondo aspetta e trova la prima
+            $socio = Socio::allTenants()->lockForUpdate()->findOrFail($dati['socio_id']);
+            $gia = ($dati['non_duplicare'] ?? false) ? Quota::allTenants()->where($chiave)->oldest()->first() : null;
+
+            return $gia ?? Quota::create($chiave + [
+                'importo' => $dati['importo'],
+                'data_scadenza' => $dati['data_scadenza']
+                    ?? PaymentService::scadenzaQuota($socio, $chiave['anno'], app(TermineQuota::class)->rinnovo($associazione, $chiave['anno'], $socio->sede_id)),
+                'stato' => Quota::STATO_DA_PAGARE,
+                'note' => $dati['note'] ?? null,
+            ]);
+        });
+
+        return response()->json(['success' => true, 'quota' => $this->esito($quota)], $quota->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /**
+     * POST /api/v1/quote/dettaglio/{id}/paga — un pagamento già ricevuto, con
+     * tutto ciò che ne segue: prima nota, ricevuta, tessera ed email al socio.
+     * L'importo serve a non saldare una quota con un bonifico parziale.
+     */
+    public function paga(Request $request, PaymentService $pagamenti, string $id): JsonResponse
+    {
+        $quota = $this->quota($this->apiClient($request), $id)->first();
+        if ($quota === null) {
+            return $this->apiError(404, 'not_found', 'Quota non trovata.');
+        }
+        $corpo = $this->pulisci($this->corpoJson($request));
+        if (is_string($corpo['pagante_codice_fiscale'] ?? null)) {
+            $corpo['pagante_codice_fiscale'] = strtoupper($corpo['pagante_codice_fiscale']);
+        }
+        $dati = $this->valida($corpo, [
+            'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
+            'metodo' => ['required', 'string', Rule::in(RegistraPagamentoRequest::METODI_OFFLINE)],
+            'data_pagamento' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'pagante_nome' => ['nullable', 'string', 'max:200', 'required_with:pagante_codice_fiscale'],
+            'pagante_codice_fiscale' => ['bail', 'nullable', 'string', 'max:16', 'codice_fiscale'],
+        ]);
+        $utente = $request->attributes->get('api_utente');
+        $pagante = isset($dati['pagante_nome']) ? ['nome' => $dati['pagante_nome'], 'codice_fiscale' => $dati['pagante_codice_fiscale'] ?? null] : null;
+
+        // Letto prima della transazione e tenuto in memoria: dentro, una lettura normale prima
+        // del contatore delle tessere fisserebbe la vista dei dati troppo presto (MariaDB 11.6)
+        ModalitaAsdAttiva::annoSociale($quota->associazione_id);
+
+        return DB::transaction(function () use ($quota, $pagamenti, $dati, $utente, $pagante): JsonResponse {
+            // Riletta sotto blocco: importo e distinte SEPA possono cambiare fino all'ultimo
+            $quota = Quota::allTenants()->lockForUpdate()->findOrFail($quota->id);
+            $errore = match (true) {
+                $quota->isPagata() => ['quota_already_paid', 'La quota è già pagata.'],
+                // Bloccante: una lettura normale fisserebbe la vista dei dati prima del contatore delle tessere
+                CalcoloQuota::addebitoInCorso($quota, true) => ['sepa_in_progress', 'La quota è in un addebito SEPA di cui non si sa ancora l\'esito.'],
+                abs((float) $quota->importo - (float) $dati['importo']) >= 0.005 => ['amount_mismatch', 'L\'importo non è quello della quota: il pagamento va controllato a mano.'],
+                default => null,
+            };
+            if ($errore !== null) {
+                return response()->json(['success' => false, 'error' => $errore[1], 'code' => $errore[0], 'quota' => $this->esito($quota)], 409);
+            }
+            $attivato = $pagamenti->registraIncassoAutomatico($quota, $dati['metodo'], $dati['data_pagamento'], $utente instanceof Utente ? $utente : null, $pagante);
+
+            return response()->json(['success' => true, 'socio_attivato' => $attivato, 'quota' => $this->esito($quota->refresh())]);
+        }, 3);
+    }
+
+    /**
+     * POST /api/v1/quote/dettaglio/{id}/link-pagamento — la pagina pubblica dove
+     * pagare. Il link che vale ancora resta quello: rifarlo spegnerebbe quello
+     * già mandato al socio.
+     */
+    public function linkPagamento(Request $request, PaymentService $pagamenti, BonificoQuota $bonifico, string $id): JsonResponse
+    {
+        $quota = $this->quota($this->apiClient($request), $id)->first();
+        if ($quota === null) {
+            return $this->apiError(404, 'not_found', 'Quota non trovata.');
+        }
+
+        return DB::transaction(function () use ($quota, $pagamenti, $bonifico): JsonResponse {
+            $quota = Quota::allTenants()->lockForUpdate()->findOrFail($quota->id);
+            if ($quota->isPagata()) {
+                return $this->apiError(409, 'quota_already_paid', 'La quota è già pagata.');
+            }
+            $coordinate = $bonifico->coordinate($quota);
+            if ($coordinate === null && PaymentGatewaySetting::forTenant($quota->associazione_id)?->hasOperationalGateway() !== true) {
+                return $this->apiError(409, 'payments_not_configured', 'L\'associazione non ha attivato né i pagamenti online né il bonifico.');
+            }
+            if (! $quota->hasValidPaymentToken()) {
+                $pagamenti->generatePaymentToken($quota);
+            }
+
+            return response()->json(['success' => true, 'link' => [
+                'url' => $pagamenti->paymentUrl($quota),
+                'scade_il' => $quota->payment_token_expires?->toIso8601String(),
+                'codice_pagamento' => $quota->codicePagamento(),
+                'bonifico' => $coordinate === null ? null : array_diff_key($coordinate, ['importo' => 1]),
+            ], 'quota' => $this->esito($quota)]);
+        });
+    }
+
+    /**
+     * Dopo una scrittura: ciò che serve a chi l'ha fatta, senza i dati del
+     * socio e le note, che chiedono quote:read.
+     *
+     * @return array<string, mixed>
+     */
+    private function esito(Quota $quota): array
+    {
+        return [
+            'id' => $quota->id,
+            'socio_id' => $quota->socio_id,
+            'anno' => (int) $quota->anno,
+            'tipo' => $quota->tipo,
+            'importo' => number_format((float) $quota->importo, 2, '.', ''),
+            'data_scadenza' => $quota->data_scadenza->toDateString(),
+            'stato' => $quota->isPagata() ? Quota::STATO_PAGATA : Quota::STATO_DA_PAGARE,
+            'data_pagamento' => $quota->data_pagamento?->toDateString(),
+            'metodo_pagamento' => $quota->metodo_pagamento,
+            'codice_pagamento' => $quota->codicePagamento(),
+            'ricevuta_emessa' => Ricevuta::allTenants()->where('quota_id', $quota->id)->exists(),
+        ];
+    }
+
+    /** @return array<string, Closure> */
+    private function conRicevuta(): array
+    {
+        return ['ricevuta' => fn (Builder $q) => $q->withoutGlobalScope('associazione')];
+    }
+
+    /**
+     * Il codice come arriva in una causale: maiuscole e spazi non contano.
+     *
+     * @param  Builder<covariant Model>  $query
+     */
+    private function filtraCodice(Builder $query, mixed $codice): void
+    {
+        $query->where('codice_pagamento', is_string($codice) ? CalcoloQuota::normalizza($codice) : '');
+    }
+
     /** @return Builder<Quota> */
     private function quota(ApiClientContext $client, string $id): Builder
     {
@@ -142,8 +326,8 @@ class QuotaApiController extends Controller
      * GET /api/v1/quote — lista paginata con dati socio.
      *
      * Filtri legacy: anno, stato (whitelist). In aggiunta (miglioramento 24):
-     * filter[anno], filter[stato], filter[tipo], filter[categoria] e sort
-     * (anno, importo, data_scadenza).
+     * filter[anno], filter[stato], filter[tipo], filter[categoria],
+     * codice_pagamento e sort (anno, importo, data_scadenza).
      */
     public function index(Request $request): JsonResponse
     {
@@ -164,6 +348,7 @@ class QuotaApiController extends Controller
                     AllowedFilter::partial('tipo'),
                     // Modalità ASD/SSD: associativa, corso, carnet, centro_estivo
                     AllowedFilter::exact('categoria'),
+                    AllowedFilter::callback('codice_pagamento', fn (Builder $q, mixed $valore) => $this->filtraCodice($q, $valore)),
                 ])
                 ->allowedSorts(...[
                     AllowedSort::field('anno'),
@@ -184,6 +369,10 @@ class QuotaApiController extends Controller
             $this->filtraStato($query, $stato);
         }
 
+        if ($request->filled('codice_pagamento')) {
+            $this->filtraCodice($query, $request->query('codice_pagamento'));
+        }
+
         $total = (clone $query)->count();
 
         $quote = $query
@@ -191,6 +380,7 @@ class QuotaApiController extends Controller
                 'socio' => fn ($q) => $q->withoutGlobalScope('associazione'),
                 $client->isGlobale() ? 'associazione:id,nome' : null,
             ]))
+            ->withExists($this->conRicevuta())
             ->when(
                 ! $request->filled('sort'),
                 fn (Builder $q) => $q

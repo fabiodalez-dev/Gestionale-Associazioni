@@ -52,6 +52,10 @@ final class PermessiApi
         ]],
         'quote' => ['nome' => 'Quote', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e quote di un socio', 'proprietario' => 'quote.view'],
+            self::SCRITTURA => ['descrizione' => 'Crea una quota da pagare', 'proprietario' => 'quote.create'],
+        ]],
+        'quote.pagamenti' => ['nome' => 'Pagamenti delle quote', 'azioni' => [
+            self::SCRITTURA => ['descrizione' => 'Registra un pagamento già ricevuto e prepara il link per pagare online', 'proprietario' => 'quote.update'],
         ]],
         'quote.ricevute' => ['nome' => 'Ricevute delle quote', 'azioni' => [
             self::LETTURA => ['descrizione' => 'PDF delle ricevute emesse, con codice fiscale e dati di chi ha pagato', 'proprietario' => 'quote.view'],

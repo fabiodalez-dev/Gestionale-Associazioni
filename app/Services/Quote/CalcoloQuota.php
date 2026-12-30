@@ -167,9 +167,10 @@ class CalcoloQuota
     }
 
     /** La quota è in una distinta SEPA di cui non si sa ancora l'esito. */
-    public static function addebitoInCorso(Quota $quota): bool
+    public static function addebitoInCorso(Quota $quota, bool $bloccante = false): bool
     {
-        return AddebitoSepa::query()->withoutGlobalScopes()->where('quota_id', $quota->id)->where('esito', AddebitoSepa::ESITO_IN_CORSO)->exists();
+        return AddebitoSepa::query()->withoutGlobalScopes()->where('quota_id', $quota->id)->where('esito', AddebitoSepa::ESITO_IN_CORSO)
+            ->when($bloccante, fn ($q) => $q->sharedLock())->exists();
     }
 
     /** Vero se un pagamento online è già stato aperto. */

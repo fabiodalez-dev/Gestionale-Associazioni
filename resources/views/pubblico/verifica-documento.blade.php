@@ -68,6 +68,11 @@
                                 <p><strong>{{ __('Data della riunione:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
                                 <p class="text-break"><strong>{{ __('Impronta del testo firmato:') }}</strong> <span class="codice">{{ $documento->impronta }}</span></p>
                                 <p class="small text-muted">{{ __('Confronta l\'impronta con quella stampata sul verbale: se è diversa, il testo non è quello firmato. Se è uguale non basta a provarlo, perché il testo di un PDF si può cambiare: per averne certezza chiedi il verbale all\'associazione.') }}</p>
+                            @elseif (in_array($documento->tipo, \App\Models\DocumentoVerificabile::REGISTRI, true))
+                                @if ($documento->riferimento)<p><strong>{{ __('Riferimento:') }}</strong> {{ $documento->riferimento }}</p>@endif
+                                <p><strong>{{ __('Archiviato il:') }}</strong> {{ $documento->data_documento?->format('d/m/Y') }}</p>
+                                <p class="text-break"><strong>{{ __('Impronta SHA-256 del file:') }}</strong> <span class="codice">{{ $documento->impronta }}</span></p>
+                                <p class="small text-muted">{{ __('Calcola l\'impronta SHA-256 del PDF che hai ricevuto: se è uguale, il file è quello archiviato dall\'associazione. La data è quella del gestionale, non una marca temporale.') }}</p>
                             @else
                                 <p><strong>{{ __('Anno:') }}</strong> {{ $documento->riferimento }}</p>
                                 @if ($documento->ore !== null)

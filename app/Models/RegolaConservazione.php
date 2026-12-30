@@ -25,7 +25,7 @@ class RegolaConservazione extends Model
         'soci_cessati' => [
             'nome' => 'Soci cessati',
             'da' => 'dalla data di cessazione',
-            'cosa' => 'Restano nome, codice fiscale, data di nascita, date e numero di socio per il libro soci, con cariche, assemblee, quote e ricevute. Si cancellano contatti, indirizzo, tutore, foto, note, documenti, firme sui moduli, campi personalizzati, abilitazioni, storico delle email, accesso, recapiti da istruttore e nelle trattative, indirizzi IP di firme e consensi. L\'account del sito segue la sua regola qui sotto.',
+            'cosa' => 'Restano nome, codice fiscale, data di nascita, date e numero di socio per il libro soci, con cariche, assemblee, quote e ricevute. Si cancellano contatti, indirizzo, tutore, foto, note, documenti, firme sui moduli, campi personalizzati, abilitazioni, storico delle email, accesso, recapiti da istruttore e nelle trattative, indirizzi IP di firme e consensi. Le copie archiviate del libro soci non hanno l\'indirizzo e restano. L\'account del sito segue la sua regola qui sotto.',
             'minimo' => self::ANNO,
         ],
         'domande_rifiutate' => [

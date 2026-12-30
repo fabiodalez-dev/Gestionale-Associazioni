@@ -50,6 +50,13 @@ class DocumentoVerificabile extends Model
 
     public const TIPO_VERBALE = 'verbale';
 
+    /** Copie archiviate dei registri (#384): tipo del registro => tipo del documento. */
+    public const REGISTRI = [
+        RegistroArchiviato::PROTOCOLLO => 'registro_protocollo',
+        RegistroArchiviato::LIBRO_SOCI => 'registro_libro_soci',
+        RegistroArchiviato::VOLONTARI => 'registro_volontari',
+    ];
+
     public const STATO_VALIDO = 'valido';
 
     public const STATO_ANNULLATO = 'annullato';
@@ -117,7 +124,7 @@ class DocumentoVerificabile extends Model
             self::TIPO_ATTESTATO_VOLONTARIATO => 'Attestato di volontariato',
             self::TIPO_ATTESTATO_PARTECIPAZIONE => 'Attestato di partecipazione',
             self::TIPO_VERBALE => 'Verbale firmato con codice',
-            default => 'Documento',
+            default => RegistroArchiviato::TIPI[array_search($this->tipo, self::REGISTRI, true)] ?? 'Documento',
         };
     }
 }

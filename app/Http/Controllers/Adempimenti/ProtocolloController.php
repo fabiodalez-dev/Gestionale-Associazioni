@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Progetto;
 use App\Models\RegistrazioneProtocollo;
+use App\Models\RegistroArchiviato;
 use App\Services\Adempimenti\LetturaEmail;
+use App\Services\Registro\RegistriArchiviati;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\ProtocolloSettings;
@@ -53,6 +55,7 @@ class ProtocolloController extends Controller
             'progetto' => $progetto,
             'rispondi' => $rispondi,
             'promemoria' => $this->associazione()->impostazioni(ProtocolloSettings::class)->promemoria,
+            'archiviati' => app(RegistriArchiviati::class)->riquadro($request->user(), RegistroArchiviato::PROTOCOLLO, $anno),
             'aperti' => RegistrazioneProtocollo::query()->daRiscontrare()->count(),
             'registrazioni' => RegistrazioneProtocollo::query()->with(['precedente', 'seguiti', 'progetto:id,nome'])
                 // Un numero intero, i termini aperti e un progetto si cercano in tutti gli anni

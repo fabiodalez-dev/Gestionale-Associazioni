@@ -42,6 +42,7 @@
     </tbody>
 </table></div>
 {{ $volontari->links() }}
+@include('registro._registri-archiviati')
 @can('create', \App\Models\VolontarioRegistro::class)
 <div class="card mb-4" id="iscrivi"><div class="card-body">
     <h2 class="h5">Iscrivi un volontario</h2>

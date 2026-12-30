@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Adempimenti;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\PolizzaVolontari;
+use App\Models\RegistroArchiviato;
 use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\VolontarioRegistro;
+use App\Services\Registro\RegistriArchiviati;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\VolontariTurni\RegistroVolontari;
@@ -62,6 +64,7 @@ class RegistroVolontariController extends Controller
             'attivi' => $attivi,
             'polizze' => $polizze,
             'scoperte' => $scoperte,
+            'archiviati' => app(RegistriArchiviati::class)->riquadro($request->user(), RegistroArchiviato::VOLONTARI),
             'daIscrivere' => $this->registro->daIscrivere(),
             'daVerificare' => $this->registro->daVerificare(),
             'numeroSocio' => $request->string('numero_socio')->limit(50, '')->toString(),

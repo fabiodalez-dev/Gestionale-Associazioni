@@ -19,6 +19,7 @@
     {!! $logoImg !!}
     <h1>Registro dei volontari</h1>
     <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ now()->format('d/m/Y') }}.</p>
+    @isset($archivio)@include('registro._codice-archivio')@endisset
     @foreach (\App\Models\VolontarioRegistro::SEZIONI as $sezione => $nome)
         <h2>{{ $nome }}</h2>
         <table>

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Registro;
 use App\Exports\LibroSociExport;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
+use App\Models\RegistroArchiviato;
 use App\Models\Socio;
 use App\Services\Pdf\PdfABlocchi;
 use App\Services\Registro\CampiLibroSoci;
 use App\Services\Registro\LibroSociService;
+use App\Services\Registro\RegistriArchiviati;
 use App\Services\RegistroAttivita\Annota;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -44,6 +46,7 @@ class LibroSociController extends Controller
             'perAnno' => collect($righe)->groupBy('anno')->sortKeysDesc(),
             'anno' => $anno,
             'anni' => $this->libro->anni(),
+            'archiviati' => app(RegistriArchiviati::class)->riquadro($request->user(), RegistroArchiviato::LIBRO_SOCI),
         ]);
     }
 

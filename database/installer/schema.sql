@@ -3781,6 +3781,27 @@ CREATE TABLE `raccolte_fondi` (
   CONSTRAINT `raccolte_fondi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `registri_archiviati`;
+CREATE TABLE `registri_archiviati` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `tipo` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `anno` smallint unsigned DEFAULT NULL,
+  `lotto` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `parte` smallint unsigned NOT NULL DEFAULT '1',
+  `parti` smallint unsigned NOT NULL DEFAULT '1',
+  `righe` int unsigned NOT NULL DEFAULT '0',
+  `contenuto` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `archiviato_da` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `registri_archiviati_archiviato_da_foreign` (`archiviato_da`),
+  KEY `idx_registri_archiviati_tipo` (`associazione_id`,`tipo`,`anno`),
+  CONSTRAINT `registri_archiviati_archiviato_da_foreign` FOREIGN KEY (`archiviato_da`) REFERENCES `utenti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `registri_archiviati_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 DROP TABLE IF EXISTS `registro_volontari`;
 CREATE TABLE `registro_volontari` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -6030,6 +6051,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_130001_create_passaggi_auto_tables', 1),
 ('2026_12_31_140001_add_lingua_to_soci_and_email_templates', 1),
 ('2026_12_31_150001_add_promemoria_to_protocollo_table', 1),
-('2026_12_31_150002_add_donazione_to_ricevute_table', 1);
+('2026_12_31_150002_add_donazione_to_ricevute_table', 1),
+('2026_12_31_160001_create_registri_archiviati_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\AttestatoPartecipazione;
 use App\Models\DocumentoVerificabile;
 use App\Models\Quota;
+use App\Models\RegistroArchiviato;
 use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\Verbale;
@@ -158,6 +159,27 @@ class DocumentoVerificaService
             'data_documento' => $verbale->data_riunione->toDateString(),
             'impronta' => $impronta,
         ]);
+    }
+
+    /**
+     * Codice di un registro archiviato (#384). Il codice c'è già, perché è
+     * stampato nel PDF: qui si salva con l'impronta di quel file.
+     */
+    public function perRegistro(RegistroArchiviato $registro, DocumentoVerificabile $documento, string $impronta): DocumentoVerificabile
+    {
+        $tipo = DocumentoVerificabile::REGISTRI[$registro->tipo];
+        $documento->fill([
+            'associazione_id' => $registro->associazione_id,
+            'tipo' => $tipo,
+            'origine_type' => $registro->getMorphClass(),
+            'origine_id' => $registro->getKey(),
+            'riferimento' => trim($registro->anno.($registro->parti > 1 ? ' ('.$registro->parte.'/'.$registro->parti.')' : '')) ?: null,
+            'data_documento' => now()->toDateString(),
+            'impronta' => $impronta,
+            'chiave_valida' => $tipo.':'.$registro->getKey(),
+        ])->save();
+
+        return $documento;
     }
 
     public function diVerbale(Verbale $verbale): ?DocumentoVerificabile

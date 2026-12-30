@@ -80,6 +80,7 @@ final class PermessiApi
         ]],
         'segreteria' => ['nome' => 'Richieste dei soci', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Richieste dei soci alla segreteria, con i messaggi e gli allegati', 'proprietario' => 'segreteria.view'],
+            self::SCRITTURA => ['descrizione' => 'Risposte ai soci, che arrivano per email, incaricato e chiusura', 'proprietario' => 'segreteria.update'],
         ]],
         'appuntamenti' => ['nome' => 'Appuntamenti con la segreteria', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Agenda degli appuntamenti presi dai soci, con il motivo', 'proprietario' => 'segreteria.view'],

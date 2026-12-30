@@ -79,8 +79,11 @@ class RichiesteSegreteria
         $this->avvisaSegreteria($richiesta);
     }
 
-    /** @return bool falso se non c'è un indirizzo a cui avvisare chi ha scritto */
-    public function rispondi(RichiestaSegreteria $richiesta, Utente $utente, string $testo, ?UploadedFile $file, bool $chiudi): bool
+    /**
+     * @param  Utente|null  $utente  null se risponde una chiave API, che non è di nessuno in particolare
+     * @return bool falso se non c'è un indirizzo a cui avvisare chi ha scritto
+     */
+    public function rispondi(RichiestaSegreteria $richiesta, ?Utente $utente, string $testo, ?UploadedFile $file, bool $chiudi): bool
     {
         $messaggio = DB::transaction(function () use ($richiesta, $utente, $testo, $file, $chiudi): MessaggioSegreteria {
             $this->blocca($richiesta)->update([
@@ -88,17 +91,45 @@ class RichiesteSegreteria
                 'chiusa_il' => $chiudi ? now() : null, 'da_rispondere' => false, 'ultimo_messaggio_il' => now(),
             ]);
 
-            return $this->scrivi($richiesta, $utente->nome_completo, $testo, $file, $utente);
+            return $this->scrivi($richiesta, $utente === null ? 'Segreteria' : $utente->nome_completo, $testo, $file, $utente, true);
         });
         $indirizzo = $richiesta->indirizzoRisposta();
         if ($indirizzo !== null) {
-            Notification::route('mail', $indirizzo)->notify(new MessaggioSegreteriaNotification($richiesta, $messaggio->testo));
+            Notification::route('mail', $indirizzo)->notify((new MessaggioSegreteriaNotification($richiesta, $messaggio->testo))->afterCommit());
         }
 
         return $indirizzo !== null;
     }
 
-    public function assegna(RichiestaSegreteria $richiesta, ?Utente $a, Utente $da): void
+    /**
+     * La stessa risposta mandata due volte di fila è un nuovo tentativo di chi
+     * non ha saputo com'era andata: il socio non deve ricevere due email. Se nel
+     * frattempo ha scritto lui, invece, la risposta è nuova.
+     *
+     * @return array{0: MessaggioSegreteria, 1: bool, 2: bool|null} il messaggio, se è nuovo, se l'avviso è partito (null: il messaggio c'era già)
+     */
+    public function rispondiUnaVolta(RichiestaSegreteria $richiesta, ?Utente $utente, string $testo, bool $chiudi): array
+    {
+        $ultimo = fn (): MessaggioSegreteria => MessaggioSegreteria::allTenants()->where('richiesta_id', $richiesta->id)->latest()->orderByDesc('id')->firstOrFail();
+
+        return DB::transaction(function () use ($richiesta, $utente, $testo, $chiudi, $ultimo): array {
+            $this->blocca($richiesta);
+            $gia = $ultimo();
+            if ($gia->dalla_segreteria && $gia->testo === $testo) {
+                if ($chiudi && $richiesta->stato !== RichiestaSegreteria::CHIUSA) {
+                    $this->chiudi($richiesta, true);
+                }
+
+                return [$gia, false, null];
+            }
+            $avvisato = $this->rispondi($richiesta, $utente, $testo, null, $chiudi);
+
+            return [$ultimo(), true, $avvisato];
+        });
+    }
+
+    /** @param  Utente|null  $da  chi la affida, che non serve avvisare; null dall'API con una chiave */
+    public function assegna(RichiestaSegreteria $richiesta, ?Utente $a, ?Utente $da): void
     {
         $prima = $richiesta->assegnata_a;
         $richiesta->update(['assegnata_a' => $a?->id] + ($a !== null && $richiesta->stato === RichiestaSegreteria::NUOVA ? ['stato' => RichiestaSegreteria::IN_CORSO] : []));
@@ -123,12 +154,12 @@ class RichiesteSegreteria
         Notification::send($incaricato->isNotEmpty() ? $incaricato : $tutti, new MessaggioSegreteriaNotification($richiesta));
     }
 
-    private function scrivi(RichiestaSegreteria $richiesta, string $autore, string $testo, ?UploadedFile $file, ?Utente $utente = null): MessaggioSegreteria
+    private function scrivi(RichiestaSegreteria $richiesta, string $autore, string $testo, ?UploadedFile $file, ?Utente $utente = null, bool $segreteria = false): MessaggioSegreteria
     {
         $messaggio = MessaggioSegreteria::create([
             'associazione_id' => $richiesta->associazione_id,
             'richiesta_id' => $richiesta->id,
-            'dalla_segreteria' => $utente !== null,
+            'dalla_segreteria' => $segreteria,
             'utente_id' => $utente?->id,
             'autore' => $autore,
             'testo' => $testo,

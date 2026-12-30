@@ -15,6 +15,7 @@ use App\Models\ModelloEsportazione;
 use App\Models\PrestitoAttrezzatura;
 use App\Models\Ricevuta;
 use App\Models\RichiestaIscrizione;
+use App\Models\RichiestaSegreteria;
 use App\Models\Sede;
 use App\Models\Sinistro;
 use App\Models\Socio;
@@ -55,6 +56,7 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/Adempimenti/SinistroController.php' => Sinistro::class,
         'Http/Controllers/AllegatiController.php' => Sinistro::class,
         'Http/Controllers/Api/V1/Concerns/FileApi.php' => Ricevuta::class,
+        'Http/Controllers/Api/V1/SegreteriaApiController.php' => RichiestaSegreteria::class,
         'Http/Controllers/ApiV1/ApiTokenController.php' => Utente::class,
         'Http/Controllers/AreaSoci/IstruttoreController.php' => Evento::class,
         'Http/Controllers/Asd/PaganteRicevutaController.php' => Ricevuta::class,

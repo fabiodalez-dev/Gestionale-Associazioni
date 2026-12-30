@@ -20,7 +20,7 @@
         <div class="card mb-4"><div class="card-body">
             @foreach ($richiesta->messaggi as $m)
                 <div class="border-start border-3 ps-3 mb-3 {{ $m->dalla_segreteria ? 'border-primary' : 'border-secondary' }}">
-                    <div class="text-muted">{{ $m->autore }}@if ($m->dalla_segreteria) (segreteria)@endif · {{ $m->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}</div>
+                    <div class="text-muted">{{ $m->autore }}@if ($m->dalla_segreteria && $m->autore !== 'Segreteria') (segreteria)@endif · {{ $m->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i') }}</div>
                     <div class="text-break">{!! nl2br(e($m->testo)) !!}</div>
                     @if ($file = $m->allegato())
                         <a href="{{ route('segreteria.file', [$richiesta, $m->id]) }}"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>{{ \App\Http\Controllers\AllegatiController::nomeAllegato($file) }}</a>

@@ -14,6 +14,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
+use App\Notifications\Segreteria\MessaggioSegreteriaNotification;
 use App\Services\ApiV1\EsempiWebhook;
 use App\Services\ApiV1\PermessiApi;
 use App\Services\Segreteria\AppuntamentiSegreteria;
@@ -284,6 +285,119 @@ class SegreteriaApiTest extends TestCase
             $this->leggi('appuntamenti?'.$sbagliato)->assertStatus(400)->assertJsonPath('code', 'invalid_filter');
         }
         $this->assertDocumentata('/appuntamenti', 'appuntamenti', $tutti, ['dal', 'al', 'sede_id', 'includi_disdetti', 'associazione_id']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $corpo
+     * @param  array<string, string>  $intestazioni
+     */
+    private function scrivi(string $metodo, string $percorso, array $corpo, array $intestazioni = ['X-API-Key' => 'scrive']): TestResponse
+    {
+        ApiKey::query()->withoutGlobalScopes()->where('nome', 'Bot')->exists()
+            || ApiKey::create(['associazione_id' => $this->associazione->id, 'api_key' => 'scrive', 'nome' => 'Bot', 'permessi' => ['segreteria:write'], 'attiva' => true]);
+
+        return $this->json($metodo, '/api/v1/segreteria/'.$percorso, $corpo, $intestazioni);
+    }
+
+    private function segretario(string $nome = 'Ada'): Utente
+    {
+        $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id, 'nome' => $nome, 'cognome' => 'Ferri']);
+        $utente->syncRoles(['segretario']);
+
+        return $utente;
+    }
+
+    public function test_risposta_una_volta_sola_anche_se_si_ritenta(): void
+    {
+        $this->webhook();
+        $richiesta = $this->apri();
+        $this->usciti();
+        $email = fn (int $quante) => Notification::assertSentOnDemandTimes(MessaggioSegreteriaNotification::class, $quante);
+        $email(0);
+
+        $prima = $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => ' Passa in sede '])->assertCreated()
+            ->assertJsonPath('avvisato', true)->assertJsonPath('messaggio.testo', 'Passa in sede')->assertJsonPath('messaggio.autore', 'Segreteria')->assertJsonPath('messaggio.dalla_segreteria', true)
+            ->assertJsonPath('richiesta.stato', 'in_corso')->assertJsonPath('richiesta.da_rispondere', false)->json('messaggio.id');
+        $email(1);
+        // Un'automazione che risponde non deve ricevere il webhook della sua risposta
+        $this->assertSame([], $this->usciti());
+        $this->assertDatabaseHas('activity_log', ['event' => 'inviato', 'subject_id' => $richiesta->id, 'description' => 'Risposta a una richiesta alla segreteria inviata via API (chiave API «Bot»)']);
+
+        $this->travel(5)->minutes();
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'Passa in sede'])->assertOk()->assertJsonPath('messaggio.id', $prima)->assertJsonPath('avvisato', null);
+        // Il nuovo tentativo può comunque chiuderla
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'Passa in sede', 'chiudi' => true])->assertOk()->assertJsonPath('richiesta.stato', 'chiusa');
+        $email(1);
+        $this->assertSame(2, $richiesta->messaggi()->count());
+
+        // Il socio ha riscritto: la stessa frase ora è una risposta nuova
+        app(RichiesteSegreteria::class)->aggiungi($richiesta->fresh(), 'Anna', 'Quando?', null);
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'Passa in sede', 'chiudi' => true])->assertCreated()->assertJsonPath('richiesta.stato', 'chiusa');
+        $email(2);
+
+        // Senza un indirizzo si salva e si dice
+        $this->socio->forceFill(['email' => null])->saveQuietly();
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'Altro'])->assertCreated()->assertJsonPath('avvisato', false);
+        $email(2);
+    }
+
+    public function test_risposta_con_token_e_casi_rifiutati(): void
+    {
+        $richiesta = $this->apri();
+        $ada = $this->segretario();
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'Ciao'], $this->token($ada, ['segreteria:write']))->assertCreated()->assertJsonPath('messaggio.autore', 'Ada Ferri');
+        $this->assertSame($ada->id, MessaggioSegreteria::allTenants()->where('testo', 'Ciao')->sole()->utente_id);
+
+        // Nella pagina si capisce chi ha risposto, anche quando quella persona non c'è più; la chiave API è già «Segreteria»
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'Dalla chiave'])->assertCreated();
+        $capo = $this->segretario('Lia');
+        MessaggioSegreteria::allTenants()->where('testo', 'Ciao')->update(['utente_id' => null]);
+        $this->actingAs($capo)->get(route('segreteria.show', $richiesta))->assertOk()->assertSee('Ada Ferri (segreteria)')->assertDontSee('Segreteria (segreteria)');
+
+        // La pagina aperta qui sopra lascia l'associazione nella sessione: l'API non ne ha una
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        foreach ([[], ['testo' => ''], ['testo' => str_repeat('a', 5001)], ['testo' => 'x', 'chiudi' => 'forse']] as $corpo) {
+            $this->scrivi('POST', $richiesta->id.'/risposte', $corpo)->assertStatus(400);
+        }
+        $this->scrivi('POST', $this->apri([], null, $this->socio($this->altra))->id.'/risposte', ['testo' => 'x'])->assertNotFound();
+        // La sola lettura non basta
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'x'], ['X-API-Key' => 'prova'])->assertForbidden();
+        $this->scrivi('PUT', $richiesta->id, ['stato' => 'chiusa'], ['X-API-Key' => 'prova'])->assertForbidden();
+        $soloVista = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $soloVista->syncRoles([]);
+        $soloVista->givePermissionTo('segreteria.view');
+        $this->scrivi('POST', $richiesta->id.'/risposte', ['testo' => 'x'], $this->token($soloVista, ['segreteria:write']))->assertForbidden();
+        $this->assertSame(3, $richiesta->messaggi()->count());
+    }
+
+    public function test_incaricato_e_chiusura(): void
+    {
+        $richiesta = $this->apri();
+        [$ada, $ivo] = [$this->segretario(), $this->segretario('Ivo')];
+        Notification::fake();
+
+        $this->scrivi('PUT', $richiesta->id, ['assegnata_a' => $ada->id])->assertOk()->assertJsonPath('richiesta.assegnata_a', $ada->id)->assertJsonPath('richiesta.stato', 'in_corso')
+            // Scrivere non basta per leggere
+            ->assertJsonMissingPath('richiesta.oggetto')->assertJsonMissingPath('richiesta.richiedente');
+        $this->scrivi('PUT', $richiesta->id, ['assegnata_a' => $ada->id])->assertOk();
+        Notification::assertSentToTimes($ada, MessaggioSegreteriaNotification::class, 1);
+        // Chi la prende per sé con il proprio token non si avvisa da solo
+        $this->scrivi('PUT', $richiesta->id, ['assegnata_a' => $ivo->id], $this->token($ivo, ['segreteria:write']))->assertOk();
+        Notification::assertNotSentTo($ivo, MessaggioSegreteriaNotification::class);
+
+        $this->app['auth']->forgetGuards();
+        $chiusa = $this->scrivi('PUT', $richiesta->id, ['stato' => 'chiusa'])->assertOk()->assertJsonPath('richiesta.assegnata_a', $ivo->id)->assertJsonPath('richiesta.da_rispondere', false)->json('richiesta.chiusa_il');
+        $this->assertNotNull($chiusa);
+        $this->travel(1)->hours();
+        $this->scrivi('PUT', $richiesta->id, ['stato' => 'chiusa'])->assertOk()->assertJsonPath('richiesta.chiusa_il', $chiusa);
+        $this->scrivi('PUT', $richiesta->id, ['stato' => 'in_corso', 'assegnata_a' => null])->assertOk()->assertJsonPath('richiesta.chiusa_il', null)->assertJsonPath('richiesta.assegnata_a', null);
+
+        $estranea = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->altra->id]);
+        $this->scrivi('PUT', $richiesta->id, ['assegnata_a' => $estranea->id])->assertStatus(400)->assertJsonPath('code', 'invalid_field');
+        $this->scrivi('PUT', $richiesta->id, ['stato' => 'nuova'])->assertStatus(400);
+        $this->scrivi('PUT', $richiesta->id, ['oggetto' => 'Cambiato'])->assertStatus(400)->assertJsonPath('code', 'no_valid_fields');
+        $this->scrivi('PUT', '00000000-0000-4000-8000-000000000000', ['stato' => 'chiusa'])->assertNotFound();
     }
 
     public function test_permessi_e_sedi_di_chi_possiede_il_token(): void

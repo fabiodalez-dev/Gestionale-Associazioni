@@ -267,6 +267,8 @@
     function apriSenzaRete() {
         var evento = CodaCheckin.evento();
         if (evento) { selectEvent(evento); } else { showScreen('setup'); }
+        // Se la rete c'è ma è debole l'evento «online» non arriva: la coda riparte da qui
+        sincronizza();
     }
 
     function proponiSenzaRete() {

@@ -85,7 +85,10 @@ test.describe('Check-in senza rete', () => {
         const attesa = new Promise<void>((fatto) => { rispondi = fatto; });
         await page.route('**/api/v1/eventi/*/checkin', async (r) => { await attesa; await r.fulfill({ status: 503, body: 'manutenzione' }); });
         await leggi(page, 'T-SOSPESO');
+        // L'elenco si ricarica: si sceglie da quello nuovo, non da quello ancora a schermo
+        const elenco = page.waitForResponse((r) => r.url().includes('/eventi?limit=100'));
         await page.locator('#btnChangeEvent').click();
+        await (await elenco).finished();
         await page.locator('.event-card', { hasText: secondo.titolo }).click();
         rispondi();
         await expect(page.locator('#testo-coda')).toContainText('1 lettura da inviare');
@@ -109,6 +112,9 @@ test.describe('Check-in senza rete', () => {
     test('se il controllo della chiave resta appeso si torna allo scanner', async ({ page }) => {
         const evento = creaEvento({ titolo: `Capanna ${Date.now()}`, capienza: 50 });
         await apri(page, evento.titolo);
+        await page.route('**/api/v1/eventi/*/checkin', (r) => r.fulfill({ status: 503, body: 'manutenzione' }));
+        await leggi(page, 'T-INESISTENTE');
+        await expect(page.locator('#testo-coda')).toContainText('1 lettura da inviare');
 
         // Poco segnale: la richiesta parte ma la risposta non arriva mai
         let richieste = 0;
@@ -117,9 +123,12 @@ test.describe('Check-in senza rete', () => {
         await page.reload();
         await expect.poll(() => richieste).toBe(1);
         await expect(page.locator('#screen-checkin')).toBeHidden();
+        await page.unroute('**/api/v1/eventi/*/checkin');
         await page.clock.runFor(15_000);
         await expect(page.locator('#checkin-event-name')).toHaveText(evento.titolo);
         await expect(page.locator('#screen-checkin')).toBeVisible();
+        // Quello che aspettava parte da solo, senza toccare niente
+        await expect(page.locator('#elenco-respinte')).toContainText('T-INESISTENTE');
 
         // Lo stesso con «Connetti», dopo aver chiuso la scheda
         await page.evaluate(() => sessionStorage.clear());

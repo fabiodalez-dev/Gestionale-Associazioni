@@ -12,6 +12,7 @@
         <form method="POST" action="{{ route('pubblico.volontariato.store', [$associazione->slug, $posizione->id]) }}">
             @csrf
             <x-honeypot />
+            @if ($sito !== null)<input type="hidden" name="ritorno" value="{{ $sito }}">@endif
             <div class="row g-3">
                 @foreach ([
                     ['nome', 'text', __('Nome'), 100, 'given-name'], ['cognome', 'text', __('Cognome'), 100, 'family-name'],
@@ -58,6 +59,7 @@
             </div>
         </form>
     </div></div>
+    @if ($sito !== null)<div class="mt-4">@include('pubblico._torna-al-sito', ['classe' => 'btn-outline-secondary'])</div>@endif
 </div></div>
 @endsection
 

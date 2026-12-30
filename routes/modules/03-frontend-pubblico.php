@@ -103,13 +103,13 @@ Route::prefix('a/{associazione:slug}')
         Route::get('/eventi/{evento}/immagine-social.png', [CatalogoEventiController::class, 'immagineSocial'])
             ->name('eventi.immagine-social');
 
-        Route::get('/corsi', [CorsiController::class, 'index'])->name('corsi.index');
+        Route::get('/corsi', [CorsiController::class, 'index'])->middleware(PaginaIncorporabile::class)->name('corsi.index');
         Route::get('/corsi/{corso}', [CorsiController::class, 'show'])->name('corsi.show');
 
-        Route::get('/convenzioni', ConvenzioniPubblicheController::class)->name('convenzioni');
+        Route::get('/convenzioni', ConvenzioniPubblicheController::class)->middleware(PaginaIncorporabile::class)->name('convenzioni');
 
         // Posizioni aperte per i volontari e candidatura
-        Route::get('/volontariato', [PosizioniVolontariatoController::class, 'index'])->name('volontariato.index');
+        Route::get('/volontariato', [PosizioniVolontariatoController::class, 'index'])->middleware(PaginaIncorporabile::class)->name('volontariato.index');
         Route::get('/volontariato/{mansione}', [PosizioniVolontariatoController::class, 'show'])->whereUuid('mansione')->name('volontariato.show');
         Route::post('/volontariato/{mansione}', [PosizioniVolontariatoController::class, 'store'])->whereUuid('mansione')
             ->middleware([ProtectAgainstSpam::class, 'throttle:5,1'])->name('volontariato.store');

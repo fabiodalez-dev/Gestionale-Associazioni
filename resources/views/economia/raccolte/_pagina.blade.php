@@ -4,6 +4,16 @@
     @if ($raccolta->pubblica && $associazione->isVisibilePubblicamente())
         @php($indirizzo = route('pubblico.raccolte.show', [$associazione->slug, $raccolta->id]))
         <p>Raccolti {{ $euro($raccolto) }}{{ $raccolta->obiettivo ? ' su '.$euro($raccolta->obiettivo) : '' }}. <a href="{{ $indirizzo }}" target="_blank" rel="noopener" class="text-break">{{ $indirizzo }}</a></p>
+        @if (\App\Support\PaginaIncorporata::protetta() && \App\Support\RitornoSito::origine($associazione) !== null)
+            <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label mb-0" for="codice_raccolta">Codice per mostrarla in {{ \App\Support\RitornoSito::origine($associazione) }}</label>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-copia-da="codice_raccolta" data-copia-feedback="Copiato" data-copia-ripristina="2000">Copia</button>
+                </div>
+                <textarea class="form-control form-control-sm font-monospace" id="codice_raccolta" rows="3" readonly>{{ \App\Support\PaginaIncorporata::codice($associazione, 'raccolta-'.$raccolta->id, $raccolta->nome, 'pubblico.raccolte.show', ['raccolta' => $raccolta->id]) }}</textarea>
+                <div class="form-text">Il pulsante «Dona ora» apre la raccolta a pagina intera, perché i pagamenti non funzionano dentro un'altra pagina.</div>
+            </div>
+        @endif
     @elseif ($raccolta->pubblica)
         <div class="alert alert-warning">Il sito dell'associazione è spento: la pagina non si vede.</div>
     @endif

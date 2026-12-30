@@ -18,4 +18,5 @@
             <a class="btn btn-outline-primary" href="{{ route('pubblico.iscriviti', $associazione->slug) }}">{{ __('Diventa socio') }}</a>
         </div></div>
     @endif
+    @if ($sito !== null)<div class="mt-4">@include('pubblico._torna-al-sito', ['classe' => 'btn-outline-secondary'])</div>@endif
 @endsection

@@ -176,10 +176,16 @@ class RichiestaIscrizione extends Model implements HaScadenze
             : $this->created_at?->copy()->timezone('Europe/Rome')->startOfDay();
     }
 
+    /** Chiusa dall'unione di due schede: a chi l'ha inviata non si dice che è stata rifiutata. */
+    public function isUnita(): bool
+    {
+        return $this->isRifiutata() && $this->motivo_rifiuto === self::MOTIVO_UNITA;
+    }
+
     /** Chi ha presentato la domanda su carta e non ha un'email: l'esito va comunicato a voce o per posta. */
     public function esitoDaComunicare(): bool
     {
-        return $this->isCartacea() && $this->account_id === null && $this->dati_form !== [] && blank($this->dati_form['email'] ?? null);
+        return ! $this->isUnita() && $this->isCartacea() && $this->account_id === null && $this->dati_form !== [] && blank($this->dati_form['email'] ?? null);
     }
 
     /** Ultimo giorno per decidere sulla domanda; null se non c'è un termine. */

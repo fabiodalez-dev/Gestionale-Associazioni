@@ -28,6 +28,12 @@
                         {{ __('Vedi lo stato della richiesta') }}
                     </a>
                 </div>
+            @elseif ($richiesta !== null && $richiesta->isUnita())
+                <div class="text-center py-3">
+                    <i class="bi bi-person-check text-info display-5 d-block mb-2"></i>
+                    <p class="fw-semibold mb-1">{{ __('La tua scheda esiste già') }}</p>
+                    <p class="text-muted mb-0">{{ __('L\'associazione ha già la tua scheda: chiedile di collegarla a questo account, senza inviare una nuova richiesta.') }}</p>
+                </div>
             @elseif ($richiesta !== null && $richiesta->isRifiutata())
                 <div class="text-center py-3">
                     <i class="bi bi-x-circle text-danger display-5 d-block mb-2"></i>

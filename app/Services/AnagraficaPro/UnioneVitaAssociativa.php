@@ -182,25 +182,40 @@ class UnioneVitaAssociativa
     }
 
     /**
-     * Candidato due volte alla stessa elezione: finché le candidature sono
-     * aperte quella doppia si ritira, a voto aperto non si può più.
+     * Candidato due volte alla stessa elezione: resta la candidatura accettata.
+     * Se lo sono entrambe quella doppia si ritira, ma solo finché le
+     * candidature sono aperte: a voto aperto la scheda non si cambia.
      */
     private function candidatureDoppie(Socio $principale, Socio $duplicato): void
     {
-        $sue = Candidatura::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->get()->keyBy('elezione_id');
-        $doppie = Candidatura::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)->whereIn('elezione_id', $sue->keys())->get();
+        $sue = Candidatura::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->lockForUpdate()->get()->keyBy('elezione_id');
+        $doppie = Candidatura::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)->whereIn('elezione_id', $sue->keys())->lockForUpdate()->get();
         $stati = Elezione::query()->withoutGlobalScopes()->whereIn('id', $doppie->pluck('elezione_id'))->pluck('stato', 'id');
+        [$unite, $votabili, $concluse] = [0, 0, 0];
 
-        $aperte = $doppie->filter(fn (Candidatura $c) => $stati[$c->elezione_id] === Elezione::STATO_CANDIDATURE);
-        $aperte->whereNull('ritirata_at')->each(fn (Candidatura $c) => $c->update(['ritirata_at' => now()]));
-        if ($aperte->isNotEmpty()) {
-            $this->avvisi[] = "In {$aperte->count()} elezioni il socio era candidato con entrambe le schede: quella doppia è ritirata e vale quella del principale. Controlla che sia accettata.";
+        foreach ($doppie as $doppia) {
+            $sua = $sue[$doppia->elezione_id];
+            $stato = $stati[$doppia->elezione_id];
+            if ($doppia->isValida() && ! $sua->isValida()) {
+                // Ritirata o mai accettata, sulla scheda di voto non c'è mai stata: lascia il posto all'altra
+                $sua->delete();
+                $unite++;
+            } elseif ($stato === Elezione::STATO_CANDIDATURE) {
+                $doppia->update(['ritirata_at' => $doppia->ritirata_at ?? now()]);
+                $unite++;
+            } elseif ($doppia->isValida()) {
+                $stato === Elezione::STATO_PROCLAMATA ? $concluse++ : $votabili++;
+            }
         }
 
-        $votabili = $doppie->filter(fn (Candidatura $c) => $c->isValida() && $sue[$c->elezione_id]->isValida()
-            && ! in_array($stati[$c->elezione_id], [Elezione::STATO_CANDIDATURE, Elezione::STATO_PROCLAMATA], true));
-        if ($votabili->isNotEmpty()) {
-            $this->avvisi[] = "In {$votabili->count()} elezioni già al voto il socio compare due volte fra i candidati e le preferenze possono dividersi: verificalo prima di proclamare gli eletti.";
+        if ($unite > 0) {
+            $this->avvisi[] = "In {$unite} elezioni il socio era candidato con entrambe le schede: ne resta una sola, quella accettata se c'era.";
+        }
+        if ($votabili > 0) {
+            $this->avvisi[] = "In {$votabili} elezioni già al voto il socio compare due volte fra i candidati e le preferenze possono dividersi: verificalo prima di proclamare gli eletti.";
+        }
+        if ($concluse > 0) {
+            $this->doppioni[] = "le candidature a {$concluse} elezioni concluse";
         }
     }
 
@@ -499,8 +514,11 @@ class UnioneVitaAssociativa
                 foreach ($domande as $domanda) {
                     $domanda->forceFill(['stato' => RichiestaIscrizione::STATO_RIFIUTATA, 'motivo_rifiuto' => RichiestaIscrizione::MOTIVO_UNITA, 'socio_id' => null, 'gestita_at' => now()])->save();
                 }
-                Account::query()->withoutGlobalScopes()->whereKey($domande->pluck('account_id')->filter())->update(['richiesta_socio_at' => null]);
-                $this->avvisi[] = 'La domanda di iscrizione in attesa del duplicato è stata chiusa: per questa persona vale la scheda del principale. Nessuna email è partita.';
+                $account = fn (): Builder => Account::query()->withoutGlobalScopes()->whereKey($domande->pluck('account_id')->filter());
+                $account()->update(['richiesta_socio_at' => null]);
+                $daCollegare = Account::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->exists() ? null : $account()->whereNull('socio_id')->value('email');
+                $this->avvisi[] = 'La domanda di iscrizione in attesa del duplicato è stata chiusa: per questa persona vale la scheda del principale. Nessuna email è partita.'
+                    .($daCollegare === null ? '' : " L'account che l'aveva inviata ({$daCollegare}) non è collegato a nessun socio: se è della stessa persona, collegalo tu dalla pagina dell'account.");
             }
         }
         if (filled($duplicato->codice_referral) && filled($principale->codice_referral)) {

@@ -73,6 +73,9 @@
                         <a href="{{ route('pubblico.iscriviti', $associazione->slug) }}" class="btn btn-sm btn-outline-secondary">
                             {{ __('Stato della richiesta') }}
                         </a>
+                    @elseif ($richiestaIscrizione !== null && $richiestaIscrizione->isUnita())
+                        <p class="mb-2"><span class="badge text-bg-info">{{ __('La tua scheda esiste già') }}</span></p>
+                        <p class="text-muted small mb-0">{{ __('L\'associazione ha già la tua scheda: chiedile di collegarla a questo account, senza inviare una nuova richiesta.') }}</p>
                     @elseif ($richiestaIscrizione !== null && $richiestaIscrizione->isRifiutata())
                         <p class="mb-2"><span class="badge text-bg-danger">{{ __('Richiesta rifiutata') }}</span></p>
                         @if ($richiestaIscrizione->motivo_rifiuto)

@@ -514,7 +514,9 @@ class MergeSociService
         $duplicatoModificato = false;
 
         foreach (self::CAMPI_COMPLETABILI as $campo) {
-            if (blank($principale->{$campo}) && filled($duplicato->{$campo})) {
+            // L'indirizzo segnaposto di un'unione precedente vale come vuoto
+            [$suo, $altro] = array_map(fn (Socio $socio) => $campo === 'email' && preg_match('/^merged-.+@example\.invalid$/', (string) $socio->email) ? null : $socio->{$campo}, [$principale, $duplicato]);
+            if (blank($suo) && filled($altro)) {
                 $principale->{$campo} = $duplicato->{$campo};
                 $modificato = true;
 

@@ -19,7 +19,11 @@
                         </p>
                     @endif
 
-                    @if ($ultimaRifiutata !== null)
+                    @if ($ultimaRifiutata?->isUnita())
+                        <div class="alert alert-info" role="alert">
+                            <i class="bi bi-info-circle me-1"></i>{{ __('L\'associazione ha già la tua scheda: chiedile di collegarla a questo account, senza inviare una nuova richiesta.') }}
+                        </div>
+                    @elseif ($ultimaRifiutata !== null)
                         <div class="alert alert-warning" role="alert">
                             <i class="bi bi-exclamation-triangle me-1"></i>
                             {{ __('La tua richiesta precedente è stata rifiutata') }}

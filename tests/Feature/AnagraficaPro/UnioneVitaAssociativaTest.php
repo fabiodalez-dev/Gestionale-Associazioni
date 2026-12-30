@@ -344,8 +344,31 @@ class UnioneVitaAssociativaTest extends TestCase
         // A voto aperto, o a elezione chiusa, le schede di voto non si toccano
         $this->assertSame([true, true], $valide(Elezione::STATO_VOTO));
         $this->assertSame([true, true], $valide(Elezione::STATO_PROCLAMATA));
-        $this->assertStringContainsString('In 1 elezioni il socio era candidato con entrambe le schede', $avvisi);
+        $this->assertStringContainsString('In 1 elezioni il socio era candidato con entrambe le schede: ne resta una sola', $avvisi);
         $this->assertStringContainsString('In 1 elezioni già al voto il socio compare due volte', $avvisi);
+        $this->assertStringContainsString('le candidature a 1 elezioni concluse', $avvisi);
+    }
+
+    public function test_fra_due_candidature_resta_quella_accettata(): void
+    {
+        $passano = [];
+        foreach ([Elezione::STATO_CANDIDATURE, Elezione::STATO_VOTO] as $stato) {
+            foreach ([['accettata_at' => null], ['accettata_at' => now(), 'ritirata_at' => now()]] as $nonValida) {
+                $elezione = $this->crea(Elezione::class, ['riunione_id' => $this->riunione()->id, 'organo' => 'Consiglio direttivo', 'posti' => 3, 'max_preferenze' => 2, 'candidature_dal' => now()->subMonth(), 'candidature_al' => now()->addWeek(), 'stato' => $stato]);
+                $this->crea(Candidatura::class, $nonValida + ['elezione_id' => $elezione->id, 'origine' => 'segreteria', 'socio_id' => $this->principale->id]);
+                $passano[] = $this->crea(Candidatura::class, ['elezione_id' => $elezione->id, 'origine' => 'segreteria', 'socio_id' => $this->doppia->id, 'accettata_at' => now()]);
+            }
+        }
+
+        $esito = $this->unisci();
+
+        foreach ($passano as $candidatura) {
+            $this->assertDelPrincipale($candidatura);
+            $this->assertTrue($candidatura->fresh()->isValida());
+        }
+        $this->assertSame(4, Candidatura::query()->withoutGlobalScopes()->count());
+        $this->assertStringContainsString('In 4 elezioni il socio era candidato con entrambe le schede: ne resta una sola', $this->avvisi($esito));
+        $this->assertStringNotContainsString('compare due volte', $this->avvisi($esito));
     }
 
     public function test_note_consensi_email_e_richieste_passano(): void
@@ -634,6 +657,7 @@ class UnioneVitaAssociativaTest extends TestCase
         $this->assertSoftDeleted($this->doppia);
         Notification::assertNothingSent();
         $this->assertStringContainsString('in attesa del duplicato è stata chiusa', $this->avvisi($esito));
+        $this->assertStringContainsString("({$account->email}) non è collegato a nessun socio", $this->avvisi($esito));
         $this->assertSame($this->principale->codice_referral, $invitata->fresh()->referral_codice);
 
         [$prima, $seconda] = [$this->socio(['stato' => Socio::STATO_IN_ATTESA]), $this->socio(['stato' => Socio::STATO_IN_ATTESA])];
@@ -641,6 +665,68 @@ class UnioneVitaAssociativaTest extends TestCase
         app(MergeSociService::class)->merge($prima, $seconda);
         $this->assertSame($prima->id, $altra->fresh()->socio_id);
         $this->assertTrue($altra->fresh()->isInAttesa());
+    }
+
+    public function test_chi_aveva_inviato_la_domanda_non_legge_di_essere_stato_rifiutato(): void
+    {
+        $this->associazione->update(['frontend_pubblico_attivo' => true, 'iscrizioni_socio_aperte' => true]);
+        $account = Account::factory()->create(['associazione_id' => $this->associazione->id, 'attivo' => true, 'email_verified_at' => now()]);
+        $domanda = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->doppia->id, 'account_id' => $account->id]);
+        $this->unisci();
+
+        $pagine = ['pubblico.account.dashboard', 'pubblico.account.diventa-socio', 'pubblico.iscriviti'];
+        foreach ($pagine as $pagina) {
+            $this->actingAs($account->fresh(), 'account')->get(route($pagina, $this->associazione->slug))->assertOk()
+                ->assertSee('chiedile di collegarla a questo account')
+                ->assertDontSee('rifiutata')->assertDontSee('Invia una nuova richiesta');
+        }
+
+        // Un rifiuto vero si legge come prima
+        $domanda->fresh()->update(['motivo_rifiuto' => 'Dati incompleti']);
+        foreach ($pagine as $pagina) {
+            $this->get(route($pagina, $this->associazione->slug))->assertSee('rifiutata')->assertSee('Dati incompleti')->assertDontSee('chiedile di collegarla');
+        }
+    }
+
+    public function test_una_domanda_di_carta_chiusa_dall_unione_non_ha_un_esito_da_comunicare(): void
+    {
+        $domanda = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->doppia->id, 'account_id' => null, 'presentata_il' => now()->subWeek()->toDateString(), 'dati_form' => ['nome' => 'Anna']]);
+        $this->assertTrue($domanda->esitoDaComunicare());
+
+        $esito = $this->unisci();
+
+        $domanda->refresh();
+        $this->assertSame([true, false], [$domanda->isUnita(), $domanda->esitoDaComunicare()]);
+        $this->assertStringNotContainsString('non è collegato a nessun socio', $this->avvisi($esito));
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $this->actingAs($admin)->get(route('richieste-iscrizione.index'))->assertOk()
+            ->assertSee('Unione di due schede')->assertDontSee('Cancellazione dell\'account', false)->assertDontSee('va comunicato a mano');
+
+        $domanda->update(['motivo_rifiuto' => 'Dati incompleti']);
+        $this->assertSame([false, true], [$domanda->isUnita(), $domanda->esitoDaComunicare()]);
+        // In attesa non è chiusa, qualunque cosa dica il motivo
+        $domanda->forceFill(['stato' => RichiestaIscrizione::STATO_IN_ATTESA, 'motivo_rifiuto' => RichiestaIscrizione::MOTIVO_UNITA]);
+        $this->assertFalse($domanda->isUnita());
+    }
+
+    public function test_unire_al_contrario_dopo_un_ripristino_ritrova_l_email(): void
+    {
+        $uscito = $this->socio(['stato' => Socio::STATO_RADIATO, 'email' => '']);
+        $rientra = $this->socio(['stato' => Socio::STATO_IN_ATTESA, 'email' => 'anna.neri@example.com']);
+        RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $rientra->id]);
+        app(MergeSociService::class)->merge($uscito, $rientra);
+        $this->assertSame('anna.neri@example.com', $uscito->fresh()->email);
+        $rientra->restore();
+        $this->assertStringStartsWith('merged-', (string) $rientra->fresh()->email);
+
+        app(MergeSociService::class)->merge($rientra->fresh(), $uscito->fresh());
+        $this->assertSame('anna.neri@example.com', $rientra->fresh()->email);
+
+        // Il segnaposto non passa mai a chi non ha un'email
+        $senza = $this->socio(['email' => '']);
+        $uscito->restore();
+        app(MergeSociService::class)->merge($senza, $uscito->fresh());
+        $this->assertSame('', (string) $senza->fresh()->email);
     }
 
     public function test_la_domanda_di_chi_vuole_rientrare_non_si_chiude(): void

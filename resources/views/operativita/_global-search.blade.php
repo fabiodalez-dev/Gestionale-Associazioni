@@ -10,7 +10,7 @@
                     <div class="input-group">
                         <span class="input-group-text bg-transparent border-0"><i class="bi bi-search"></i></span>
                         <input type="search" class="form-control border-0 shadow-none" id="globalSearchInput"
-                               placeholder="Cerca soci, eventi, prenotazioni, documenti, pagine..."
+                               placeholder="Cerca soci, eventi, documenti, protocollo, pagine…"
                                autocomplete="off" aria-label="Cerca">
                         <button type="button" class="btn-close ms-2 align-self-center" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                     </div>

@@ -11,6 +11,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Tessere\TesseraQrService;
+use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -126,6 +127,8 @@ class RicercaGlobaleTest extends TestCase
 
     public function test_trova_le_pagine_admin_per_titolo_e_keyword(): void
     {
+        $this->seed(RolesSeeder::class);
+        $this->admin->syncRoles([Utente::RUOLO_ADMIN_ASSOCIAZIONE]);
         $response = $this->actingAs($this->admin)->getJson('/ricerca-globale?q=tessere');
 
         $pagine = collect($response->json('gruppi'))->firstWhere('gruppo', 'Pagine');

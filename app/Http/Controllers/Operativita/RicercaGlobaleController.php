@@ -3,16 +3,24 @@
 namespace App\Http\Controllers\Operativita;
 
 use App\Http\Controllers\Controller;
+use App\Models\Attrezzatura;
+use App\Models\Bando;
 use App\Models\Documento;
 use App\Models\Evento;
 use App\Models\ManualePagina;
 use App\Models\Prenotazione;
+use App\Models\Progetto;
+use App\Models\RegistrazioneProtocollo;
+use App\Models\RichiestaSegreteria;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Models\Verbale;
+use App\Services\Operativita\PagineDelMenu;
 use App\Services\Tessere\TesseraQrService;
 use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -27,7 +35,11 @@ use Illuminate\Support\Str;
  *   URL del QR, con le corrispondenze esatte prima delle parziali (#73);
  * - eventi (titolo) e prenotazioni (codice) via LIKE;
  * - documenti (nome file / descrizione) via LIKE;
- * - pagine admin (catalogo statico filtrato dai permessi dell'utente).
+ * - protocollo, verbali, inventario e mezzi, progetti e bandi, richieste dei
+ *   soci alla segreteria: ognuno con la propria policy (#378);
+ * - pagine del menu, quelle che la persona può aprire. Senza un'associazione
+ *   scelta (vista globale del super admin) si cercano solo queste: i dati
+ *   mescolerebbero le associazioni.
  *
  * Risultati raggruppati: [{gruppo, icona, risultati: [{titolo, sottotitolo, url}]}].
  */
@@ -37,6 +49,8 @@ class RicercaGlobaleController extends Controller
 
     /** Id raccolti al massimo da ogni strategia di ricerca dei soci. */
     private const LIMITE_CANDIDATI = 20;
+
+    public function __construct(private readonly PagineDelMenu $pagine) {}
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -49,11 +63,20 @@ class RicercaGlobaleController extends Controller
         /** @var Utente $utente */
         $utente = $request->user();
 
+        if ($utente->isSuperAdmin() && blank(session('associazione_id'))) {
+            return response()->json(['query' => $q, 'gruppi' => array_filter([$this->gruppoPagine($utente, $q)])]);
+        }
+
         $gruppi = array_values(array_filter([
             $this->gruppoSoci($utente, $q),
             $this->gruppoEventi($utente, $q),
             $this->gruppoPrenotazioni($utente, $q),
             $this->gruppoDocumenti($utente, $q),
+            $this->gruppoProtocollo($utente, $q),
+            $this->gruppoVerbali($utente, $q),
+            $this->gruppoInventario($utente, $q),
+            $this->gruppoProgetti($utente, $q),
+            $this->gruppoSegreteria($utente, $q),
             $this->gruppoManuale($utente, $q),
             $this->gruppoPagine($utente, $q),
         ]));
@@ -307,79 +330,154 @@ class RicercaGlobaleController extends Controller
     }
 
     /**
-     * Catalogo statico delle pagine admin, filtrato per permesso e
-     * disponibilità della rotta (i moduli vengono attivati progressivamente).
+     * Protocollo della corrispondenza: per numero, oggetto, corrispondente o riferimento (#378).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function gruppoProtocollo(Utente $utente, string $q): ?array
+    {
+        if (! $utente->can('viewAny', RegistrazioneProtocollo::class)) {
+            return null;
+        }
+
+        $numero = RegistrazioneProtocollo::daNumero($q);
+
+        $risultati = RegistrazioneProtocollo::query()
+            ->when($numero !== null, fn (Builder $query) => $query->where($numero), fn (Builder $query) => $this->contiene($query, ['oggetto', 'corrispondente', 'riferimento'], $q))
+            ->orderByDesc('anno')->orderByDesc('numero')
+            ->limit(self::LIMITE_PER_GRUPPO)
+            ->get()
+            ->map(fn (RegistrazioneProtocollo $r) => [
+                'titolo' => $r->numero_completo.' — '.$r->oggetto,
+                'sottotitolo' => RegistrazioneProtocollo::VERSI[$r->verso].' · '.$r->corrispondente.($r->annullata_il !== null ? ' · annullata' : ''),
+                'url' => route('protocollo.index', ['anno' => $r->anno, 'cerca' => $r->numero_completo]),
+            ]);
+
+        return $this->gruppo('Protocollo', 'bi-envelope-paper', $risultati->all());
+    }
+
+    /** @return array<string, mixed>|null */
+    private function gruppoVerbali(Utente $utente, string $q): ?array
+    {
+        if (! $utente->can('viewAny', Verbale::class)) {
+            return null;
+        }
+
+        // Stessa scrittura del protocollo: «3/2026» è il numero 3 del 2026
+        $numero = RegistrazioneProtocollo::daNumero($q);
+
+        $risultati = Verbale::query()
+            ->when($numero !== null, fn (Builder $query) => $query->where($numero), fn (Builder $query) => $this->contiene($query, ['titolo', 'ordine_del_giorno', 'deliberazioni'], $q))
+            ->orderByDesc('data_riunione')
+            ->limit(self::LIMITE_PER_GRUPPO)
+            ->get()
+            ->map(fn (Verbale $v) => [
+                'titolo' => (string) $v->titolo,
+                'sottotitolo' => ($v->numero_completo !== null ? 'N. '.$v->numero_completo.' · ' : '').$v->data_riunione->format('d/m/Y'),
+                // L'elenco cerca nel titolo e non nel numero
+                'url' => route('verbali.index', array_filter(['search' => $v->titolo, 'anno' => $v->anno])),
+            ]);
+
+        return $this->gruppo('Verbali', 'bi-journal-text', $risultati->all());
+    }
+
+    /** @return array<string, mixed>|null */
+    private function gruppoInventario(Utente $utente, string $q): ?array
+    {
+        if (! $utente->can('viewAny', Attrezzatura::class)) {
+            return null;
+        }
+
+        $risultati = $this->contiene(Attrezzatura::query(), ['nome', 'codice_inventario', 'targa'], $q)
+            ->orderBy('nome')
+            ->limit(self::LIMITE_PER_GRUPPO)
+            ->get()
+            ->map(fn (Attrezzatura $a) => [
+                'titolo' => (string) $a->nome,
+                'sottotitolo' => implode(' · ', array_filter([$a->mezzo ? 'Mezzo' : 'Inventario', $a->codice_inventario, $a->mezzo ? $a->targa : null])),
+                'url' => route($a->mezzo ? 'mezzi.show' : 'attrezzature.show', $a),
+            ]);
+
+        return $this->gruppo('Inventario e mezzi', 'bi-box-seam', $risultati->all());
+    }
+
+    /** @return array<string, mixed>|null */
+    private function gruppoProgetti(Utente $utente, string $q): ?array
+    {
+        $progetti = $utente->can('viewAny', Progetto::class)
+            ? $this->contiene(Progetto::query(), ['nome'], $q)->orderBy('nome')->limit(self::LIMITE_PER_GRUPPO)->get()
+                ->map(fn (Progetto $p) => ['titolo' => (string) $p->nome, 'sottotitolo' => 'Progetto', 'url' => route('progetti.show', $p)])->all()
+            : [];
+        // I bandi non li vede chi è limitato ad alcune sedi: decide la loro policy
+        $bandi = $utente->can('viewAny', Bando::class)
+            ? $this->contiene(Bando::query(), ['titolo', 'ente'], $q)->orderBy('titolo')->limit(self::LIMITE_PER_GRUPPO)->get()
+                ->map(fn (Bando $b) => ['titolo' => (string) $b->titolo, 'sottotitolo' => 'Bando · '.$b->ente, 'url' => route('bandi.show', $b)])->all()
+            : [];
+
+        return $this->gruppo('Progetti e bandi', 'bi-kanban', [...$progetti, ...$bandi]);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function gruppoSegreteria(Utente $utente, string $q): ?array
+    {
+        if (! $utente->can('viewAny', RichiestaSegreteria::class)) {
+            return null;
+        }
+
+        $risultati = $this->contiene(RichiestaSegreteria::query(), ['oggetto', 'richiedente'], $q)
+            ->orderByDesc('ultimo_messaggio_il')
+            ->limit(self::LIMITE_PER_GRUPPO)
+            ->get()
+            ->map(fn (RichiestaSegreteria $r) => [
+                'titolo' => (string) $r->oggetto,
+                'sottotitolo' => $r->richiedente.($r->da_rispondere ? ' · da rispondere' : ''),
+                'url' => route('segreteria.show', $r),
+            ]);
+
+        return $this->gruppo('Richieste dei soci', 'bi-chat-left-text', $risultati->all());
+    }
+
+    /**
+     * Pagine del menu che la persona può aprire: prima quelle con il titolo
+     * uguale, poi quelle che lo contengono, poi quelle trovate da un sinonimo.
      *
      * @return array<string, mixed>|null
      */
     private function gruppoPagine(Utente $utente, string $q): ?array
     {
-        $risultati = [];
-        // Pagine che non si aprono con il solo permesso di lettura
-        $riservate = [
-            'configurazioni.index' => $utente->isSuperAdmin() || $utente->isAdminAssociazione(),
-            'amministratori.index' => $utente->can('viewAny', Utente::class),
-        ];
+        $normale = fn (string $testo): string => Str::lower(Str::ascii($testo));
+        $cercato = $normale($q);
+        $parole = preg_split('/\s+/', $cercato, -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
-        foreach ($this->pagineAdmin() as $pagina) {
-            if (! ($riservate[$pagina['route']] ?? true)) {
-                continue;
-            }
-
-            if ($pagina['permesso'] !== null && ! $this->can($utente, $pagina['permesso'])) {
-                continue;
-            }
-
-            if (! Route::has($pagina['route'])) {
-                continue;
-            }
-
-            $testo = $pagina['titolo'].' '.($pagina['keywords'] ?? '');
-
-            if (! Str::contains(Str::lower($testo), Str::lower($q))) {
-                continue;
-            }
-
-            $risultati[] = [
-                'titolo' => $pagina['titolo'],
-                'sottotitolo' => 'Pagina',
-                'url' => route($pagina['route']),
-            ];
-
-            if (count($risultati) >= self::LIMITE_PER_GRUPPO) {
-                break;
+        $trovate = [];
+        foreach ($this->pagine->per($utente) as $pagina) {
+            $titolo = $normale($pagina['titolo']);
+            $posto = match (true) {
+                $titolo === $cercato => 0,
+                str_starts_with($titolo, $cercato) => 1,
+                Str::containsAll($titolo, $parole) => 2,
+                Str::containsAll($titolo.' '.$normale($pagina['sezione'].' '.$pagina['parole']), $parole) => 3,
+                default => null,
+            };
+            if ($posto !== null) {
+                $trovate[$posto][] = ['titolo' => $pagina['titolo'], 'sottotitolo' => trim('Pagina · '.$pagina['sezione'], ' ·'), 'url' => $pagina['url']];
             }
         }
+        ksort($trovate);
 
-        return $this->gruppo('Pagine', 'bi-window', $risultati);
+        return $this->gruppo('Pagine', 'bi-window', array_slice(array_merge(...array_values($trovate)), 0, self::LIMITE_PER_GRUPPO));
     }
 
     /**
-     * @return list<array{titolo: string, route: string, permesso: ?string, keywords?: string}>
+     * @template T of Model
+     *
+     * @param  Builder<T>  $query
+     * @param  list<string>  $colonne
+     * @return Builder<T>
      */
-    private function pagineAdmin(): array
+    private function contiene(Builder $query, array $colonne, string $q): Builder
     {
-        return [
-            ['titolo' => 'Dashboard', 'route' => 'dashboard', 'permesso' => null, 'keywords' => 'home pannello'],
-            ['titolo' => 'Soci', 'route' => 'soci.index', 'permesso' => 'soci.view', 'keywords' => 'anagrafica lista membri'],
-            ['titolo' => 'Nuovo socio', 'route' => 'soci.create', 'permesso' => 'soci.create', 'keywords' => 'crea iscrizione'],
-            ['titolo' => 'Tessere', 'route' => 'tessere.index', 'permesso' => 'tessere.view', 'keywords' => 'tesseramento card'],
-            ['titolo' => 'Quote', 'route' => 'quote.index', 'permesso' => 'quote.view', 'keywords' => 'pagamenti incassi'],
-            ['titolo' => 'Eventi', 'route' => 'eventi.index', 'permesso' => 'eventi.view', 'keywords' => 'calendario manifestazioni'],
-            ['titolo' => 'Calendario eventi', 'route' => 'calendario-eventi.index', 'permesso' => 'eventi.view', 'keywords' => 'agenda mese'],
-            ['titolo' => 'Documenti', 'route' => 'documenti.index', 'permesso' => 'documenti.view', 'keywords' => 'file archivio'],
-            ['titolo' => 'Fascicolo dell\'esercizio', 'route' => 'fascicolo.index', 'permesso' => 'economia.view', 'keywords' => 'revisore commercialista consulente zip giustificativi'],
-            ['titolo' => 'Verbali', 'route' => 'verbali.index', 'permesso' => 'verbali.view', 'keywords' => 'assemblee consiglio'],
-            ['titolo' => 'Scadenze', 'route' => 'scadenze.index', 'permesso' => 'scadenze.view', 'keywords' => 'promemoria deadline'],
-            ['titolo' => 'Attività admin', 'route' => 'attivita-admin.index', 'permesso' => 'attivita.gestire', 'keywords' => 'promemoria task da fare todo'],
-            ['titolo' => 'Registro modifiche', 'route' => 'registro-modifiche.index', 'permesso' => 'struttura.view', 'keywords' => 'audit log storico activity'],
-            ['titolo' => 'Campagna rinnovi', 'route' => 'campagna-rinnovi.index', 'permesso' => 'tessere.view', 'keywords' => 'rinnovo tessere'],
-            ['titolo' => 'Invia comunicazione', 'route' => 'comunicazioni.index', 'permesso' => 'email.view', 'keywords' => 'email newsletter messaggio'],
-            ['titolo' => 'Impostazioni', 'route' => 'configurazioni.index', 'permesso' => 'struttura.view', 'keywords' => 'configurazione associazione settings'],
-            ['titolo' => 'Utenti', 'route' => 'amministratori.index', 'permesso' => 'struttura.view', 'keywords' => 'amministratori operatori admin'],
-            ['titolo' => 'Export/Import', 'route' => 'export-import.index', 'permesso' => 'soci.view', 'keywords' => 'excel csv esporta importa'],
-            ['titolo' => 'Libro soci', 'route' => 'libro-soci.index', 'permesso' => 'soci.view', 'keywords' => 'registro elenco'],
-        ];
+        return $query->whereAny($colonne, 'like', '%'.$this->escapeLike($q).'%');
     }
 
     /**

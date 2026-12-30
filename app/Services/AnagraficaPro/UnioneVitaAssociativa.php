@@ -2,6 +2,7 @@
 
 namespace App\Services\AnagraficaPro;
 
+use App\Models\Account;
 use App\Models\AdesioneProposta;
 use App\Models\AttivitaAdmin;
 use App\Models\Candidatura;
@@ -16,6 +17,7 @@ use App\Models\DiscussioneIscrizione;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DiscussioneProfilo;
 use App\Models\DiscussioneSegnalazione;
+use App\Models\Elezione;
 use App\Models\EmailLog;
 use App\Models\EmailQueue;
 use App\Models\NotaSocio;
@@ -89,12 +91,15 @@ class UnioneVitaAssociativa
     /** @var list<string> */
     private array $avvisi = [];
 
+    /** @var list<string> Doppioni senza conseguenze, detti in un avviso solo */
+    private array $doppioni = [];
+
     /**
      * @return array{cariche: int, turni: int, riunioni: int, avvisi: list<string>}
      */
     public function sposta(Socio $principale, Socio $duplicato): array
     {
-        $this->avvisi = [];
+        $this->avvisi = $this->doppioni = [];
 
         $cariche = 0;
         foreach (self::SENZA_VINCOLI as $modello => $colonne) {
@@ -121,6 +126,11 @@ class UnioneVitaAssociativa
         $this->nucleo($principale, $duplicato);
         $this->cessazioni($principale, $duplicato);
         $this->domande($principale, $duplicato);
+        $this->delibere($principale, $duplicato);
+        $this->rifiutoEmail($principale, $duplicato);
+        if ($this->doppioni !== []) {
+            $this->avvisi[] = 'Il principale li aveva già, quindi restano sulla scheda nel cestino: '.implode(', ', $this->doppioni).'.';
+        }
 
         return ['cariche' => $cariche, 'turni' => $turni, 'riunioni' => $riunioni, 'avvisi' => $this->avvisi];
     }
@@ -149,6 +159,9 @@ class UnioneVitaAssociativa
      */
     private function spostaUniche(string $modello, array $chiave, Socio $principale, Socio $duplicato): void
     {
+        if ($modello === Candidatura::class) {
+            $this->candidatureDoppie($principale, $duplicato);
+        }
         $doppie = 0;
         foreach ($this->righe($modello)->where('socio_id', $duplicato->id)->get() as $riga) {
             if (! $this->righe($modello)->where('socio_id', $principale->id)->where($riga->only($chiave))->exists()) {
@@ -160,12 +173,49 @@ class UnioneVitaAssociativa
             }
         }
 
-        $avviso = [
-            Candidatura::class => 'elezioni con una candidatura per ciascuna scheda',
-            DichiarazioneInteressi::class => 'anni con una dichiarazione sui conflitti di interesse per ciascuna scheda',
-        ][$modello] ?? null;
-        if ($doppie > 0 && $avviso !== null) {
-            $this->avvisi[] = "{$doppie} {$avviso}: vale quella del principale, l'altra resta sulla scheda nel cestino.";
+        if ($doppie > 0 && $modello === DichiarazioneInteressi::class) {
+            $this->avvisi[] = "{$doppie} anni con una dichiarazione sui conflitti di interesse per ciascuna scheda: vale quella del principale, l'altra resta sulla scheda nel cestino.";
+        }
+        if ($doppie > 0 && $modello === RubricaScheda::class) {
+            $this->doppioni[] = 'la scheda della rubrica';
+        }
+    }
+
+    /**
+     * Candidato due volte alla stessa elezione: resta la candidatura accettata.
+     * Se lo sono entrambe quella doppia si ritira, ma solo finché le
+     * candidature sono aperte: a voto aperto la scheda non si cambia.
+     */
+    private function candidatureDoppie(Socio $principale, Socio $duplicato): void
+    {
+        $sue = Candidatura::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->lockForUpdate()->get()->keyBy('elezione_id');
+        $doppie = Candidatura::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)->whereIn('elezione_id', $sue->keys())->lockForUpdate()->get();
+        $stati = Elezione::query()->withoutGlobalScopes()->whereIn('id', $doppie->pluck('elezione_id'))->pluck('stato', 'id');
+        [$unite, $votabili, $concluse] = [0, 0, 0];
+
+        foreach ($doppie as $doppia) {
+            $sua = $sue[$doppia->elezione_id];
+            $stato = $stati[$doppia->elezione_id];
+            if ($doppia->isValida() && ! $sua->isValida()) {
+                // Ritirata o mai accettata, sulla scheda di voto non c'è mai stata: lascia il posto all'altra
+                $sua->delete();
+                $unite++;
+            } elseif ($stato === Elezione::STATO_CANDIDATURE) {
+                $doppia->update(['ritirata_at' => $doppia->ritirata_at ?? now()]);
+                $unite++;
+            } elseif ($doppia->isValida()) {
+                $stato === Elezione::STATO_PROCLAMATA ? $concluse++ : $votabili++;
+            }
+        }
+
+        if ($unite > 0) {
+            $this->avvisi[] = "In {$unite} elezioni il socio era candidato con entrambe le schede: ne resta una sola, quella accettata se c'era.";
+        }
+        if ($votabili > 0) {
+            $this->avvisi[] = "In {$votabili} elezioni già al voto il socio compare due volte fra i candidati e le preferenze possono dividersi: verificalo prima di proclamare gli eletti.";
+        }
+        if ($concluse > 0) {
+            $this->doppioni[] = "le candidature a {$concluse} elezioni concluse";
         }
     }
 
@@ -402,11 +452,16 @@ class UnioneVitaAssociativa
 
         $risposte = fn (Socio $socio): Builder => RispostaSondaggio::query()->withoutGlobalScopes()->where('votante_type', $tipo)->where('votante_id', $socio->id);
         $risposte($duplicato)->whereNotIn('sondaggio_id', $risposte($principale)->pluck('sondaggio_id'))->update(['votante_id' => $principale->id]);
+        if (($doppie = $risposte($duplicato)->distinct()->count('sondaggio_id')) > 0) {
+            $this->doppioni[] = "le risposte a {$doppie} sondaggi";
+        }
 
         $foto = fn (Socio $socio): Builder => Media::query()->where('model_type', $tipo)->where('model_id', $socio->id)->where('collection_name', Socio::COLLEZIONE_FOTO);
         if (! $foto($principale)->exists()) {
             $foto($duplicato)->update(['model_id' => $principale->id]);
             $principale->unsetRelation('media');
+        } elseif ($foto($duplicato)->exists()) {
+            $this->doppioni[] = 'la foto';
         }
     }
 
@@ -427,6 +482,11 @@ class UnioneVitaAssociativa
     {
         $cessazioni = Cessazione::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id);
         if ($principale->isCessato()) {
+            $ultima = Cessazione::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->max('data');
+            // Con l'uscita più recente ora nel registro non ce n'è un'altra da registrare
+            if ($duplicato->isCessato() && ! $duplicato->cessazione_da_registrare && ($data = (clone $cessazioni)->max('data')) !== null && ($ultima === null || $data > $ultima)) {
+                $principale->forceFill(['cessazione_da_registrare' => false])->saveQuietly();
+            }
             $cessazioni->update(['socio_id' => $principale->id]);
         } elseif ($cessazioni->exists()) {
             $this->avvisi[] = 'La cessazione registrata sul duplicato resta sulla sua scheda, perché il principale è ancora socio: se era uscito e poi rientrato, annotalo subito. Il cestino si svuota da solo dopo 90 giorni.';
@@ -434,23 +494,62 @@ class UnioneVitaAssociativa
     }
 
     /**
-     * Le domande già decise restano com'erano: la delibera è quella di quella
-     * scheda. Una in attesa passa solo a chi è in attesa anche lui, perché
+     * Una domanda in attesa passa solo a chi è in attesa anche lui, perché
      * approvarla su un socio già ammesso ne cambierebbe la data di ammissione.
+     * Negli altri casi si chiude qui, senza scrivere a nessuno: rifiutarla
+     * dalla segreteria eliminerebbe per sempre la scheda nel cestino e direbbe
+     * a un socio che non è stato ammesso.
      */
     private function domande(Socio $principale, Socio $duplicato): void
     {
         $inAttesa = fn (Socio $socio): Builder => RichiestaIscrizione::query()->withoutGlobalScopes()->inAttesa()->where('socio_id', $socio->id);
-        if ($inAttesa($duplicato)->exists()) {
+        $domande = $inAttesa($duplicato)->lockForUpdate()->get();
+        if ($domande->isNotEmpty()) {
             if ($principale->stato === Socio::STATO_IN_ATTESA && ! $inAttesa($principale)->exists()) {
                 $inAttesa($duplicato)->update(['socio_id' => $principale->id]);
+            } elseif ($principale->isCessato() || $principale->stato === Socio::STATO_NON_AMMESSO) {
+                // Chi era uscito chiede di rientrare: la domanda va decisa davvero
+                $this->avvisi[] = 'Il principale non è più socio e il duplicato ha una domanda di iscrizione in attesa. Non rifiutarla, eliminerebbe la scheda: ripristina il duplicato da Soci, Cestino, decidi la domanda e poi unisci di nuovo tenendo quella scheda come principale.';
             } else {
-                $this->avvisi[] = 'Il duplicato ha una domanda di iscrizione ancora in attesa: chiudila in Richieste iscrizione con un rifiuto.';
+                foreach ($domande as $domanda) {
+                    $domanda->forceFill(['stato' => RichiestaIscrizione::STATO_RIFIUTATA, 'motivo_rifiuto' => RichiestaIscrizione::MOTIVO_UNITA, 'socio_id' => null, 'gestita_at' => now()])->save();
+                }
+                $account = fn (): Builder => Account::query()->withoutGlobalScopes()->whereKey($domande->pluck('account_id')->filter());
+                $account()->update(['richiesta_socio_at' => null]);
+                $daCollegare = Account::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->exists() ? null : $account()->whereNull('socio_id')->value('email');
+                $this->avvisi[] = 'La domanda di iscrizione in attesa del duplicato è stata chiusa: per questa persona vale la scheda del principale. Nessuna email è partita.'
+                    .($daCollegare === null ? '' : " L'account che l'aveva inviata ({$daCollegare}) non è collegato a nessun socio: se è della stessa persona, collegalo tu dalla pagina dell'account.");
             }
         }
         if (filled($duplicato->codice_referral) && filled($principale->codice_referral)) {
             RichiestaIscrizione::query()->withoutGlobalScopes()->where('associazione_id', $principale->associazione_id)
                 ->where('referral_codice', $duplicato->codice_referral)->update(['referral_codice' => $principale->codice_referral]);
+        }
+    }
+
+    /** Il libro soci legge la delibera dalla domanda approvata: se il principale non ne ha una, prende quella del duplicato. */
+    private function delibere(Socio $principale, Socio $duplicato): void
+    {
+        $approvate = fn (Socio $socio): Builder => RichiestaIscrizione::query()->withoutGlobalScopes()->where('socio_id', $socio->id)
+            ->where('stato', RichiestaIscrizione::STATO_APPROVATA)->whereNotNull('delibera_numero');
+        $numeri = $approvate($duplicato)->orderBy('gestita_at')->pluck('delibera_numero')->implode(', ');
+        if ($numeri === '') {
+            return;
+        }
+        if ($principale->stato !== Socio::STATO_IN_ATTESA && ! $approvate($principale)->exists()) {
+            $approvate($duplicato)->update(['socio_id' => $principale->id]);
+            $this->avvisi[] = "La delibera di ammissione ({$numeri}) era solo sul duplicato ed è passata al principale: controlla nel libro soci che vada d'accordo con la sua data di ammissione.";
+        } else {
+            $this->avvisi[] = "La delibera di ammissione del duplicato ({$numeri}) resta sulla scheda nel cestino.";
+        }
+    }
+
+    /** Chi ha detto di no alle email con una delle due schede non le riceve. */
+    private function rifiutoEmail(Socio $principale, Socio $duplicato): void
+    {
+        if ($duplicato->email_opt_out && ! $principale->email_opt_out) {
+            $principale->forceFill(['email_opt_out' => true])->save();
+            $this->avvisi[] = 'Con la scheda doppia il socio aveva rifiutato le email: ora non le riceve più.';
         }
     }
 }

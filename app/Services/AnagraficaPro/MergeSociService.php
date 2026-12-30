@@ -288,6 +288,8 @@ class MergeSociService
             // Una sola scheda del minore per socio: vale quella del principale
             if (! SchedaMinore::query()->withoutGlobalScopes()->where('socio_id', $principale->id)->exists()) {
                 SchedaMinore::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)->where('socio_id', $duplicato->id)->update(['socio_id' => $principale->id]);
+            } elseif (SchedaMinore::query()->withoutGlobalScopes()->where('socio_id', $duplicato->id)->exists()) {
+                $avvisi[] = 'Entrambi avevano la scheda del minore: vale quella del principale. Quella del duplicato può avere allergie o farmaci diversi: per leggerla ripristina il duplicato dal cestino.';
             }
 
             foreach ([VolontarioRegistro::class, MandatoSepa::class, RimborsoSpese::class, ConsegnaMateriale::class, IscrizionePush::class, PrenotazioneSpazio::class, MovimentoIngresso::class, Abilitazione::class, Sinistro::class, Intervento::class, RispostaModulo::class, RichiestaInteressato::class, PagamentoCumulativo::class, PagamentoCumulativoRiga::class, CandidaturaVolontario::class, RichiestaConsultazione::class, RichiestaRecesso::class, PassaggioConsegne::class, RichiestaSegreteria::class, ViaggioMezzo::class, PrestitoAttrezzatura::class, RichiestaPrestito::class, Appuntamento::class, PassaggioAuto::class, PostoAuto::class] as $modello) {
@@ -512,7 +514,9 @@ class MergeSociService
         $duplicatoModificato = false;
 
         foreach (self::CAMPI_COMPLETABILI as $campo) {
-            if (blank($principale->{$campo}) && filled($duplicato->{$campo})) {
+            // L'indirizzo segnaposto di un'unione precedente vale come vuoto
+            [$suo, $altro] = array_map(fn (Socio $socio) => $campo === 'email' && preg_match('/^merged-.+@example\.invalid$/', (string) $socio->email) ? null : $socio->{$campo}, [$principale, $duplicato]);
+            if (blank($suo) && filled($altro)) {
                 $principale->{$campo} = $duplicato->{$campo};
                 $modificato = true;
 

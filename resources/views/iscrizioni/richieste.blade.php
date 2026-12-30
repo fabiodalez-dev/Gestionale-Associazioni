@@ -307,7 +307,7 @@
                                             </span>
                                         @endif
                                     @else
-                                        <span class="badge bg-danger">Rifiutata</span>
+                                        <span class="badge {{ $richiesta->isUnita() ? 'bg-secondary' : 'bg-danger' }}">{{ $richiesta->isUnita() ? 'Chiusa' : 'Rifiutata' }}</span>
                                         @if (filled($richiesta->motivo_rifiuto))
                                             <span class="text-muted small d-block">{{ $richiesta->motivo_rifiuto }}</span>
                                         @endif
@@ -324,6 +324,8 @@
                                     {{-- gestita_da null = approvazione automatica (modalità diretta) --}}
                                     @if ($richiesta->gestore)
                                         {{ $richiesta->gestore->nome_completo }}
+                                    @elseif ($richiesta->isUnita())
+                                        Unione di due schede
                                     @elseif ($richiesta->stato === RichiestaIscrizione::STATO_RIFIUTATA)
                                         Cancellazione dell'account
                                     @else

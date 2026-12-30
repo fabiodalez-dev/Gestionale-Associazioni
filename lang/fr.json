@@ -37,6 +37,8 @@
     "Hai inviato la richiesta di iscrizione il :data: l'associazione la sta valutando.": "Vous avez envoyé la demande d'adhésion le :data : l'association l'examine.",
     "Stato della richiesta": "État de la demande",
     "Richiesta rifiutata": "Demande refusée",
+    "La tua scheda esiste già": "Votre fiche existe déjà",
+    "L'associazione ha già la tua scheda: chiedile di collegarla a questo account, senza inviare una nuova richiesta.": "L'association a déjà votre fiche : demandez-lui de l'associer à ce compte, sans envoyer de nouvelle demande.",
     "Motivo: :motivo_rifiuto": "Motif : :motivo_rifiuto",
     "Invia una nuova richiesta": "Envoyer une nouvelle demande",
     "Richiesta approvata": "Demande approuvée",

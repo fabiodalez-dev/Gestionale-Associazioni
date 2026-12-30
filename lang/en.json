@@ -34,6 +34,8 @@
     "Hai inviato la richiesta di iscrizione il :data: l'associazione la sta valutando.": "You sent your membership application on :data: the association is reviewing it.",
     "Stato della richiesta": "Application status",
     "Richiesta rifiutata": "Application rejected",
+    "La tua scheda esiste già": "You are already on file",
+    "L'associazione ha già la tua scheda: chiedile di collegarla a questo account, senza inviare una nuova richiesta.": "The association already has a record for you: ask them to link it to this account, without sending a new application.",
     "Motivo: :motivo_rifiuto": "Reason: :motivo_rifiuto",
     "Invia una nuova richiesta": "Send a new application",
     "Richiesta approvata": "Application approved",

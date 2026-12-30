@@ -225,7 +225,7 @@ class WebhookInUscita
             $modello instanceof RichiestaIscrizione => [
                 $creato ? 'iscrizione.ricevuta' : null,
                 $diventato('stato', RichiestaIscrizione::STATO_APPROVATA) ? 'iscrizione.approvata' : null,
-                $diventato('stato', RichiestaIscrizione::STATO_RIFIUTATA) && $modello->motivo_rifiuto !== RichiestaIscrizione::MOTIVO_SOSTITUITA ? 'iscrizione.rifiutata' : null,
+                $diventato('stato', RichiestaIscrizione::STATO_RIFIUTATA) && ! in_array($modello->motivo_rifiuto, [RichiestaIscrizione::MOTIVO_SOSTITUITA, RichiestaIscrizione::MOTIVO_UNITA], true) ? 'iscrizione.rifiutata' : null,
             ],
             $modello instanceof Prenotazione => [$creato ? 'prenotazione.creata' : null, ! $creato && $diventato('stato', Prenotazione::STATO_ANNULLATA) ? 'prenotazione.annullata' : null],
             $modello instanceof Cessazione => [$creato ? 'socio.cessato' : null],

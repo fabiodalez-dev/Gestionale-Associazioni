@@ -37,6 +37,8 @@
     "Hai inviato la richiesta di iscrizione il :data: l'associazione la sta valutando.": "Sie haben den Aufnahmeantrag am :data gesendet: Der Verein prüft ihn.",
     "Stato della richiesta": "Stand des Antrags",
     "Richiesta rifiutata": "Antrag abgelehnt",
+    "La tua scheda esiste già": "Ihr Eintrag besteht bereits",
+    "L'associazione ha già la tua scheda: chiedile di collegarla a questo account, senza inviare una nuova richiesta.": "Der Verein hat bereits einen Eintrag für Sie: Bitten Sie ihn, diesen mit Ihrem Konto zu verknüpfen, ohne einen neuen Antrag zu senden.",
     "Motivo: :motivo_rifiuto": "Grund: :motivo_rifiuto",
     "Invia una nuova richiesta": "Neuen Antrag senden",
     "Richiesta approvata": "Antrag angenommen",

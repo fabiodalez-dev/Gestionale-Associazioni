@@ -11,6 +11,7 @@ Unire due schede dello stesso socio non lascia più indietro turni, cariche, riu
 ### Correzioni
 
 - **Unione di due schede dello stesso socio**: passano al principale anche turni con le ore, cariche, presenze e deleghe delle riunioni, voti, candidature, proposte, note, consensi, tag, mansioni, campi personalizzati, tutele, nucleo, foto, discussioni, rubrica, sondaggi, attività della segreteria e registro delle email. Prima restavano sulla scheda doppia e sparivano dopo 90 giorni, quando il cestino si svuota da solo. Se entrambe le schede erano nello stesso turno o nella stessa riunione ne resta una sola, senza sommare le ore. Un avviso elenca ciò che non può passare, per esempio la cessazione se il principale è ancora socio.
+- **Chi aveva rifiutato le email** con una delle due schede non le riceve più dopo l'unione. La delibera di ammissione passa se il principale non ne ha una, una domanda ancora in attesa di chi è già socio si chiude senza scrivergli (e nella sua area legge che la scheda esiste già, non un rifiuto), e fra due candidature alla stessa elezione resta quella accettata. Se entrambe avevano la scheda del minore, un avviso invita a confrontare allergie e farmaci.
 
 ## [0.21.0] - 2026-12-30
 

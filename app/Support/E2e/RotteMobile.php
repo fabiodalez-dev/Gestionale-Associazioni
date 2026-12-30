@@ -46,7 +46,7 @@ final class RotteMobile
         '#(^|/)(export|esporta-csv|excel|pdf|report-pdf|download|ricevuta|file|foto|stampa|tessere-stampa-massiva|dati-personali|attestato-volontariato|nota-spese|foglio-presenze\.pdf|biglietto\.pdf)(/|$)#' => 'export, PDF o download',
         // «economia/fascicolo» invece è una pagina
         '#^bandi/\{bando\}/fascicolo$#' => 'export, PDF o download',
-        '#\.(ics|pdf|json|csv)$#' => 'export, PDF o download',
+        '#\.(ics|pdf|json|geojson|csv)$#' => 'export, PDF o download',
         '#\.xml$#' => 'sitemap o feed XML, non una pagina',
         '#(^|/)(search|soci-search|utenti-search|ricerca-globale|verifica-dati|conteggio-destinatari|contatore|controlla|stato|confirmed-password-status|cerca|comuni)$#' => 'risposta JSON',
         '#^email/log/\{log\}$#' => 'risposta JSON (dettaglio aperto nel modale)',

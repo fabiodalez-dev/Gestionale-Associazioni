@@ -1338,5 +1338,14 @@
     "Telefono in caso di emergenza": "Téléphone en cas d'urgence",
     "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Les contacts d'urgence ne servent que pendant la sortie et sont supprimés :giorni jours après.",
     "contatto di emergenza": "contact d'urgence",
-    "telefono del contatto di emergenza": "téléphone du contact d'urgence"
+    "telefono del contatto di emergenza": "téléphone du contact d'urgence",
+    "Scrivi latitudine e longitudine insieme, per esempio 45.464200, 9.190000.": "Écris la latitude et la longitude ensemble, par exemple 45.464200, 9.190000.",
+    "Non riusciamo a togliere dalla foto il luogo e gli altri dati nascosti: prova con un'altra foto.": "Nous n'arrivons pas à retirer de la photo le lieu et les autres données cachées : essaie avec une autre photo.",
+    "La risposta non viene collegata a nessun socio, nemmeno se hai fatto l'accesso. Per restare anonimo non scrivere il tuo nome nelle risposte e manda foto, non PDF: dalle foto togliamo il luogo e gli altri dati nascosti, dai PDF no.": "La réponse n'est reliée à aucun membre, même si tu es connecté. Pour rester anonyme, n'écris pas ton nom dans les réponses et envoie des photos, pas des PDF : nous retirons le lieu et les autres données cachées des photos, pas des PDF.",
+    "Rispondi come :nome: la risposta resta collegata alla tua scheda.": "Tu réponds en tant que :nome : la réponse reste reliée à ta fiche.",
+    "Latitudine e longitudine, come le copi da una mappa.": "Latitude et longitude, comme tu les copies depuis une carte.",
+    "Cerco la posizione…": "Recherche de la position…",
+    "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Position trouvée, précise à environ :metri mètres. Vérifie-la avant d'envoyer.",
+    "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "Le navigateur ne donne pas la position : vérifie l'autorisation, ou écris-la à la main.",
+    "Usa la mia posizione": "Utiliser ma position"
 }

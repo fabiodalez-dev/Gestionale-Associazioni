@@ -8,11 +8,16 @@
     <div class="d-flex flex-wrap gap-2"><a href="{{ route('protocollo.pdf', ['anno' => $anno]) }}" class="btn btn-outline-primary">PDF del {{ $anno }}</a></div>
 </div>
 @can('create', \App\Models\RegistrazioneProtocollo::class)
-@php($predefiniti = $rispondi ? ['verso' => $rispondi->verso === 'entrata' ? 'uscita' : 'entrata', 'mezzo' => $rispondi->mezzo, 'corrispondente' => $rispondi->corrispondente, 'precedente' => $rispondi->numero_completo, 'progetto_id' => $rispondi->progetto_id] : [])
+@php($predefiniti = $rispondi ? ['verso' => $rispondi->verso === 'entrata' ? 'uscita' : 'entrata', 'mezzo' => $rispondi->mezzo, 'corrispondente' => $rispondi->corrispondente, 'precedente' => $rispondi->numero_completo, 'progetto_id' => $rispondi->progetto_id] : ($segnalazione ? ['verso' => 'uscita', 'progetto_id' => $segnalazione->progetto_id, 'oggetto' => mb_substr($segnalazione->modulo->titolo, 0, 230).' del '.$segnalazione->created_at?->timezone('Europe/Rome')->format('d/m/Y')] : []))
 <div class="card mb-4" id="nuova"><div class="card-body">
     <h2 class="h5">Nuova registrazione</h2>
     <form method="POST" action="{{ route('protocollo.store') }}" enctype="multipart/form-data" id="formProtocollo" data-leggi="{{ route('protocollo.leggi-email') }}">
         @csrf
+        @if ($segnalazione)
+            <input type="hidden" name="risposta_modulo_id" value="{{ $segnalazione->id }}">
+            <div class="alert alert-info py-2">Da una segnalazione del modulo «{{ $segnalazione->modulo->titolo }}». Qui non arriva niente di chi l'ha mandata: scrivi tu il destinatario, e non mettere il suo nome.</div>
+        @endif
+        @error('risposta_modulo_id')<div class="alert alert-danger py-2">{{ $message }}</div>@enderror
         <div class="row g-2">
             <div class="col-12"><label class="form-label" for="documento">Documento</label>
                 <div class="d-flex flex-wrap gap-2"><input type="file" class="form-control w-auto flex-grow-1 @error('documento') is-invalid @enderror" id="documento" name="documento"><button type="button" class="btn btn-outline-primary" id="leggiEmail" hidden>Compila dalla PEC</button></div>
@@ -24,7 +29,7 @@
             <div class="col-md-3"><label class="form-label" for="data">Data del documento *</label><input type="date" class="form-control" id="data" name="data" value="{{ old('data', today()->toDateString()) }}" required></div>
             <div class="col-md-3"><label class="form-label" for="riferimento">Loro protocollo</label><input type="text" class="form-control" id="riferimento" name="riferimento" value="{{ old('riferimento') }}" maxlength="100"></div>
             <div class="col-md-5"><label class="form-label" for="corrispondente">Mittente o destinatario *</label><input type="text" class="form-control" id="corrispondente" name="corrispondente" value="{{ old('corrispondente', $predefiniti['corrispondente'] ?? '') }}" required maxlength="200"></div>
-            <div class="col-md-7"><label class="form-label" for="oggetto">Oggetto *</label><input type="text" class="form-control" id="oggetto" name="oggetto" value="{{ old('oggetto') }}" required maxlength="255"></div>
+            <div class="col-md-7"><label class="form-label" for="oggetto">Oggetto *</label><input type="text" class="form-control" id="oggetto" name="oggetto" value="{{ old('oggetto', $predefiniti['oggetto'] ?? '') }}" required maxlength="255"></div>
             <div class="col-6 col-md-3"><label class="form-label" for="precedente">Risponde al n.</label><input type="text" class="form-control @error('precedente') is-invalid @enderror" id="precedente" name="precedente" value="{{ old('precedente', $predefiniti['precedente'] ?? '') }}" maxlength="20" placeholder="0012/{{ now()->year }}">@error('precedente')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
             <div class="col-6 col-md-3"><label class="form-label" for="scadenza_il">Risposta entro il</label><input type="date" class="form-control" id="scadenza_il" name="scadenza_il" value="{{ old('scadenza_il') }}"><button type="button" class="btn btn-link btn-sm p-0" id="trentaGiorni" hidden>30 giorni dalla data</button></div>
             @if ($progetti->isNotEmpty())

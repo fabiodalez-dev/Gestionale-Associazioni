@@ -2,6 +2,8 @@
 
 namespace App\Services\Moduli;
 
+use App\Support\Coordinate;
+use Closure;
 use Illuminate\Validation\Rule;
 
 /** Regole di validazione per tipo di campo, comuni a iscrizione e moduli online. */
@@ -21,6 +23,11 @@ class RegoleCampo
             'url' => ['url', 'max:500'],
             'select' => [Rule::in($opzioni)],
             'checkbox' => ['in:0,1,on,true'],
+            'coordinate' => ['string', 'max:60', function (string $campo, mixed $valore, Closure $errore): void {
+                if (is_string($valore) && Coordinate::leggi($valore) === null) {
+                    $errore(__('Scrivi latitudine e longitudine insieme, per esempio 45.464200, 9.190000.'));
+                }
+            }],
             default => ['string', 'max:1000'],
         };
     }

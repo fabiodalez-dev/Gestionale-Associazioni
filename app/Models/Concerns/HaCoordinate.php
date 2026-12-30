@@ -2,6 +2,8 @@
 
 namespace App\Models\Concerns;
 
+use App\Support\Coordinate;
+
 /**
  * Un punto sulla mappa in «latitudine» e «longitudine», tutte e due o nessuna.
  *
@@ -16,9 +18,11 @@ trait HaCoordinate
         return $this->latitudine === null || $this->longitudine === null ? null : $this->latitudine.', '.$this->longitudine;
     }
 
-    /** Link alla mappa: niente mappe incorporate, così nessuno riceve l'indirizzo di chi guarda la pagina. */
+    /** Link alla mappa. */
     public function mappa(): ?string
     {
-        return $this->coordinate() === null ? null : "https://www.openstreetmap.org/?mlat={$this->latitudine}&mlon={$this->longitudine}#map=16/{$this->latitudine}/{$this->longitudine}";
+        $coordinate = $this->coordinate();
+
+        return $coordinate === null ? null : Coordinate::mappa($coordinate);
     }
 }

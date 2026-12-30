@@ -23,9 +23,12 @@
         <div class="col-md-4"><label class="form-label" for="aperto_al">Chiude il</label><input type="datetime-local" class="form-control" id="aperto_al" name="aperto_al" value="{{ old('aperto_al', $modulo->aperto_al?->format('Y-m-d\TH:i')) }}"></div>
         <div class="col-md-4"><label class="form-label" for="limite">Massimo di risposte</label><input type="number" class="form-control" id="limite" name="limite" value="{{ old('limite', $modulo->limite) }}" min="1"></div>
         <div class="col-12">
-            @foreach (['pubblicato' => 'Pubblicato', 'una_per_socio' => 'Ogni socio riconosciuto può rispondere una volta sola', 'crea_attivita' => 'Quando arrivano risposte crea un\'attività per la segreteria'] as $campo => $testo)
+            @foreach (['pubblicato' => 'Pubblicato', 'una_per_socio' => 'Ogni socio riconosciuto può rispondere una volta sola', 'crea_attivita' => 'Quando arrivano risposte crea un\'attività per la segreteria',
+                'senza_socio' => 'Non collegare le risposte ai soci: chi è entrato non risulta, e chi compila lo legge nella pagina', 'istruttoria' => 'Segui ogni risposta: stato, nota interna, progetto e protocollo'] as $campo => $testo)
                 <div class="form-check"><input type="hidden" name="{{ $campo }}" value="0"><input type="checkbox" class="form-check-input" id="{{ $campo }}" name="{{ $campo }}" value="1" @checked(old($campo, $modulo->{$campo}))><label class="form-check-label" for="{{ $campo }}">{{ $testo }}</label></div>
             @endforeach
+            @error('senza_socio')<div class="text-danger small">{{ $message }}</div>@enderror
+            <div class="form-text">Per raccogliere segnalazioni sul territorio usa la domanda «Punto sulla mappa»: accanto c'è un pulsante per la posizione attuale. Le risposte già arrivate restano collegate come sono.</div>
         </div>
     </div></div>
 

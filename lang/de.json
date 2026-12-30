@@ -1342,5 +1342,14 @@
     "Telefono in caso di emergenza": "Telefon für den Notfall",
     "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Notfallkontakte werden nur während des Ausflugs verwendet und :giorni Tage danach gelöscht.",
     "contatto di emergenza": "Notfallkontakt",
-    "telefono del contatto di emergenza": "Telefon des Notfallkontakts"
+    "telefono del contatto di emergenza": "Telefon des Notfallkontakts",
+    "Scrivi latitudine e longitudine insieme, per esempio 45.464200, 9.190000.": "Schreibe Breiten- und Längengrad zusammen, zum Beispiel 45.464200, 9.190000.",
+    "Non riusciamo a togliere dalla foto il luogo e gli altri dati nascosti: prova con un'altra foto.": "Wir können den Ort und andere versteckte Daten nicht aus dem Foto entfernen: Versuche es mit einem anderen Foto.",
+    "La risposta non viene collegata a nessun socio, nemmeno se hai fatto l'accesso. Per restare anonimo non scrivere il tuo nome nelle risposte e manda foto, non PDF: dalle foto togliamo il luogo e gli altri dati nascosti, dai PDF no.": "Die Antwort wird mit keinem Mitglied verknüpft, auch wenn du angemeldet bist. Um anonym zu bleiben, schreibe deinen Namen nicht in die Antworten und schicke Fotos statt PDFs: Aus Fotos entfernen wir den Ort und andere versteckte Daten, aus PDFs nicht.",
+    "Rispondi come :nome: la risposta resta collegata alla tua scheda.": "Du antwortest als :nome: Die Antwort bleibt mit deinem Profil verknüpft.",
+    "Latitudine e longitudine, come le copi da una mappa.": "Breiten- und Längengrad, wie du sie aus einer Karte kopierst.",
+    "Cerco la posizione…": "Standort wird gesucht…",
+    "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Standort gefunden, auf etwa :metri Meter genau. Prüfe ihn vor dem Absenden.",
+    "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "Der Browser gibt den Standort nicht frei: Prüfe die Berechtigung oder gib ihn von Hand ein.",
+    "Usa la mia posizione": "Meinen Standort verwenden"
 }

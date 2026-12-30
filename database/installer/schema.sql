@@ -2735,6 +2735,8 @@ CREATE TABLE `moduli` (
   `giorni_conservazione` smallint unsigned NOT NULL DEFAULT '365',
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `senza_socio` tinyint(1) NOT NULL DEFAULT '0',
+  `istruttoria` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `moduli_associazione_id_foreign` (`associazione_id`),
   CONSTRAINT `moduli_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE
@@ -2751,12 +2753,20 @@ CREATE TABLE `moduli_risposte` (
   `elimina_il` datetime NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'nuova',
+  `nota_interna` text COLLATE utf8mb4_unicode_ci,
+  `progetto_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `protocollo_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `moduli_risposte_associazione_id_foreign` (`associazione_id`),
   KEY `moduli_risposte_socio_id_foreign` (`socio_id`),
   KEY `moduli_risposte_modulo_id_created_at_index` (`modulo_id`,`created_at`),
+  KEY `moduli_risposte_progetto_id_foreign` (`progetto_id`),
+  KEY `moduli_risposte_protocollo_id_foreign` (`protocollo_id`),
   CONSTRAINT `moduli_risposte_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `moduli_risposte_modulo_id_foreign` FOREIGN KEY (`modulo_id`) REFERENCES `moduli` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `moduli_risposte_progetto_id_foreign` FOREIGN KEY (`progetto_id`) REFERENCES `progetti` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `moduli_risposte_protocollo_id_foreign` FOREIGN KEY (`protocollo_id`) REFERENCES `protocollo` (`id`) ON DELETE SET NULL,
   CONSTRAINT `moduli_risposte_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -6087,6 +6097,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_170002_add_emergenza_to_prenotazione_partecipanti_table', 1),
 ('2026_12_31_170003_add_richiede_registro_volontari_to_turni_table', 1),
 ('2026_12_31_170004_add_ritrovo_e_relazione_to_turni_table', 1),
-('2026_12_31_170005_create_turni_contributi_table', 1);
+('2026_12_31_170005_create_turni_contributi_table', 1),
+('2026_12_31_170006_add_istruttoria_to_moduli', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

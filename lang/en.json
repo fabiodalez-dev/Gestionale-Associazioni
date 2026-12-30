@@ -1331,5 +1331,14 @@
     "Telefono in caso di emergenza": "Emergency phone number",
     "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Emergency contacts are only used during the outing and are deleted :giorni days afterwards.",
     "contatto di emergenza": "emergency contact",
-    "telefono del contatto di emergenza": "emergency contact's phone"
+    "telefono del contatto di emergenza": "emergency contact's phone",
+    "Scrivi latitudine e longitudine insieme, per esempio 45.464200, 9.190000.": "Write latitude and longitude together, for example 45.464200, 9.190000.",
+    "Non riusciamo a togliere dalla foto il luogo e gli altri dati nascosti: prova con un'altra foto.": "We can't remove the location and other hidden data from the photo: try another photo.",
+    "La risposta non viene collegata a nessun socio, nemmeno se hai fatto l'accesso. Per restare anonimo non scrivere il tuo nome nelle risposte e manda foto, non PDF: dalle foto togliamo il luogo e gli altri dati nascosti, dai PDF no.": "The answer is not linked to any member, even if you are logged in. To stay anonymous, don't write your name in the answers and send photos, not PDFs: we remove the location and other hidden data from photos, not from PDFs.",
+    "Rispondi come :nome: la risposta resta collegata alla tua scheda.": "You are answering as :nome: the answer stays linked to your record.",
+    "Latitudine e longitudine, come le copi da una mappa.": "Latitude and longitude, as you copy them from a map.",
+    "Cerco la posizione…": "Finding your location…",
+    "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Location found, accurate to about :metri metres. Check it before sending.",
+    "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "The browser doesn't give the location: check the permission, or type it in.",
+    "Usa la mia posizione": "Use my location"
 }

@@ -90,11 +90,13 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::get('/moduli-online/nuovo', [ModuloOnlineController::class, 'create'])->name('moduli-online.create');
     Route::post('/moduli-online', [ModuloOnlineController::class, 'store'])->name('moduli-online.store');
     Route::delete('/moduli-online/risposte/{risposta}', [ModuloOnlineController::class, 'eliminaRisposta'])->name('moduli-online.risposte.destroy');
+    Route::put('/moduli-online/risposte/{risposta}/istruttoria', [ModuloOnlineController::class, 'istruttoria'])->name('moduli-online.risposte.istruttoria');
     Route::get('/moduli-online/{modulo}', [ModuloOnlineController::class, 'show'])->name('moduli-online.show');
     Route::get('/moduli-online/{modulo}/modifica', [ModuloOnlineController::class, 'edit'])->name('moduli-online.edit');
     Route::put('/moduli-online/{modulo}', [ModuloOnlineController::class, 'update'])->name('moduli-online.update');
     Route::delete('/moduli-online/{modulo}', [ModuloOnlineController::class, 'destroy'])->name('moduli-online.destroy');
     Route::get('/moduli-online/{modulo}/export', [ModuloOnlineController::class, 'export'])->name('moduli-online.export');
+    Route::get('/moduli-online/{modulo}/punti.geojson', [ModuloOnlineController::class, 'geojson'])->name('moduli-online.geojson');
 
     // f.11 — sondaggi (CRUD + risultati aggregati)
     Route::get('/sondaggi', [SondaggioController::class, 'index'])->name('sondaggi.index');

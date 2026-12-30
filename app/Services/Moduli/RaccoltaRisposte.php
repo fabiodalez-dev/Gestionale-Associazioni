@@ -7,6 +7,7 @@ use App\Models\ModuloOnline;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use App\Services\Asd\AllegatiIscrizione;
+use App\Support\Coordinate;
 use App\Support\Media\CaricaAllegato;
 use App\Support\Media\RiduciImmagine;
 use Closure;
@@ -38,7 +39,7 @@ class RaccoltaRisposte
                 throw ValidationException::withMessages(['condizioni' => __('L\'informativa è cambiata mentre compilavi: rileggila e invia di nuovo.')]);
             }
             $risposta = RispostaModulo::query()->withoutGlobalScopes()->create([
-                'associazione_id' => $modulo->associazione_id, 'modulo_id' => $modulo->id, 'socio_id' => $socio?->id,
+                'associazione_id' => $modulo->associazione_id, 'modulo_id' => $modulo->id, 'socio_id' => $modulo->senza_socio ? null : $socio?->id,
                 'informativa' => $modulo->informativa, 'dati' => $this->valori($modulo, $dati),
                 'elimina_il' => now()->addDays($modulo->giorni_conservazione),
             ]);
@@ -82,9 +83,12 @@ class RaccoltaRisposte
                 continue;
             }
             $regole['risposte.'.$campo['id']] = match ($campo['tipo']) {
-                'file' => [$obbligatorio, 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp', function (string $attributo, mixed $valore, Closure $fallisci): void {
+                'file' => [$obbligatorio, 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp', function (string $attributo, mixed $valore, Closure $fallisci) use ($modulo): void {
                     if ($valore instanceof UploadedFile && RiduciImmagine::oltreIlLimite($valore)) {
                         $fallisci(__('La foto è troppo grande: scattala con una risoluzione più bassa o caricala in PDF.'));
+                    } elseif ($modulo->senza_socio && $valore instanceof UploadedFile && $valore->guessExtension() !== 'pdf' && ! RiduciImmagine::ripulisci($valore)) {
+                        // Chi segnala senza nome non deve farsi riconoscere dalla foto
+                        $fallisci(__('Non riusciamo a togliere dalla foto il luogo e gli altri dati nascosti: prova con un\'altra foto.'));
                     }
                 }],
                 'checkbox' => [$campo['obbligatorio'] ? 'accepted' : 'nullable', ...RegoleCampo::perTipo('checkbox')],
@@ -114,6 +118,7 @@ class RaccoltaRisposte
                 'checkbox' => filter_var($valore, FILTER_VALIDATE_BOOLEAN),
                 'file' => $valore instanceof UploadedFile ? CaricaAllegato::etichetta($valore->getClientOriginalName()) : null,
                 'firma' => $this->firmato($dati) ? $dati['firma_nome'] : null,
+                'coordinate' => is_string($valore) ? Coordinate::leggi($valore) : null,
                 default => $valore,
             }];
         }

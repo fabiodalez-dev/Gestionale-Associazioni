@@ -135,6 +135,7 @@
                         <h2 class="h5">{{ __('Descrizione') }}</h2>
                         <p class="mb-0" style="white-space: pre-line;">{{ $evento->descrizione }}</p>
                     @endif
+                    @include('pubblico.eventi._scheda-uscita')
 
                     @php $documenti = $evento->getMedia(\App\Models\Evento::COLLEZIONE_DOCUMENTI); @endphp
                     @if ($documenti->isNotEmpty())

@@ -24,6 +24,13 @@ class PromemoriaEventoNotification extends PrenotazioneNotification
             $message->line(__('Luogo: :luogo.', ['luogo' => $evento->luogo]));
         }
 
+        $equipaggiamento = $evento?->schedaUscita()['equipaggiamento'] ?? null;
+        if ($equipaggiamento !== null) {
+            // Una riga per volta: line() toglierebbe gli a capo di un elenco
+            $righe = array_values(array_filter(array_map(trim(...), preg_split('/\R/u', $equipaggiamento) ?: []), filled(...)));
+            $message->line(__('Equipaggiamento: :equipaggiamento', ['equipaggiamento' => array_shift($righe)]))->lines($righe);
+        }
+
         return $message
             ->action(__('Vedi il biglietto'), $this->urlDettaglio())
             ->line(__('Presenta il QR code del biglietto all\'ingresso per il check-in.'))

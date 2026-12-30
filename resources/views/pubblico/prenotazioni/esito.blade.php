@@ -65,6 +65,7 @@
                     @endif
                     @include('pubblico.prenotazioni._righe')
                 </div>
+                @include('pubblico.eventi._scheda-uscita')
             </div>
 
             @if ($prenotazione->stato === \App\Models\Prenotazione::STATO_CONFERMATA)

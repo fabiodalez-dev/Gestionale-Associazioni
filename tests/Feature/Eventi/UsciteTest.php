@@ -3,6 +3,7 @@
 namespace Tests\Feature\Eventi;
 
 use App\Models\Account;
+use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\EventoPartecipante;
@@ -10,6 +11,7 @@ use App\Models\Prenotazione;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Services\EventiVita\IcsService;
 use App\Services\EventiVita\SerieEventiService;
 use App\Services\Prenotazioni\FoglioAccompagnatore;
@@ -18,6 +20,7 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
@@ -143,6 +146,148 @@ class UsciteTest extends TestCase
         $this->put(route('eventi.serie.update', $date[0]), ['titolo' => 'Giro', 'luogo' => 'Altro bivio', 'latitudine' => '46,5', 'longitudine' => '8', 'stato_pubblicazione' => 'bozza', 'prezzo' => 0, 'iscrizioni_aperte' => 1, 'richiede_approvazione' => 0, 'solo_soci' => 0])->assertSessionHasNoErrors();
         $this->assertSame(['46.500000, 8.000000'], collect($date)->map(fn (Evento $e) => $e->refresh()->coordinate())->unique()->all());
         $this->get(route('eventi.serie.show', $date[0]))->assertOk()->assertSee('46.500000');
+    }
+
+    /** @return array<string, string> scheda come arriva dal modulo, con tutte le caselle */
+    private function scheda(string ...$voci): array
+    {
+        return $voci + array_fill_keys(array_keys(Evento::SCHEDA_USCITA), '');
+    }
+
+    public function test_scheda_dell_uscita_vuota_non_cambia_niente(): void
+    {
+        $url = route('pubblico.eventi.show', ['associazione' => $this->associazione->slug, 'evento' => $this->evento->id]);
+        $this->put(route('eventi.update', $this->evento), $this->modulo(['scheda_uscita' => $this->scheda(difficolta: '   ')]))->assertSessionHasNoErrors();
+        $this->assertNull($this->evento->refresh()->scheda_uscita);
+        $this->assertNull($this->evento->schedaUscita());
+        $this->assertSame([], $this->evento->vociSchedaUscita());
+        $this->get($url)->assertOk()->assertDontSee('schedaUscita');
+
+        // Nel modulo il riquadro è chiuso; con qualcosa scritto è aperto
+        $riquadro = fn (): string => Str::betweenFirst((string) $this->get(route('eventi.index', ['edit' => $this->evento->id]))->assertOk()->getContent(), '<details class="border rounded p-3 mb-3"', '>');
+        $this->assertStringNotContainsString('open', $riquadro());
+        $this->evento->update(['scheda_uscita' => ['equipaggiamento' => 'Guanti']]);
+        $this->assertStringContainsString('open', $riquadro());
+    }
+
+    public function test_scheda_dell_uscita_si_salva_e_si_legge(): void
+    {
+        $url = route('pubblico.eventi.show', ['associazione' => $this->associazione->slug, 'evento' => $this->evento->id]);
+        $this->put(route('eventi.update', $this->evento), $this->modulo(['scheda_uscita' => $this->scheda(difficolta: 'E - Escursionistico', distanza_km: '8,5', dislivello_m: '0', durata_ore: '4', equipaggiamento: 'Scarponcini <b>alti</b>') + ['altro' => 'x']]))->assertSessionHasNoErrors();
+        // Solo le voci scritte (lo zero è un dato), i numeri come numeri, niente voci inventate
+        $this->assertSame(['difficolta' => 'E - Escursionistico', 'distanza_km' => 8.5, 'dislivello_m' => 0, 'durata_ore' => 4.0, 'equipaggiamento' => 'Scarponcini <b>alti</b>'], $this->evento->refresh()->schedaUscita());
+        $this->assertArrayNotHasKey('altro', $this->evento->scheda_uscita);
+        $this->get($url)->assertOk()
+            ->assertSee('<section class="mt-4" aria-labelledby="schedaUscita">', false)
+            ->assertSeeInOrder(['<dt class="col-sm-4">Difficoltà</dt>', 'E - Escursionistico', 'Distanza', '8,5 km', 'Salita', '0 m', 'Durata', '4 ore', 'Equipaggiamento', 'Scarponcini &lt;b&gt;alti&lt;/b&gt;'], false)
+            ->assertDontSee('Accessibilità motoria');
+        $this->get(route('eventi.index', ['edit' => $this->evento->id]))->assertSee('value="8,5"', false);
+
+        // Chi non manda la scheda non la tocca; vuota si toglie
+        $this->put(route('eventi.update', $this->evento), $this->modulo([]))->assertSessionHasNoErrors();
+        $this->assertNotNull($this->evento->refresh()->schedaUscita());
+        $this->put(route('eventi.update', $this->evento), $this->modulo(['scheda_uscita' => $this->scheda()]))->assertSessionHasNoErrors();
+        $this->assertNull($this->evento->refresh()->scheda_uscita);
+    }
+
+    /** @return array<string, array{string, mixed}> */
+    public static function schedeNo(): array
+    {
+        return [
+            'difficoltà lunga' => ['difficolta', str_repeat('a', 61)],
+            'distanza a parole' => ['distanza_km', 'dieci'],
+            'distanza con due decimali' => ['distanza_km', '8,55'],
+            'distanza troppa' => ['distanza_km', '1000'],
+            'salita negativa' => ['dislivello_m', '-1'],
+            'salita con la virgola' => ['dislivello_m', '10,5'],
+            'durata troppa' => ['durata_ore', '999,1'],
+            'equipaggiamento lungo' => ['equipaggiamento', str_repeat('a', 501)],
+            'motoria lunga' => ['accessibilita_motoria', str_repeat('a', 501)],
+            'sensoriale lunga' => ['accessibilita_sensoriale', str_repeat('a', 501)],
+            'mezzi non testo' => ['trasporto_pubblico', ['bus']],
+        ];
+    }
+
+    #[DataProvider('schedeNo')]
+    public function test_scheda_dell_uscita_con_valori_sbagliati(string $campo, mixed $valore): void
+    {
+        $this->put(route('eventi.update', $this->evento), $this->modulo(['scheda_uscita' => [$campo => $valore]]))->assertSessionHasErrors('scheda_uscita.'.$campo);
+        $this->assertNull($this->evento->refresh()->scheda_uscita);
+    }
+
+    public function test_scheda_dell_uscita_in_tutte_le_date_della_serie(): void
+    {
+        $this->post(route('eventi-ricorrenti.store'), $this->modulo(['titolo' => 'Giro', 'frequenza' => 'settimanale', 'fino_al' => now()->addDays(15)->toDateString(), 'scheda_uscita' => $this->scheda(durata_ore: '2,5')]))->assertSessionHasNoErrors();
+        $date = Evento::query()->where('titolo', 'Giro')->get();
+        $this->assertCount(2, $date);
+        $this->assertSame([['durata_ore' => 2.5]], $date->map->schedaUscita()->unique()->values()->all());
+
+        $serie = ['titolo' => 'Giro', 'stato_pubblicazione' => 'bozza', 'prezzo' => 0, 'iscrizioni_aperte' => 1, 'richiede_approvazione' => 0, 'solo_soci' => 0];
+        $this->put(route('eventi.serie.update', $date[0]), $serie + ['scheda_uscita' => $this->scheda(trasporto_pubblico: 'Bus 12')])->assertSessionHasNoErrors();
+        $this->assertSame([['trasporto_pubblico' => 'Bus 12']], $date->map(fn (Evento $e) => $e->refresh()->schedaUscita())->unique()->values()->all());
+        $this->put(route('eventi.serie.update', $date[0]), $serie + ['scheda_uscita' => $this->scheda(distanza_km: 'x')])->assertSessionHasErrors('scheda_uscita.distanza_km');
+        $this->get(route('eventi.serie.show', $date[0]))->assertOk()->assertSee('Bus 12');
+    }
+
+    public function test_equipaggiamento_nel_promemoria_e_scheda_nell_area_riservata(): void
+    {
+        $prenotazione = $this->prenotazione();
+        $testo = fn (): string => implode(' ', (new PromemoriaEventoNotification($prenotazione->fresh()))->toMail($prenotazione->account)->introLines);
+        $this->assertStringNotContainsString('Equipaggiamento', $testo());
+        $this->evento->update(['scheda_uscita' => ['equipaggiamento' => 'Guanti e acqua', 'accessibilita_motoria' => 'Due gradini']]);
+        $this->assertStringContainsString('Equipaggiamento: Guanti e acqua', $testo());
+        $this->assertStringNotContainsString('Due gradini', $testo());
+
+        $this->actingAs($prenotazione->account, 'account')->get(route('pubblico.account.prenotazioni.show', ['associazione' => $this->associazione->slug, 'prenotazione' => $prenotazione->id]))
+            ->assertOk()->assertSeeInOrder(['Equipaggiamento', 'Guanti e acqua', 'Accessibilità motoria', 'Due gradini']);
+    }
+
+    public function test_le_stesse_voci_in_un_altro_ordine_non_sono_una_modifica(): void
+    {
+        // Come le restituisce MySQL, che riordina le chiavi
+        $this->evento->newQuery()->whereKey($this->evento->id)->toBase()->update(['scheda_uscita' => '{"durata_ore": "4", "distanza_km": "8.5"}']);
+        $evento = $this->evento->fresh();
+        $evento->update(['scheda_uscita' => ['distanza_km' => '8.5', 'durata_ore' => '4']]);
+        $this->assertFalse($evento->wasChanged('scheda_uscita'));
+        $evento->update(['scheda_uscita' => ['distanza_km' => '9', 'durata_ore' => '4']]);
+        $this->assertTrue($evento->wasChanged('scheda_uscita'));
+        $this->assertSame(9.0, $evento->fresh()->schedaUscita()['distanza_km']);
+        $evento->update(['scheda_uscita' => null]);
+        $this->assertNull($evento->fresh()->scheda_uscita);
+    }
+
+    public function test_scheda_dell_uscita_sul_foglio_nella_conferma_e_su_piu_righe_nell_email(): void
+    {
+        $prenotazione = $this->prenotazione();
+        $this->evento->update(['scheda_uscita' => ['durata_ore' => '1', 'equipaggiamento' => "- scarponi\r\n\r\n- acqua"]]);
+        $evento = $this->evento->fresh();
+        $this->assertSame('1 ora', $evento->vociSchedaUscita()['Durata']);
+        app()->setLocale('en');
+        $this->assertContains('1 hour', $evento->vociSchedaUscita());
+        app()->setLocale('it');
+
+        $righe = (new PromemoriaEventoNotification($prenotazione->fresh()))->toMail($prenotazione->account)->introLines;
+        $this->assertContains('Equipaggiamento: - scarponi', $righe);
+        $this->assertContains('- acqua', $righe);
+        $this->assertNotContains('', $righe);
+
+        $foglio = view('eventi.pdf.foglio-accompagnatore', ['evento' => $evento, 'foglio' => app(FoglioAccompagnatore::class)->per($evento, true), 'conNascita' => false, 'conCf' => false, 'conEmergenza' => false])->render();
+        $this->assertStringContainsString('Durata: 1 ora', $foglio);
+        $this->assertStringContainsString('- acqua', $foglio);
+
+        $this->actingAs($prenotazione->account, 'account')->get(route('pubblico.prenotazioni.esito', ['associazione' => $this->associazione->slug, 'prenotazione' => $prenotazione->id]))
+            ->assertOk()->assertSeeInOrder(['Informazioni sull&#039;uscita', '1 ora', '- scarponi'], false);
+    }
+
+    public function test_scheda_dell_uscita_nell_api(): void
+    {
+        ApiKey::create(['nome' => 'Sito', 'api_key' => str_repeat('ab12', 16), 'associazione_id' => $this->associazione->id, 'permessi' => ['eventi:read'], 'attiva' => true]);
+        $elenco = fn () => $this->getJson('/api/v1/eventi', ['Authorization' => 'Bearer '.str_repeat('ab12', 16)])->assertOk()->json('eventi.0');
+        $this->assertArrayHasKey('scheda_uscita', $elenco());
+        $this->assertNull($elenco()['scheda_uscita']);
+        $this->evento->update(['scheda_uscita' => ['dislivello_m' => '450', 'distanza_km' => '8.5']]);
+        $this->assertSame(['distanza_km' => 8.5, 'dislivello_m' => 450], $elenco()['scheda_uscita']);
+        $this->getJson('/api/v1/eventi/'.$this->evento->id, ['Authorization' => 'Bearer '.str_repeat('ab12', 16)])->assertOk()->assertJsonPath('evento.scheda_uscita.dislivello_m', 450);
     }
 
     public function test_una_traccia_si_carica_e_si_scarica_soltanto(): void

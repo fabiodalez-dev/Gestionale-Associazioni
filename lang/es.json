@@ -1305,5 +1305,17 @@
     "Scarica (.ics)": "Descargar (.ics)",
     "Gli eventi riservati ai soci non ci sono: si vedono in questa pagina.": "Los eventos reservados a los socios no aparecen: se ven en esta página.",
     "Salta al contenuto principale": "Saltar al contenido principal",
-    "Dichiarazione di accessibilità": "Declaración de accesibilidad"
+    "Dichiarazione di accessibilità": "Declaración de accesibilidad",
+    "Informazioni sull'uscita": "Información sobre la salida",
+    "Difficoltà": "Dificultad",
+    "Distanza": "Distancia",
+    "Salita": "Desnivel positivo",
+    "Durata": "Duración",
+    "Equipaggiamento": "Equipamiento",
+    "Accessibilità motoria": "Accesibilidad motora",
+    "Accessibilità sensoriale": "Accesibilidad sensorial",
+    "Arrivare con i mezzi pubblici": "Cómo llegar en transporte público",
+    "1 ora": "1 h",
+    ":ore ore": ":ore h",
+    "Equipaggiamento: :equipaggiamento": "Equipamiento: :equipaggiamento"
 }

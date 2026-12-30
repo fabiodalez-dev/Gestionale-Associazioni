@@ -3,6 +3,7 @@
 namespace App\Http\Requests\EventiVita;
 
 use App\Http\Requests\Concerns\CoordinateRitrovo;
+use App\Http\Requests\Concerns\SchedaUscita;
 use App\Models\Evento;
 use App\Services\Prenotazioni\CapienzaEventoService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -17,6 +18,7 @@ use Illuminate\Validation\Validator;
 class SerieUpdateRequest extends FormRequest
 {
     use CoordinateRitrovo;
+    use SchedaUscita;
 
     public function authorize(): bool
     {
@@ -26,6 +28,7 @@ class SerieUpdateRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->preparaCoordinate();
+        $this->preparaSchedaUscita();
         if ($this->filled('prezzo')) {
             // Virgola decimale italiana, come EventoRequest
             $this->merge(['prezzo' => str_replace(',', '.', trim((string) $this->input('prezzo')))]);
@@ -42,6 +45,7 @@ class SerieUpdateRequest extends FormRequest
             'descrizione' => ['nullable', 'string'],
             'luogo' => ['nullable', 'string', 'max:255'],
             ...$this->regoleCoordinate(),
+            ...$this->regoleSchedaUscita(),
             'stato_pubblicazione' => ['required', Rule::in(Evento::STATI_PUBBLICAZIONE)],
             'capienza' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
             'prezzo' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
@@ -50,6 +54,12 @@ class SerieUpdateRequest extends FormRequest
             'solo_soci' => ['required', 'boolean'],
             'immagine_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
         ];
+    }
+
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return $this->nomiSchedaUscita();
     }
 
     /**

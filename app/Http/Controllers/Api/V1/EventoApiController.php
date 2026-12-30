@@ -25,6 +25,7 @@ use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Carbon\Exceptions\InvalidFormatException;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,24 +68,46 @@ class EventoApiController extends Controller
 
     /**
      * GET /api/v1/eventi — lista paginata (permesso eventi:read).
-     * Filtri: futuri=1, oggi=1; page, limit (max 100, default 20).
+     * Filtri: futuri=1, oggi=1, pubblici=1, stato_pubblicazione; page, limit (max 100, default 20).
+     *
+     * @response array{success: bool, total: int, page: int, limit: int, eventi: list<array{id: string, titolo: string, descrizione: string|null, data_evento: string, data_inizio: string, data_fine: string|null, luogo: string|null, latitudine: string|null, longitudine: string|null, stato_pubblicazione: string, solo_soci: bool, prezzo: string|null, capienza: int|null, posti_disponibili: int|null, iscrizioni_aperte: bool, prenotabile: bool, annullato: bool, rinviato: bool, rinviato_dal: string|null, avviso_cambio: string|null, url_pubblico: string|null, immagine_url: string|null, scheda_uscita: array<string, mixed>|null}>}
      */
+    #[QueryParameter('futuri', '1: solo quelli ancora da iniziare', type: 'int')]
+    #[QueryParameter('oggi', '1: solo quelli di oggi', type: 'int')]
+    #[QueryParameter('pubblici', '1: solo quelli pubblicati e aperti a tutti, da mostrare su un sito', type: 'int')]
+    #[QueryParameter('stato_pubblicazione', 'bozza, pubblicato o archiviato', type: 'string')]
+    #[QueryParameter('page', 'Pagina, da 1', type: 'int')]
+    #[QueryParameter('limit', 'Voci per pagina, da 1 a 100', type: 'int')]
     public function index(Request $request): JsonResponse
     {
         $client = $this->client($request);
+
+        $stato = $request->query('stato_pubblicazione');
+        if ($stato !== null && ! in_array($stato, Evento::STATI_PUBBLICAZIONE, true)) {
+            return $this->error(400, 'invalid_stato', 'Valore di stato_pubblicazione non valido. Ammessi: '.implode(', ', Evento::STATI_PUBBLICAZIONE).'.');
+        }
+
+        // Un valore non capito darebbe anche bozze ed eventi riservati a chi li mostra a tutti
+        $pubblici = filter_var($request->query('pubblici', '0'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($pubblici === null) {
+            return $this->error(400, 'invalid_filter', 'Valore di pubblici non valido. Ammessi: 1, 0, true, false.');
+        }
 
         $page = max(1, (int) $request->query('page', '1'));
         $limit = min(100, max(1, (int) $request->query('limit', '20')));
 
         $query = Evento::allTenants()
             ->when(! $client->isGlobale(), fn ($q) => $q->where('associazione_id', $client->associazioneId))
+            ->when($stato !== null, fn ($q) => $q->where('stato_pubblicazione', $stato))
+            ->when($pubblici, fn ($q) => $q->pubblici())
             ->when($request->query('futuri') === '1', fn ($q) => $q->where('data_evento', '>=', OraItaliana::adesso()))
             ->when($request->query('oggi') === '1', fn ($q) => $q->whereDate('data_evento', OraItaliana::adesso()->toDateString()));
 
         $total = (clone $query)->count();
 
         $eventi = $query
-            ->when($client->isGlobale(), fn ($q) => $q->with('associazione:id,nome'))
+            ->with('associazione:id,nome,slug,attiva,frontend_pubblico_attivo')
+            ->conPostiOccupati()
             ->orderByDesc('data_evento')
             ->forPage($page, $limit)
             ->get();
@@ -94,30 +117,16 @@ class EventoApiController extends Controller
             'total' => $total,
             'page' => $page,
             'limit' => $limit,
-            'eventi' => $eventi->map(function (Evento $evento) use ($client) {
-                $row = [
-                    'id' => $evento->id,
-                    'titolo' => $evento->titolo,
-                    'descrizione' => $evento->descrizione,
-                    'data_evento' => $evento->data_evento->format('Y-m-d H:i:s'),
-                    'luogo' => $evento->luogo,
-                    'scheda_uscita' => $evento->schedaUscita(),
-                    'annullato' => $evento->isAnnullato(),
-                ];
-
-                if ($client->isGlobale()) {
-                    $row['associazione_id'] = $evento->associazione_id;
-                    $row['associazione_nome'] = $evento->associazione?->nome;
-                }
-
-                return $row;
-            })->values(),
+            'eventi' => $eventi->map(fn (Evento $evento): array => $this->riga($evento) + ($client->isGlobale()
+                ? ['associazione_id' => $evento->associazione_id, 'associazione_nome' => $evento->associazione?->nome] : []))->values(),
         ]);
     }
 
     /**
      * GET /api/v1/eventi/{id} — dettaglio evento (permesso eventi:read). L'elenco
      * dei partecipanti c'è solo con eventi.partecipanti:read, il loro numero sempre.
+     *
+     * @response array{success: bool, evento: array{id: string, titolo: string, descrizione: string|null, data_evento: string, data_inizio: string, data_fine: string|null, luogo: string|null, latitudine: string|null, longitudine: string|null, stato_pubblicazione: string, solo_soci: bool, prezzo: string|null, capienza: int|null, posti_disponibili: int|null, iscrizioni_aperte: bool, prenotabile: bool, annullato: bool, rinviato: bool, rinviato_dal: string|null, avviso_cambio: string|null, url_pubblico: string|null, immagine_url: string|null, scheda_uscita: array<string, mixed>|null}, partecipanti?: list<array{stato_partecipazione: string, data_conferma: string|null, socio_id: string, nome: string, cognome: string, numero_socio: string|null}>, totale_partecipanti: int}
      */
     public function show(Request $request, string $id): JsonResponse
     {
@@ -147,15 +156,7 @@ class EventoApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'evento' => [
-                'id' => $evento->id,
-                'titolo' => $evento->titolo,
-                'descrizione' => $evento->descrizione,
-                'data_evento' => $evento->data_evento->format('Y-m-d H:i:s'),
-                'luogo' => $evento->luogo,
-                'scheda_uscita' => $evento->schedaUscita(),
-                'annullato' => $evento->isAnnullato(),
-            ],
+            'evento' => $this->riga($evento),
             ...($this->puo($request, 'eventi.partecipanti:read') ? ['partecipanti' => $partecipanti->map(fn (EventoPartecipante $p) => [
                 'stato_partecipazione' => $p->stato_partecipazione,
                 'data_conferma' => $p->data_conferma?->format('Y-m-d H:i:s'),
@@ -429,6 +430,47 @@ class EventoApiController extends Controller
         );
 
         return response()->json($esito->corpo, $esito->stato);
+    }
+
+    /**
+     * «data_evento» esce da sempre come ora italiana senza fuso; «data_inizio»
+     * è lo stesso momento con il fuso, come «data_fine».
+     *
+     * @return array<string, mixed>
+     */
+    private function riga(Evento $evento): array
+    {
+        $associazione = $evento->associazione;
+        $liberi = $evento->postiDisponibili();
+
+        return [
+            'id' => $evento->id,
+            'titolo' => $evento->titolo,
+            'descrizione' => $evento->descrizione,
+            'data_evento' => $evento->data_evento->format('Y-m-d H:i:s'),
+            'data_inizio' => OraItaliana::istante($evento->data_evento)->toIso8601String(),
+            'data_fine' => $evento->data_fine === null ? null : OraItaliana::istante($evento->data_fine)->toIso8601String(),
+            'luogo' => $evento->luogo,
+            'latitudine' => $evento->latitudine,
+            'longitudine' => $evento->longitudine,
+            'stato_pubblicazione' => $evento->stato_pubblicazione,
+            'solo_soci' => $evento->solo_soci,
+            'prezzo' => $evento->prezzo,
+            'capienza' => $evento->capienza,
+            // Null: senza limite
+            'posti_disponibili' => $liberi,
+            // L'interruttore scritto a mano; «prenotabile» tiene conto anche di date, annullo, pubblicazione e posti
+            'iscrizioni_aperte' => $evento->iscrizioni_aperte,
+            'prenotabile' => $evento->isPrenotabile() && ($liberi === null || $liberi > 0 || $evento->lista_attesa_attiva),
+            'annullato' => $evento->isAnnullato(),
+            'rinviato' => $evento->isRinviato(),
+            'rinviato_dal' => $evento->rinviato_dal === null ? null : OraItaliana::istante($evento->rinviato_dal)->toIso8601String(),
+            'avviso_cambio' => $evento->avviso_cambio,
+            'url_pubblico' => $evento->stato_pubblicazione === Evento::STATO_PUBBLICATO && $associazione?->isVisibilePubblicamente()
+                ? route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]) : null,
+            'immagine_url' => filled($evento->immagine_url) ? url($evento->immagine_url) : null,
+            'scheda_uscita' => $evento->schedaUscita(),
+        ];
     }
 
     /** La credenziale ha anche questo permesso e, per un token, lo ha chi lo possiede. */

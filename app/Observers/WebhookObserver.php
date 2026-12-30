@@ -21,4 +21,9 @@ class WebhookObserver
     {
         $this->webhook->modificato($modello, false);
     }
+
+    public function deleted(Model $modello): void
+    {
+        $this->webhook->eliminato($modello);
+    }
 }

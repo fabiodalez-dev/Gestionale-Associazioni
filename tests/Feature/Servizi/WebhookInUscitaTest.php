@@ -310,6 +310,61 @@ class WebhookInUscitaTest extends TestCase
         $this->assertSame([], $eventi());
     }
 
+    /** Chi copia gli eventi su un altro sito deve sapere anche quando cambiano (#412): un avviso solo per salvataggio. */
+    public function test_vita_di_un_evento_pubblicato(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $this->webhook(['evento.pubblicato', 'evento.aggiornato', 'evento.annullato', 'evento.rinviato', 'evento.eliminato']);
+        $partiti = function (): array {
+            $consegne = WebhookConsegna::query()->get()->map(fn (WebhookConsegna $c): array => [$c->evento, json_decode($c->contenuto, true)['dati']])->all();
+            WebhookConsegna::query()->delete();
+
+            return $consegne;
+        };
+        $nomi = fn (): array => array_column($partiti(), 0);
+
+        // Finché è in bozza non lo sa nessuno, nemmeno se si elimina
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'stato_pubblicazione' => Evento::STATO_BOZZA, 'titolo' => 'Gita', 'data_evento' => now()->addMonth()]);
+        $evento->update(['titolo' => 'Gita al lago', 'annullato_at' => now()]);
+        $evento->update(['annullato_at' => null]);
+        $evento->delete();
+        $evento->restore();
+        $this->assertSame([], $nomi());
+
+        $evento->update(['stato_pubblicazione' => Evento::STATO_PUBBLICATO, 'luogo' => 'Lecco']);
+        $this->assertSame(['evento.pubblicato'], $nomi());
+        $evento->update(['titolo' => 'Gita a Lecco', 'data_fine' => now()->addMonth()->addHours(3)]);
+        $this->assertSame(['evento.aggiornato'], $nomi());
+        // Con la lista d'attesa un evento pieno torna prenotabile
+        $evento->update(['lista_attesa_attiva' => ! $evento->lista_attesa_attiva]);
+        $this->assertSame(['evento.aggiornato'], $nomi());
+        // Un dato interno non interessa a nessun sito
+        $evento->update(['budget' => 100]);
+        $this->assertSame([], $nomi());
+
+        // Aperto a tutti, poi riservato ai soci: chi l'ha pubblicato altrove deve toglierlo
+        $evento->update(['solo_soci' => true]);
+        [[$nome, $dati]] = $partiti();
+        $this->assertSame(['evento.aggiornato', true, Evento::STATO_PUBBLICATO], [$nome, $dati['solo_soci'], $dati['stato_pubblicazione']]);
+
+        $evento->update(['data_evento' => now()->addMonths(2), 'rinviato_dal' => $evento->data_evento, 'rinviato_at' => now(), 'avviso_cambio' => 'Pioggia']);
+        $this->assertSame(['evento.rinviato'], $nomi());
+        $evento->update(['annullato_at' => now(), 'avviso_cambio' => 'Frana']);
+        $this->assertSame(['evento.annullato'], $nomi());
+
+        // Tolto dal sito in tre modi: archiviato, eliminato, e il cestino svuotato non lo ripete
+        $evento->update(['stato_pubblicazione' => Evento::STATO_ARCHIVIATO]);
+        [[$nome, $dati]] = $partiti();
+        $this->assertSame(['evento.aggiornato', Evento::STATO_ARCHIVIATO], [$nome, $dati['stato_pubblicazione']]);
+        $evento->update(['stato_pubblicazione' => Evento::STATO_PUBBLICATO]);
+        $evento->delete();
+        $this->assertSame(['evento.pubblicato', 'evento.eliminato'], $nomi());
+        $evento->restore();
+        $evento->delete();
+        $evento->forceDelete();
+        $this->assertSame(['evento.pubblicato', 'evento.eliminato'], $nomi());
+    }
+
     /** Gli eventi aggiunti con la #325: una volta sola, senza motivi. */
     public function test_eventi_della_vita_del_socio(): void
     {

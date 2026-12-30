@@ -7,6 +7,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Asd\CertificatiMedici;
 use App\Settings\AsdSettings;
+use Carbon\CarbonInterface;
 
 /**
  * Identificazione del socio per i check-in (eventi, kiosk delle presenze in
@@ -85,17 +86,37 @@ class IdentificaSocio
             );
         }
 
-        // Socio con tessere ma nessuna valida (scadute, annullate, sospese):
-        // il tesseramento non è stato rinnovato, il check-in va rifiutato con
-        // lo stesso criterio della verifica pubblica (Tessera::isValida).
-        // Un socio senza alcuna tessera emessa resta identificabile per numero socio.
-        // Tutte le tessere del socio, anche fuori dal perimetro di sede
-        // dell'operatore: una tessera valida emessa altrove vale comunque
-        $tessereSocio = Tessera::withoutGlobalScopes()
+        $this->controllaTessera($socio);
+
+        if ($attivitaSportiva) {
+            $this->controllaCertificato($socio);
+        }
+
+        return $socio;
+    }
+
+    /**
+     * Socio con tessere ma nessuna valida (scadute, annullate, sospese): il
+     * tesseramento non è stato rinnovato, il check-in va rifiutato con lo
+     * stesso criterio della verifica pubblica (Tessera::isValida). Un socio
+     * senza alcuna tessera emessa resta identificabile per numero socio.
+     * Contano tutte le tessere, anche fuori dal perimetro di sede
+     * dell'operatore: una tessera valida emessa altrove vale comunque.
+     *
+     * @param  CarbonInterface|null  $lettaIl  lettura fatta prima, senza rete: vale la tessera di quel giorno, anche se nel frattempo è scaduta
+     *
+     * @throws SocioNonAmmessoException
+     */
+    public function controllaTessera(Socio $socio, ?CarbonInterface $lettaIl = null): void
+    {
+        $tessere = Tessera::withoutGlobalScopes()
             ->where('associazione_id', $socio->associazione_id)
             ->where('socio_id', $socio->id);
+        $valide = $lettaIl === null
+            ? (clone $tessere)->valide()
+            : (clone $tessere)->whereIn('stato', [Tessera::STATO_ATTIVA, Tessera::STATO_SCADUTA])->whereDate('data_scadenza', '>=', $lettaIl->toDateString());
 
-        if ((clone $tessereSocio)->exists() && ! (clone $tessereSocio)->valide()->exists()) {
+        if ((clone $tessere)->exists() && ! $valide->exists()) {
             throw new SocioNonAmmessoException(
                 'Tessera scaduta o non rinnovata: il socio non ha una tessera valida.',
                 SocioNonAmmessoException::TESSERA_NON_VALIDA,
@@ -103,12 +124,6 @@ class IdentificaSocio
                 $socio,
             );
         }
-
-        if ($attivitaSportiva) {
-            $this->controllaCertificato($socio);
-        }
-
-        return $socio;
     }
 
     /**

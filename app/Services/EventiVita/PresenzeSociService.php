@@ -6,6 +6,7 @@ use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Socio;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ class PresenzeSociService
      *
      * @param  string  $origine  Prenotazione::CHECKIN_ORIGINE_TESSERA | CHECKIN_ORIGINE_API
      */
-    public function segnaPrenotazioneDelSocio(Evento $evento, Socio $socio, ?string $utenteId, string $origine = Prenotazione::CHECKIN_ORIGINE_TESSERA): int
+    public function segnaPrenotazioneDelSocio(Evento $evento, Socio $socio, ?string $utenteId, string $origine = Prenotazione::CHECKIN_ORIGINE_TESSERA, ?CarbonInterface $quando = null): int
     {
         $segnate = Prenotazione::query()
             ->withoutGlobalScope('associazione')
@@ -47,7 +48,7 @@ class PresenzeSociService
             ->where('stato', Prenotazione::STATO_CONFERMATA)
             ->whereNull('checkin_at')
             ->update([
-                'checkin_at' => now(),
+                'checkin_at' => $quando ?? now(),
                 'posti_entrati' => 1,
                 'checkin_origine' => $origine,
                 'checkin_utente_id' => $utenteId,
@@ -147,7 +148,7 @@ class PresenzeSociService
      *
      * @param  iterable<string>  $prenotazioneIds
      */
-    public function registraSociDellePrenotazioni(Evento $evento, iterable $prenotazioneIds): int
+    public function registraSociDellePrenotazioni(Evento $evento, iterable $prenotazioneIds, ?CarbonInterface $quando = null): int
     {
         $prenotazioneIds = collect($prenotazioneIds)->values();
 
@@ -181,7 +182,7 @@ class PresenzeSociService
             if ($partecipante !== null) {
                 $partecipante->update([
                     'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-                    'data_conferma' => now(),
+                    'data_conferma' => $quando ?? now(),
                 ]);
             } else {
                 try {
@@ -190,7 +191,7 @@ class PresenzeSociService
                         'evento_id' => $evento->id,
                         'socio_id' => $socioId,
                         'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-                        'data_conferma' => now(),
+                        'data_conferma' => $quando ?? now(),
                     ]);
                 } catch (UniqueConstraintViolationException $e) {
                     // Riga creata in parallelo (unique evento+socio): può essere
@@ -213,7 +214,7 @@ class PresenzeSociService
 
                     $partecipante->update([
                         'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-                        'data_conferma' => now(),
+                        'data_conferma' => $quando ?? now(),
                     ]);
                 }
             }

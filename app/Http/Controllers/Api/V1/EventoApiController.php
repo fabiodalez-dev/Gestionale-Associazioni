@@ -22,6 +22,9 @@ use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Settings\AsdSettings;
 use App\Support\OraItaliana;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +44,9 @@ use Illuminate\Support\Facades\Log;
  */
 class EventoApiController extends Controller
 {
+    /** Una lettura fatta senza rete si può mandare entro questi giorni. */
+    private const GIORNI_LETTURA = 30;
+
     /**
      * GET /api/v1/ — verifica della chiave API (usata dal setup della pagina check-in).
      */
@@ -172,6 +178,9 @@ class EventoApiController extends Controller
      * tutti gli scanner del gestionale. Gli altri campi restano per chi sa già
      * che cosa manda.
      *
+     * Con `letto_il` (data e ora ISO 8601) si dice quando è avvenuta una
+     * lettura fatta senza rete e mandata dopo: l'ingresso porta quell'ora.
+     *
      * Il check-in È la transizione a "Confermato": idempotente se il socio
      * risulta già Confermato (nessuna modifica, conserva la data_conferma
      * del primo ingresso).
@@ -196,6 +205,11 @@ class EventoApiController extends Controller
         // (rilevante per le chiavi globali).
         $associazioneId = $evento->associazione_id;
 
+        $lettoIl = $this->lettoIl($request);
+        if ($lettoIl === false) {
+            return $this->error(400, 'letto_il_non_valido', 'L\'ora della lettura non è valida o è più vecchia di '.self::GIORNI_LETTURA.' giorni.');
+        }
+
         $dati = $request->all();
         $codice = $request->input('codice');
         $conCodice = (is_string($codice) || is_int($codice)) && trim((string) $codice) !== '';
@@ -205,7 +219,7 @@ class EventoApiController extends Controller
                 return $this->error(400, 'codice_non_riconosciuto', 'Codice non riconosciuto: non è una tessera né un biglietto.');
             }
             if ($letto['tipo'] === CodiceCheckin::BIGLIETTO) {
-                return $this->checkinBiglietto($request, $evento, $letto['dati']);
+                return $this->checkinBiglietto($request, $evento, $letto['dati'], $lettoIl);
             }
             $dati = $letto['dati'];
         }
@@ -253,6 +267,11 @@ class EventoApiController extends Controller
         $identifica = app(IdentificaSocio::class);
         $vedeSoci = $this->puo($request, 'soci:read');
         try {
+            // Come gli scanner del gestionale: con le tessere tutte scadute non si entra
+            // L'ora arriva dal telefono e non basta: la tessera deve valere almeno il
+            // giorno dell'evento, o adesso se l'evento deve ancora venire
+            $giorno = CarbonImmutable::parse($evento->data_evento->toDateString());
+            $identifica->controllaTessera($socio, $lettoIl === null || $giorno->isFuture() ? null : $lettoIl->max($giorno));
             if ($certificato) {
                 $identifica->controllaCertificato($socio);
             }
@@ -265,7 +284,7 @@ class EventoApiController extends Controller
         $carnet = app(CarnetService::class);
 
         try {
-            $result = DB::transaction(function () use ($evento, $socio, $associazioneId, $lezione, $asd, $carnet) {
+            $result = DB::transaction(function () use ($evento, $socio, $associazioneId, $lezione, $asd, $carnet, $lettoIl) {
                 // Lezione: i carnet del socio si bloccano per primi, così un
                 // check-in concorrente vede lo scalo di questo
                 if ($lezione) {
@@ -284,6 +303,7 @@ class EventoApiController extends Controller
                     $socio,
                     null,
                     Prenotazione::CHECKIN_ORIGINE_API,
+                    $lettoIl,
                 );
 
                 /** @var EventoPartecipante|null $partecipazione */
@@ -302,7 +322,7 @@ class EventoApiController extends Controller
                 } elseif ($partecipazione) {
                     $partecipazione->update([
                         'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-                        'data_conferma' => now(),
+                        'data_conferma' => $lettoIl ?? now(),
                     ]);
                 } else {
                     EventoPartecipante::create([
@@ -310,7 +330,7 @@ class EventoApiController extends Controller
                         'evento_id' => $evento->id,
                         'socio_id' => $socio->id,
                         'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-                        'data_conferma' => now(),
+                        'data_conferma' => $lettoIl ?? now(),
                         'note' => null,
                     ]);
                 }
@@ -369,8 +389,35 @@ class EventoApiController extends Controller
         ] + $extra);
     }
 
+    /**
+     * Quando è avvenuta la lettura: null se è di adesso, false se il valore non
+     * si può usare. Un telefono con l'orologio avanti non registra ingressi nel
+     * futuro.
+     */
+    private function lettoIl(Request $request): CarbonInterface|false|null
+    {
+        $valore = $request->input('letto_il');
+        if ($valore === null || $valore === '') {
+            return null;
+        }
+        if (! is_string($valore) || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/', $valore) !== 1) {
+            return false;
+        }
+        try {
+            $quando = CarbonImmutable::parse($valore)->setTimezone(config('app.timezone'))->startOfSecond();
+        } catch (InvalidFormatException) {
+            return false;
+        }
+
+        return match (true) {
+            $quando->isFuture() => null,
+            $quando->lt(now()->subDays(self::GIORNI_LETTURA)) => false,
+            default => $quando,
+        };
+    }
+
     /** @param  array<string, string>  $identificativo */
-    private function checkinBiglietto(Request $request, Evento $evento, array $identificativo): JsonResponse
+    private function checkinBiglietto(Request $request, Evento $evento, array $identificativo, ?CarbonInterface $lettoIl): JsonResponse
     {
         $proprietario = $request->attributes->get('api_utente');
         $esito = app(CheckinBigliettoService::class)->registraPerEvento(
@@ -378,6 +425,7 @@ class EventoApiController extends Controller
             $identificativo,
             $proprietario instanceof Utente ? $proprietario->id : null,
             $this->puo($request, 'soci:read'),
+            $lettoIl,
         );
 
         return response()->json($esito->corpo, $esito->stato);

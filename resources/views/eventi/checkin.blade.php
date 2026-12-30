@@ -48,6 +48,7 @@
         .result-dup { background: rgba(255,193,7,.97); color: #333 !important; }
         .result-dup .msg { color: #333 !important; }
         .result-err { background: rgba(220,53,69,.97); }
+        .result-coda { background: rgba(13,71,161,.97); }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
         /* Recent list */
@@ -59,6 +60,19 @@
     @include('partials.pwa')
 </head>
 <body>
+
+<!-- Letture fatte senza rete: quante aspettano e quali non sono state accettate -->
+<div id="stato-coda" class="alert alert-info rounded-0 mb-0 py-2 d-none">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span id="testo-coda" class="flex-grow-1" role="status"></span>
+        <button type="button" class="btn btn-sm btn-primary" id="btnSincronizza">Invia ora</button>
+    </div>
+    <div id="letture-respinte" class="mt-2 d-none">
+        <strong>Non accettate</strong>
+        <ul id="elenco-respinte" class="mb-2 small"></ul>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="btnRespinteViste">Ho visto, togli l'elenco</button>
+    </div>
+</div>
 
 <!-- ============ SCHERMATA: Setup (API Key) ============ -->
 <div id="screen-setup">
@@ -77,6 +91,7 @@
             <button id="btnSetup" class="btn btn-lg w-100" style="background:var(--brand);color:#fff">
                 <i class="bi bi-arrow-right-circle me-1"></i> Connetti
             </button>
+            <button type="button" id="btnSenzaRete" class="btn btn-outline-secondary w-100 mt-2 d-none"></button>
         </div>
     </div>
 </div>
@@ -85,7 +100,7 @@
 <div id="screen-events" class="d-none">
     <div class="checkin-header d-flex justify-content-between align-items-center">
         <h1><i class="bi bi-calendar-event me-2"></i>Seleziona Evento</h1>
-        <button class="btn btn-sm btn-outline-light" id="btnLogout" title="Esci"><i class="bi bi-box-arrow-left"></i></button>
+        <button class="btn btn-sm btn-outline-light" id="btnLogout" title="Esci" aria-label="Esci"><i class="bi bi-box-arrow-left"></i></button>
     </div>
     <div class="container py-3">
         <div id="events-list" class="row g-3"></div>
@@ -135,6 +150,7 @@
 {{-- html5-qrcode servito come asset locale (CSP irrigidita: nessun CDN esterno) --}}
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
 <script src="{{ asset('assets/js/lettore-codici.js') }}"></script>
+<script src="{{ asset('assets/js/coda-checkin.js') }}"></script>
 <script @cspNonce>
 (function() {
     'use strict';
@@ -151,7 +167,14 @@
     var scanner = null;
     var scanCooldown = false;
 
+    var invioInCorso = false;
+    var chiaveRifiutata = false;
+    var riprova = null;
+
     // Riferimenti DOM
+    var statoCoda = document.getElementById('stato-coda');
+    var testoCoda = document.getElementById('testo-coda');
+    var btnSenzaRete = document.getElementById('btnSenzaRete');
     var screenSetup = document.getElementById('screen-setup');
     var screenEvents = document.getElementById('screen-events');
     var screenCheckin = document.getElementById('screen-checkin');
@@ -201,13 +224,16 @@
                 if (data.success) {
                     apiKey = key;
                     sessionStorage.setItem('checkin_api_key', key);
+                    chiaveRifiutata = false;
                     loadEvents();
+                    sincronizza();
                 } else {
                     showSetupError(data.error || 'Chiave API non valida.');
                 }
             })
             .catch(function() {
                 showSetupError('Errore di connessione. Verifica la chiave API.');
+                proponiSenzaRete();
             });
     }
 
@@ -225,16 +251,36 @@
     // Auto-connessione se la chiave è salvata
     if (apiKey) {
         apiFetchWithKey(apiKey, '/').then(function(r) { return r.json(); }).then(function(d) {
-            if (d.success) { loadEvents(); }
+            if (d.success) { loadEvents(); sincronizza(); }
             else { showScreen('setup'); }
-        }).catch(function() { showScreen('setup'); });
+        }).catch(function() { apriSenzaRete(); });
     } else {
         showScreen('setup');
+        if (!navigator.onLine) proponiSenzaRete();
     }
+
+    // Senza rete la chiave non si può controllare: si legge per l'ultimo
+    // evento scelto, e la chiave serve di nuovo solo per inviare
+    function apriSenzaRete() {
+        var evento = CodaCheckin.evento();
+        if (evento) { selectEvent(evento); } else { showScreen('setup'); }
+    }
+
+    function proponiSenzaRete() {
+        var evento = CodaCheckin.evento();
+        btnSenzaRete.classList.toggle('d-none', !evento);
+        if (evento) btnSenzaRete.textContent = 'Continua senza rete: ' + evento.titolo;
+    }
+    btnSenzaRete.addEventListener('click', apriSenzaRete);
 
     // ---- Logout ----
     document.getElementById('btnLogout').addEventListener('click', function() {
-        sessionStorage.removeItem('checkin_api_key');
+        var inAttesa = CodaCheckin.elenco().length;
+        if (inAttesa && !confirm((inAttesa === 1 ? 'C\'è una lettura non ancora inviata' : 'Ci sono ' + inAttesa + ' letture non ancora inviate')
+            + ': se esci si perde tutto. Uscire lo stesso?')) return;
+        CodaCheckin.svuota();
+        aggiornaCoda();
+        btnSenzaRete.classList.add('d-none');
         apiKey = '';
         apiKeyInput.value = '';
         showScreen('setup');
@@ -303,7 +349,7 @@
                     eventsList.appendChild(col);
 
                     card.addEventListener('click', function() {
-                        selectEvent(ev.id, ev.titolo);
+                        selectEvent(ev);
                     });
                 });
             })
@@ -316,6 +362,7 @@
                 inner.textContent = 'Errore nel caricamento eventi.';
                 alert.appendChild(inner);
                 eventsList.appendChild(alert);
+                apriSenzaRete();
             });
     }
 
@@ -331,7 +378,10 @@
     }
 
     // ---- Selezione evento ----
-    function selectEvent(id, name) {
+    function selectEvent(evento) {
+        var id = evento.id;
+        var name = evento.titolo;
+        CodaCheckin.evento(evento);
         currentEventId = id;
         currentEventName = name;
         checkinCount = parseInt(sessionStorage.getItem('checkin_count_' + id) || '0', 10);
@@ -387,12 +437,18 @@
     // ---- Chiamata API check-in ----
     // Il testo letto parte così com'è: tessere e biglietti li riconosce il server
     function doCheckin(codice) {
-        return apiFetch('/eventi/' + encodeURIComponent(currentEventId) + '/checkin', {
-            method: 'POST',
-            body: JSON.stringify({ codice: codice })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
+        var evento = currentEventId;
+        // Senza chiave non si può inviare: la lettura aspetta in coda
+        if (!navigator.onLine || !apiKey) return Promise.resolve(accoda(codice, ''));
+
+        return invia(evento, { codice: codice })
+        .then(function(risposta) {
+            var data = risposta.dati;
+            if (CodaCheckin.daRitentare(risposta.stato, data)) {
+                if (risposta.stato === 401 || risposta.stato === 403) chiaveRifiutata = true;
+                accoda(codice, data && data.error ? data.error : '');
+                return;
+            }
             if (data.success) {
                 var biglietto = data.biglietto;
                 var nome = data.socio ? data.socio.cognome + ' ' + data.socio.nome
@@ -405,9 +461,7 @@
                     showResult('dup', nome, (esito || 'Già registrato.') + (avviso ? ' ' + avviso : ''));
                     addRecent(nome, 'dup');
                 } else {
-                    checkinCount += biglietto ? data.posti_registrati : 1;
-                    checkinCounter.textContent = checkinCount;
-                    sessionStorage.setItem('checkin_count_' + currentEventId, String(checkinCount));
+                    conta(evento, data);
                     // In giallo anche il biglietto con un posto rimasto fuori
                     var attenzione = avviso || data.posti_da_verificare;
                     showResult(attenzione ? 'dup' : 'ok', nome, (esito || 'Check-in OK.') + (avviso ? ' ' + avviso : ''));
@@ -418,15 +472,113 @@
             }
         })
         .catch(function() {
-            showResult('err', '', 'Errore di connessione');
+            accoda(codice, '');
         });
+    }
+
+    /** Fallisce solo se il server non risponde: una pagina che non è dell'API (Wi-Fi con login) torna senza dati. */
+    function invia(evento, corpo) {
+        var stop = window.AbortController ? new AbortController() : null;
+        var tempo = setTimeout(function() { if (stop) stop.abort(); }, 15000);
+        return apiFetch('/eventi/' + encodeURIComponent(evento) + '/checkin', {
+            method: 'POST',
+            body: JSON.stringify(corpo),
+            signal: stop ? stop.signal : undefined
+        }).then(function(r) {
+            return r.json().catch(function() { return null; }).then(function(dati) {
+                return { stato: r.status, dati: dati, attesa: parseInt(r.headers.get('Retry-After') || '0', 10) };
+            });
+        }).finally(function() { clearTimeout(tempo); });
+    }
+
+    function conta(evento, data) {
+        var totale = parseInt(sessionStorage.getItem('checkin_count_' + evento) || '0', 10) + (data.biglietto ? data.posti_registrati : 1);
+        sessionStorage.setItem('checkin_count_' + evento, String(totale));
+        if (evento === currentEventId) {
+            checkinCount = totale;
+            checkinCounter.textContent = totale;
+        }
+    }
+
+    // ---- Letture senza rete (coda-checkin.js) ----
+    function accoda(codice, motivo) {
+        var esito = CodaCheckin.aggiungi(currentEventId, currentEventName, codice);
+        if (esito === 'piena') {
+            showResult('err', '', 'Non salvata: il telefono non ha spazio per le letture. Segnala il nome a mano.');
+            return;
+        }
+        showResult('coda', esito === 'ripetuta' ? 'Già in attesa' : 'Salvata, non verificata',
+            (motivo ? motivo + ' ' : '') + 'Il controllo si fa all\'invio (' + CodaCheckin.elenco().length + ' in attesa).');
+        if (esito === 'salvata') addRecent('Da verificare', 'coda');
+        aggiornaCoda();
+        // La rete c'è ma il server non ha risposto: si riprova da soli
+        clearTimeout(riprova);
+        if (navigator.onLine) riprova = setTimeout(sincronizza, 30000);
+    }
+
+    function aggiornaCoda(nota) {
+        var n = CodaCheckin.elenco().length;
+        var respinte = CodaCheckin.respinte();
+        var senzaRete = !navigator.onLine;
+        var testo = n === 0 ? '' : (n === 1 ? '1 lettura da inviare' : n + ' letture da inviare');
+        if (senzaRete) testo = 'Senza rete' + (testo ? ' · ' + testo : ': le letture restano su questo telefono');
+        if (n && !senzaRete && (chiaveRifiutata || !apiKey)) testo += ' · serve una chiave valida';
+        testoCoda.textContent = [testo, nota].filter(Boolean).join(' · ');
+        statoCoda.classList.toggle('d-none', !testoCoda.textContent && !respinte.length);
+        document.getElementById('btnSincronizza').classList.toggle('d-none', n === 0 || senzaRete);
+
+        document.getElementById('letture-respinte').classList.toggle('d-none', !respinte.length);
+        var lista = document.getElementById('elenco-respinte');
+        lista.textContent = '';
+        respinte.forEach(function(r) {
+            var li = document.createElement('li');
+            li.textContent = r.codice + ', ' + formatDateTime(r.letto_il) + ', ' + r.titolo + ': ' + r.motivo;
+            lista.appendChild(li);
+        });
+    }
+
+    function sincronizza() {
+        clearTimeout(riprova);
+        if (invioInCorso || !navigator.onLine || !CodaCheckin.elenco().length) { aggiornaCoda(); return; }
+        if (!apiKey || chiaveRifiutata) { aggiornaCoda(); return; }
+        invioInCorso = true;
+        aggiornaCoda('Invio in corso…');
+        CodaCheckin.sincronizza(function(riga) {
+            return invia(riga.evento, { codice: riga.codice, letto_il: riga.letto_il });
+        }, function(riga, dati) {
+            if (!dati.already_checked_in) conta(riga.evento, dati);
+        }).then(function(esito) {
+            invioInCorso = false;
+            if (esito.fermata === 'chiave') chiaveRifiutata = true;
+            else if (esito.fermata) riprova = setTimeout(sincronizza, Math.max(esito.attesa, 30) * 1000);
+            aggiornaCoda(esito.inviate || esito.respinte
+                ? 'Inviate ' + esito.inviate + (esito.respinte ? ', non accettate ' + esito.respinte : '') : '');
+        });
+    }
+
+    document.getElementById('btnSincronizza').addEventListener('click', function() {
+        // Senza una chiave buona la si chiede: poi l'invio riparte da solo
+        if (!apiKey || chiaveRifiutata) { currentEventId = null; showScreen('setup'); showSetupError('Inserisci la chiave API per inviare le letture.'); return; }
+        sincronizza();
+    });
+    document.getElementById('btnRespinteViste').addEventListener('click', function() {
+        CodaCheckin.dimenticaRespinte();
+        aggiornaCoda();
+    });
+    window.addEventListener('online', sincronizza);
+    window.addEventListener('offline', function() { aggiornaCoda(); });
+    aggiornaCoda();
+
+    // La pagina, senza dati personali, resta disponibile senza rete
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(function(r) { if (r.active) r.active.postMessage('conserva-checkin'); });
     }
 
     // ---- Overlay esito (costruito via DOM per sicurezza XSS) ----
     function showResult(type, name, msg) {
-        var cls = type === 'ok' ? 'result-ok' : (type === 'dup' ? 'result-dup' : 'result-err');
-        var icon = type === 'ok' ? 'bi-check-circle-fill' : (type === 'dup' ? 'bi-exclamation-triangle-fill' : 'bi-x-circle-fill');
-        lettore.segnala(type === 'ok' || type === 'dup' ? type : 'err');
+        var cls = type === 'ok' ? 'result-ok' : (type === 'dup' ? 'result-dup' : (type === 'coda' ? 'result-coda' : 'result-err'));
+        var icon = type === 'ok' ? 'bi-check-circle-fill' : (type === 'dup' ? 'bi-exclamation-triangle-fill' : (type === 'coda' ? 'bi-cloud-slash' : 'bi-x-circle-fill'));
+        lettore.segnala(type === 'coda' ? 'dup' : (type === 'ok' || type === 'dup' ? type : 'err'));
 
         overlay.textContent = '';
         var card = document.createElement('div');
@@ -493,7 +645,7 @@
             var iconSpan = document.createElement('span');
             iconSpan.className = 'ri-icon';
             var iconI = document.createElement('i');
-            iconI.className = 'bi ' + (item.type === 'ok' ? 'bi-check-circle-fill text-success' : 'bi-exclamation-triangle-fill text-warning');
+            iconI.className = 'bi ' + (item.type === 'ok' ? 'bi-check-circle-fill text-success' : (item.type === 'coda' ? 'bi-cloud-slash text-primary' : 'bi-exclamation-triangle-fill text-warning'));
             iconSpan.appendChild(iconI);
 
             var nameSpan = document.createElement('span');

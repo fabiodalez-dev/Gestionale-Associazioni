@@ -12,6 +12,7 @@ use App\Services\EventiVita\PresenzeSociService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Support\EsitoLettura;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -64,10 +65,11 @@ class CheckinBigliettoService
      * non dice di chi è.
      *
      * @param  array{qr_token?: ?string, codice?: ?string}  $identificativo
+     * @param  CarbonInterface|null  $quando  ora della lettura, se fatta senza rete e inviata dopo
      */
-    public function registraPerEvento(Evento $evento, array $identificativo, ?string $utenteId, bool $vedeSoci): EsitoLettura
+    public function registraPerEvento(Evento $evento, array $identificativo, ?string $utenteId, bool $vedeSoci, ?CarbonInterface $quando = null): EsitoLettura
     {
-        $esito = $this->conBiglietto(Prenotazione::query()->forAssociazione($evento->associazione_id), $identificativo, $evento->id, $utenteId, fn (Socio $socio): bool => $vedeSoci && Socio::query()->forAssociazione($socio->associazione_id)->whereKey($socio->id)->exists());
+        $esito = $this->conBiglietto(Prenotazione::query()->forAssociazione($evento->associazione_id), $identificativo, $evento->id, $utenteId, fn (Socio $socio): bool => $vedeSoci && Socio::query()->forAssociazione($socio->associazione_id)->whereKey($socio->id)->exists(), quando: $quando);
 
         return ($esito->corpo['code'] ?? null) === self::ALTRO_EVENTO
             ? new EsitoLettura($esito->esito, 'Il biglietto appartiene a un altro evento.', ['success' => false, 'error' => 'Il biglietto appartiene a un altro evento.', 'code' => self::ALTRO_EVENTO], $esito->stato)
@@ -80,7 +82,7 @@ class CheckinBigliettoService
      * @param  Closure(Socio): bool  $vede  chi registra può vedere il socio?
      * @param  bool  $senzaOperatore  registrazione senza una persona: il motivo del rifiuto resta scritto
      */
-    private function conBiglietto(Builder $query, array $identificativo, ?string $eventoId, ?string $utenteId, Closure $vede, bool $senzaOperatore = false): EsitoLettura
+    private function conBiglietto(Builder $query, array $identificativo, ?string $eventoId, ?string $utenteId, Closure $vede, bool $senzaOperatore = false, ?CarbonInterface $quando = null): EsitoLettura
     {
         $query->with([
             'evento' => fn ($q) => $q->withoutGlobalScope('associazione'),
@@ -141,7 +143,7 @@ class CheckinBigliettoService
             ], $rifiutoSocio['status']);
         }
 
-        $adesso = now();
+        $adesso = $quando ?? now();
 
         // Check-in e registrazione del socio collegato all'account tra i
         // partecipanti confermati nella stessa transazione: se la seconda
@@ -193,7 +195,7 @@ class CheckinBigliettoService
 
             // Il socio escluso non risulta presente
             if ($rifiutoSocio === null) {
-                $this->presenze->registraSociDellePrenotazioni($prenotazione->evento, [$prenotazione->id]);
+                $this->presenze->registraSociDellePrenotazioni($prenotazione->evento, [$prenotazione->id], $adesso);
             }
 
             return $daEntrare;

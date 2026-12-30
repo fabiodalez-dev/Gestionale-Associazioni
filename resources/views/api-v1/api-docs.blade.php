@@ -218,6 +218,8 @@ $data = json_decode(curl_exec($ch), true);</code></pre>
                     <code>POST {{ $baseUrl }}/eventi/{evento_id}/checkin</code> con body <code>{"codice": "testo letto"}</code>:
                     il server riconosce il QR della tessera, quello del biglietto, i codici <code>PRN-…</code> e i numeri di tessera e di socio.
                     Per un biglietto la risposta ha <code>biglietto</code> e <code>posti_registrati</code> al posto di <code>socio</code>.
+                    Per una lettura fatta senza rete aggiungi <code>letto_il</code> (es. <code>2027-05-10T09:00:00+02:00</code>): l'ingresso porta quell'ora, entro 30 giorni.
+                    Con la tessera scaduta il check-in è rifiutato (<code>tessera_non_valida</code>).
                     La risposta include <code>already_checked_in</code> (il check-in è idempotente).
                     Con la modalità ASD attiva il certificato medico scaduto o mancante può rifiutare il check-in
                     (<code>certificato_non_valido</code>) o aggiungere alla risposta l'elenco <code>avvisi</code>: motivo e avvisi

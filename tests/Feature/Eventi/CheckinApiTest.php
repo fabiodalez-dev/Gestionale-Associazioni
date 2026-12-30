@@ -609,6 +609,83 @@ class CheckinApiTest extends TestCase
         $this->postJson("/api/v1/eventi/{$evento->id}/checkin", ['codice' => $altro->codice], $this->headers($lettrice))->assertOk()->assertJsonCount(1, 'avvisi');
     }
 
+    private function mandaDopo(string $codice, mixed $lettoIl, ?Evento $evento = null): TestResponse
+    {
+        return $this->postJson('/api/v1/eventi/'.($evento ?? $this->evento)->id.'/checkin', ['codice' => $codice, 'letto_il' => $lettoIl], $this->headers());
+    }
+
+    public function test_una_lettura_mandata_dopo_porta_l_ora_in_cui_e_avvenuta(): void
+    {
+        $this->travelTo('2027-05-10 18:00:00');
+        $socio = $this->creaSocioAttivo(['numero_socio' => '77']);
+        $account = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $account->forceFill(['socio_id' => $socio->id])->save();
+        $sua = $this->biglietto(['account_id' => $account->id]);
+        $altra = $this->biglietto();
+
+        // Le 9 in Italia, scritte con il fuso o in UTC con i millesimi
+        $this->mandaDopo('77', '2027-05-10T09:00:00+02:00')->assertOk();
+        $this->mandaDopo($altra->codice, '2027-05-10T07:05:00.123Z')->assertOk();
+        $this->assertSame('2027-05-10 07:00:00', EventoPartecipante::withoutGlobalScopes()->where('socio_id', $socio->id)->sole()->data_conferma->toDateTimeString());
+        $this->assertSame('2027-05-10 07:00:00', $sua->refresh()->checkin_at->toDateTimeString());
+        $this->assertSame('2027-05-10 07:05:00', $altra->refresh()->checkin_at->toDateTimeString());
+
+        // Mandata due volte non cambia l'ora del primo ingresso
+        $this->mandaDopo('77', '2027-05-10T10:00:00Z')->assertOk()->assertJsonPath('already_checked_in', true);
+        $this->assertSame('2027-05-10 07:00:00', EventoPartecipante::withoutGlobalScopes()->where('socio_id', $socio->id)->sole()->data_conferma->toDateTimeString());
+
+        // Con il biglietto entra anche il socio che l'ha preso, alla stessa ora
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id]);
+        $this->mandaDopo($this->biglietto(['account_id' => $account->id, 'evento_id' => $evento->id])->codice, '2027-05-10T07:10:00Z', $evento)->assertOk();
+        $this->assertSame('2027-05-10 07:10:00', EventoPartecipante::withoutGlobalScopes()->where('evento_id', $evento->id)->sole()->data_conferma->toDateTimeString());
+    }
+
+    public function test_ora_della_lettura_futura_vecchia_o_scritta_male(): void
+    {
+        $this->travelTo('2027-05-10 18:00:00');
+        $this->creaSocioAttivo(['numero_socio' => '77']);
+        foreach (['ieri', '2027-05-10', '10/05/2027 09:00', '2027-05-10T09:00:00', '2027-13-45T09:00:00Z', '2027-04-10T17:59:59Z', 1778400000, ['2027-05-10T09:00:00Z']] as $valore) {
+            $this->mandaDopo('77', $valore)->assertStatus(400)->assertJsonPath('code', 'letto_il_non_valido');
+        }
+        $this->assertSame(0, EventoPartecipante::withoutGlobalScopes()->count());
+
+        // Orologio del telefono avanti: vale l'ora di adesso
+        $this->mandaDopo('77', '2027-05-10T18:30:00Z')->assertOk();
+        $this->assertSame('2027-05-10 18:00:00', EventoPartecipante::withoutGlobalScopes()->sole()->data_conferma->toDateTimeString());
+    }
+
+    public function test_con_la_tessera_scaduta_non_si_entra_e_il_motivo_lo_legge_chi_vede_i_soci(): void
+    {
+        $this->travelTo('2027-01-02 10:00:00');
+        $lettrice = 'sk_test_soci_00000000000000000000000000000000000000002';
+        ApiKey::create(['associazione_id' => $this->associazione->id, 'api_key' => $lettrice, 'nome' => 'Con i soci', 'permessi' => ['eventi.checkin:write', 'soci:read'], 'attiva' => true]);
+        $socio = $this->creaSocioAttivo(['numero_socio' => '77']);
+        $tessera = Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'anno_validita' => 2026, 'data_scadenza' => '2026-12-31', 'stato' => Tessera::STATO_SCADUTA]);
+
+        $this->leggi($tessera->qr_code_url)->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::NON_CONSENTITO)->assertDontSee('scaduta');
+        $this->leggi('77', $lettrice)->assertStatus(400)->assertJsonPath('code', SocioNonAmmessoException::TESSERA_NON_VALIDA);
+        $this->assertSame(0, EventoPartecipante::withoutGlobalScopes()->count());
+
+        // Un evento di domani non riapre una tessera scaduta con un'ora vecchia
+        $this->evento->forceFill(['data_evento' => '2027-01-03 09:00:00'])->save();
+        $this->mandaDopo('77', '2026-12-31T21:00:00Z')->assertStatus(400);
+
+        // L'evento è di oggi: dire di averla letta l'anno prima non basta
+        $this->evento->forceFill(['data_evento' => '2027-01-02 09:00:00'])->save();
+        $this->mandaDopo('77', '2026-12-31T21:00:00Z')->assertStatus(400);
+
+        // Letta la notte di Capodanno, quando valeva ancora, e mandata due giorni dopo
+        $this->evento->forceFill(['data_evento' => '2026-12-31 20:00:00'])->save();
+        $this->mandaDopo('77', '2026-12-31T21:00:00Z')->assertOk()->assertJsonPath('already_checked_in', false);
+
+        // Annullata non vale neanche per il passato; con una tessera nuova si entra
+        $altro = $this->creaSocioAttivo(['numero_socio' => '78']);
+        Tessera::factory()->create(['socio_id' => $altro->id, 'associazione_id' => $this->associazione->id, 'anno_validita' => 2026, 'data_scadenza' => '2026-12-31', 'stato' => 'Annullata']);
+        $this->mandaDopo('78', '2026-12-31T21:00:00Z')->assertStatus(400);
+        Tessera::factory()->create(['socio_id' => $altro->id, 'associazione_id' => $this->associazione->id, 'anno_validita' => 2027, 'data_scadenza' => '2027-12-31', 'stato' => Tessera::STATO_ATTIVA]);
+        $this->leggi('78')->assertOk();
+    }
+
     public function test_le_pagine_con_la_fotocamera_si_possono_ingrandire(): void
     {
         $this->get('/checkin')->assertOk()->assertSee('JSON.stringify({ codice: codice })', false)->assertDontSee('user-scalable', false);
@@ -639,6 +716,10 @@ class CheckinApiTest extends TestCase
         $response->assertSee("sessionStorage.getItem('checkin_api_key')", false);
         $response->assertSee("sessionStorage.setItem('checkin_api_key', key)", false);
         $response->assertDontSee('localStorage', false);
+        // La coda delle letture sta su disco, la chiave no (#417)
+        $coda = (string) file_get_contents(public_path('assets/js/coda-checkin.js'));
+        $this->assertStringContainsString('localStorage', $coda);
+        $this->assertStringNotContainsString('api_key', $coda);
     }
 
     /**

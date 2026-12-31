@@ -94,7 +94,7 @@ test.describe('Area riservata account', () => {
         expect(exportRisposta.status()).toBe(200);
         expect(exportRisposta.headers()['content-type']).toContain('application/json');
         const dati = await exportRisposta.json();
-        expect(dati.account.email).toBe(email);
+        expect(dati.profilo.email).toBe(email);
 
         // Cancellazione con conferma password (dialog confirm accettato)
         await page.goto(`/a/${SLUG}/account/privacy`);

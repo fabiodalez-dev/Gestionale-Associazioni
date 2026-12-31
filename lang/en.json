@@ -117,7 +117,7 @@
     "Esporta i tuoi dati": "Export your data",
     "Scarica una copia completa in formato JSON dei dati del tuo account e di tutte le tue prenotazioni (diritto alla portabilità, art. 20 GDPR).": "Download a full copy, in JSON format, of your account data and all your bookings (right to data portability, art. 20 GDPR).",
     "Scarica i miei dati (JSON)": "Download my data (JSON)",
-    "Archivio completo (JSON, riepilogo PDF e richieste di iscrizione): lo prepariamo e ti inviamo via email un link valido :nome giorni. Una richiesta ogni 24 ore.": "Full archive (JSON, PDF summary and membership applications): we prepare it and email you a link valid for :nome days. One request every 24 hours.",
+    "Archivio completo: lo stesso file JSON con in più un riepilogo in PDF e i file che hai allegato. Lo prepariamo e ti inviamo via email un link valido :nome giorni. Una richiesta ogni 24 ore.": "Full archive: the same JSON file plus a PDF summary and the files you attached. We prepare it and email you a link valid for :nome days. One request every 24 hours.",
     "Ricevi l'archivio via email": "Get the archive by email",
     "Cancella il mio account": "Delete my account",
     "La cancellazione è": "Deletion is",

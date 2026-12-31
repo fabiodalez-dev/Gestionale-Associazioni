@@ -268,7 +268,17 @@ code { color: var(--ds-accent-ink); font-size: 0.85em; }
 kbd { background: var(--ds-surface-3); color: var(--ds-text-2); border: 1px solid var(--ds-border); box-shadow: none; font-size: 0.7rem; padding: 1px 5px; border-radius: 5px; }
 ::selection { background: var(--ds-accent-subtle); color: var(--ds-text); }
 ::placeholder { color: var(--ds-text-subtle) !important; opacity: 1; }
-:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; }
+/* Bootstrap qui toglie il contorno e lascia un alone troppo chiaro: si rimette */
+.btn-check:focus-visible + .btn, .btn-close:focus-visible, .nav-link:focus-visible, .page-link:focus-visible,
+.navbar-toggler:focus-visible, .form-control:focus-visible, .form-select:focus-visible,
+.accordion-button:focus-visible, .form-check-input:focus-visible, .form-range:focus-visible { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; }
+/* Le schede scorrono in orizzontale e tagliano ciò che esce: il contorno sta dentro */
+.nav-tabs .nav-link:focus-visible { outline-offset: -2px; }
+/* Contrasto elevato del sistema: aloni e sfondi spariscono, resta solo il contorno */
+@media (forced-colors: active) {
+    :focus-visible, .tenant-card:has(select:focus-visible), .filter-field:focus-within { outline: 2px solid Highlight !important; outline-offset: 2px; }
+}
 
 .mono { font-family: var(--ds-mono); font-size: 0.8125rem; letter-spacing: -0.01em; }
 .tabular { font-variant-numeric: tabular-nums; }
@@ -377,7 +387,7 @@ kbd { background: var(--ds-surface-3); color: var(--ds-text-2); border: 1px soli
     width: 100%;
 }
 .tenant-card:has(select):hover { border-color: var(--ds-border); }
-.tenant-card:has(select:focus-visible) { box-shadow: 0 0 0 3px var(--ds-accent-ring); }
+.tenant-card:has(select:focus-visible) { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; box-shadow: 0 0 0 3px var(--ds-accent-ring); }
 .tenant-perimetro { font-size: 0.75rem; color: var(--ds-text-muted); padding: 2px 10px 0; }
 
 /* menu a tendina del selettore associazione (super admin) */
@@ -385,14 +395,16 @@ kbd { background: var(--ds-surface-3); color: var(--ds-text-2); border: 1px soli
 .tenant-switch .tenant-card { margin-bottom: 0; cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out; }
 .tenant-switch .tenant-card:hover { border-color: var(--ds-border); background: var(--ds-surface); }
 .tenant-switch .tenant-card[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-surface); box-shadow: 0 0 0 3px var(--ds-accent-ring); }
-.tenant-switch .tenant-card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ds-accent-ring); }
+.tenant-switch .tenant-card:focus-visible { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; box-shadow: 0 0 0 3px var(--ds-accent-ring); }
 .tenant-menu { width: 300px; max-width: calc(100vw - 32px); padding: 8px; margin-top: 6px !important; }
 .tenant-search { margin-bottom: 6px; }
 .tenant-search .form-control { padding-left: 34px; }
 .tenant-search > .bi { left: 12px; font-size: 0.8125rem; }
 .tenant-list { max-height: 320px; overflow-y: auto; margin: 0; display: flex; flex-direction: column; gap: 2px; }
 .tenant-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; color: var(--ds-text-2); transition: background-color 120ms ease-out; }
-.tenant-option:hover, .tenant-option:focus-visible { background: var(--ds-hover); outline: none; }
+.tenant-option:hover, .tenant-option:focus-visible { background: var(--ds-hover); }
+/* All'interno: l'elenco scorre e taglierebbe un contorno esterno */
+.tenant-option:focus-visible { outline: 2px solid var(--ds-accent-ink); outline-offset: -2px; }
 .tenant-option.active { background: var(--ds-accent-softer); }
 .tenant-option-text { flex: 1; min-width: 0; line-height: 1.25; }
 .tenant-option-text b { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--ds-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -765,7 +777,7 @@ html:has(.topbar) { scroll-padding-top: 5.5rem; }
 .btn > .bi { line-height: 1; }
 .btn > .bi.me-1, .btn > .bi.me-2 { margin-right: 0 !important; }
 .btn:active { transform: scale(0.985); }
-.btn:focus-visible { box-shadow: 0 0 0 3px var(--ds-accent-ring); outline: none; }
+.btn:focus-visible { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; box-shadow: 0 0 0 3px var(--ds-accent-ring); }
 .btn:disabled, .btn.disabled { opacity: 0.5; }
 .btn-sm { font-size: 0.8125rem; min-height: 32px; padding: 4px 12px; border-radius: 7px; }
 .btn-lg { font-size: 0.9375rem; min-height: 46px; padding: 10px 22px; }
@@ -1655,7 +1667,7 @@ a.metric-cell:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-1p
 .choice-sub { font-size: 0.78125rem; color: var(--ds-text-muted); }
 .choice-card:has(input:checked) { border-color: var(--ds-accent); background: var(--ds-accent-softer); box-shadow: 0 0 0 3px var(--ds-accent-ring); }
 .choice-card:has(input:checked) .choice-radio { border: 5px solid var(--ds-accent); }
-.choice-card:has(input:focus-visible) { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.choice-card:has(input:focus-visible) { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; }
 
 .tutore-box { border: 1px dashed var(--ds-info); background: var(--ds-info-subtle); border-radius: 12px; padding: 16px 18px; }
 .consenso-box { border-radius: 10px; background: var(--ds-surface-2); padding: 14px 16px; }
@@ -1666,7 +1678,7 @@ a.metric-cell:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-1p
 .tag-toggle input { position: absolute; opacity: 0; }
 .tag-toggle .badge { padding: 7px 10px; opacity: 0.55; transition: opacity 150ms, box-shadow 150ms; }
 .tag-toggle input:checked + .badge { opacity: 1; box-shadow: 0 0 0 2px var(--tag); }
-.tag-toggle input:focus-visible + .badge { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.tag-toggle input:focus-visible + .badge { opacity: 1; outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; }
 
 .checks { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: 0.875rem; }
 .checks li { display: flex; align-items: flex-start; gap: 10px; color: var(--ds-text-2); }
@@ -1745,7 +1757,7 @@ a.metric-cell:hover { box-shadow: var(--ds-shadow-md); transform: translateY(-1p
 .kanban-list { display: flex; flex-direction: column; gap: 10px; min-height: 60px; flex: 1; }
 .kanban-card { background: var(--ds-surface); border-radius: 10px; padding: 14px; box-shadow: var(--ds-shadow-sm); cursor: grab; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; transition: box-shadow 150ms, transform 150ms; }
 .kanban-card:hover { box-shadow: var(--ds-shadow-md); }
-.kanban-card:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.kanban-card:focus-visible { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; }
 .kanban-card .badge { font-size: 0.6875rem; padding: 3px 7px; }
 .kanban-title { font-weight: 600; color: var(--ds-text); line-height: 1.3; }
 .kanban-desc { font-size: 0.8125rem; color: var(--ds-text-muted); line-height: 1.4; }

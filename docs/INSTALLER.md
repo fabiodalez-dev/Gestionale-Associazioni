@@ -53,6 +53,10 @@ L'esito va in `storage/app/schema-allineato.json` (`versione`, `data`, `esito`).
 - `tests/Feature/Installer/AllineamentoSchemaMysqlTest.php`: colonna e tabella cancellate a mano ricreate identiche, dati intatti, idempotenza, lock occupato, riparazione dal middleware. Si attiva con `INSTALLER_TEST_MYSQL_DSN`.
 - Prova manuale del wizard nel browser su un database inesistente creato dal wizard (MySQL 9.6), più `InstallaSchemaMysqlTest` eseguito anche contro MariaDB 12.3.
 
+## Da riga di comando
+
+`php artisan app:installa` fa gli stessi passi senza il browser: tabelle nel database già configurato (solo se è vuoto), prima associazione, super admin e lock. Chiede i dati, oppure li prende dalle opzioni `--associazione`, `--email-associazione`, `--nome`, `--cognome`, `--email` e dalla variabile `INSTALLA_PASSWORD`. Serve nei [container](DOCKER.md), dove il wizard è spento (`INSTALLER_ENABLED=false`) e la configurazione arriva dalle variabili d'ambiente; un `.env` che non c'è non lo crea.
+
 ## Dietro un reverse proxy
 
 Con Nginx, Caddy, Traefik, Docker o un tunnel davanti al gestionale, PHP riceve la richiesta dal proxy: senza altre indicazioni l'IP è quello del proxy e l'HTTPS non si vede.

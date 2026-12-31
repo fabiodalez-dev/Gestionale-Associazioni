@@ -55,6 +55,54 @@ class ImpostazioniSistemaTest extends TestCase
         return Dotenv::parse((string) file_get_contents($this->envFile));
     }
 
+    public function test_in_un_container_si_leggono_le_variabili_d_ambiente_senza_i_segreti(): void
+    {
+        unlink($this->envFile);
+        config(['update.immagine' => 'ghcr.io/esempio/gestionale', 'installer.env_file' => '/percorso/che/non/esiste/.env']);
+        $prima = getenv('MAIL_HOST');
+        putenv('MAIL_HOST=posta.circolo.example');
+        putenv('MAIL_PASSWORD=Segreto-Della-Posta-7');
+
+        try {
+            $pagina = $this->actingAs($this->superAdmin())->get(route('impostazioni-sistema.index', ['sezione' => 'email']))->assertOk();
+            $pagina->assertSee('value="posta.circolo.example"', false)->assertSee('le impostazioni sono variabili d\'ambiente', false)
+                ->assertSee('•••••••• impostata')->assertDontSee('Segreto-Della-Posta-7')->assertDontSee('non è scrivibile dal server web');
+
+            // Fuori da un container l'ambiente del server non c'entra
+            config(['update.immagine' => null]);
+            $this->get(route('impostazioni-sistema.index', ['sezione' => 'email']))->assertOk()
+                ->assertDontSee('posta.circolo.example')->assertSee('non è scrivibile dal server web');
+        } finally {
+            putenv($prima === false ? 'MAIL_HOST' : 'MAIL_HOST='.$prima);
+            putenv('MAIL_PASSWORD');
+        }
+    }
+
+    /** Con i campi spenti il browser manda solo il destinatario, o niente. */
+    public function test_in_sola_lettura_le_prove_usano_la_configurazione_in_uso(): void
+    {
+        unlink($this->envFile);
+        config([
+            'installer.env_file' => '/percorso/che/non/esiste/.env', 'mail.default' => 'array', 'mail.mailers.array' => ['transport' => 'array'],
+            'mail.from' => ['address' => 'sede@circolo.example', 'name' => 'Circolo'],
+        ]);
+        $this->actingAs($this->superAdmin());
+
+        // Quello che arriva nella richiesta non cambia né server né mittente
+        $this->post(route('impostazioni-sistema.test-email'), ['test_destinatario' => 'dest@example.com', 'MAIL_MAILER' => 'smtp', 'MAIL_HOST' => 'altrove.example', 'MAIL_FROM_ADDRESS' => 'altro@example.com'])
+            ->assertSessionHasNoErrors()->assertSessionHas('success', 'Email di prova inviata a dest@example.com.');
+        $this->post(route('impostazioni-sistema.test-email'), [])->assertSessionHasErrors('test_destinatario');
+
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 1, 'password' => 'Segreto-Della-Posta-7']]);
+        $this->post(route('impostazioni-sistema.test-email'), ['test_destinatario' => 'dest@example.com'])
+            ->assertSessionHas('error', fn (string $m): bool => str_contains($m, 'Invio di prova fallito') && ! str_contains($m, 'Segreto-Della-Posta-7'));
+
+        // Si prova il server in uso, non quello scritto nella richiesta
+        config(['database.connections.'.config('database.default').'.host' => 'in-uso.invalid']);
+        $this->post(route('impostazioni-sistema.test-database'), ['DB_HOST' => 'altrove.example'])
+            ->assertSessionHas('error', fn (string $m): bool => str_contains($m, 'in-uso.invalid'));
+    }
+
     public function test_le_prove_non_toccano_le_copie_vere_del_file_env(): void
     {
         $vera = storage_path('app/private/env-backups');

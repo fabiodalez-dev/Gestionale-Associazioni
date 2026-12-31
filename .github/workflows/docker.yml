@@ -1,0 +1,106 @@
+name: Docker
+
+# Immagine Docker (docs/DOCKER.md). Nelle PR che la toccano si costruisce e si
+# prova con il compose dell'esempio. Al tag v* di una versione si pubblica su
+# ghcr.io, per amd64 e arm64, dopo la stessa prova.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+    paths:
+      - .dockerignore
+      - .github/prova-docker.sh
+      - .github/workflows/docker.yml
+      - Dockerfile
+      - VERSION
+      - composer.lock
+      - docker-compose.yml
+      - docker/**
+      - package-lock.json
+  workflow_dispatch:
+
+permissions: {}
+
+# Una pubblicazione avviata non si interrompe
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prova:
+    name: Immagine costruita e provata
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # Legge i sorgenti.
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Costruisci
+        run: docker build --tag ghcr.io/fabiodalez-dev/gestionale-associazioni:prova .
+
+      - name: Installa, usa, aggiorna
+        run: bash .github/prova-docker.sh prova
+
+  pubblica:
+    name: Pubblica su ghcr.io
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: prova
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read # Legge i sorgenti.
+      packages: write # Pubblica l'immagine.
+    env:
+      IMMAGINE: ghcr.io/fabiodalez-dev/gestionale-associazioni
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Emulatore per arm64
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Accesso a ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      # Chi fissa una versione deve ritrovare sempre la stessa immagine
+      - name: Il tag è quello del file VERSION e non è già pubblicato
+        run: |
+          versione="$(tr -d '[:space:]' < VERSION)"
+          [ "$GITHUB_REF_NAME" = "v$versione" ] || { echo "Tag $GITHUB_REF_NAME ma VERSION contiene $versione." >&2; exit 1; }
+          if docker buildx imagetools inspect "$IMMAGINE:$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "$IMMAGINE:$GITHUB_REF_NAME esiste già: non si sostituisce." >&2
+            exit 1
+          fi
+
+      # «latest» e X.Y seguono solo le versioni stabili, non le prerelease
+      - name: Nomi dell'immagine
+        id: nomi
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMMAGINE }}
+          tags: |
+            type=semver,pattern=v{{version}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Costruisci e pubblica
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.nomi.outputs.tags }}
+          labels: ${{ steps.nomi.outputs.labels }}
+          no-cache: true

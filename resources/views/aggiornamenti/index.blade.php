@@ -6,7 +6,7 @@
     <div class="d-flex justify-content-between align-items-end pb-3 mb-4 border-bottom">
         <div>
             <h1 class="h2 mb-1"><i class="bi bi-arrow-repeat me-2"></i>Aggiornamenti</h1>
-            <p class="text-muted mb-0">Aggiornamento in-app della piattaforma (solo super admin): backup, download verificato, copia dei file, migration, rollback automatico.</p>
+            <p class="text-muted mb-0">{{ $immagine ? 'L\'app gira in un container: qui vedi se c\'è una versione nuova, l\'aggiornamento si fa cambiando immagine.' : 'Aggiornamento in-app della piattaforma (solo super admin): backup, download verificato, copia dei file, migration, rollback automatico.' }}</p>
         </div>
     </div>
 
@@ -59,7 +59,9 @@
                         <span class="badge bg-secondary"><i class="bi bi-wifi-off me-1"></i>{{ $stato['errore'] }}</span>
                     @elseif ($stato['disponibile'])
                         <span class="badge bg-success mb-2"><i class="bi bi-stars me-1"></i>Aggiornamento disponibile: v{{ $stato['ultima'] }}</span>
-                        @if (! $stato['pacchetto'])
+                        @if ($immagine)
+                            <div class="small text-muted">Per aggiornare cambia il tag dell'immagine e ricrea i container:<br><code class="text-break">{{ $immagine }}:v{{ $stato['ultima'] }}</code></div>
+                        @elseif (! $stato['pacchetto'])
                             <div class="small text-danger">La release non ha il pacchetto installabile: aggiorna da riga di comando.</div>
                         @elseif ($selfUpdate && ! $inCorso && $requisiti['ok'])
                             <form method="POST" action="{{ route('aggiornamenti.applica') }}" id="formAggiorna"
@@ -101,6 +103,8 @@
         </div>
     </div>
 
+    {{-- Non in un container, dove il codice e il .env non si toccano --}}
+    @unless ($immagine)
     <div class="row g-4 mb-4">
         {{-- Requisiti --}}
         <div class="col-12 col-lg-6">
@@ -154,6 +158,7 @@
             </div>
         </div>
     </div>
+    @endunless
 
     <div class="row g-4">
         {{-- Backup --}}
@@ -167,7 +172,7 @@
                             <div class="text-muted">{{ $b['data']->timezone('Europe/Rome')->format('d/m/Y H:i') }} &middot; {{ \Illuminate\Support\Number::fileSize($b['byte']) }}</div>
                         </li>
                     @empty
-                        <li class="list-group-item text-muted small">Nessun backup presente. L'updater ne crea uno prima di ogni aggiornamento.</li>
+                        <li class="list-group-item text-muted small">Nessun backup presente.{{ $immagine ? ' Fanne uno prima di cambiare immagine.' : ' L\'updater ne crea uno prima di ogni aggiornamento.' }}</li>
                     @endforelse
                 </ul>
                 <div class="card-body"><a href="{{ route('backup.index') }}" class="btn btn-outline-primary">Vai ai backup</a></div>

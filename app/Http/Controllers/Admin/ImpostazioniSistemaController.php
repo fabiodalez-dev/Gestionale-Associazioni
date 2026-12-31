@@ -45,11 +45,14 @@ class ImpostazioniSistemaController extends Controller
         $sezioni = $this->sezioni();
         $utente = $request->user();
         $sezione = $sezione !== null && (isset($sezioni[$sezione]) || $sezione === 'sistema') ? $sezione : 'generale';
+        $inContainer = filled(config('update.immagine'));
 
         return view('impostazioni-sistema.index', [
             'sezioni' => $sezioni,
             'attiva' => $sezione,
-            'valori' => $this->env->read(),
+            // In un container la configurazione arriva dalle variabili d'ambiente, senza .env
+            'valori' => $this->env->read() + ($inContainer ? getenv() : []),
+            'inContainer' => $inContainer,
             'scrivibile' => $this->env->isWritable(),
             'avvisi' => $this->avvisi($sezione),
             'daProvare' => $sezione === 'sicurezza' && ! SoloSso::attivo() && $utente instanceof Utente ? $this->soloSso->daProvare($request, $utente) : null,
@@ -133,11 +136,25 @@ class ImpostazioniSistemaController extends Controller
     }
 
     /**
-     * Invia un'email di prova con i valori del form (anche non ancora salvati).
+     * Invia un'email di prova con i valori del form (anche non ancora salvati),
+     * o con quelli in uso se la pagina è in sola lettura.
      */
     public function testEmail(Request $request): RedirectResponse
     {
         $this->soloSuperAdmin($request);
+
+        if (! $this->env->isWritable()) {
+            $dati = $request->validate(['test_destinatario' => ['required', 'email']]);
+            $metodo = (string) config('mail.default');
+
+            return $this->provaEmail(
+                ['timeout' => 15] + (array) config('mail.mailers.'.$metodo),
+                [(string) config('mail.from.address'), (string) config('mail.from.name')],
+                $dati['test_destinatario'],
+                $dati,
+                self::notaMailer($metodo),
+            );
+        }
 
         $campi = $this->sezioni()['email']['campi'];
         $dati = $request->validate(
@@ -146,34 +163,47 @@ class ImpostazioniSistemaController extends Controller
         $this->segretoSoloAlSuoServer($campi, $request, 'MAIL_PASSWORD', ['MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME']);
         $cfg = $this->modificheDaInput($campi, $dati, $request);
 
+        return $this->provaEmail([
+            'transport' => $cfg['MAIL_MAILER'],
+            'scheme' => $cfg['MAIL_SCHEME'] !== '' ? $cfg['MAIL_SCHEME'] : null,
+            'host' => $cfg['MAIL_HOST'],
+            'port' => (int) $cfg['MAIL_PORT'],
+            'username' => $cfg['MAIL_USERNAME'] !== '' ? $cfg['MAIL_USERNAME'] : null,
+            'password' => $cfg['MAIL_PASSWORD'] !== '' ? $cfg['MAIL_PASSWORD'] : null,
+            'timeout' => 15,
+            'path' => '/usr/sbin/sendmail -bs -i',
+            'channel' => config('logging.default'),
+        ], [$cfg['MAIL_FROM_ADDRESS'], $cfg['MAIL_FROM_NAME']], $dati['test_destinatario'], $request->except($this->daNonRiproporre($campi)), self::notaMailer($cfg['MAIL_MAILER']).' Ricordati di salvare la configurazione.');
+    }
+
+    private static function notaMailer(string $metodo): string
+    {
+        return $metodo === 'log' ? ' Con il mailer "log" non parte davvero: finisce nel log, e solo se il livello di log è «debug».' : '';
+    }
+
+    /**
+     * @param  array<string, mixed>  $mailer
+     * @param  array{string, string}  $mittente  indirizzo e nome
+     * @param  array<string, mixed>  $daRiproporre
+     */
+    private function provaEmail(array $mailer, array $mittente, string $destinatario, array $daRiproporre, string $nota): RedirectResponse
+    {
         try {
-            Mail::build([
-                'transport' => $cfg['MAIL_MAILER'],
-                'scheme' => $cfg['MAIL_SCHEME'] !== '' ? $cfg['MAIL_SCHEME'] : null,
-                'host' => $cfg['MAIL_HOST'],
-                'port' => (int) $cfg['MAIL_PORT'],
-                'username' => $cfg['MAIL_USERNAME'] !== '' ? $cfg['MAIL_USERNAME'] : null,
-                'password' => $cfg['MAIL_PASSWORD'] !== '' ? $cfg['MAIL_PASSWORD'] : null,
-                'timeout' => 15,
-                'path' => '/usr/sbin/sendmail -bs -i',
-                'channel' => config('logging.default'),
-            ])->raw(
+            Mail::build($mailer)->raw(
                 "Questa è un'email di prova inviata dalle Impostazioni di sistema di ".config('app.name').".\n\nSe la ricevi, la configurazione SMTP funziona.",
-                function ($message) use ($cfg, $dati): void {
-                    $message->from($cfg['MAIL_FROM_ADDRESS'], $cfg['MAIL_FROM_NAME'])
-                        ->to($dati['test_destinatario'])
+                function ($message) use ($mittente, $destinatario): void {
+                    $message->from($mittente[0], $mittente[1])
+                        ->to($destinatario)
                         ->subject('Email di prova — '.config('app.name'));
                 },
             );
         } catch (Throwable $e) {
             report($e);
 
-            return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('error', 'Invio di prova fallito: '.$e->getMessage());
+            return back()->withInput($daRiproporre)->with('error', 'Invio di prova fallito: '.$e->getMessage());
         }
 
-        $nota = $cfg['MAIL_MAILER'] === 'log' ? ' Con il mailer "log" non parte davvero: finisce nel log, e solo se il livello di log è «debug».' : '';
-
-        return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('success', 'Email di prova inviata a '.$dati['test_destinatario'].'.'.$nota.' Ricordati di salvare la configurazione.');
+        return back()->withInput($daRiproporre)->with('success', 'Email di prova inviata a '.$destinatario.'.'.$nota);
     }
 
     /**
@@ -238,6 +268,17 @@ class ImpostazioniSistemaController extends Controller
     public function testDatabase(Request $request): RedirectResponse
     {
         $this->soloSuperAdmin($request);
+
+        // In sola lettura i campi sono spenti e il browser non li manda: si prova la connessione in uso
+        if (! $this->env->isWritable()) {
+            $inUso = (array) config('database.connections.'.config('database.default'));
+            $errore = $this->verificaDatabase([
+                'DB_HOST' => (string) ($inUso['host'] ?? ''), 'DB_PORT' => (string) ($inUso['port'] ?? ''), 'DB_DATABASE' => (string) ($inUso['database'] ?? ''),
+                'DB_USERNAME' => (string) ($inUso['username'] ?? ''), 'DB_PASSWORD' => (string) ($inUso['password'] ?? ''),
+            ]);
+
+            return back()->with($errore === null ? 'success' : 'error', $errore ?? 'Connessione al database riuscita.');
+        }
 
         $campi = $this->sezioni()['database']['campi'];
         $dati = $request->validate(collect($campi)->mapWithKeys(fn (array $c, string $k) => [$k => $c['rules']])->all());

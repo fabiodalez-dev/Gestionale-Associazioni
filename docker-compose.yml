@@ -1,0 +1,85 @@
+# Installazione completa con Docker: istruzioni in docs/DOCKER.md.
+# Serve un file .env accanto a questo (modello: docker/esempio.env).
+name: gestionale
+
+x-app: &app
+  image: ghcr.io/fabiodalez-dev/gestionale-associazioni:${VERSIONE:-latest}
+  restart: unless-stopped
+  init: true
+  env_file: .env
+  environment: &ambiente
+    DB_HOST: ${DB_HOST:-database}
+    DB_PORT: ${DB_PORT:-3306}
+    DB_DATABASE: ${DB_DATABASE:-gestionale}
+    DB_USERNAME: ${DB_USERNAME:-gestionale}
+    TZ: ${TZ:-Europe/Rome}
+    # Il database lo aggiorna solo «app», qui sotto
+    AUTO_MIGRATE: 'false'
+  volumes:
+    - storage:/var/www/html/storage
+    # Plugin: togli il commento e metti le loro cartelle in ./plugins
+    # - ./plugins:/var/www/html/plugins:ro
+  # Il codice non cambia mai: si scrive solo nel volume e in memoria
+  read_only: true
+  tmpfs:
+    - /tmp:mode=1777
+    - /run:mode=1777
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  # Con un database tuo togli queste tre righe e il servizio «database»
+  depends_on:
+    database:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *app
+    environment:
+      <<: *ambiente
+      # true: a ogni avvio aggiorna il database alla versione dell'immagine
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-false}
+    ports:
+      # Solo da questo computer: davanti ci va un proxy con HTTPS
+      - '${INDIRIZZO:-127.0.0.1}:${PORTA:-8080}:8080'
+
+  # Promemoria, backup e scadenze (al posto del cron)
+  scheduler:
+    <<: *app
+    command: [php, artisan, 'schedule:work']
+    depends_on: &dopo_app
+      app:
+        condition: service_healthy
+    stop_signal: SIGTERM
+    healthcheck: &senza_pagina
+      disable: true
+
+  # Email e lavori lunghi
+  worker:
+    <<: *app
+    command: [php, artisan, 'queue:work', '--queue=default,stampa', '--max-time=3600']
+    depends_on: *dopo_app
+    stop_signal: SIGTERM
+    stop_grace_period: 5m
+    healthcheck: *senza_pagina
+
+  database:
+    image: mariadb:11.8
+    restart: unless-stopped
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci']
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE:-gestionale}
+      MARIADB_USER: ${DB_USERNAME:-gestionale}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?imposta DB_PASSWORD nel file .env}
+      MARIADB_RANDOM_ROOT_PASSWORD: '1'
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  storage:
+  database:

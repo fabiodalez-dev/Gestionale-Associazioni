@@ -87,6 +87,43 @@ class UpdatePageTest extends TestCase
             ->assertJson(['disponibile' => true, 'ultima' => '99.0.0', 'pacchetto' => true]);
     }
 
+    public function test_in_un_container_la_pagina_avvisa_e_l_aggiornamento_non_parte(): void
+    {
+        config(['update.immagine' => 'ghcr.io/esempio/gestionale']);
+        Http::fake(['api.github.com/*' => Http::response(['tag_name' => 'v99.0.0', 'body' => '', 'html_url' => '', 'assets' => [
+            ['name' => 'gestionale-associazioni-v99.0.0.zip', 'browser_download_url' => 'https://github.com/x/p.zip', 'digest' => 'sha256:'.str_repeat('a', 64)],
+        ]])]);
+        $super = Utente::factory()->superAdmin()->create();
+
+        // La versione nuova si vede, con il tag da usare; niente pulsanti che non funzionerebbero
+        $this->actingAs($super)->get('/aggiornamenti')->assertOk()
+            ->assertSee('Aggiornamento disponibile: v99.0.0')
+            ->assertSee('ghcr.io/esempio/gestionale:v99.0.0')
+            ->assertDontSee('id="btnAggiorna"', false)->assertDontSee('id="formCarica"', false)
+            ->assertDontSee('Token GitHub')->assertDontSee('Requisiti per aggiornare');
+
+        // E le richieste dirette si fermano sul server, anche con UPDATE_SELF_ENABLED acceso
+        config(['update.self_update_enabled' => true]);
+        $this->postJson('/aggiornamenti/applica', ['versione' => '99.0.0'])->assertUnprocessable()
+            ->assertJsonPath('success', false)->assertJsonPath('message', fn (string $m): bool => str_contains($m, 'cambia il tag dell\'immagine ghcr.io/esempio/gestionale'));
+        $this->post('/aggiornamenti/carica', ['pacchetto' => UploadedFile::fake()->create('p.zip', 10, 'application/zip')], ['Accept' => 'application/json'])
+            ->assertUnprocessable()->assertJsonPath('success', false);
+        $this->artisan('app:aggiorna', ['--force' => true])->expectsOutputToContain('cambia il tag')->assertFailed();
+        $this->assertSame(0, UpdateLog::count());
+    }
+
+    public function test_fuori_dai_container_il_messaggio_resta_quello_del_comando(): void
+    {
+        config(['update.immagine' => ' ', 'update.self_update_enabled' => false]);
+        $super = Utente::factory()->superAdmin()->create();
+
+        $this->assertNull(app(UpdateService::class)->immagine());
+        $this->actingAs($super)->postJson('/aggiornamenti/applica', ['versione' => '99.0.0'])->assertUnprocessable()
+            ->assertJsonPath('message', fn (string $m): bool => str_contains($m, 'app:aggiorna'));
+        config(['update.self_update_enabled' => true]);
+        $this->assertTrue(app(UpdateService::class)->selfUpdateAbilitato());
+    }
+
     public function test_stato_per_il_polling(): void
     {
         $super = Utente::factory()->superAdmin()->create();

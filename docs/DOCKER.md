@@ -1,0 +1,109 @@
+# Installazione con Docker
+
+L'immagine `ghcr.io/fabiodalez-dev/gestionale-associazioni` contiene Apache con PHP 8.4 e il gestionale, per `amd64` e `arm64`. Gira con un utente senza privilegi (`www-data`, 33), risponde sulla porta 8080 e non cambia mai il proprio codice: i dati stanno nel volume `storage` e nel database.
+
+| Tag | Cosa segue |
+|---|---|
+| `v0.25.0` (o `0.25.0`) | quella versione, per sempre: consigliato |
+| `0.25` | le correzioni della 0.25 |
+| `latest` | l'ultima versione stabile |
+
+## Installare
+
+Servono Docker con Compose e un proxy che metta HTTPS (Caddy, Nginx, Traefik o un tunnel).
+
+1. In una cartella nuova scarica i due file della versione che vuoi installare:
+
+   ```bash
+   curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/fabiodalez-dev/Gestionale-Associazioni/main/docker-compose.yml
+   curl -fsSLo .env https://raw.githubusercontent.com/fabiodalez-dev/Gestionale-Associazioni/main/docker/esempio.env
+   chmod 600 .env
+   ```
+
+2. In `.env` compila le variabili obbligatorie: `VERSIONE`, `APP_URL`, `APP_KEY`, `DB_PASSWORD` e `BACKUP_ARCHIVE_PASSWORD`. Accanto a ognuna c'è il comando per generarla.
+3. Avvia e installa. Il comando chiede il nome dell'associazione, i tuoi dati e la password:
+
+   ```bash
+   docker compose up -d --wait
+   docker compose exec app php artisan app:installa
+   ```
+
+4. Punta il proxy su `127.0.0.1:8080` e scrivi il suo indirizzo in `TRUSTED_PROXIES` (vedi [Dietro un reverse proxy](INSTALLER.md#dietro-un-reverse-proxy)). Per un proxy sull'host è l'indirizzo del gateway della rete di Docker: `docker network inspect gestionale_default --format '{{(index .IPAM.Config 0).Gateway}}'`.
+
+La pagina `/install` nel container è spenta: chi trovasse il sito prima di te non può installarlo al tuo posto.
+
+## I servizi
+
+| Servizio | Cosa fa |
+|---|---|
+| `app` | il sito |
+| `scheduler` | promemoria, scadenze, backup e webhook, al posto del cron |
+| `worker` | email in coda, stampa delle tessere e lavori lunghi |
+| `database` | MariaDB 11.8 |
+
+`scheduler` e `worker` aspettano che l'installazione sia finita. Per usare un database che hai già (MySQL dalla 5.7.8, MariaDB dalla 10.2.7) in `docker-compose.yml` togli il servizio `database` e le tre righe `depends_on` in alto, poi scrivi in `.env` `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD`. Il database deve essere vuoto.
+
+## Configurazione
+
+Tutto passa dalle variabili d'ambiente: nel container non c'è un file `.env` e la pagina «Impostazioni di sistema» le mostra in sola lettura. I pulsanti di prova per email e database usano la configurazione in uso. Dopo una modifica: `docker compose up -d`. In `.env` un valore con `$`, `#` o spazi va tra apici singoli, se no arriva diverso.
+
+| Variabile | Obbligatoria | A cosa serve |
+|---|---|---|
+| `APP_KEY` | sì | cifra credenziali e sessioni. Non cambiarla mai |
+| `APP_URL` | sì | indirizzo pubblico, con `https://` |
+| `DB_PASSWORD` | sì | password del database |
+| `BACKUP_ARCHIVE_PASSWORD` | sì | cifra gli archivi di backup |
+| `VERSIONE` | consigliata | tag dell'immagine |
+| `TRUSTED_PROXIES` | con un proxy | indirizzi del proxy, separati da virgole |
+| `MAIL_*` | per le email | server di posta della piattaforma |
+| `AUTO_MIGRATE` | no | `true` aggiorna il database a ogni avvio di `app` |
+| `TZ` | no | ora dei log del container |
+| `LOG_LEVEL` | no | quanto scrivere nei log (`warning`) |
+| `INDIRIZZO`, `PORTA` | no | dove risponde sull'host (`127.0.0.1`, `8080`) |
+
+Valgono anche tutte le altre di [`.env.example`](../.env.example).
+
+I log si leggono con `docker compose logs -f app`; una copia degli ultimi 14 giorni è in `storage/logs`, con anche quello che scrivono promemoria e backup notturni. Lo stato del container viene da `/up`.
+
+**File dei dati in una cartella dell'host.** Al posto del volume puoi usare `./dati:/var/www/html/storage`: la cartella deve essere dell'utente 33 (`sudo chown -R 33:33 dati`), altrimenti il container si ferma e lo dice.
+
+**Plugin.** Metti le cartelle dei [plugin](PLUGIN.md) in `./plugins` e togli il commento alla riga corrispondente in `docker-compose.yml`. Dopo averne aggiunto o aggiornato uno: `docker compose restart app scheduler worker`, perché il codice già letto resta in memoria.
+
+## Aggiornare
+
+Il pulsante in «Aggiornamenti» non c'è, e il server rifiuta anche le richieste dirette: il codice sta nell'immagine. La pagina avvisa lo stesso quando esce una versione nuova e dice quale tag usare.
+
+1. Fai un backup e copialo fuori dal server:
+
+   ```bash
+   docker compose exec app php artisan backup:run --disable-notifications
+   ```
+
+2. Cambia `VERSIONE` nel file `.env`.
+3. Ricrea i container e aggiorna il database:
+
+   ```bash
+   docker compose pull
+   docker compose up -d --wait
+   docker compose exec app aggiorna-database
+   ```
+
+Con `AUTO_MIGRATE=true` l'ultimo comando non serve: lo fa `app` prima di aprire il sito. È spento perché le modifiche al database non si annullano: meglio decidere quando farle.
+
+**Tornare indietro** vuol dire rimettere la `VERSIONE` di prima e il database del backup: una versione vecchia non lavora sul database di una nuova.
+
+## Backup
+
+Lo `scheduler` fa ogni notte il backup completo in `storage/app/private`, come descritto in [BACKUP.md](BACKUP.md). Due differenze:
+
+- l'archivio **non contiene la configurazione**, che sta nel file `.env` accanto a `docker-compose.yml`: conservane una copia fuori dal server. Senza `APP_KEY` le credenziali cifrate non si leggono più, senza `BACKUP_ARCHIVE_PASSWORD` l'archivio non si apre;
+- il volume sta sullo stesso server: attiva la copia su FTP, SFTP o S3 dalla pagina «Backup», oppure copia l'archivio con `docker compose cp app:/var/www/html/storage/app/private ./copia`.
+
+## Costruire l'immagine
+
+```bash
+docker build -t ghcr.io/fabiodalez-dev/gestionale-associazioni:prova .
+bash .github/prova-docker.sh prova
+```
+
+Il secondo comando installa, usa e aggiorna un gestionale vuoto con il `docker-compose.yml` dell'esempio, e poi cancella tutto. È la stessa prova che gira nella CI prima di pubblicare. Chi pubblica un'immagine propria imposta `UPDATE_IMMAGINE` con il suo nome: è quello che la pagina «Aggiornamenti» suggerisce.

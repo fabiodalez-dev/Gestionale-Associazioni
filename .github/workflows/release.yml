@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write # Crea la GitHub Release e ne carica gli asset.
+      actions: write # Con l'avvio manuale fa partire docker.yml.
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -109,4 +110,8 @@ jobs:
             # --target crea il tag sul commit costruito se non esiste ancora
             # (avvio manuale); con il push del tag è già quello
             gh release create "$TAG" releases/*.zip releases/*.sha256 --title "$TAG" --target "$GITHUB_SHA" --generate-notes $extra
+            # Un tag creato da qui non fa partire altre Action: l'immagine si chiede
+            if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+              gh workflow run docker.yml --ref "$TAG"
+            fi
           fi

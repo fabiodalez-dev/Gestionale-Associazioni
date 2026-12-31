@@ -294,6 +294,17 @@ Se la home risponde ma `/install`, `/login` e le altre pagine danno **errore 500
 
 Lo schema non viene creato eseguendo le migration a runtime ma importando `database/installer/schema.sql`, un dump del database vuoto (struttura più registro delle migration) eseguito istruzione per istruzione via PDO: funziona anche senza `exec()` né client `mysql`, in pochi secondi, sempre uguale. Le tabelle dell'applicazione già presenti vengono ricreate vuote solo dietro conferma esplicita; un database con un'installazione completa non viene mai toccato dal wizard; le tabelle estranee restano intatte. Dettagli in [docs/INSTALLER.md](docs/INSTALLER.md).
 
+### Con Docker
+
+Immagine per `amd64` e `arm64` su `ghcr.io/fabiodalez-dev/gestionale-associazioni`, con un [`docker-compose.yml`](docker-compose.yml) che comprende database, attività programmate e coda delle email. Compila le variabili nel file `.env`:
+
+```bash
+docker compose up -d --wait
+docker compose exec app php artisan app:installa
+```
+
+Il container gira senza privilegi e con il codice in sola lettura; si aggiorna cambiando il tag, non dalla pagina «Aggiornamenti». Istruzioni complete, variabili, aggiornamento e backup in [docs/DOCKER.md](docs/DOCKER.md).
+
 ### Da sorgenti
 
 ```bash
@@ -305,7 +316,7 @@ npm install && npm run build
 
 Apri `/install` nel browser (in sviluppo con `php artisan serve --no-reload`: il wizard scrive il `.env` e senza quell'opzione il server di sviluppo si riavvierebbe a metà richiesta).
 
-In alternativa, installazione manuale da terminale (solo ruoli e permessi: il super amministratore si crea poi dal wizard `/install` oppure con `php artisan admin:recupera-accesso`):
+In alternativa, installazione manuale da terminale (l'ultimo comando crea la prima associazione e il super amministratore):
 
 ```bash
 composer install --no-dev
@@ -316,6 +327,7 @@ php artisan migrate --force
 php artisan db:seed --class=RolesSeeder --force
 npm install && npm run build
 php artisan storage:link
+php artisan app:installa
 ```
 
 Per un ambiente di sviluppo `php artisan migrate --seed` aggiunge anche utenti e dati dimostrativi con password `password` (`superadmin@example.com`, `admin@associazione-demo.test`): il seeder li crea solo con `APP_ENV=local` o `testing`.
@@ -345,6 +357,7 @@ Il percorso esatto lo mostrano la pagina finale dell'installer e, se il cron si 
 ### Comandi utili
 
 ```bash
+php artisan app:installa             # tabelle, prima associazione e super admin senza passare da /install
 php artisan app:disinstalla          # backup, poi svuota database e file caricati e riapre l'installer
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
 php artisan admin:recupera-accesso <email> --riattiva   # riattiva un super admin disattivato

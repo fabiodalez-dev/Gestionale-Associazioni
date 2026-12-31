@@ -21,7 +21,7 @@ class SpaziController extends Controller
     public function index(Request $request): View
     {
         $socio = $this->socio($request);
-        $mie = PrenotazioneSpazio::query()->withoutGlobalScopes()->with(['spazio' => fn ($q) => $q->withoutGlobalScopes(), 'quota' => fn ($q) => $q->withoutGlobalScopes()])
+        $mie = PrenotazioneSpazio::query()->withoutGlobalScopes()->with(['spazio' => fn ($q) => $q->withoutGlobalScopes(), 'quota' => fn ($q) => $q->withoutGlobalScopes(['associazione', 'sede'])])
             ->where('socio_id', $socio->id)->where('al', '>=', $this->soci->adesso())->orderBy('dal')->get();
 
         return view('area-soci.spazi.index', [

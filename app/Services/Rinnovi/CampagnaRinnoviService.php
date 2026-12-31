@@ -12,7 +12,9 @@ use App\Services\Iscrizioni\AnnoProssimo;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Traits\Localizable;
 
 /**
@@ -92,7 +94,17 @@ class CampagnaRinnoviService
                     ->whereColumn('tessere.socio_id', 'soci.id')
                     ->where('tessere.associazione_id', $associazione->id)
                     ->where('tessere.anno_validita', $anno);
-            });
+            })
+            // Quota dell'anno annullata, e nessun'altra: chi l'ha tolta non la vuole richiedere
+            ->where(fn (Builder $q) => $q->whereNotExists($this->quoteAnno($associazione, $anno)->whereNotNull('quote.annullata_at'))
+                ->orWhereExists($this->quoteAnno($associazione, $anno)->whereNull('quote.annullata_at')));
+    }
+
+    /** @return QueryBuilder quote associative dell'anno del socio, anche annullate */
+    private function quoteAnno(Associazione $associazione, int $anno): QueryBuilder
+    {
+        return DB::table('quote')->selectRaw('1')->whereColumn('quote.socio_id', 'soci.id')
+            ->where('quote.associazione_id', $associazione->id)->where('quote.anno', $anno)->where('quote.categoria', Quota::CATEGORIA_ASSOCIATIVA);
     }
 
     /**
@@ -164,10 +176,9 @@ class CampagnaRinnoviService
         $accodate = 0;
         $saltati = 0;
 
-        $soci = Socio::query()
-            ->forAssociazione($associazione->id)
+        // Gli stessi della lista: dal form può arrivare chi nel frattempo ne è uscito
+        $soci = $this->daRinnovare($associazione, $anno)
             ->whereIn('id', $socioIds)
-            ->where('stato', Socio::STATO_ATTIVO)
             ->with('tipoSocio')
             ->get();
 

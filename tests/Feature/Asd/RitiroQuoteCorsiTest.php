@@ -16,6 +16,7 @@ use App\Models\Utente;
 use App\Services\Asd\CarnetService;
 use App\Services\Asd\CorsiService;
 use App\Services\Pagamenti\PaymentService;
+use App\Services\Quote\AnnulloQuota;
 use App\Services\Quote\CalcoloQuota;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,6 +115,23 @@ class RitiroQuoteCorsiTest extends TestCase
     private function paga(Quota $quota, array $extra = []): void
     {
         $quota->forceFill($extra + ['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()])->save();
+    }
+
+    public function test_una_rata_annullata_non_si_genera_di_nuovo_alla_riattivazione(): void
+    {
+        $socio = $this->socio();
+        $iscrizione = app(CorsiService::class)->iscrivi($this->corsoDaSettembre(), $socio, $this->piano(['rate' => 3, 'rate_ogni_mesi' => 1]));
+        $quote = $this->quoteDi($socio);
+        $this->assertCount(3, $quote);
+        $annullata = $quote->last();
+        $this->assertNull(app(AnnulloQuota::class)->annulla($annullata, 'Sconto', $this->admin));
+
+        app(CorsiService::class)->cambiaStato($iscrizione, IscrizioneCorso::STATO_RITIRATA);
+        app(CorsiService::class)->cambiaStato($iscrizione->fresh(), IscrizioneCorso::STATO_ATTIVA);
+
+        $scadenze = $this->quoteDi($socio)->map(fn (Quota $q): string => $q->data_scadenza->toDateString());
+        $this->assertCount(2, $scadenze);
+        $this->assertNotContains($annullata->data_scadenza->toDateString(), $scadenze);
     }
 
     public function test_il_ritiro_elimina_le_rate_future_non_pagate_e_tiene_pagate_e_scadute(): void

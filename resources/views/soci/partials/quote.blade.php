@@ -22,7 +22,7 @@
     </div>
 </div>
 
-@if ($socio->quote->isEmpty())
+@if ($socio->quote->isEmpty() && $quoteAnnullate === 0)
     <p class="text-muted">Nessuna quota registrata.</p>
 @else
     <div class="row g-3 mb-3" data-riepilogo-quote>
@@ -43,7 +43,7 @@
         <label class="visually-hidden" for="filtroQuoteStato">Stato</label>
         <select name="status" id="filtroQuoteStato" class="form-select form-select-sm w-auto" data-invio-automatico>
             <option value="Tutti">Tutti gli stati</option>
-            @foreach ([\App\Models\Quota::STATO_PAGATA, \App\Models\Quota::STATO_DA_PAGARE, \App\Models\Quota::STATO_IN_SCADENZA, \App\Models\Quota::STATO_SCADUTA] as $statoQuota)
+            @foreach (array_filter([\App\Models\Quota::STATO_PAGATA, \App\Models\Quota::STATO_DA_PAGARE, \App\Models\Quota::STATO_IN_SCADENZA, \App\Models\Quota::STATO_SCADUTA, $quoteAnnullate > 0 ? \App\Models\Quota::STATO_ANNULLATA : null]) as $statoQuota)
                 <option value="{{ $statoQuota }}" @selected($filtroQuote->stato === $statoQuota)>{{ $statoQuota }}</option>
             @endforeach
         </select>

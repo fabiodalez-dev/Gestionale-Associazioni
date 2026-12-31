@@ -170,6 +170,9 @@ class IscrizioneCorsiOnlineTest extends TestCase
         $this->iscrivi($this->nuovoSocio(['stato' => Socio::STATO_SOSPESO]))->assertSessionHasErrors('corso');
         $this->iscrivi($this->socio)->assertSessionHasNoErrors();
         $this->get('/area-soci/corsi')->assertOk()->assertSee('Da pagare entro il 15/09/2026');
+        // Annullata dalla segreteria: resta iscritto e non deve più niente
+        Quota::ovunque()->where('socio_id', $this->socio->id)->sole()->forceFill(['annullata_at' => now()])->save();
+        $this->get('/area-soci/corsi')->assertOk()->assertSee('Le mie iscrizioni')->assertDontSee('Da pagare entro');
     }
 
     public function test_con_approvazione_non_c_e_quota_finche_la_segreteria_non_accetta(): void

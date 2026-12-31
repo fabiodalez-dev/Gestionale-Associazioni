@@ -95,7 +95,7 @@ class CalcoloQuota
             /** @var RiduzioneQuota|null $codice */
             $codice = RiduzioneQuota::query()->withoutGlobalScopes()->where('associazione_id', $quota->associazione_id)
                 ->where('tipo', RiduzioneQuota::CODICE)->where('codice', self::normalizza($testo))->lockForUpdate()->first();
-            $bloccata = Quota::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($quota->id);
+            $bloccata = Quota::ovunque()->lockForUpdate()->findOrFail($quota->id);
             $rifiuta = fn (string $motivo) => throw ValidationException::withMessages(['codice' => $motivo]);
             if ($bloccata->isPagata() || self::checkoutInCorso($bloccata)) {
                 // Il gateway confronta l'importo: cambiarlo adesso perderebbe il pagamento in corso
@@ -105,7 +105,7 @@ class CalcoloQuota
                 $rifiuta('Per questa quota è già partito un addebito in banca: per usare il codice chiedi all\'associazione.');
             }
             if ($codice === null || ! $codice->valeOggi() || ! $codice->valePer($bloccata->categoria)
-                || ($codice->usi_massimi !== null && Quota::query()->withoutGlobalScopes()->where('riduzione_id', $codice->id)->whereKeyNot($bloccata->id)->count() >= $codice->usi_massimi)) {
+                || ($codice->usi_massimi !== null && Quota::ovunque()->where('riduzione_id', $codice->id)->whereKeyNot($bloccata->id)->count() >= $codice->usi_massimi)) {
                 $rifiuta('Codice non valido.');
             }
             $socio = Socio::query()->withoutGlobalScopes()->findOrFail($bloccata->socio_id);
@@ -152,7 +152,7 @@ class CalcoloQuota
     public static function checkoutAperto(Quota $quota): ?string
     {
         $segno = DB::transaction(function () use ($quota): ?string {
-            $bloccata = Quota::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($quota->id);
+            $bloccata = Quota::ovunque()->lockForUpdate()->findOrFail($quota->id);
             if ($bloccata->isPagata()) {
                 return null;
             }
@@ -183,7 +183,7 @@ class CalcoloQuota
     public static function checkoutFallito(Quota $quota, string $segno): void
     {
         DB::transaction(function () use ($quota, $segno): void {
-            Quota::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($quota->id);
+            Quota::ovunque()->lockForUpdate()->findOrFail($quota->id);
             $altri = array_values(array_diff(Cache::get(self::chiaveCheckout($quota), []), [$segno]));
             $altri === [] ? Cache::forget(self::chiaveCheckout($quota)) : Cache::put(self::chiaveCheckout($quota), $altri, now()->addDay());
         });

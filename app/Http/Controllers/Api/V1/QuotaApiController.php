@@ -153,7 +153,8 @@ class QuotaApiController extends Controller
     /**
      * POST /api/v1/quote — una quota da pagare. L'importo è quello scritto:
      * le riduzioni automatiche non si applicano. Con non_duplicare, se il
-     * socio ne ha già una dello stesso anno e tipo risponde con quella.
+     * socio ne ha già una dello stesso anno e tipo, anche annullata, risponde
+     * con quella.
      */
     public function store(Request $request): JsonResponse
     {
@@ -181,7 +182,9 @@ class QuotaApiController extends Controller
         $quota = DB::transaction(function () use ($chiave, $dati, $associazione): Quota {
             // Due invii insieme: il secondo aspetta e trova la prima
             $socio = Socio::allTenants()->lockForUpdate()->findOrFail($dati['socio_id']);
-            $gia = ($dati['non_duplicare'] ?? false) ? Quota::allTenants()->where($chiave)->oldest()->first() : null;
+            // Anche una quota annullata: chi l'ha tolta non la vuole riavere dalla sincronizzazione di stanotte
+            $gia = ($dati['non_duplicare'] ?? false)
+                ? Quota::allTenants()->conAnnullate()->where($chiave)->orderByRaw('annullata_at is not null')->oldest()->first() : null;
 
             return $gia ?? Quota::create($chiave + [
                 'importo' => $dati['importo'],
@@ -292,7 +295,11 @@ class QuotaApiController extends Controller
             'tipo' => $quota->tipo,
             'importo' => number_format((float) $quota->importo, 2, '.', ''),
             'data_scadenza' => $quota->data_scadenza->toDateString(),
-            'stato' => $quota->isPagata() ? Quota::STATO_PAGATA : Quota::STATO_DA_PAGARE,
+            'stato' => match (true) {
+                $quota->isAnnullata() => Quota::STATO_ANNULLATA,
+                $quota->isPagata() => Quota::STATO_PAGATA,
+                default => Quota::STATO_DA_PAGARE,
+            },
             'data_pagamento' => $quota->data_pagamento?->toDateString(),
             'metodo_pagamento' => $quota->metodo_pagamento,
             'codice_pagamento' => $quota->codicePagamento(),

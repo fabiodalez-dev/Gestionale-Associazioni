@@ -366,7 +366,7 @@ class CarnetService
                 if ($this->ingressiUsati($bloccato) === 0) {
                     $eliminate = $this->quote->eliminaNonPagateFuture($bloccato)->count();
                 }
-                if ($eliminate > 0 && $bloccato->quota_id !== null && ! Quota::query()->withoutGlobalScopes()->whereKey($bloccato->quota_id)->exists()) {
+                if ($eliminate > 0 && $bloccato->quota_id !== null && ! Quota::ovunque()->whereKey($bloccato->quota_id)->exists()) {
                     $bloccato->forceFill(['quota_id' => null])->save();
                 }
             }

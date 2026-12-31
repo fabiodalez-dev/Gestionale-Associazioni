@@ -167,18 +167,22 @@ class TessereEmessePrima
             return null;
         }
 
+        $annullate = $this->quote($associazione, $anno, [$socioId])->conAnnullate()->whereNotNull('annullata_at')->lockForUpdate()->get();
+
         // Che cosa si sposta si decide prima di toccare gli anni. Anche le
         // tessere annullate: una sola rimasta nell'anno impedirebbe il rinnovo
         $daSpostare = [];
         foreach ($anni as $a) {
-            $daSpostare[$a] = [$tessere->where('anno_validita', $a), $this->registratePrima($quote, $annoSociale, $a), $quote->where('anno', $a)->count()];
+            $daSpostare[$a] = [$tessere->where('anno_validita', $a), $this->registratePrima($quote, $annoSociale, $a), $quote->where('anno', $a)->count(),
+                // Rimasta nell'anno, una quota annullata farebbe saltare il socio quando lo si apre
+                $this->registratePrima($annullate, $annoSociale, $a)];
         }
 
         // Dal più vecchio: una sola tessera valida per socio e anno (vincolo unique)
         $fatto = ['tessere' => 0, 'quote' => 0, 'anni' => count($anni)];
-        foreach ($daSpostare as $a => [$tessereAnno, $quoteAnno, $quoteTotali]) {
+        foreach ($daSpostare as $a => [$tessereAnno, $quoteAnno, $quoteTotali, $annullateAnno]) {
             $tessereAnno->each(fn (Tessera $tessera) => $tessera->update(['anno_validita' => $a - 1]));
-            $quoteAnno->each(fn (Quota $quota) => $quota->update(['anno' => $a - 1]));
+            $quoteAnno->concat($annullateAnno)->each(fn (Quota $quota) => $quota->update(['anno' => $a - 1]));
             $fatto['tessere'] += $tessereAnno->count();
             $fatto['quote'] += $quoteAnno->count();
 
@@ -295,7 +299,7 @@ class TessereEmessePrima
      */
     private function quote(Associazione $associazione, int $anno, array $soci): Builder
     {
-        return Quota::query()->withoutGlobalScopes()->associative()->where('associazione_id', $associazione->id)
+        return Quota::ovunque()->associative()->where('associazione_id', $associazione->id)
             ->whereIn('socio_id', $soci)->where('anno', '<=', $anno)->orderBy('id');
     }
 }

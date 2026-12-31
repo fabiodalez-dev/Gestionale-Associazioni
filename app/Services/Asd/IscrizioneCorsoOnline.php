@@ -171,7 +171,7 @@ class IscrizioneCorsoOnline
     public function delle(array $socioIds): Collection
     {
         return IscrizioneCorso::query()->withoutGlobalScopes()
-            ->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()->select('id', 'nome'), 'socio' => fn ($q) => $q->withoutGlobalScopes()->select('id', 'nome', 'cognome'), 'quota' => fn ($q) => $q->withoutGlobalScopes()])
+            ->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()->select('id', 'nome'), 'socio' => fn ($q) => $q->withoutGlobalScopes()->select('id', 'nome', 'cognome'), 'quota' => fn ($q) => $q->withoutGlobalScopes(['associazione', 'sede'])])
             ->whereIn('socio_id', $socioIds)
             ->where('stato', '!=', IscrizioneCorso::STATO_RITIRATA)
             ->where(fn (Builder $q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', today()->toDateString()))

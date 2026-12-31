@@ -122,6 +122,18 @@ class TessereEmessePrimaTest extends TestCase
         ];
     }
 
+    public function test_una_quota_annullata_segue_le_altre_e_non_si_conta(): void
+    {
+        $socio = $this->socio();
+        $this->tessera($socio);
+        $this->quota($socio, ['data_pagamento' => '2026-02-10']);
+        $annullata = $this->quota($socio);
+        $annullata->forceFill(['annullata_at' => now()])->save();
+        $this->cambiaAnno();
+        $this->scegli('anno_prima')->assertSessionHas('success', fn (string $m): bool => str_contains($m, 'quote 1.'));
+        $this->assertSame([[2025], [2025, 2025]], $this->anni($socio));
+    }
+
     public function test_senza_una_scelta_il_socio_non_puo_rinnovare_e_la_pagina_lo_dice(): void
     {
         $socio = $this->socio();

@@ -347,8 +347,8 @@ class CorsiService
                 return null;
             }
 
-            $haQuote = ($bloccata->quota_id !== null && Quota::query()->withoutGlobalScopes()->whereKey($bloccata->quota_id)->exists())
-                || Quota::query()->withoutGlobalScopes()
+            $haQuote = ($bloccata->quota_id !== null && Quota::ovunque()->conAnnullate()->whereKey($bloccata->quota_id)->exists())
+                || Quota::ovunque()->conAnnullate()
                     ->where('riferimento_type', $bloccata->getMorphClass())
                     ->where('riferimento_id', $bloccata->id)
                     ->exists();
@@ -396,7 +396,7 @@ class CorsiService
                 $liberaPosto = $occupa($tolta) && $occupa($tenuta);
 
                 // Le quote dell'iscrizione tolta restano al corso, su quella tenuta
-                Quota::query()->withoutGlobalScopes()
+                Quota::ovunque()->conAnnullate()
                     ->where('riferimento_type', $tolta->getMorphClass())
                     ->where('riferimento_id', $tolta->id)
                     ->update(['riferimento_id' => $tenuta->id]);
@@ -495,7 +495,7 @@ class CorsiService
 
             $carnet = $bloccata->quota_id === null ? null
                 : Carnet::query()->withoutGlobalScopes()->where('quota_id', $bloccata->quota_id)->lockForUpdate()->first();
-            $quote = Quota::query()->withoutGlobalScopes()
+            $quote = Quota::ovunque()
                 ->where(fn ($q) => $q->where(fn ($w) => $w->where('riferimento_type', $bloccata->getMorphClass())->where('riferimento_id', $bloccata->id))
                     ->when($bloccata->quota_id !== null, fn ($w) => $w->orWhere('id', $bloccata->quota_id)))
                 ->lockForUpdate()->get();
@@ -642,11 +642,16 @@ class CorsiService
             $dopo = $totale((float) $tenuti->sum(fn (IscrizioneCorsoPeriodo $r): float => (float) $r->prezzo)
                 + (float) $aggiunti->sum(fn (PeriodoCorso $p): float => (float) $p->prezzo), $nuovi->count());
 
-            $quote = Quota::query()->withoutGlobalScopes()
+            $quote = Quota::ovunque()->conAnnullate()
                 ->where('riferimento_type', $bloccata->getMorphClass())
                 ->where('riferimento_id', $bloccata->id)
                 ->lockForUpdate()
                 ->get();
+            // Rifare il totale rimetterebbe da pagare la quota che qualcuno ha annullato
+            $annullata = $quote->contains(fn (Quota $q): bool => $q->isAnnullata());
+            if ($annullata && $prima !== $dopo) {
+                throw ValidationException::withMessages(['periodi' => 'L\'iscrizione ha una quota annullata: per cambiare il totale ripristinala prima da «Quote», oppure scegli periodi dello stesso prezzo.']);
+            }
             // Pagata (anche in parte) o con un pagamento in corso: le
             // quote non si toccano
             $pagata = $quote->contains(fn (Quota $q): bool => ! QuoteAttivitaSportive::eliminabile($q));
@@ -668,7 +673,7 @@ class CorsiService
 
             // Quote da rifare: solo se nulla è stato pagato e l'iscrizione è
             // già stata addebitata (in lista d'attesa si addebita alla promozione)
-            if (! $pagata && $bloccata->attivata_at !== null) {
+            if (! $pagata && ! $annullata && $bloccata->attivata_at !== null) {
                 foreach ($quote as $quota) {
                     $quota->delete();
                 }
@@ -739,19 +744,23 @@ class CorsiService
             return;
         }
 
-        $rimaste = Quota::query()->withoutGlobalScopes()
+        $rimaste = Quota::ovunque()
             ->where('riferimento_type', $iscrizione->getMorphClass())
             ->where('riferimento_id', $iscrizione->id)
             ->orderBy('data_scadenza')
             ->orderBy('created_at')
             ->pluck('id');
-        $quotaId = $iscrizione->quota_id !== null && Quota::query()->withoutGlobalScopes()->whereKey($iscrizione->quota_id)->exists()
+        $quotaId = $iscrizione->quota_id !== null && Quota::ovunque()->whereKey($iscrizione->quota_id)->exists()
             ? $iscrizione->quota_id
             : $rimaste->first();
 
         $carnet = $iscrizione->piano_id !== null
             && PianoAbbonamento::query()->withoutGlobalScopes()->withTrashed()->whereKey($iscrizione->piano_id)->value('tipo') === PianoAbbonamento::TIPO_CARNET;
-        $daCapo = $quotaId === null && ! $carnet;
+        // Con una rata annullata non si riparte da capo: tornerebbe anche quella
+        $daCapo = $quotaId === null && ! $carnet && ! Quota::ovunque()->conAnnullate()
+            ->where('riferimento_type', $iscrizione->getMorphClass())
+            ->where('riferimento_id', $iscrizione->id)
+            ->exists();
 
         $annotate = $daCapo ? null : array_merge(
             $iscrizione->quote_tolte_al_ritiro ?? [],
@@ -839,7 +848,8 @@ class CorsiService
             : null;
 
         if ($piano !== null && $piano->aCadenza()) {
-            $scadenze = Quota::query()->withoutGlobalScopes()
+            // Anche le annullate: una rata annullata non si genera di nuovo
+            $scadenze = Quota::ovunque()->conAnnullate()
                 ->where('riferimento_type', $iscrizione->getMorphClass())
                 ->where('riferimento_id', $iscrizione->id)
                 ->pluck('data_scadenza')

@@ -156,7 +156,7 @@ class PagamentiCumulativi
 
     /**
      * Pagamento unico arrivato con un bonifico, da chiamare in una
-     * transazione. Le quote nel frattempo pagate, eliminate o cambiate vanno
+     * transazione. Le quote nel frattempo pagate, annullate, eliminate o cambiate vanno
      * fra i pagamenti da verificare con la loro parte.
      *
      * @param  Utente|null  $utente  null con una chiave API, che ha già il suo permesso
@@ -169,10 +169,12 @@ class PagamentiCumulativi
             throw ValidationException::withMessages(['riga' => 'Questo pagamento unico risulta già incassato.']);
         }
         // Le righe sono in ordine di quota: due incassi insieme si mettono in fila
-        $quote = Quota::query()->whereIn('id', $pagamento->righe->pluck('quota_id')->filter())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $quote = Quota::query()->conAnnullate()->whereIn('id', $pagamento->righe->pluck('quota_id')->filter())->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         if ($pagamento->righe->contains(fn (PagamentoCumulativoRiga $r): bool => $r->quota_id !== null && ! $quote->has($r->quota_id))) {
             throw ValidationException::withMessages(['riga' => 'Il pagamento unico comprende quote di sedi che non vedi: lo registra chi le vede tutte.']);
         }
+        // Una quota annullata si vede, ma come una eliminata non si paga
+        $quote = $quote->reject(fn (Quota $q): bool => $q->isAnnullata());
         Socio::query()->withoutGlobalScopes()->whereIn('id', $quote->pluck('socio_id'))->orderBy('id')->lockForUpdate()->get(['id']);
         $pagamento->update(['gateway' => 'bonifico', 'incassato_il' => now()]);
         foreach ($pagamento->righe as $riga) {

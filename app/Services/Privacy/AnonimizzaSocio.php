@@ -29,6 +29,7 @@ use App\Models\PostoAuto;
 use App\Models\Prenotazione;
 use App\Models\PresaVisione;
 use App\Models\PromemoriaInviato;
+use App\Models\Quota;
 use App\Models\RichiestaConsultazione;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaModificaDati;
@@ -113,6 +114,8 @@ class AnonimizzaSocio
                 }
                 Utente::query()->where('socio_id', $socio->id)->toBase()->update(Utente::SENZA_SOCIO);
                 RimborsoSpese::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get()->each->togliConto();
+                // La quota annullata resta, il perché può parlare della persona
+                Quota::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->whereNotNull('motivo_annullamento')->toBase()->update(['motivo_annullamento' => null]);
                 Prenotazione::togliPartecipanti(Prenotazione::query()->withoutGlobalScopes()->delBeneficiario($socio->associazione_id, $socio->id));
                 RubricaContatto::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('mittente_socio_id', $socio->id)->orWhere('destinatario_socio_id', $socio->id))->toBase()->delete();
                 CalendarioFeedToken::query()->withoutGlobalScopes()->where('proprietario_type', $socio->getMorphClass())->where('proprietario_id', $socio->id)->toBase()->delete();

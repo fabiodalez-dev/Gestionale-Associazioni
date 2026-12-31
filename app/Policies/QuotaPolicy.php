@@ -42,6 +42,12 @@ class QuotaPolicy
         return $utente->can('quote.delete');
     }
 
+    /** Annullare e ripristinare: si torna indietro, basta poter modificare. */
+    public function annulla(Utente $utente, Quota $quota): bool
+    {
+        return $utente->can('quote.update');
+    }
+
     /**
      * Registrazione pagamento manuale e generazione link di pagamento.
      */

@@ -45,6 +45,9 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('/quote', [QuotaController::class, 'store'])->name('quote.store');
     Route::put('/quote/{quota}', [QuotaController::class, 'update'])->name('quote.update');
     Route::delete('/quote/{quota}', [QuotaController::class, 'destroy'])->name('quote.destroy');
+    Route::post('/quote/{quota}/annulla', [QuotaController::class, 'annulla'])->name('quote.annulla');
+    // Fuori dal binding: le annullate di solito non si trovano
+    Route::post('/quote/{id}/ripristina', [QuotaController::class, 'ripristina'])->whereUuid('id')->name('quote.ripristina');
 
     // Riduzioni e codici sconto
     Route::get('/quote/riduzioni', [RiduzioneQuotaController::class, 'index'])->name('quote.riduzioni.index');

@@ -5,7 +5,9 @@
 @section('content')
 @php
     $euro = fn (float $v, int $dec = 2) => '€ '.number_format($v, $dec, ',', '.');
-    $schede = ['Tutti' => 'Tutte', \App\Models\Quota::STATO_PAGATA => 'Pagate', \App\Models\Quota::STATO_DA_PAGARE => 'Da pagare', \App\Models\Quota::STATO_IN_SCADENZA => 'In scadenza', \App\Models\Quota::STATO_SCADUTA => 'Scadute'];
+    $schede = ['Tutti' => 'Tutte', \App\Models\Quota::STATO_PAGATA => 'Pagate', \App\Models\Quota::STATO_DA_PAGARE => 'Da pagare', \App\Models\Quota::STATO_IN_SCADENZA => 'In scadenza', \App\Models\Quota::STATO_SCADUTA => 'Scadute']
+        // Solo se ce ne sono: di solito nessuno le usa
+        + ($conteggiStato[\App\Models\Quota::STATO_ANNULLATA] > 0 || $filtroStato === \App\Models\Quota::STATO_ANNULLATA ? [\App\Models\Quota::STATO_ANNULLATA => 'Annullate'] : []);
     $stripeOk = $gateway?->isStripeOperational() ?? false;
     $paypalOk = $gateway?->isPayPalOperational() ?? false;
 @endphp

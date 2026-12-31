@@ -253,6 +253,23 @@ class CentriEstiviPeriodiTest extends TestCase
         $this->assertSame([$quota?->id], $this->quoteDi($socio)->pluck('id')->all());
     }
 
+    public function test_con_la_quota_annullata_non_si_riaddebita(): void
+    {
+        $socio = $this->socio('Gialli');
+        $iscrizione = $this->iscrivi($socio, [$this->s1]);
+        $this->quoteDi($socio)->first()?->forceFill(['annullata_at' => now()])->save();
+
+        try {
+            app(CorsiService::class)->modificaPeriodi($iscrizione, [$this->s1->id, $this->s3->id]);
+            $this->fail('Totale diverso accettato con la quota annullata.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('quota annullata', $e->errors()['periodi'][0]);
+        }
+        app(CorsiService::class)->modificaPeriodi($iscrizione, [$this->s2->id]);
+        $this->assertSame([$this->s2->id], IscrizioneCorsoPeriodo::query()->withoutGlobalScopes()->where('iscrizione_id', $iscrizione->id)->pluck('periodo_id')->all());
+        $this->assertSame([0, 1], [Quota::ovunque()->where('socio_id', $socio->id)->count(), Quota::ovunque()->conAnnullate()->where('socio_id', $socio->id)->count()]);
+    }
+
     public function test_un_periodo_aggiunto_deve_avere_posto(): void
     {
         $this->iscrivi($this->socio('Uno'), [$this->s3]);

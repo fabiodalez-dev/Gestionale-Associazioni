@@ -22,6 +22,15 @@
         'tipo' => $quota->tipo,
     ]);
 @endphp
+@if ($quota->isAnnullata())
+    @can('annulla', $quota)
+        <form method="POST" action="{{ route('quote.ripristina', $quota->id) }}" class="d-inline" data-conferma="Ripristinare questa quota? Torna da pagare.">
+            @csrf
+            @if ($daSocio ?? false)<input type="hidden" name="da" value="socio">@endif
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Ripristina</button>
+        </form>
+    @endcan
+@else
 <div class="btn-group btn-group-sm" role="group">
     @if ($stato !== \App\Models\Quota::STATO_PAGATA)
         @can('registraPagamento', $quota)
@@ -58,6 +67,15 @@
             <i class="bi bi-pencil"></i>
         </button>
     @endcan
+    @if ($stato !== \App\Models\Quota::STATO_PAGATA)
+        @can('annulla', $quota)
+            <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#annullaQuotaModal"
+                    data-quota-annulla="{{ json_encode(['url' => route('quote.annulla', $quota), 'quota' => $socioNome.', '.$quota->tipo.' '.$quota->annoScritto()]) }}"
+                    title="Annulla: non è più dovuta">
+                <i class="bi bi-slash-circle"></i>
+            </button>
+        @endcan
+    @endif
     @can('delete', $quota)
         <form method="POST" action="{{ route('quote.destroy', $quota) }}" class="d-inline"
               data-conferma="Eliminare definitivamente questa quota?">
@@ -70,3 +88,4 @@
         </form>
     @endcan
 </div>
+@endif

@@ -1340,5 +1340,12 @@
     "Cerco la posizione…": "Finding your location…",
     "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Location found, accurate to about :metri metres. Check it before sending.",
     "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "The browser doesn't give the location: check the permission, or type it in.",
-    "Usa la mia posizione": "Use my location"
+    "Usa la mia posizione": "Use my location",
+    "Risultati dei progetti": "Project results",
+    "Risultati dei progetti (CSV)": "Project results (CSV)",
+    "Progetto": "Project",
+    "Risultato": "Result",
+    "Raggiunto": "Achieved",
+    "Previsto": "Planned",
+    "Aggiornato al": "Updated on"
 }

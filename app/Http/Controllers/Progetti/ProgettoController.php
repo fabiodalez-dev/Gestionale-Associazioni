@@ -84,6 +84,7 @@ class ProgettoController extends Controller
         $progetto->load([
             'responsabile',
             'milestones' => fn ($q) => $q->orderBy('ordine')->orderBy('scadenza'),
+            'indicatori.rilevazioni',
             'eventi' => fn ($q) => $q->orderByDesc('data_evento'),
             'turni' => fn ($q) => $q->orderByDesc('data'),
         ]);

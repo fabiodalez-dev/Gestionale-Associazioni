@@ -74,6 +74,24 @@
         </table>
     @endif
 
+    @if ($progetto->indicatori->isNotEmpty())
+        <h2 class="sezione">Risultati</h2>
+        <table class="griglia">
+            <thead><tr><th>Cosa si è contato</th><th class="text-end">Raggiunto</th><th class="text-end">Previsto</th><th class="text-end">%</th><th>Note</th></tr></thead>
+            <tbody>
+                @foreach ($progetto->indicatori as $indicatore)
+                    <tr>
+                        <td>{{ $indicatore->nome }}</td>
+                        <td class="text-end">{{ \App\Models\IndicatoreProgetto::numero($indicatore->raggiunto()) }} {{ $indicatore->unita }}</td>
+                        <td class="text-end">{{ $indicatore->valore_previsto === null ? '—' : \App\Models\IndicatoreProgetto::numero($indicatore->valore_previsto).' '.$indicatore->unita }}</td>
+                        <td class="text-end">{{ $indicatore->percentuale() ?? '—' }}</td>
+                        <td>{{ $indicatore->rilevazioni->pluck('nota')->filter()->unique()->join('; ') }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+
     {{-- Eventi svolti --}}
     <h2 class="sezione">Eventi collegati</h2>
     @if ($progetto->eventi->isNotEmpty())

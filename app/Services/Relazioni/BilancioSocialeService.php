@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\BilancioSociale;
 use App\Models\Carica;
 use App\Models\Evento;
+use App\Models\IndicatoreProgetto;
 use App\Models\Movimento;
 use App\Models\Progetto;
 use App\Models\Proposta;
@@ -19,6 +20,7 @@ use App\Services\Beneficiari\ServiziErogati;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\VolontariTurni\ValoreVolontariato;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -199,7 +201,9 @@ class BilancioSocialeService
      */
     private function attivita(string $inizio, string $fine, array $confronto): array
     {
+        // Il documento è pubblico: un progetto in bozza non si racconta ancora
         $progetti = Progetto::query()
+            ->where('stato', '!=', Progetto::STATO_BOZZA)
             ->whereDate('dal', '<=', $fine)
             ->where(fn ($q) => $q->whereNull('al')->orWhereDate('al', '>=', $inizio))
             ->withCount(['milestones', 'milestones as milestones_completate_count' => fn ($q) => $q->whereNotNull('completata_at')])
@@ -228,9 +232,24 @@ class BilancioSocialeService
             'eventi_in_serie' => $eventi->whereNotNull('serie_id')->count(),
             'partecipazioni' => $confronto['corrente']['partecipazioni'],
             'progetti' => $progetti,
+            'indicatori' => $this->indicatori($inizio, $fine),
             // Il documento è pubblico: i servizi con pochissimi beneficiari non si contano
             'servizi' => $this->servizi->riepilogo($inizio, $fine, minimo: ServiziErogati::SOGLIA),
         ];
+    }
+
+    /**
+     * I risultati pubblici, con i soli valori rilevati nell'esercizio.
+     *
+     * @return list<array{progetto: string, nome: string, unita: string, valore: float}>
+     */
+    private function indicatori(string $inizio, string $fine): array
+    {
+        return IndicatoreProgetto::query()->pubblicati()->with(['progetto', 'rilevazioni' => $this->tra('data', $inizio, $fine)])->get()
+            ->filter(fn (IndicatoreProgetto $i): bool => $i->rilevazioni->isNotEmpty())
+            ->sortBy(fn (IndicatoreProgetto $i): array => [mb_strtolower($i->progetto->nome), $i->ordine])
+            ->map(fn (IndicatoreProgetto $i): array => ['progetto' => $i->progetto->nome, 'nome' => $i->nome, 'unita' => $i->unita, 'valore' => $i->raggiunto()])
+            ->values()->all();
     }
 
     /**
@@ -262,7 +281,7 @@ class BilancioSocialeService
     /** Condizione: il campo cade fra i due giorni, compresi. */
     private function tra(string $campo, string $dal, string $al): \Closure
     {
-        return fn (Builder $q) => $q->whereDate($campo, '>=', $dal)->whereDate($campo, '<=', $al);
+        return fn (Builder|Relation $q) => $q->whereDate($campo, '>=', $dal)->whereDate($campo, '<=', $al);
     }
 
     /**

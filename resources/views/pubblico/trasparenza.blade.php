@@ -13,12 +13,13 @@
         <a href="{{ route('pubblico.home.show', $associazione->slug) }}" class="small">{{ __('Torna alla home') }}</a>
     </div>
 
-    @if ($gruppi->isNotEmpty() || $elenchi->isNotEmpty())
+    @if ($gruppi->isNotEmpty() || $elenchi->isNotEmpty() || $indicatori !== [])
         <p class="small text-muted mb-4">
             {{ __('Elenco scaricabile:') }}
             <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'csv']) }}">{{ __('CSV') }}</a> ·
             <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'json']) }}">{{ __('JSON') }}</a>
             @if ($elenchi->isNotEmpty())· <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'elenchi']) }}">{{ __('Contributi e compensi (CSV)') }}</a>@endif
+            @if ($indicatori !== [])· <a href="{{ route('pubblico.trasparenza.esporta', [$associazione->slug, 'indicatori']) }}">{{ __('Risultati dei progetti (CSV)') }}</a>@endif
         </p>
     @endif
 
@@ -36,7 +37,19 @@
         </section>
     @endforeach
 
-    @if ($gruppi->isEmpty() && $elenchi->isEmpty())
+    @if ($indicatori !== [])
+        <section class="mb-4">
+            <h2 class="h5 mb-3"><i class="bi bi-graph-up-arrow me-2" aria-hidden="true"></i>{{ __('Risultati dei progetti') }}</h2>
+            <div class="card"><div class="table-responsive"><table class="table mb-0">
+                <thead><tr><th>{{ __('Progetto') }}</th><th>{{ __('Risultato') }}</th><th class="text-end">{{ __('Raggiunto') }}</th><th class="text-end">{{ __('Previsto') }}</th><th>{{ __('Aggiornato al') }}</th></tr></thead>
+                <tbody>@foreach ($indicatori as $riga)
+                    <tr><td>{{ $riga['progetto'] }}</td><td>{{ $riga['risultato'] }}</td><td class="text-end">{{ \App\Models\IndicatoreProgetto::numero($riga['raggiunto']) }} {{ $riga['unita'] }}</td><td class="text-end">{{ $riga['previsto'] === null ? '—' : \App\Models\IndicatoreProgetto::numero($riga['previsto']).' '.$riga['unita'] }}</td><td>{{ $riga['aggiornato_al'] === null ? '—' : \Illuminate\Support\Carbon::parse($riga['aggiornato_al'])->format('d/m/Y') }}</td></tr>
+                @endforeach</tbody>
+            </table></div></div>
+        </section>
+    @endif
+
+    @if ($gruppi->isEmpty() && $elenchi->isEmpty() && $indicatori === [])
         <div class="text-center text-muted py-5">
             <i class="bi bi-journal-check display-5 d-block mb-2"></i>
             {{ __('Nessun documento pubblicato al momento.') }}

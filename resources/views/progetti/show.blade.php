@@ -202,6 +202,8 @@
             </div>
         </div>
 
+        @include('progetti._indicatori')
+
         {{-- f.14 — Eventi collegati --}}
         <div class="card mb-3">
             <div class="card-body">

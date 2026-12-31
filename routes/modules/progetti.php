@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Progetti\IndicatoreController;
 use App\Http\Controllers\Progetti\MilestoneController;
 use App\Http\Controllers\Progetti\ProgettoController;
 use App\Http\Controllers\Progetti\ReportProgettoController;
@@ -35,4 +36,11 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
     Route::put('/progetti/{progetto}/milestone/{milestone}', [MilestoneController::class, 'update'])->name('progetti.milestone.update');
     Route::post('/progetti/{progetto}/milestone/{milestone}/toggle', [MilestoneController::class, 'toggle'])->name('progetti.milestone.toggle');
     Route::delete('/progetti/{progetto}/milestone/{milestone}', [MilestoneController::class, 'destroy'])->name('progetti.milestone.destroy');
+
+    // Risultati misurabili, con un valore per ogni data (#423)
+    Route::post('/progetti/{progetto}/indicatori', [IndicatoreController::class, 'store'])->name('progetti.indicatori.store');
+    Route::put('/progetti/{progetto}/indicatori/{indicatore}', [IndicatoreController::class, 'update'])->name('progetti.indicatori.update');
+    Route::delete('/progetti/{progetto}/indicatori/{indicatore}', [IndicatoreController::class, 'destroy'])->name('progetti.indicatori.destroy');
+    Route::post('/progetti/{progetto}/indicatori/{indicatore}/rilevazioni', [IndicatoreController::class, 'rileva'])->name('progetti.rilevazioni.store');
+    Route::delete('/progetti/{progetto}/indicatori/{indicatore}/rilevazioni/{rilevazione}', [IndicatoreController::class, 'eliminaRilevazione'])->name('progetti.rilevazioni.destroy');
 });

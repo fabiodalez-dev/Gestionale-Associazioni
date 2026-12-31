@@ -1332,5 +1332,12 @@
     "Cerco la posizione…": "Buscando la ubicación…",
     "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Ubicación encontrada, con una precisión de unos :metri metros. Compruébala antes de enviar.",
     "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "El navegador no da la ubicación: revisa el permiso o escríbela a mano.",
-    "Usa la mia posizione": "Usar mi ubicación"
+    "Usa la mia posizione": "Usar mi ubicación",
+    "Risultati dei progetti": "Resultados de los proyectos",
+    "Risultati dei progetti (CSV)": "Resultados de los proyectos (CSV)",
+    "Progetto": "Proyecto",
+    "Risultato": "Resultado",
+    "Raggiunto": "Alcanzado",
+    "Previsto": "Previsto",
+    "Aggiornato al": "Actualizado al"
 }

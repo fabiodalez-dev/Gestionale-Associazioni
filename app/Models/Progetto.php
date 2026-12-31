@@ -123,6 +123,12 @@ class Progetto extends Model implements HasMedia
         return $this->hasMany(MilestoneProgetto::class, 'progetto_id');
     }
 
+    /** @return HasMany<IndicatoreProgetto, $this> */
+    public function indicatori(): HasMany
+    {
+        return $this->hasMany(IndicatoreProgetto::class, 'progetto_id')->orderBy('ordine')->orderBy('created_at');
+    }
+
     /**
      * Movimenti di prima nota imputati al progetto (f.13).
      *

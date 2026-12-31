@@ -52,6 +52,9 @@
             @foreach ($d['attivita']['progetti'] ?? [] as $progetto)
                 <li>Progetto {{ $progetto['nome'] }}: {{ $progetto['stato'] }}, avanzamento {{ $progetto['avanzamento'] }}%.</li>
             @endforeach
+            @foreach ($d['attivita']['indicatori'] ?? [] as $indicatore)
+                <li>{{ $indicatore['nome'] }}: {{ \App\Models\IndicatoreProgetto::numero($indicatore['valore']) }} {{ $indicatore['unita'] }} (progetto {{ $indicatore['progetto'] }}).</li>
+            @endforeach
         </ul>
 @elseif ($sezione === 'economia')
         <ul class="mb-0">

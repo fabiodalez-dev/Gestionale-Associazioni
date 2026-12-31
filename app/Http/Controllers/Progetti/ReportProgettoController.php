@@ -30,6 +30,7 @@ class ReportProgettoController extends Controller
 
         $progetto->load([
             'responsabile',
+            'indicatori.rilevazioni',
             'eventi' => fn ($q) => $q->orderByDesc('data_evento'),
             'milestones' => fn ($q) => $q->orderBy('ordine')->orderBy('scadenza'),
         ]);

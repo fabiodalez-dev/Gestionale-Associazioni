@@ -1317,5 +1317,11 @@
     "Arrivare con i mezzi pubblici": "Cómo llegar en transporte público",
     "1 ora": "1 h",
     ":ore ore": ":ore h",
-    "Equipaggiamento: :equipaggiamento": "Equipamiento: :equipaggiamento"
+    "Equipaggiamento: :equipaggiamento": "Equipamiento: :equipaggiamento",
+    "Chi avvisiamo in caso di emergenza? Meglio qualcuno che non partecipa. Puoi lasciare vuoto.": "¿A quién avisamos en caso de emergencia? Mejor alguien que no participe. Puedes dejarlo vacío.",
+    "Nome e relazione": "Nombre y relación",
+    "Telefono in caso di emergenza": "Teléfono de emergencia",
+    "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Los contactos de emergencia solo se usan durante la salida y se borran :giorni días después.",
+    "contatto di emergenza": "contacto de emergencia",
+    "telefono del contatto di emergenza": "teléfono del contacto de emergencia"
 }

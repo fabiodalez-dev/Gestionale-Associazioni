@@ -333,6 +333,11 @@ Schedule::command('passaggi:pulisci')
     ->dailyAt('03:50')
     ->withoutOverlapping();
 
+// Contatti di emergenza delle uscite: via una settimana dopo l'evento
+Schedule::command('emergenza:pulisci')
+    ->dailyAt('03:55')
+    ->withoutOverlapping();
+
 // Appuntamenti con la segreteria: il giorno prima
 Schedule::command('appuntamenti:promemoria')
     ->dailyAt('16:30')

@@ -25,7 +25,9 @@
             <div class="form-check"><input type="hidden" name="raccogli" value="0"><input type="checkbox" class="form-check-input" id="raccogli" name="raccogli" value="1" @checked(old('raccogli', $chiede['raccogli']))><label class="form-check-label" for="raccogli">Nome e cognome</label></div>
             <div class="form-check ms-4"><input type="hidden" name="codice_fiscale" value="0"><input type="checkbox" class="form-check-input" id="codice_fiscale" name="codice_fiscale" value="1" @checked(old('codice_fiscale', $chiede['codice_fiscale']))><label class="form-check-label" for="codice_fiscale">Codice fiscale</label></div>
             <div class="form-check ms-4"><input type="hidden" name="data_nascita" value="0"><input type="checkbox" class="form-check-input" id="data_nascita" name="data_nascita" value="1" @checked(old('data_nascita', $chiede['data_nascita']))><label class="form-check-label" for="data_nascita">Data di nascita</label></div>
-            <div class="form-text">Codice fiscale e data di nascita valgono solo insieme a nome e cognome. Chiedi solo ciò che serve davvero, per esempio all'assicurazione.</div>
+            <div class="form-check ms-4"><input type="hidden" name="contatto_emergenza" value="0"><input type="checkbox" class="form-check-input" id="contatto_emergenza" name="contatto_emergenza" value="1" aria-describedby="aiuto-emergenza" @checked(old('contatto_emergenza', $chiede['contatto_emergenza']))><label class="form-check-label" for="contatto_emergenza">Contatto di emergenza</label>
+                <div class="form-text" id="aiuto-emergenza">Nome e telefono di una persona da avvisare se succede qualcosa. Chi prenota può lasciarlo vuoto. È qui e nel foglio per l'accompagnatore, non nel file CSV, e si cancella da solo {{ \App\Console\Commands\ContattiEmergenzaPulisci::GIORNI_DOPO }} giorni dopo l'evento.</div></div>
+            <div class="form-text">Queste voci valgono solo insieme a nome e cognome. Chiedi solo ciò che serve davvero, per esempio all'assicurazione.</div>
         </fieldset>
         <fieldset class="mb-3">
             <legend class="fs-6 fw-semibold">Per la prenotazione</legend>
@@ -80,7 +82,7 @@
                     <td>{{ $prenotazione->codice }}<div class="small text-muted">{{ str_replace('_', ' ', $prenotazione->stato) }}, {{ $prenotazione->posti }} {{ $prenotazione->posti === 1 ? 'posto' : 'posti' }}</div></td>
                     <td>
                         @forelse ($prenotazione->partecipanti as $partecipante)
-                            <div>{{ $partecipante->cognome }} {{ $partecipante->nome }}<span class="small text-muted">{{ collect([$partecipante->codice_fiscale, $partecipante->data_nascita?->format('d/m/Y'), $partecipante->tariffa])->filter()->map(fn ($v) => ', '.$v)->implode('') }}</span></div>
+                            <div>{{ $partecipante->cognome }} {{ $partecipante->nome }}<span class="small text-muted">{{ collect([$partecipante->codice_fiscale, $partecipante->data_nascita?->format('d/m/Y'), $partecipante->tariffa])->filter()->map(fn ($v) => ', '.$v)->implode('') }}</span>@if ($partecipante->contattoEmergenza() !== null)<div class="small"><i class="bi bi-telephone-plus me-1" aria-hidden="true"></i>In emergenza: {{ $partecipante->contattoEmergenza() }}</div>@endif</div>
                         @empty
                             <span class="text-muted">Nessun dato</span>
                         @endforelse

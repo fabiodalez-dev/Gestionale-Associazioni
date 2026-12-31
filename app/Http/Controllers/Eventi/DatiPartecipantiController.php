@@ -67,7 +67,7 @@ class DatiPartecipantiController extends Controller
         ], ['presa_visione.required_with' => 'Scrivi che cosa deve confermare chi prenota: il documento da solo non basta.'], ['presa_visione' => 'testo da confermare', 'documento_id' => 'documento']);
 
         $scelte = [];
-        foreach (['raccogli', 'codice_fiscale', 'data_nascita', 'telefono'] as $campo) {
+        foreach (['raccogli', 'codice_fiscale', 'data_nascita', 'contatto_emergenza', 'telefono'] as $campo) {
             $scelte[$campo] = $request->boolean($campo);
         }
         $evento->update(['dati_partecipanti' => $scelte + ['presa_visione' => $dati['presa_visione'] ?? null, 'documento_id' => isset($dati['documento_id']) ? (int) $dati['documento_id'] : null]]);
@@ -161,6 +161,7 @@ class DatiPartecipantiController extends Controller
         Gate::authorize('update', $evento);
         $righe = $foglio->per($evento, Gate::allows('viewAny', Socio::class));
         $conCf = $request->boolean('con_cf');
+        $conEmergenza = $evento->datiPartecipanti()['contatto_emergenza'];
         // I telefoni di chi offre o prende un passaggio non ci sono: li vedono solo loro
         $auto = null;
         if ($request->boolean('con_auto') && PassaggiAuto::attivi($evento->associazione)) {
@@ -174,11 +175,11 @@ class DatiPartecipantiController extends Controller
                     ->get(['id', 'nome', 'cognome'])->pluck('nome_completo', 'id'),
             ];
         }
-        Annota::esportazione($evento, 'Foglio accompagnatore', count($righe['confermati']) + count($righe['da_saldare']), ['codice fiscale' => $conCf] + ($auto === null ? [] : ['passaggi in auto' => true]));
+        Annota::esportazione($evento, 'Foglio accompagnatore', count($righe['confermati']) + count($righe['da_saldare']), ['codice fiscale' => $conCf] + ($conEmergenza ? ['contatti di emergenza' => true] : []) + ($auto === null ? [] : ['passaggi in auto' => true]));
 
         return Pdf::loadView('eventi.pdf.foglio-accompagnatore', [
-            'evento' => $evento, 'foglio' => $righe, 'conCf' => $conCf, 'conNascita' => $evento->datiPartecipanti()['data_nascita'], 'auto' => $auto,
-        ])->setPaper('a4', $conCf ? 'landscape' : 'portrait')->setOption('defaultFont', 'DejaVu Sans')
+            'evento' => $evento, 'foglio' => $righe, 'conCf' => $conCf, 'conNascita' => $evento->datiPartecipanti()['data_nascita'], 'conEmergenza' => $conEmergenza, 'auto' => $auto,
+        ])->setPaper('a4', $conCf || $conEmergenza ? 'landscape' : 'portrait')->setOption('defaultFont', 'DejaVu Sans')
             ->download('accompagnatore-'.(Str::slug($evento->titolo) ?: 'evento').'.pdf');
     }
 

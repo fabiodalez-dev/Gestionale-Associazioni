@@ -173,6 +173,74 @@ class DatiPartecipantiTest extends TestCase
         $this->assertSame([null, null], [$inCoda->fresh()->telefono, $inCoda->partecipanti()->sole()->codice_fiscale]);
     }
 
+    public function test_contatto_di_emergenza_facoltativo_ma_intero(): void
+    {
+        $this->chiedi(['raccogli' => '1', 'contatto_emergenza' => '1']);
+        $this->actingAs($this->account, 'account')->get($this->sito('/partecipanti?posti=2'))->assertOk()
+            ->assertSee('name="partecipanti[1][emergenza_telefono]"', false)->assertSee('si cancellano 7 giorni dopo');
+        $modulo = $this->modulo();
+        $modulo['partecipanti'][0] += ['emergenza_nome' => 'Lucia, sorella', 'emergenza_telefono' => ''];
+        $modulo['partecipanti'][1] += ['emergenza_nome' => '', 'emergenza_telefono' => '333 5556667'];
+        $this->post($this->sito('/prenota'), $modulo)->assertSessionHasErrors(['partecipanti.0.emergenza_telefono', 'partecipanti.1.emergenza_nome']);
+        $modulo['partecipanti'][0]['emergenza_telefono'] = 'chiamala';
+        $this->post($this->sito('/prenota'), $modulo)->assertSessionHasErrors('partecipanti.0.emergenza_telefono');
+        $this->assertSame(0, Prenotazione::allTenants()->count());
+
+        // Uno lo indica, l'altro no
+        $modulo['partecipanti'][0]['emergenza_telefono'] = '+39 333 1112223';
+        $modulo['partecipanti'][1]['emergenza_telefono'] = '';
+        $this->post($this->sito('/prenota'), $modulo)->assertSessionHasNoErrors();
+        $this->assertSame(['Lucia, sorella: +39 333 1112223', null], Prenotazione::allTenants()->sole()->partecipanti->map->contattoEmergenza()->all());
+        $this->assertStringContainsString('+39 333 1112223', (string) json_encode(app(DatiPersonali::class)->account($this->account)));
+        $this->get("/a/{$this->associazione->slug}/account/privacy/export")->assertOk()->assertJsonPath('prenotazioni.0.partecipanti.0.emergenza_nome', 'Lucia, sorella');
+    }
+
+    public function test_senza_la_scelta_il_contatto_di_emergenza_non_si_chiede_e_non_si_salva(): void
+    {
+        // Da solo non vale: serve anche il nome di chi partecipa
+        $this->chiedi(['contatto_emergenza' => '1']);
+        $this->assertFalse($this->evento->datiPartecipanti()['contatto_emergenza']);
+        $this->assertFalse($this->evento->chiedeDati());
+
+        $this->chiedi(['raccogli' => '1']);
+        $this->actingAs($this->account, 'account')->get($this->sito('/partecipanti?posti=1'))->assertOk()->assertDontSee('emergenza');
+        $modulo = $this->modulo(1);
+        $modulo['partecipanti'][0] += ['emergenza_nome' => 'Lucia', 'emergenza_telefono' => '3331112223'];
+        $this->post($this->sito('/prenota'), $modulo)->assertSessionHasNoErrors();
+        $this->assertNull(PrenotazionePartecipante::allTenants()->sole()->emergenza_nome);
+    }
+
+    public function test_i_contatti_di_emergenza_si_cancellano_una_settimana_dopo(): void
+    {
+        $crea = function (array $evento, string $stato = Prenotazione::STATO_CONFERMATA): PrenotazionePartecipante {
+            $evento = Evento::factory()->create($evento + ['associazione_id' => $this->associazione->id, 'data_fine' => null]);
+            $prenotazione = Prenotazione::factory()->create(['evento_id' => $evento->id, 'associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'stato' => $stato]);
+
+            return $prenotazione->partecipanti()->create(['associazione_id' => $this->associazione->id, 'posto' => 1, 'nome' => 'Zoe', 'cognome' => 'Bianchi', 'codice_fiscale' => 'BNCZOE10E41H501A', 'emergenza_nome' => 'Lucia', 'emergenza_telefono' => '3335556667']);
+        };
+        $vecchio = $crea(['data_evento' => now()->subDays(9)]);
+        $cestinato = $crea(['data_evento' => now()->subDays(9), 'deleted_at' => now()]);
+        $annullata = $crea(['data_evento' => now()->addWeek()], Prenotazione::STATO_ANNULLATA);
+        // Cominciato da molto, ma finito da poco
+        $lungo = $crea(['data_evento' => now()->subDays(12), 'data_fine' => now()->subDays(5)]);
+        $futuro = $crea(['data_evento' => now()->addWeek()]);
+        // Un pagamento in ritardo può ancora riconfermarla
+        $scaduta = $crea(['data_evento' => now()->addWeek()], Prenotazione::STATO_SCADUTA);
+
+        $this->artisan('emergenza:pulisci')->expectsOutput('Contatti di emergenza cancellati: 3')->assertSuccessful();
+        foreach ([$vecchio, $cestinato, $annullata] as $tolto) {
+            $tolto->refresh();
+            $this->assertSame([null, null, 'BNCZOE10E41H501A'], [$tolto->emergenza_nome, $tolto->emergenza_telefono, $tolto->codice_fiscale]);
+        }
+        $this->assertSame(['Lucia: 3335556667', 'Lucia: 3335556667'], [$lungo->refresh()->contattoEmergenza(), $futuro->refresh()->contattoEmergenza()]);
+        $this->assertSame('Lucia: 3335556667', $scaduta->refresh()->contattoEmergenza());
+        $this->artisan('emergenza:pulisci')->expectsOutput('Contatti di emergenza cancellati: 0');
+        // Passata la settimana dall'evento va via anche questa
+        $this->travel(15)->days();
+        $this->artisan('emergenza:pulisci')->expectsOutput('Contatti di emergenza cancellati: 3');
+        $this->assertNull($scaduta->refresh()->contattoEmergenza());
+    }
+
     public function test_ogni_posto_ricorda_la_sua_tariffa(): void
     {
         $this->chiedi(['raccogli' => '1']);

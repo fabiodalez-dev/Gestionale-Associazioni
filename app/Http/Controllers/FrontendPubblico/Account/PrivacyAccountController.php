@@ -58,7 +58,7 @@ class PrivacyAccountController extends Controller
                 'importo_totale' => (float) $p->importo_totale,
                 'tariffe' => $p->righe->map->only(['nome', 'prezzo', 'quantita'])->all(),
                 'acconto_e_saldo' => $p->pagamenti->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
-                'partecipanti' => $p->partecipanti->map(fn (PrenotazionePartecipante $c): array => ['data_nascita' => $c->data_nascita?->toDateString()] + $c->only(['nome', 'cognome', 'codice_fiscale', 'tariffa']))->all(),
+                'partecipanti' => $p->partecipanti->map(fn (PrenotazionePartecipante $c): array => ['data_nascita' => $c->data_nascita?->toDateString()] + $c->only(['nome', 'cognome', 'codice_fiscale', 'tariffa', 'emergenza_nome', 'emergenza_telefono']))->all(),
                 'telefono' => $p->telefono,
                 'presa_visione' => $p->presa_visione,
                 'gateway' => $p->gateway,

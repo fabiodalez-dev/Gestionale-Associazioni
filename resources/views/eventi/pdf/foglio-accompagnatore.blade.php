@@ -33,12 +33,12 @@
         @continue($foglio[$gruppo] === [] && $gruppo === 'da_saldare')
         <h2>{{ $titolo }} ({{ count($foglio[$gruppo]) }})</h2>
         <table>
-            <thead><tr><th class="n">N.</th><th>Cognome e nome</th><th>Tariffa</th>@if ($foglio['posizioni'] !== null)<th>Posizione</th>@endif <th>Telefono di riferimento</th>@if ($conNascita)<th>Nascita</th>@endif @if ($conCf)<th>Codice fiscale</th>@endif<th class="note">Presente / note</th></tr></thead>
+            <thead><tr><th class="n">N.</th><th>Cognome e nome</th><th>Tariffa</th>@if ($foglio['posizioni'] !== null)<th>Posizione</th>@endif <th>Telefono di riferimento</th>@if ($conNascita)<th>Nascita</th>@endif @if ($conCf)<th>Codice fiscale</th>@endif @if ($conEmergenza)<th>Contatto di emergenza</th>@endif<th class="note">Presente / note</th></tr></thead>
             <tbody>
                 @forelse ($foglio[$gruppo] as $riga)
-                    <tr><td class="n">{{ $loop->iteration }}</td><td>{{ $riga['nome'] }}</td><td>{{ $riga['tariffa'] }}</td>@if ($foglio['posizioni'] !== null)<td>{{ $riga['posizione'] }}</td>@endif <td>{{ $riga['telefono'] }}</td>@if ($conNascita)<td>{{ $riga['nascita'] }}</td>@endif @if ($conCf)<td>{{ $riga['cf'] }}</td>@endif<td class="note"></td></tr>
+                    <tr><td class="n">{{ $loop->iteration }}</td><td>{{ $riga['nome'] }}</td><td>{{ $riga['tariffa'] }}</td>@if ($foglio['posizioni'] !== null)<td>{{ $riga['posizione'] }}</td>@endif <td>{{ $riga['telefono'] }}</td>@if ($conNascita)<td>{{ $riga['nascita'] }}</td>@endif @if ($conCf)<td>{{ $riga['cf'] }}</td>@endif @if ($conEmergenza)<td>{{ $riga['emergenza'] ?? 'non indicato' }}</td>@endif<td class="note"></td></tr>
                 @empty
-                    <tr><td colspan="{{ 5 + (int) ($foglio['posizioni'] !== null) + (int) $conNascita + (int) $conCf }}">Nessuno, per ora.</td></tr>
+                    <tr><td colspan="{{ 5 + (int) ($foglio['posizioni'] !== null) + (int) $conNascita + (int) $conCf + (int) $conEmergenza }}">Nessuno, per ora.</td></tr>
                 @endforelse
             </tbody>
         </table>

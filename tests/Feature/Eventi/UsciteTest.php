@@ -357,7 +357,7 @@ class UsciteTest extends TestCase
 
         $foglio = app(FoglioAccompagnatore::class)->per($this->evento, true);
         $this->assertSame(['Bianchi Zoe', 'Prenota Carlo (posto 1 di 2)', 'Prenota Carlo (posto 2 di 2)', 'Verdi Anna'], array_column($foglio['confermati'], 'nome'));
-        $this->assertSame(['nome' => 'Bianchi Zoe', 'tariffa' => 'Ridotto', 'telefono' => '3339998887', 'nascita' => '01/05/2010', 'cf' => 'BNCZOE10E41H501A', 'posizione' => 'Esterno'], $foglio['confermati'][0]);
+        $this->assertSame(['nome' => 'Bianchi Zoe', 'tariffa' => 'Ridotto', 'telefono' => '3339998887', 'nascita' => '01/05/2010', 'cf' => 'BNCZOE10E41H501A', 'emergenza' => null, 'posizione' => 'Esterno'], $foglio['confermati'][0]);
         $this->assertSame('3330000001', $foglio['confermati'][1]['telefono']);
         $this->assertSame(['Saldo Ugo'], array_column($foglio['da_saldare'], 'nome'));
         $this->assertSame([3, 1], [$foglio['in_sospeso'], $foglio['lista_attesa']]);
@@ -388,7 +388,7 @@ class UsciteTest extends TestCase
     {
         $this->evento->update(['latitudine' => 45, 'longitudine' => 7]);
         $this->prenotazione([], [['nome' => 'Zoe', 'cognome' => 'Bianchi', 'codice_fiscale' => 'BNCZOE10E41H501A']]);
-        $vista = fn (bool $cf): string => view('eventi.pdf.foglio-accompagnatore', ['evento' => $this->evento->refresh(), 'foglio' => app(FoglioAccompagnatore::class)->per($this->evento, true), 'conCf' => $cf, 'conNascita' => false])->render();
+        $vista = fn (bool $cf): string => view('eventi.pdf.foglio-accompagnatore', ['evento' => $this->evento->refresh(), 'foglio' => app(FoglioAccompagnatore::class)->per($this->evento, true), 'conCf' => $cf, 'conNascita' => false, 'conEmergenza' => false])->render();
         $this->assertStringNotContainsString('BNCZOE10E41H501A', $vista(false));
         $this->assertStringContainsString('BNCZOE10E41H501A', $vista(true));
         $this->assertStringContainsString('45.000000, 7.000000', $vista(false));
@@ -399,6 +399,22 @@ class UsciteTest extends TestCase
             $this->assertStringStartsWith('%PDF', (string) $pdf->getContent());
         }
         $this->assertSame(2, Activity::query()->where('event', 'esportato')->where('description', 'Foglio accompagnatore')->count());
+    }
+
+    public function test_il_contatto_di_emergenza_e_nel_foglio_solo_se_l_evento_lo_chiede(): void
+    {
+        $this->prenotazione(['posti' => 2], [['nome' => 'Zoe', 'cognome' => 'Bianchi', 'emergenza_nome' => 'Lucia, madre', 'emergenza_telefono' => '3335556667'], ['nome' => 'Anna', 'cognome' => 'Verdi']]);
+        $vista = fn (bool $chiesto): string => view('eventi.pdf.foglio-accompagnatore', ['evento' => $this->evento->refresh(), 'foglio' => app(FoglioAccompagnatore::class)->per($this->evento, true), 'conCf' => false, 'conNascita' => false, 'conEmergenza' => $chiesto])->render();
+        $this->assertStringNotContainsString('Lucia', $vista(false));
+        $this->assertStringContainsString('<td>Lucia, madre: 3335556667</td>', $vista(true));
+        $this->assertStringContainsString('<td>non indicato</td>', $vista(true));
+
+        $this->evento->update(['dati_partecipanti' => ['raccogli' => true, 'contatto_emergenza' => true]]);
+        $this->assertStringStartsWith('%PDF', (string) $this->get(route('eventi.dati-partecipanti.foglio', $this->evento))->assertOk()->getContent());
+        $this->assertSame(['contatti di emergenza'], Activity::query()->where('description', 'Foglio accompagnatore')->sole()->properties['filtri']);
+        $this->get(route('eventi.dati-partecipanti.show', $this->evento))->assertOk()->assertSee('In emergenza: Lucia, madre: 3335556667');
+        // Il file che si scarica resta senza: una copia non si cancella da sola
+        $this->assertStringNotContainsString('3335556667', $this->get(route('eventi.dati-partecipanti.export', $this->evento))->assertOk()->streamedContent());
     }
 
     public function test_il_foglio_vuole_il_permesso_di_modificare_l_evento(): void

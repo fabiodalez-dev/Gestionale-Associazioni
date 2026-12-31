@@ -17,12 +17,14 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * l'evento li chiede (#291). Si raccolgono prima di prenotare: chi entra in
  * lista d'attesa può essere confermato senza tornare sul modulo.
  *
- * @phpstan-type Partecipante array{nome: string, cognome: string, codice_fiscale: string|null, data_nascita: string|null, tariffa_id: string|null}
+ * @phpstan-type Partecipante array{nome: string, cognome: string, codice_fiscale: string|null, data_nascita: string|null, tariffa_id: string|null, emergenza_nome?: string|null, emergenza_telefono?: string|null}
  * @phpstan-type Dati array{partecipanti: list<Partecipante>, telefono: string|null, versione: string|null}
  * @phpstan-type RigaTariffa array{tariffa_id: string|null, nome: string, prezzo: float, quantita: int, extra: bool}
  */
 class DatiPartecipanti
 {
+    private const TELEFONO = 'regex:/^[0-9+().\/ \-]{6,30}$/';
+
     /**
      * Una voce per posto, con la sua tariffa: nello stesso ordine del modulo.
      *
@@ -76,13 +78,20 @@ class DatiPartecipanti
             'partecipanti.*.tariffa_id' => ['nullable', 'uuid'],
         ] : []) + ($chiede['codice_fiscale'] ? ['partecipanti.*.codice_fiscale' => ['required', 'string', 'max:16', 'codice_fiscale']] : [])
             + ($chiede['data_nascita'] ? ['partecipanti.*.data_nascita' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01']] : [])
-            + ($chiede['telefono'] ? ['telefono' => ['required', 'string', 'max:30', 'regex:/^[0-9+().\/ \-]{6,30}$/']] : [])
+            // Chi non ha nessuno da indicare deve poter prenotare: tutti e due o nessuno
+            + ($chiede['contatto_emergenza'] ? [
+                'partecipanti.*.emergenza_nome' => ['nullable', 'required_with:partecipanti.*.emergenza_telefono', 'string', 'max:100'],
+                'partecipanti.*.emergenza_telefono' => ['nullable', 'required_with:partecipanti.*.emergenza_nome', 'string', self::TELEFONO],
+            ] : [])
+            + ($chiede['telefono'] ? ['telefono' => ['required', 'string', 'max:30', self::TELEFONO]] : [])
             + ($chiede['presa_visione'] !== '' ? ['presa_visione' => ['accepted'], 'versione' => ['required', 'string', 'size:64']] : []),
             ['presa_visione.accepted' => __('Per prenotare conferma di aver letto le condizioni.')], [
                 'partecipanti.*.nome' => __('nome'),
                 'partecipanti.*.cognome' => __('cognome'),
                 'partecipanti.*.codice_fiscale' => __('codice fiscale'),
                 'partecipanti.*.data_nascita' => __('data di nascita'),
+                'partecipanti.*.emergenza_nome' => __('contatto di emergenza'),
+                'partecipanti.*.emergenza_telefono' => __('telefono del contatto di emergenza'),
                 'telefono' => __('telefono'),
             ])->validate();
 
@@ -93,6 +102,8 @@ class DatiPartecipanti
                 'codice_fiscale' => $p['codice_fiscale'] ?? null,
                 'data_nascita' => $p['data_nascita'] ?? null,
                 'tariffa_id' => $p['tariffa_id'] ?? null,
+                'emergenza_nome' => $p['emergenza_nome'] ?? null,
+                'emergenza_telefono' => $p['emergenza_telefono'] ?? null,
             ], array_values($dati['partecipanti'] ?? [])),
             'telefono' => $dati['telefono'] ?? null,
             'versione' => $dati['versione'] ?? null,
@@ -169,6 +180,8 @@ class DatiPartecipanti
                 // Solo ciò che l'evento chiede, anche se il modulo mandasse altro
                 'codice_fiscale' => $chiede['codice_fiscale'] ? $p['codice_fiscale'] : null,
                 'data_nascita' => $chiede['data_nascita'] ? $p['data_nascita'] : null,
+                'emergenza_nome' => $chiede['contatto_emergenza'] ? ($p['emergenza_nome'] ?? null) : null,
+                'emergenza_telefono' => $chiede['contatto_emergenza'] ? ($p['emergenza_telefono'] ?? null) : null,
                 'tariffa' => $p['tariffa_id'] === null ? null : ($nomi[$p['tariffa_id']] ?? null),
             ]);
         }

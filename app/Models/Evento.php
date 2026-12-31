@@ -221,7 +221,7 @@ class Evento extends Model implements HasMedia
     /**
      * Che cosa chiede l'evento a chi prenota (#291).
      *
-     * @return array{raccogli: bool, codice_fiscale: bool, data_nascita: bool, telefono: bool, presa_visione: string, documento_id: int|null}
+     * @return array{raccogli: bool, codice_fiscale: bool, data_nascita: bool, contatto_emergenza: bool, telefono: bool, presa_visione: string, documento_id: int|null}
      */
     public function datiPartecipanti(): array
     {
@@ -232,6 +232,7 @@ class Evento extends Model implements HasMedia
             'raccogli' => $raccogli,
             'codice_fiscale' => $raccogli && ($scelte['codice_fiscale'] ?? false),
             'data_nascita' => $raccogli && ($scelte['data_nascita'] ?? false),
+            'contatto_emergenza' => $raccogli && ($scelte['contatto_emergenza'] ?? false),
             'telefono' => (bool) ($scelte['telefono'] ?? false),
             'presa_visione' => trim((string) ($scelte['presa_visione'] ?? '')),
             'documento_id' => isset($scelte['documento_id']) ? (int) $scelte['documento_id'] : null,

@@ -20,6 +20,7 @@ use App\Models\AzioneEsterna;
 use App\Models\Bando;
 use App\Models\Beneficiario;
 use App\Models\BilancioSociale;
+use App\Models\Bonifico;
 use App\Models\CampoPersonalizzato;
 use App\Models\Candidatura;
 use App\Models\CandidaturaVolontario;
@@ -49,6 +50,7 @@ use App\Models\Discussione;
 use App\Models\DiscussioneMessaggio;
 use App\Models\DiscussioneProfilo;
 use App\Models\DiscussioneSpazio;
+use App\Models\DistintaBonifici;
 use App\Models\DistintaSepa;
 use App\Models\Documento;
 use App\Models\DocumentoSafeguarding;
@@ -266,6 +268,8 @@ final class TipiAttivita
                 'Fattura ricevuta' => new TipoAttivita(FatturaRicevuta::class, FatturaRicevuta::class, ['numero', 'fornitore']),
                 'Rimborso spese' => new TipoAttivita(RimborsoSpese::class, RimborsoSpese::class, ['descrizione'], 'socio', rotta: 'rimborsi.show'),
                 'Rimborso di un evento' => new TipoAttivita(RimborsoPrenotazione::class, RimborsoPrenotazione::class, di: 'evento'),
+                'Distinta di bonifici' => new TipoAttivita(DistintaBonifici::class, DistintaBonifici::class, ['esecuzione_il'], rotta: 'bonifici.show'),
+                'Bonifico' => new TipoAttivita(Bonifico::class, DistintaBonifici::class, ['causale'], di: 'distinta'),
                 'Raccolta fondi' => new TipoAttivita(RaccoltaFondi::class, RaccoltaFondi::class, ['nome'], rotta: 'raccolte.show'),
                 'Lotteria o tombola' => new TipoAttivita(ManifestazioneSorte::class, ManifestazioneSorte::class, ['nome'], rotta: 'sorte.show'),
                 'Cinque per mille' => new TipoAttivita(ContributoCinquePerMille::class, ContributoCinquePerMille::class, ['anno_finanziario'], rotta: 'cinque-per-mille.show'),

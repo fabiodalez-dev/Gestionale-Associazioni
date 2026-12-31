@@ -6,6 +6,7 @@ use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Models\Concerns\PagatoConBonifico;
 use App\Rules\Iban;
 use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +26,7 @@ class FatturaRicevuta extends Model implements HaScadenze, HasMedia
     use HaAllegati;
     use HasDefaultActivityLog;
     use HasUuids;
+    use PagatoConBonifico;
 
     public const TIPO_NOTA_CREDITO = 'TD04';
 
@@ -119,37 +121,51 @@ class FatturaRicevuta extends Model implements HaScadenze, HasMedia
     }
 
     /**
-     * Primo pagamento su un conto che non si può confrontare con niente.
+     * Nessun pagamento già fatto con cui confrontare il conto: rubrica e fattura possono sbagliare insieme.
      *
      * @param  array<string, non-empty-list<string>>|null  $noti  di ibanNoti(), se già letti
      */
     public function ibanMaiUsato(?array $noti = null): bool
     {
-        return $this->iban !== null && $this->pagata_il === null && ! $this->isNotaCredito() && array_diff_key($noti ?? $this->ibanNoti(), ['da_confermare' => 1]) === [];
+        return $this->contoDaPagare() !== null && $this->pagata_il === null && ! $this->isNotaCredito() && ! isset(($noti ?? $this->ibanNoti())['pagati']);
+    }
+
+    /** Conto su cui si paga davvero: quello della fattura o, se non lo dice, quello della scheda del fornitore. */
+    public function contoDaPagare(): ?string
+    {
+        return $this->iban ?? Iban::pulito($this->contattoEsterno?->iban);
     }
 
     /**
-     * Conto della scheda collegata, e conti già usati per chi ha questo nome:
-     * una fattura falsa può avere il nome giusto e la partita IVA di un altro.
-     * Di una fattura pagata vale solo il conto confermato: può essere stata
-     * pagata in contanti, o su un altro conto proprio perché questo era sospetto.
-     * Gli altri stanno in `da_confermare`: bastano per dire che il conto è
-     * cambiato, non per considerarlo conosciuto.
+     * Conto della scheda collegata, delle altre schede con questo nome e dei
+     * pagamenti già fatti: una fattura falsa può avere il nome giusto e la
+     * partita IVA di un altro. Restano separati, così una scheda scritta oggi
+     * non copre un conto diverso già pagato. Di una fattura pagata a mano vale solo
+     * il conto confermato: può essere stata pagata in contanti, o su un altro conto
+     * proprio perché questo era sospetto. Gli altri stanno in `da_confermare`:
+     * bastano per dire che il conto è cambiato, non per considerarlo conosciuto.
      *
      * @return array<string, non-empty-list<string>>
      */
     public function ibanNoti(): array
     {
-        if ($this->iban === null || $this->pagata_il !== null || $this->isNotaCredito()) {
+        if ($this->contoDaPagare() === null || $this->pagata_il !== null || $this->isNotaCredito()) {
             return [];
         }
-        $scheda = Iban::pulito($this->contattoEsterno?->iban);
+        // Preso dalla scheda, il conto non si conferma da solo
+        $scheda = $this->iban === null ? null : Iban::pulito($this->contattoEsterno?->iban);
         $pagate = self::query()->whereNotNull('pagata_il')->whereNotNull('iban')
             ->where(fn (Builder $q) => $q->where('fornitore', $this->fornitore)
                 ->when($this->contatto_esterno_id, fn (Builder $q, string $id) => $q->orWhere('contatto_esterno_id', $id)))
             ->get(['iban', 'iban_confermato']);
-        $omonimi = ContattoEsterno::query()->where('nome', $this->fornitore)->whereNotNull('iban')->pluck('iban');
-        $gruppi = ['scheda' => collect([$scheda]), 'usati' => $pagate->where('iban_confermato', true)->pluck('iban')->concat($omonimi), 'da_confermare' => $pagate->where('iban_confermato', false)->pluck('iban')];
+        $omonimi = ContattoEsterno::query()->where('nome', $this->fornitore)->whereNotNull('iban')
+            ->when($this->iban === null && $this->contatto_esterno_id !== null, fn (Builder $q) => $q->whereKeyNot($this->contatto_esterno_id))->pluck('iban');
+        // I bonifici eseguiti ricordano anche il conto delle fatture che non lo dicevano
+        $eseguiti = Bonifico::query()->where('documento_type', $this->getMorphClass())->where('esito', Bonifico::ESITO_ESEGUITO)->whereNotNull('iban')
+            ->whereIn('documento_id', self::query()->select('id')->whereKeyNot($this->id)->where(fn (Builder $q) => $q->where('fornitore', $this->fornitore)
+                ->when($this->contatto_esterno_id, fn (Builder $q, string $id) => $q->orWhere('contatto_esterno_id', $id))))->pluck('iban');
+        $gruppi = ['scheda' => collect([$scheda]), 'omonimi' => $omonimi, 'pagati' => $pagate->where('iban_confermato', true)->pluck('iban')->concat($eseguiti),
+            'da_confermare' => $pagate->where('iban_confermato', false)->pluck('iban')];
 
         return array_filter(array_map(fn (Collection $conti): array => $conti->map(fn (mixed $i): ?string => Iban::pulito((string) $i))->filter()->unique()->values()->all(), $gruppi));
     }
@@ -158,33 +174,44 @@ class FatturaRicevuta extends Model implements HaScadenze, HasMedia
      * Cosa controllare prima di pagare. Un IBAN diverso da quello del
      * fornitore è il segno tipico di una fattura contraffatta.
      *
+     * @param  bool  $coperti  IBAN mascherati, per chi può solo leggere
      * @param  array<string, non-empty-list<string>>|null  $noti  di ibanNoti(), se già letti
      * @return list<string>
      */
-    public function avvisiPagamento(?array $noti = null): array
+    public function avvisiPagamento(bool $coperti = false, ?array $noti = null): array
     {
         if ($this->isNotaCredito() || $this->pagata_il !== null) {
             return [];
         }
         $avvisi = [];
+        $conto = $this->contoDaPagare();
         $noti ??= $this->ibanNoti();
+        $mostra = fn (string $iban): string => $coperti ? Iban::mascherato($iban) : $iban;
         // Uno solo dei confronti che non torna basta
         $incerti = $noti['da_confermare'] ?? [];
         unset($noti['da_confermare']);
-        $diversi = array_filter($noti, fn (array $conti): bool => ! in_array($this->iban, $conti, true));
+        $diversi = array_filter($noti, fn (array $conti): bool => ! in_array($conto, $conti, true));
         if ($diversi !== []) {
-            $avvisi[] = 'L\'IBAN della fattura ('.$this->iban.') è diverso da quello conosciuto del fornitore ('.implode(', ', array_unique(array_merge(...array_values($diversi)))).'): prima di pagare chiedi conferma a un recapito che conosci già, non a quello scritto nella fattura.';
-        } elseif ($noti === [] && $incerti !== [] && ! in_array($this->iban, $incerti, true)) {
-            $avvisi[] = 'L\'IBAN della fattura ('.$this->iban.') è diverso da quello delle fatture già pagate a questo fornitore ('.implode(', ', $incerti).'), che nessuno ha confermato: chiedi quale dei due è giusto a un recapito che conosci già.';
+            $avvisi[] = ($this->iban === null ? 'L\'IBAN della scheda del fornitore (' : 'L\'IBAN della fattura (').$mostra($conto).') è diverso da quello conosciuto del fornitore ('.implode(', ', array_map($mostra, array_unique(array_merge(...array_values($diversi))))).'): prima di pagare chiedi conferma a un recapito che conosci già, non a quello scritto nella fattura.';
+        } elseif ($noti === [] && $incerti !== [] && ! in_array($conto, $incerti, true)) {
+            $avvisi[] = ($this->iban === null ? 'L\'IBAN della scheda del fornitore (' : 'L\'IBAN della fattura (').$mostra($conto).') è diverso da quello delle fatture già pagate a questo fornitore ('.implode(', ', array_map($mostra, $incerti)).'), che nessuno ha confermato: chiedi quale dei due è giusto a un recapito che conosci già.';
         }
         if ($this->modalita_pagamento !== null && $this->modalita_pagamento !== self::BONIFICO) {
-            $avvisi[] = 'La fattura prevede '.lcfirst(self::MODALITA[$this->modalita_pagamento] ?? $this->modalita_pagamento).': controlla che non sia già pagata o addebitata.';
+            $avvisi[] = 'La fattura prevede '.$this->nomeModalita().': controlla che non sia già pagata o addebitata.';
         }
         if ($this->pagamento_diverso) {
             $avvisi[] = 'La fattura indica più pagamenti o un importo diverso dal totale: controlla quanto pagare.';
         }
 
         return $avvisi;
+    }
+
+    /** Nome del modo di pagamento dentro una frase: minuscolo, se non è una sigla. */
+    public function nomeModalita(): string
+    {
+        $nome = self::MODALITA[$this->modalita_pagamento] ?? (string) $this->modalita_pagamento;
+
+        return preg_match('/^[A-Z][a-z]/', $nome) === 1 ? lcfirst($nome) : $nome;
     }
 
     public function isNotaCredito(): bool

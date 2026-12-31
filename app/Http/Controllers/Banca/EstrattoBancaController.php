@@ -38,7 +38,7 @@ class EstrattoBancaController extends Controller
 
         $stato = $request->query('stato');
         $stato = is_string($stato) && isset(RigaBanca::STATI[$stato]) ? $stato : RigaBanca::STATO_NUOVA;
-        $righe = RigaBanca::query()->with(['movimento', 'conto', 'distinta', 'pagamentoCumulativo'])->where('stato', $stato)->orderByDesc('data')->orderBy('id')->paginate(25)->withQueryString();
+        $righe = RigaBanca::query()->with(['movimento', 'conto', 'distinta', 'pagamentoCumulativo', 'distintaBonifici'])->where('stato', $stato)->orderByDesc('data')->orderBy('id')->paginate(25)->withQueryString();
         $this->abbinamento->preparaCategorie((string) session('associazione_id'));
 
         return view('banca.index', [
@@ -80,7 +80,7 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('update', $riga);
 
-        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|ricorrente|distinta|cumulativo|quota|emessa|ricevuta|rimborso):[a-f0-9\-]{36}$/']]);
+        $dati = $request->validate(['proposta' => ['required', 'string', 'regex:/^(movimento|ricorrente|distinta|cumulativo|quota|emessa|ricevuta|bonifici|rimborso):[a-f0-9\-]{36}$/']]);
         try {
             $this->abbinamento->abbina($riga, $dati['proposta'], $this->utente($request));
         } catch (QuotaGiaPagataException) {
@@ -140,7 +140,7 @@ class EstrattoBancaController extends Controller
     {
         $this->authorize('update', $riga);
 
-        $riga->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null, 'distinta_id' => null, 'pagamento_cumulativo_id' => null]);
+        $riga->update(['stato' => RigaBanca::STATO_NUOVA, 'movimento_id' => null, 'distinta_id' => null, 'pagamento_cumulativo_id' => null, 'distinta_bonifici_id' => null]);
 
         return back()->with('success', 'Riga di nuovo da abbinare. I movimenti di prima nota non sono cambiati.');
     }

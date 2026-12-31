@@ -16,7 +16,7 @@ use Throwable;
  * CSV o Excel, anche quello delle attività di PayPal. Nei fogli cerca da sola la riga delle intestazioni, perché
  * ogni banca ne usa di diverse e mette prima i dati del conto.
  *
- * @phpstan-type Riga array{data: string, importo: float, descrizione: string, iban?: string}
+ * @phpstan-type Riga array{data: string, importo: float, descrizione: string, iban?: string, riferimento?: string}
  * @phpstan-type Colonne array{data: int, importo: int|null, entrate: int|null, uscite: int|null, netto: int|null, online: bool, stato: int|null, divisa: int|null, saldo: int|null, descrizioni: list<int>}
  */
 class LetturaEstrattoConto
@@ -93,7 +93,21 @@ class LetturaEstrattoConto
             }
             // Un file può contenere più conti: l'IBAN è quello dell'estratto in cui sta la voce
             $iban = strtoupper((string) preg_replace('/\s+/', '', $testo("ancestor::*[*[local-name()='Acct']][1]/*[local-name()='Acct']/*[local-name()='Id']/*[local-name()='IBAN']", $voce)));
-            $righe[] = ['data' => $data, 'importo' => $uscita ? -$importo : $importo, 'descrizione' => self::descrizione($parti)] + ($iban !== '' ? ['iban' => $iban] : []);
+            // Il nostro identificativo: del bonifico, o della distinta se la banca addebita un importo solo
+            $riferimento = '';
+            foreach (['EndToEndId', 'PmtInfId', 'MsgId'] as $campo) {
+                $trovati = [];
+                foreach ($xpath->query(".//*[local-name()='{$campo}']", $voce) ?: [] as $nodo) {
+                    $trovati[] = trim($nodo->textContent);
+                }
+                $trovati = array_values(array_unique(array_filter($trovati, fn (string $t): bool => $t !== '' && $t !== 'NOTPROVIDED' && strlen($t) <= 35)));
+                if (count($trovati) === 1) {
+                    $riferimento = $trovati[0];
+                    break;
+                }
+            }
+            $righe[] = ['data' => $data, 'importo' => $uscita ? -$importo : $importo, 'descrizione' => self::descrizione($parti)]
+                + ($iban !== '' ? ['iban' => $iban] : []) + ($uscita && $riferimento !== '' ? ['riferimento' => $riferimento] : []);
         }
 
         return $righe;

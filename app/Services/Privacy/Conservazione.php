@@ -86,7 +86,7 @@ class Conservazione
                         $riga instanceof Beneficiario, $riga instanceof ViaggioMezzo => $riga->riduci(),
                         $riga instanceof CandidaturaVolontario, $riga instanceof RichiestaSegreteria, $riga instanceof RichiestaPrestito, $riga instanceof Appuntamento, $riga instanceof PassaggioConsegne => $riga->delete(),
                         $riga instanceof Evento => Prenotazione::togliPartecipanti(Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $riga->id)),
-                        $riga instanceof RimborsoSpese => $riga->update(['iban' => null, 'intestatario_conto' => null]),
+                        $riga instanceof RimborsoSpese => $riga->togliConto(),
                         $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
                         default => null,
                     };
@@ -145,7 +145,8 @@ class Conservazione
                 ->whereHas('prenotazioni', fn (Builder $q) => $q->withoutGlobalScopes()->where(fn (Builder $p) => $p->whereNotNull('telefono')
                     ->orWhereHas('partecipanti', fn (Builder $c) => $c->withoutGlobalScopes()))),
             'iban_rimborsi' => RimborsoSpese::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
-                ->where(fn (Builder $q) => $q->whereNotNull('iban')->orWhereNotNull('intestatario_conto'))
+                ->where(fn (Builder $q) => $q->whereNotNull('iban')->orWhereNotNull('intestatario_conto')
+                    ->orWhereHas('bonifici', fn (Builder $b) => $b->withoutGlobalScopes()->whereNotNull('iban')))
                 ->where(fn (Builder $q) => $q->where(fn (Builder $p) => $p->where('stato', RimborsoSpese::STATO_PAGATO)->where('pagato_il', '<', $limite->toDateString()))
                     ->orWhere(fn (Builder $r) => $r->where('stato', RimborsoSpese::STATO_RIFIUTATO)->where('deciso_il', '<', $limite)))
                 ->with(['socio' => fn ($q) => $q->withoutGlobalScopes()]),

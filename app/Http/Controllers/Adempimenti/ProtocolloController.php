@@ -15,6 +15,7 @@ use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\ProtocolloSettings;
 use App\Support\Media\CaricaAllegato;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Closure;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -82,7 +83,7 @@ class ProtocolloController extends Controller
             'verso' => ['required', Rule::in(array_keys(RegistrazioneProtocollo::VERSI))],
             'mezzo' => ['required', Rule::in(array_keys(RegistrazioneProtocollo::MEZZI))],
             // La data del documento può precedere la registrazione, il numero segue l'anno di oggi
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::adesso()->toDateString()],
             'corrispondente' => ['required', 'string', 'max:200'],
             'oggetto' => ['required', 'string', 'max:255'],
             'riferimento' => ['nullable', 'string', 'max:100'],

@@ -21,6 +21,7 @@ use App\Services\Pagamenti\RicevutaService;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Quote\TermineQuota;
 use App\Support\ModalitaAsdAttiva;
+use App\Support\OraItaliana;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -212,7 +213,7 @@ class QuotaApiController extends Controller
         $dati = $this->valida($corpo, [
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0'],
             'metodo' => ['required', 'string', Rule::in(RegistraPagamentoRequest::METODI_OFFLINE)],
-            'data_pagamento' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data_pagamento' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::adesso()->toDateString()],
             'pagante_nome' => ['nullable', 'string', 'max:200', 'required_with:pagante_codice_fiscale'],
             'pagante_codice_fiscale' => ['bail', 'nullable', 'string', 'max:16', 'codice_fiscale'],
         ]);

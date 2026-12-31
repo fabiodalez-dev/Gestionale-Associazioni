@@ -77,6 +77,7 @@ final class PermessiApi
         ]],
         'donazioni' => ['nome' => 'Donazioni', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio; di quelle anonime non esce chi ha donato', 'proprietario' => 'economia.view'],
+            self::SCRITTURA => ['descrizione' => 'Registra una donazione già ricevuta altrove, con il movimento in prima nota e la ricevuta', 'proprietario' => 'economia.create'],
         ]],
         'donazioni.ricevute' => ['nome' => 'Ricevute delle donazioni', 'azioni' => [
             self::LETTURA => ['descrizione' => 'PDF delle ricevute emesse, con nome e codice fiscale di chi ha donato; mai di quelle anonime', 'proprietario' => 'economia.view'],

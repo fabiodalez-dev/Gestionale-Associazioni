@@ -13,6 +13,7 @@ use App\Models\RegistrazioneProtocollo;
 use App\Models\Utente;
 use App\Models\Verbale;
 use App\Support\Media\CaricaAllegato;
+use App\Support\OraItaliana;
 use Closure;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Database\Eloquent\Builder;
@@ -98,7 +99,7 @@ class ProtocolloApiController extends Controller
         $dati = $this->valida($corpo, [
             'verso' => ['required', 'string', Rule::in(array_keys(RegistrazioneProtocollo::VERSI))],
             'mezzo' => ['required', 'string', Rule::in(array_keys(RegistrazioneProtocollo::MEZZI))],
-            'data' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'string', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::adesso()->toDateString()],
             'corrispondente' => ['required', 'string', 'max:200'],
             'oggetto' => ['required', 'string', 'max:255'],
             'riferimento' => ['nullable', 'string', 'max:100'],

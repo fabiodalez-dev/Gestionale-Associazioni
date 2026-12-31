@@ -6,6 +6,7 @@ use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -176,7 +177,8 @@ class RegistrazioneProtocollo extends Model implements HaScadenze, HasMedia
     public static function registra(string $associazioneId, array $dati): self
     {
         Associazione::query()->whereKey($associazioneId)->lockForUpdate()->first();
-        $anno = Carbon::today()->year;
+        // L'anno è quello italiano: a Capodanno, per un'ora, il server è ancora in quello prima
+        $anno = OraItaliana::adesso()->year;
 
         return self::query()->create($dati + [
             'associazione_id' => $associazioneId,

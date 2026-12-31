@@ -193,7 +193,7 @@ class LettureApiTest extends TestCase
         foreach (['quote/dettaglio/'.$risposta->id, 'donazioni', 'donazioni/'.$risposta->id, 'prenotazioni', 'prenotazioni/'.$risposta->id, 'moduli', "moduli/{$risposta->modulo_id}/risposte", "moduli/{$risposta->modulo_id}/risposte/{$risposta->id}"] as $percorso) {
             $this->leggi($percorso, 'poco')->assertForbidden();
         }
-        foreach (['donazioni', 'prenotazioni', 'moduli'] as $percorso) {
+        foreach (['prenotazioni', 'moduli'] as $percorso) {
             $this->postJson('/api/v1/'.$percorso, [], ['X-API-Key' => 'prova'])->assertStatus(405)->assertJsonPath('code', 'method_not_allowed');
         }
     }

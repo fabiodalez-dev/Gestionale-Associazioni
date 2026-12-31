@@ -140,6 +140,9 @@ Route::get('/donazioni/{id}/ricevuta.pdf', [DonazioneApiController::class, 'rice
     ->name('api.v1.donazioni.ricevuta');
 
 // Ciò che i webhook annunciano con il solo identificativo (#325)
+Route::post('/donazioni', [DonazioneApiController::class, 'store'])
+    ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':donazioni:write'])
+    ->name('api.v1.donazioni.store');
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':donazioni:read'])->group(function () use ($uuidPattern) {
     Route::get('/donazioni', [DonazioneApiController::class, 'index'])->name('api.v1.donazioni.index');
     Route::get('/donazioni/{id}', [DonazioneApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.donazioni.show');

@@ -120,7 +120,7 @@
         </div>
     </div>
 
-    <div id="gjs-editor">{!! old('corpo_html', $testo['corpo_html']) !!}</div>
+    <div id="gjs-editor"></div>
 
     <div class="my-3">
         <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>Salva template</button>
@@ -149,7 +149,7 @@
 <script src="{{ asset('assets/vendor/grapesjs/grapesjs-preset-newsletter.min.js') }}"></script>
 <script @cspNonce>
 const corpoJson = @json($corpoJson);
-const corpoHtml = @json(old('corpo_html', $testo['corpo_html'] ?? ''));
+const corpoHtml = @json($corpoHtml);
 
 const emailCanvasCss = `
     body {

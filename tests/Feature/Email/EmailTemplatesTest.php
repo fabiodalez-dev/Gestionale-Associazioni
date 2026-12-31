@@ -162,6 +162,60 @@ class EmailTemplatesTest extends EmailTestCase
         ])->assertSessionHasErrors('oggetto');
     }
 
+    public function test_un_salvataggio_respinto_non_rimette_in_pagina_l_html_grezzo(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->where('codice', 'comunicazione')
+            ->update(['corpo_json' => json_encode(['pages' => ['progetto-di-prima']])]);
+        $pagina = route('email-templates.index', ['t' => 'comunicazione']);
+
+        $this->actingAs($this->admin)->from($pagina)->put(route('email-templates.update', ['codice' => 'comunicazione']), [
+            'oggetto' => '',
+            'corpo_html' => '<p onclick="evil()">Testo appena scritto</p><form action="/soci"><input name="esca"></form><img src=x onerror="evil()"><script>evil()</script>',
+            'corpo_json' => json_encode(['pages' => []]),
+        ])->assertRedirect($pagina)->assertSessionHasErrors('oggetto');
+
+        $risposta = $this->get($pagina)->assertOk()
+            // Il contenitore è vuoto: il testo lo carica l'editor dalla stringa JSON
+            ->assertSee('<div id="gjs-editor"></div>', false)
+            ->assertDontSee('evil()', false)
+            ->assertDontSee('name="esca"', false)
+            ->assertDontSee('esca', false)
+            // Quello che si era scritto resta, e non torna il progetto salvato prima
+            ->assertDontSee('progetto-di-prima', false);
+        $this->assertStringContainsString('Testo appena scritto', $risposta->viewData('corpoHtml'));
+        $this->assertNull($risposta->viewData('corpoJson'));
+    }
+
+    public function test_la_formattazione_dell_editor_resta_dopo_un_errore_e_nel_testo_salvato(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+        $pagina = route('email-templates.index', ['t' => 'comunicazione']);
+        // Il pannello stili di GrapesJS scrive i colori come regole «#id{…}»
+        $scritto = '<p id="iybh" onclick="evil()" data-gjs-script="evil()">Rosso</p><style>#iybh{color:rgb(255, 0, 0);}</style>';
+        $atteso = '<p id="iybh">Rosso</p><style>#iybh{color:rgb(255, 0, 0)}</style>';
+
+        $this->actingAs($this->admin)->from($pagina)->put(route('email-templates.update', ['codice' => 'comunicazione']), ['oggetto' => '', 'corpo_html' => $scritto])
+            ->assertSessionHasErrors('oggetto');
+        $this->assertSame($atteso, $this->get($pagina)->assertOk()->viewData('corpoHtml'));
+
+        $this->put(route('email-templates.update', ['codice' => 'comunicazione']), ['oggetto' => 'Avviso', 'corpo_html' => $scritto])->assertSessionHasNoErrors();
+        $this->assertSame($atteso, EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->where('codice', 'comunicazione')->sole()->corpo_html);
+
+        // Negli annunci, che finiscono dentro le pagine, gli id non passano
+        $this->assertStringNotContainsString('id=', app(EmailHtmlSanitizer::class)->clean($scritto));
+    }
+
+    public function test_senza_errori_l_editor_parte_dal_testo_salvato(): void
+    {
+        DefaultEmailTemplates::seedFor($this->associazione->id);
+
+        $risposta = $this->actingAs($this->admin)->get(route('email-templates.index', ['t' => 'comunicazione']))->assertOk();
+        $salvato = EmailTemplate::allTenants()->where('associazione_id', $this->associazione->id)->where('codice', 'comunicazione')->sole();
+        $this->assertSame($salvato->corpo_html, $risposta->viewData('corpoHtml'));
+        $risposta->assertSee('<div id="gjs-editor"></div>', false);
+    }
+
     public function test_operatore_puo_consultare_ma_non_modificare(): void
     {
         DefaultEmailTemplates::seedFor($this->associazione->id);

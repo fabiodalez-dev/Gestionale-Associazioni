@@ -45,6 +45,22 @@ class ComunicazioniTest extends EmailTestCase
         $this->assertSame(0, EmailQueue::allTenants()->count());
     }
 
+    public function test_un_invio_respinto_riporta_il_testo_ripulito_con_la_sua_formattazione(): void
+    {
+        $pagina = route('comunicazioni.index');
+        $this->actingAs($this->admin)->from($pagina)->post(route('comunicazioni.store'), [
+            'subject' => '',
+            'corpo_html' => '<p id="iybh" data-gjs-script="evil()" onclick="evil()">Testo appena scritto</p><script>evil()</script><style>#iybh{color:red}</style>',
+            'recipient_type' => 'all',
+        ])->assertRedirect($pagina)->assertSessionHasErrors('subject');
+
+        $risposta = $this->get($pagina)->assertOk()->assertDontSee('evil()', false);
+        $this->assertSame('<p id="iybh">Testo appena scritto</p><style>#iybh{color:red}</style>', $risposta->viewData('corpoIniziale'));
+
+        // Senza errori l'editor parte vuoto
+        $this->assertNull($this->get($pagina)->viewData('corpoIniziale'));
+    }
+
     public function test_invio_accoda_email_personalizzate_per_socio_escludendo_opt_out(): void
     {
         $this->configuraSmtp();

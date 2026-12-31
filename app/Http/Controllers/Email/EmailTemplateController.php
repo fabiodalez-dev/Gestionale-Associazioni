@@ -18,7 +18,7 @@ use Illuminate\View\View;
 
 class EmailTemplateController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, EmailHtmlSanitizer $sanitizer): View
     {
         Gate::authorize('viewAny', EmailTemplate::class);
 
@@ -50,14 +50,20 @@ class EmailTemplateController extends Controller
         $lingua = $request->query('lingua');
         $lingua = is_string($lingua) && isset($lingue[$lingua]) ? $lingua : 'it';
         $sua = $current->traduzioni[$lingua] ?? null;
+        $testo = $current?->nella($lingua);
+        // Salvataggio respinto: si riparte da quello che si era scritto, ripulito
+        // come al salvataggio, e non dal progetto dell'editor salvato prima
+        $scritto = $request->old('corpo_html');
+        $scritto = is_string($scritto) ? $sanitizer->clean($scritto, conId: true) : null;
 
         return view('email.templates', [
             'templates' => $templates,
             'current' => $current,
             'lingue' => $lingue,
             'lingua' => $lingua,
-            'testo' => $current?->nella($lingua),
-            'corpoJson' => $lingua === 'it' ? $current?->corpo_json : ($sua['corpo_json'] ?? null),
+            'testo' => $testo,
+            'corpoHtml' => $scritto ?? $testo['corpo_html'] ?? '',
+            'corpoJson' => $scritto !== null ? null : ($lingua === 'it' ? $current?->corpo_json : ($sua['corpo_json'] ?? null)),
             'traduzionePropria' => $sua !== null,
             'placeholders' => EmailPlaceholders::forCodice($current?->codice),
             'nuovoPredefinito' => $predefinito,
@@ -138,7 +144,7 @@ class EmailTemplateController extends Controller
             abort_unless(in_array($template->codice, DefaultEmailTemplates::TRADUCIBILI, true), 404);
             $template->update(['traduzioni' => [...$template->traduzioni ?? [], $lingua => [
                 'oggetto' => $data['oggetto'],
-                'corpo_html' => $sanitizer->clean($data['corpo_html']),
+                'corpo_html' => $sanitizer->clean($data['corpo_html'], conId: true),
                 'corpo_json' => $data['corpo_json'] ?? null,
             ]]]);
 
@@ -150,7 +156,7 @@ class EmailTemplateController extends Controller
         $template->update([
             'oggetto' => $data['oggetto'],
             // Miglioramento 7: HTML sanitizzato centralmente con purifier
-            'corpo_html' => $sanitizer->clean($data['corpo_html']),
+            'corpo_html' => $sanitizer->clean($data['corpo_html'], conId: true),
             'corpo_json' => $data['corpo_json'] ?? null,
             'attivo' => $request->boolean('attivo'),
         ]);

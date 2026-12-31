@@ -32,6 +32,7 @@ class ComunicazioniController extends Controller
     public function __construct(
         private readonly EmailService $emailService,
         private readonly RecipientSelector $recipients,
+        private readonly EmailHtmlSanitizer $sanitizer,
     ) {}
 
     /** Senza $programmata si scrive un messaggio nuovo; con $programmata si modifica quello. */
@@ -43,8 +44,12 @@ class ComunicazioniController extends Controller
         // Dal pulsante «Scrivi agli iscritti», dall'invio da modificare o dal modulo tornato con un errore
         $iscritti = RecipientSelector::prescelti(old('recipient_type', $programmata->recipient_type ?? request()->query('a')), old('recipient_filter_id', $programmata->recipient_filter_id ?? request()->query('id')));
 
+        // Invio respinto: si riparte da quello che si era scritto, ripulito come all'invio
+        $scritto = old('corpo_html');
+
         return view('email.comunicazioni', [
             'programmata' => $programmata,
+            'corpoIniziale' => is_string($scritto) ? $this->sanitizer->clean($scritto, conId: true) : $programmata?->corpo_html,
             'associazione' => $associazione,
             'isConfigured' => $this->emailService->isConfigured($associazione),
             'templates' => EmailTemplate::query()->where('attivo', true)->orderBy('nome')->get(),
@@ -90,7 +95,7 @@ class ComunicazioniController extends Controller
     /**
      * Invio massivo: subito in coda, oppure programmato se c'è una data.
      */
-    public function store(StoreComunicazioneRequest $request, EmailHtmlSanitizer $sanitizer, InvioComunicazioni $invio): RedirectResponse
+    public function store(StoreComunicazioneRequest $request, InvioComunicazioni $invio): RedirectResponse
     {
         $associazione = $this->associazione();
 
@@ -101,7 +106,7 @@ class ComunicazioniController extends Controller
         }
 
         if ($request->filled('invia_dal')) {
-            $invio->programma($associazione->id, $request->perProgrammare($sanitizer), $request->user()->id);
+            $invio->programma($associazione->id, $request->perProgrammare($this->sanitizer), $request->user()->id);
 
             return redirect()->route('programmate.index')->with('success', 'Comunicazione programmata.');
         }
@@ -111,7 +116,7 @@ class ComunicazioniController extends Controller
         $accodate = $invio->accoda(
             $associazione,
             $data['subject'],
-            $sanitizer->clean($data['corpo_html']),
+            $this->sanitizer->clean($data['corpo_html'], conId: true),
             $data['recipient_type'],
             $data['recipient_filter_id'] ?? null,
             PerimetroSedi::sedi(),

@@ -7,7 +7,7 @@ use App\Http\Requests\Relazioni\GalleriaUploadRequest;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Support\Media\NomeFileSicuro;
-use App\Support\Media\RiduciImmagine;
+use App\Support\Media\PulisciFoto;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
@@ -56,9 +56,7 @@ class GalleriaEventoController extends Controller
         $files = array_slice($request->file('foto'), 0, $disponibili);
 
         foreach ($files as $file) {
-            // Lato lungo a 2000 px, orientamento applicato, niente EXIF/GPS
-            RiduciImmagine::applica($file);
-
+            // Già ridotte e senza EXIF/GPS (FotoSenzaPosizione, nella richiesta).
             // Nome su disco casuale con estensione dal contenuto; il nome
             // originale resta solo come etichetta (colonna name)
             $evento->addMedia($file)
@@ -95,6 +93,13 @@ class GalleriaEventoController extends Controller
     public function toggleVisibilita(Evento $evento): RedirectResponse
     {
         $this->authorize('update', $evento);
+
+        // Le foto caricate prima della 0.24.1 potevano restare con il luogo dello scatto
+        $rimaste = $evento->galleria_pubblica ? 0 : $evento->getMedia(Evento::COLLEZIONE_GALLERIA)->reject(PulisciFoto::media(...))->count();
+        if ($rimaste > 0) {
+            return redirect()->route('eventi.galleria.index', $evento)->with('error', 'La galleria resta nascosta: '
+                .($rimaste === 1 ? 'una foto contiene' : $rimaste.' foto contengono').' dati nascosti, come il luogo dello scatto, che non si riescono a togliere. Elimina e ricarica le foto più vecchie.');
+        }
 
         $evento->update(['galleria_pubblica' => ! $evento->galleria_pubblica]);
 

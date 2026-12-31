@@ -45,6 +45,62 @@ class RiduciImmagineTest extends TestCase
         $this->assertSame([2000, 1500, IMAGETYPE_JPEG], [$larghezza, $altezza, $tipo]);
     }
 
+    public function test_un_logo_a_tavolozza_ridotto_tiene_il_fondo_trasparente(): void
+    {
+        $gd = imagecreate(2400, 600);
+        imagecolortransparent($gd, (int) imagecolorallocatealpha($gd, 0, 0, 0, 127));
+        imagefilledrectangle($gd, 1200, 0, 2399, 599, (int) imagecolorallocate($gd, 255, 0, 0));
+        $this->file[] = $percorso = (string) tempnam(sys_get_temp_dir(), 'logo');
+        imagepng($gd, $percorso);
+
+        $this->assertTrue(RiduciImmagine::applica($percorso));
+
+        $ridotta = imagecreatefrompng($percorso);
+        $this->assertSame(2000, imagesx($ridotta));
+        $this->assertSame(127, imagecolorsforindex($ridotta, imagecolorat($ridotta, 100, 100))['alpha']);
+        $this->assertSame(['red' => 255, 'green' => 0, 'blue' => 0, 'alpha' => 0], imagecolorsforindex($ridotta, imagecolorat($ridotta, 1900, 100)));
+    }
+
+    public function test_un_file_archiviato_perde_i_metadati_ma_non_i_pixel(): void
+    {
+        $percorso = $this->immagine(2400, 1200, 'jpg');
+        $jpeg = (string) file_get_contents($percorso);
+        $xmp = "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>";
+        file_put_contents($percorso, substr($jpeg, 0, 2)."\xFF\xE1".pack('n', strlen($xmp) + 2).$xmp.substr($jpeg, 2));
+        chmod($percorso, 0644);
+
+        $this->assertTrue(RiduciImmagine::applica($percorso, riduci: false));
+        $this->assertFalse(RiduciImmagine::conMetadati($percorso));
+        $this->assertSame([2400, 1200], array_slice(getimagesize($percorso), 0, 2));
+        // Il server web deve poterlo ancora leggere
+        $this->assertSame(0644, fileperms($percorso) & 0777);
+        // Senza metadati non si riscrive
+        $this->assertFalse(RiduciImmagine::applica($percorso, riduci: false));
+    }
+
+    public function test_se_la_copia_non_si_puo_scrivere_resta_il_file_di_prima(): void
+    {
+        if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
+            $this->markTestSkipped('Root scrive dappertutto');
+        }
+        $cartella = sys_get_temp_dir().'/sola-lettura-'.bin2hex(random_bytes(4));
+        mkdir($cartella);
+        $percorso = $cartella.'/foto.jpg';
+        copy(base_path('tests/fixtures/foto-orientation6-gps.jpg'), $percorso);
+        $prima = hash_file('sha256', $percorso);
+        chmod($percorso, 0444);
+        chmod($cartella, 0555);
+
+        try {
+            $this->assertFalse(RiduciImmagine::applica($percorso));
+            $this->assertSame($prima, hash_file('sha256', $percorso));
+        } finally {
+            chmod($cartella, 0755);
+            unlink($percorso);
+            rmdir($cartella);
+        }
+    }
+
     public function test_foto_verticale_ridotta_sull_altezza(): void
     {
         $percorso = $this->immagine(1500, 4500, 'jpg');

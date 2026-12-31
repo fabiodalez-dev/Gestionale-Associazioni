@@ -28,7 +28,7 @@ Il sistema di aggiornamento è modellato su quello di [Pinakes](https://github.c
    - `app:allinea-schema`: confronta il database con `database/installer/schema.sql` e crea tabelle e colonne mancanti (solo aggiunte, mai DROP né cambi di tipo; gli indici delle colonne aggiunte non vengono ricreati e la pagina di salute li elenca). Scrive l'esito in `storage/app/schema-allineato.json`;
    - `app:aggiorna-permessi` (permessi e ruoli nuovi);
    - `app:sincronizza-template-email`: porta ai nuovi predefiniti i template email mai personalizzati;
-   - `soci:rielabora-foto`: ritaglio 4:5 e niente EXIF/GPS per le foto dei soci caricate prima della 0.4.0 (salta quelle già elaborate);
+   - `soci:rielabora-foto`: ritaglio 4:5 e niente EXIF/GPS per le foto dei soci caricate prima della 0.4.0 (salta quelle già elaborate); poi lancia `app:pulisci-foto`, che toglie il luogo dello scatto da loghi, gallerie pubbliche e documenti già mostrati ad altri;
    - `queue:restart`;
    - `storage:link --force` se `public/storage` manca.
 

@@ -4,8 +4,10 @@ namespace App\Services\Struttura;
 
 use App\Models\Associazione;
 use App\Support\Media\NomeFileSicuro;
+use App\Support\Media\RiduciImmagine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
@@ -23,6 +25,11 @@ class LogoAssociazione
 
     public function salva(Associazione $associazione, UploadedFile $file): void
     {
+        // Sta sul disco pubblico: niente luogo dello scatto, telefono o autore
+        if (! RiduciImmagine::ripulisci($file)) {
+            throw new RuntimeException('il logo contiene dati nascosti che non si riescono a togliere, o è troppo grande');
+        }
+
         $vecchio = $associazione->getFirstMedia(self::COLLEZIONE) === null ? $associazione->logo_url : null;
 
         $media = $associazione->addMedia($file)

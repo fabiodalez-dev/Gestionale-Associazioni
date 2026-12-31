@@ -258,6 +258,19 @@ class FotoSenzaPosizioneTest extends TestCase
             }
         }
 
+        // Lo stesso per un documento del vecchio programma, che ha solo il percorso
+        Storage::disk('local')->put('vecchi/a.jpg', (string) file_get_contents((string) $this->foto()->getRealPath()));
+        Documento::create(['associazione_id' => $this->associazione->id, 'nome_file' => 'a.jpg', 'percorso_file' => 'vecchi/a.jpg', 'dimensione_kb' => 9])->forceFill(['pubblico' => true])->save();
+        $vecchi = Storage::disk('local')->path('vecchi');
+        chmod($vecchi, 0000);
+        clearstatcache();
+        try {
+            $this->artisan('app:pulisci-foto')->expectsOutputToContain('Documento ')->assertFailed();
+        } finally {
+            chmod($vecchi, 0700);
+            clearstatcache();
+        }
+
         // Un file che manca davvero non è un errore: non c'è niente da ripulire
         unlink($percorso);
         $this->artisan('app:pulisci-foto')->assertSuccessful();

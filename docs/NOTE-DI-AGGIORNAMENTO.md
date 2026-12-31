@@ -2,6 +2,20 @@
 
 Che cosa controllare dopo l'aggiornamento a ogni versione, dalla più recente. Le note dell'ultima sono nel [README](../README.md#aggiornamenti); le novità complete nel [CHANGELOG](../CHANGELOG.md).
 
+## Aggiornare alla 0.24.1
+
+Otto correzioni di sicurezza e privacy, senza migration e senza variabili da cambiare. Dopo l'aggiornamento:
+
+- **eventi con un'immagine presa da un altro sito**: non si mostra più. Apri l'evento: il modulo lo segnala e chiede di caricarla;
+- **annunci con immagini di altri siti**: restano solo quelle caricate nel gestionale. Il testo non cambia;
+- **foto già sul sito**: l'aggiornamento toglie da solo il luogo dello scatto da loghi, gallerie pubbliche e documenti già mostrati. Chi copia i file a mano lancia `php artisan soci:rielabora-foto`, che ora fa anche questo; se una foto non si riesce a ripulire, il comando dice quale ricaricare;
+- **chi legge il file JSON dei dati dell'account** con un programma trova nomi diversi: `account` è diventato `profilo`;
+- **programmi che usano le API degli eventi**: `immagine_url` è vuoto se l'immagine stava su un altro sito.
+
+Se arrivi da una versione precedente alla 0.24.0, leggi prima le [note della 0.24.0](NOTE-DI-AGGIORNAMENTO.md): riguardano solleciti, pagamenti in ritardo e API.
+
+L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
+
 ## Aggiornare alla 0.24.0
 
 È una versione funzionale, con 2 migration che non toccano i dati esistenti e nessuna variabile di configurazione nuova. Prima di aggiornare, tieni presente che:

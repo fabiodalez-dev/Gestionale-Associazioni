@@ -61,8 +61,8 @@ plugins/registro-visite/
     "descrizione": "Segna quando un socio passa in sede.",
     "autore": "Circolo Esempio",
     "versione": "1.0.0",
-    "gestionale_da": "0.24.0",
-    "gestionale_fino": "0.24",
+    "gestionale_da": "0.25.0",
+    "gestionale_fino": "0.25",
     "permessi": {
         "apri": { "titolo": "Vedere e segnare le visite", "ruoli": ["segretario"] }
     }
@@ -73,7 +73,7 @@ plugins/registro-visite/
 |---|---|
 | `nome` | come la cartella: lettere minuscole, numeri e trattini, fino a 40 caratteri |
 | `versione` | cambiala a ogni modifica: è così che il gestionale si accorge di doverlo riprovare |
-| `gestionale_da`, `gestionale_fino` | le versioni del gestionale con cui l'hai provato, comprese. `0.24` vale per tutte le 0.24.x |
+| `gestionale_da`, `gestionale_fino` | le versioni del gestionale con cui l'hai provato, comprese. `0.25` vale per tutte le 0.25.x |
 | `permessi` | facoltativo. Ogni permesso si chiama `plugin.<nome>.<azione>`; `ruoli` sono le cariche che lo ricevono la prima volta, poi decide il super admin |
 
 Non scrivere un `gestionale_fino` più alto di quello che hai provato: a parte la [parte stabile](#la-parte-stabile), le classi del gestionale possono cambiare a ogni versione. L'esempio dichiara `0.99` solo perché si prova insieme al gestionale prima di ogni versione: quando lo copi, metti la versione che usi tu.

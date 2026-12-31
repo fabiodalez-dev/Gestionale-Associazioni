@@ -176,6 +176,7 @@ class QuoteAnnullateTest extends TestCase
         $this->assertNull($this->riletta($quota)->data_pagamento);
         $this->assertSame(1, PagamentoDaVerificare::allTenants()->count());
         $this->assertSame(0, Ricevuta::allTenants()->count());
+        $this->get(route('quote.da-verificare'))->assertOk()->assertSee('annullata il 10/03/2027, si può ripristinare')->assertDontSee('Quota eliminata');
     }
 
     public function test_segue_la_persona_nell_unione_e_nei_suoi_dati(): void

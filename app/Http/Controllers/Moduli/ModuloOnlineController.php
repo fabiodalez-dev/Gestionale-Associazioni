@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Moduli;
 use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\ModuloOnline;
+use App\Models\Progetto;
 use App\Models\RispostaModulo;
+use App\Services\Moduli\PuntiSegnalati;
 use App\Services\Moduli\RegoleCampo;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -43,17 +46,22 @@ class ModuloOnlineController extends Controller
         return redirect()->route('moduli-online.show', $modulo)->with('success', 'Modulo salvato.');
     }
 
-    public function show(ModuloOnline $modulo): View
+    public function show(Request $request, ModuloOnline $modulo, PuntiSegnalati $punti): View
     {
         Gate::authorize('view', $modulo);
+        $stato = $modulo->istruttoria && isset(RispostaModulo::STATI[$request->query('stato')]) ? (string) $request->query('stato') : null;
+        $progetti = $modulo->istruttoria && Gate::allows('viewAny', Progetto::class) ? Progetto::query()->orderBy('nome')->get(['id', 'nome']) : collect();
         $risposte = Gate::allows('risposte', $modulo)
-            ? $modulo->risposte()->with(['socio' => fn ($q) => $q->withTrashed(), 'media'])->latest()->orderBy('id')->paginate(25)
+            ? $modulo->risposte()->with(['socio' => fn ($q) => $q->withTrashed(), 'media', 'protocollo'])->when($stato, fn ($q) => $q->where('stato', $stato))->latest()->orderBy('id')->paginate(25)->withQueryString()
             : null;
 
         return view('moduli-online.show', [
             'modulo' => $modulo,
             'risposte' => $risposte,
             'totale' => $modulo->risposte()->count(),
+            'stato' => $stato,
+            'progetti' => $progetti,
+            'campiPunti' => $punti->campi($modulo),
             'associazione' => Associazione::query()->findOrFail($modulo->associazione_id),
         ]);
     }
@@ -89,6 +97,39 @@ class ModuloOnlineController extends Controller
         return redirect()->route('moduli-online.show', $risposta->modulo_id)->with('success', 'Risposta eliminata.');
     }
 
+    /** Appunti dell'associazione su una risposta: ciò che ha scritto la persona non cambia. */
+    public function istruttoria(Request $request, RispostaModulo $risposta): RedirectResponse
+    {
+        Gate::authorize('istruisci', $risposta);
+        // «Protocollata» arriva solo dal protocollo
+        $stati = array_filter(array_keys(RispostaModulo::STATI), fn (string $s): bool => $s !== RispostaModulo::PROTOCOLLATA || $risposta->protocollo_id !== null);
+        $dati = $request->validate([
+            'stato' => ['required', Rule::in($stati)],
+            'nota_interna' => ['nullable', 'string', 'max:5000'],
+            'progetto_id' => Gate::allows('viewAny', Progetto::class)
+                ? ['nullable', 'uuid', Rule::exists('progetti', 'id')->where('associazione_id', $risposta->associazione_id)] : ['exclude'],
+        ], [], ['nota_interna' => 'nota interna', 'progetto_id' => 'progetto']);
+        $risposta->update($dati);
+
+        return redirect()->to(url()->previous(route('moduli-online.show', $risposta->modulo_id)).'#risposta-'.$risposta->id)->with('success', 'Istruttoria salvata.');
+    }
+
+    /** I punti verificati, con i soli campi scelti qui. */
+    public function geojson(Request $request, ModuloOnline $modulo, PuntiSegnalati $punti): Response
+    {
+        Gate::authorize('risposte', $modulo);
+        abort_unless($modulo->istruttoria && $modulo->haCampo('coordinate'), 404);
+        $dati = $request->validate(['campi' => ['array'], 'campi.*' => ['string', Rule::in(array_keys($punti->campi($modulo)))], 'data' => ['boolean']]);
+        $geojson = $punti->geojson($modulo, array_values($dati['campi'] ?? []), $request->boolean('data'));
+
+        Annota::esportazione($modulo, 'Punti verificati del modulo', count($geojson['features']));
+
+        return response(json_encode($geojson, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), 200, [
+            'Content-Type' => 'application/geo+json',
+            'Content-Disposition' => 'attachment; filename="'.Str::slug($modulo->titolo).'-punti.geojson"',
+        ]);
+    }
+
     public function export(ModuloOnline $modulo): StreamedResponse
     {
         Gate::authorize('risposte', $modulo);
@@ -103,11 +144,12 @@ class ModuloOnlineController extends Controller
         return response()->streamDownload(function () use ($modulo, $colonne): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, CellaSicura::riga(['Inviata il', 'Numero socio', 'Cognome', 'Nome', ...array_values($colonne)]), ';', escape: '');
+            fputcsv($out, CellaSicura::riga(['Inviata il', 'Numero socio', 'Cognome', 'Nome', ...array_values($colonne), ...($modulo->istruttoria ? ['Stato', 'Nota interna'] : [])]), ';', escape: '');
             foreach ($modulo->risposte()->with(['socio' => fn ($q) => $q->withTrashed()])->lazyById(200) as $risposta) {
                 fputcsv($out, CellaSicura::riga([
                     $risposta->created_at?->timezone('Europe/Rome')->format('d/m/Y H:i'), $risposta->socio?->numero_socio, $risposta->socio?->cognome, $risposta->socio?->nome,
                     ...array_map($risposta->testo(...), array_keys($colonne)),
+                    ...($modulo->istruttoria ? [RispostaModulo::STATI[$risposta->stato] ?? $risposta->stato, $risposta->nota_interna] : []),
                 ]), ';', escape: '');
             }
             fclose($out);
@@ -130,6 +172,8 @@ class ModuloOnlineController extends Controller
             'aperto_al' => ['nullable', 'date_format:Y-m-d\TH:i', Rule::when($request->filled('aperto_dal'), ['after:aperto_dal'])],
             'limite' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'una_per_socio' => ['boolean'],
+            'senza_socio' => ['boolean'],
+            'istruttoria' => ['boolean'],
             'crea_attivita' => ['boolean'],
             'informativa' => ['required', 'string', 'max:5000'],
             'giorni_conservazione' => ['required', 'integer', 'min:1', 'max:3650'],
@@ -144,6 +188,9 @@ class ModuloOnlineController extends Controller
             'campi.*.opzioni.required_if' => 'Scrivi le scelte possibili, una per riga.',
         ], ['informativa' => 'informativa', 'giorni_conservazione' => 'giorni di conservazione', 'aperto_dal' => 'apertura', 'aperto_al' => 'chiusura', 'campi.*.etichetta' => 'domanda']);
 
+        if ($request->boolean('senza_socio') && $request->boolean('una_per_socio')) {
+            throw ValidationException::withMessages(['senza_socio' => 'Se le risposte non si collegano ai soci non si può sapere chi ha già risposto: togli una delle due spunte.']);
+        }
         $tipi = array_count_values(array_column($dati['campi'], 'tipo'));
         if (($tipi['firma'] ?? 0) > 1 || ($tipi['file'] ?? 0) > ModuloOnline::MASSIMO_FILE) {
             throw ValidationException::withMessages(['campi' => 'Un modulo può avere una firma e fino a '.ModuloOnline::MASSIMO_FILE.' file.']);
@@ -157,7 +204,7 @@ class ModuloOnlineController extends Controller
             'obbligatorio' => filter_var($inviato['obbligatorio'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'aiuto' => $campo['aiuto'] ?? null,
         ], $dati['campi'], $campi);
-        foreach (['pubblicato', 'una_per_socio', 'crea_attivita'] as $scelta) {
+        foreach (['pubblicato', 'una_per_socio', 'crea_attivita', 'senza_socio', 'istruttoria'] as $scelta) {
             $dati[$scelta] = $request->boolean($scelta);
         }
 

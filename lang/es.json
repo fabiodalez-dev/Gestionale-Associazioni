@@ -1323,5 +1323,14 @@
     "Telefono in caso di emergenza": "Teléfono de emergencia",
     "I contatti di emergenza servono solo durante l'uscita e si cancellano :giorni giorni dopo.": "Los contactos de emergencia solo se usan durante la salida y se borran :giorni días después.",
     "contatto di emergenza": "contacto de emergencia",
-    "telefono del contatto di emergenza": "teléfono del contacto de emergencia"
+    "telefono del contatto di emergenza": "teléfono del contacto de emergencia",
+    "Scrivi latitudine e longitudine insieme, per esempio 45.464200, 9.190000.": "Escribe la latitud y la longitud juntas, por ejemplo 45.464200, 9.190000.",
+    "Non riusciamo a togliere dalla foto il luogo e gli altri dati nascosti: prova con un'altra foto.": "No podemos quitar de la foto el lugar y los demás datos ocultos: prueba con otra foto.",
+    "La risposta non viene collegata a nessun socio, nemmeno se hai fatto l'accesso. Per restare anonimo non scrivere il tuo nome nelle risposte e manda foto, non PDF: dalle foto togliamo il luogo e gli altri dati nascosti, dai PDF no.": "La respuesta no se vincula a ningún socio, aunque hayas iniciado sesión. Para seguir en el anonimato no escribas tu nombre en las respuestas y envía fotos, no PDF: de las fotos quitamos el lugar y los demás datos ocultos, de los PDF no.",
+    "Rispondi come :nome: la risposta resta collegata alla tua scheda.": "Respondes como :nome: la respuesta queda vinculada a tu ficha.",
+    "Latitudine e longitudine, come le copi da una mappa.": "Latitud y longitud, como las copias de un mapa.",
+    "Cerco la posizione…": "Buscando la ubicación…",
+    "Posizione trovata, precisa a circa :metri metri. Controllala prima di inviare.": "Ubicación encontrada, con una precisión de unos :metri metros. Compruébala antes de enviar.",
+    "Il browser non dà la posizione: controlla il permesso, o scrivila a mano.": "El navegador no da la ubicación: revisa el permiso o escríbela a mano.",
+    "Usa la mia posizione": "Usar mi ubicación"
 }

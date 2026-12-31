@@ -30,6 +30,7 @@ class ModuloOnline extends Model
     public const TIPI = [
         'text' => 'Testo breve', 'textarea' => 'Testo lungo', 'email' => 'Email', 'tel' => 'Telefono', 'number' => 'Numero', 'date' => 'Data',
         'url' => 'Indirizzo web', 'select' => 'Scelta da un elenco', 'checkbox' => 'Casella da spuntare', 'file' => 'File (PDF o foto)', 'firma' => 'Firma',
+        'coordinate' => 'Punto sulla mappa (coordinate)',
     ];
 
     public const MASSIMO_CAMPI = 40;
@@ -40,7 +41,7 @@ class ModuloOnline extends Model
 
     protected $fillable = [
         'associazione_id', 'titolo', 'descrizione', 'campi', 'accesso', 'invito', 'pubblicato', 'aperto_dal', 'aperto_al', 'limite',
-        'una_per_socio', 'crea_attivita', 'informativa', 'giorni_conservazione',
+        'una_per_socio', 'crea_attivita', 'informativa', 'giorni_conservazione', 'senza_socio', 'istruttoria',
     ];
 
     protected $hidden = ['invito'];
@@ -54,6 +55,7 @@ class ModuloOnline extends Model
         return [
             'campi' => 'array', 'pubblicato' => 'boolean', 'aperto_dal' => 'datetime', 'aperto_al' => 'datetime', 'limite' => 'integer',
             'una_per_socio' => 'boolean', 'crea_attivita' => 'boolean', 'giorni_conservazione' => 'integer',
+            'senza_socio' => 'boolean', 'istruttoria' => 'boolean',
         ];
     }
 
@@ -132,10 +134,10 @@ class ModuloOnline extends Model
         };
     }
 
-    /** Impronta di quello che si accetta inviando: informativa e giorni di conservazione. */
+    /** Impronta di quello che si legge inviando: informativa, giorni di conservazione e risposta senza socio. */
     public function condizioni(): string
     {
-        return hash('sha256', $this->giorni_conservazione."\n".$this->informativa);
+        return hash('sha256', $this->giorni_conservazione."\n".$this->informativa.($this->senza_socio ? "\nsenza socio" : ''));
     }
 
     public function haCampo(string $tipo): bool

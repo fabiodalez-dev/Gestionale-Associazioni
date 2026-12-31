@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Progetto;
 use App\Models\RegistrazioneProtocollo;
 use App\Models\RegistroArchiviato;
+use App\Models\RispostaModulo;
 use App\Services\Adempimenti\LetturaEmail;
 use App\Services\Registro\RegistriArchiviati;
 use App\Services\RegistroAttivita\Annota;
@@ -23,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -34,6 +36,8 @@ use InvalidArgumentException;
 class ProtocolloController extends Controller
 {
     use AuthorizesRequests;
+
+    private const SEGNALAZIONE_NON_VALIDA = 'La segnalazione non c\'è più, è già in protocollo o non la puoi gestire.';
 
     public function index(Request $request): View
     {
@@ -54,6 +58,7 @@ class ProtocolloController extends Controller
             'progetti' => $progetti,
             'progetto' => $progetto,
             'rispondi' => $rispondi,
+            'segnalazione' => is_string($request->query('risposta')) ? $this->segnalazione($request->query('risposta')) : null,
             'promemoria' => $this->associazione()->impostazioni(ProtocolloSettings::class)->promemoria,
             'archiviati' => app(RegistriArchiviati::class)->riquadro($request->user(), RegistroArchiviato::PROTOCOLLO, $anno),
             'aperti' => RegistrazioneProtocollo::query()->daRiscontrare()->count(),
@@ -82,6 +87,11 @@ class ProtocolloController extends Controller
             'oggetto' => ['required', 'string', 'max:255'],
             'riferimento' => ['nullable', 'string', 'max:100'],
             'identificativo_messaggio' => ['nullable', 'string', 'max:255'],
+            'risposta_modulo_id' => ['nullable', 'string', function (string $campo, mixed $valore, Closure $fail): void {
+                if ($this->segnalazione((string) $valore) === null) {
+                    $fail(self::SEGNALAZIONE_NON_VALIDA);
+                }
+            }],
             'documento' => ['nullable', 'file', 'mimes:'.AllegatiController::ESTENSIONI, 'max:20480'],
         ] + $this->regoleCollegamenti($request), ['documento.mimes' => 'Tipo di file non ammesso.', 'documento.max' => 'Il file supera i 20 MB.']);
         $documento = $dati['documento'] ?? null;
@@ -94,8 +104,14 @@ class ProtocolloController extends Controller
             if ($doppione !== null) {
                 throw ValidationException::withMessages(['identificativo_messaggio' => $this->giaRegistrata($doppione).' Se serve davvero un altro numero, svuota questo campo.']);
             }
+            // Riletta con la riga dell'associazione bloccata: due invii insieme non danno due numeri alla stessa segnalazione
+            $segnalazione = filled($dati['risposta_modulo_id'] ?? null) ? $this->segnalazione((string) $dati['risposta_modulo_id']) : null;
+            if ($segnalazione === null && filled($dati['risposta_modulo_id'] ?? null)) {
+                throw ValidationException::withMessages(['risposta_modulo_id' => self::SEGNALAZIONE_NON_VALIDA]);
+            }
             $utente = $request->user()?->getAuthIdentifier();
-            $registrazione = RegistrazioneProtocollo::registra((string) session('associazione_id'), $this->collegamenti($dati) + array_diff_key($dati, ['documento' => 1, 'precedente' => 1]) + ['registrata_da' => $utente]);
+            $registrazione = RegistrazioneProtocollo::registra((string) session('associazione_id'), $this->collegamenti($dati) + array_diff_key($dati, ['documento' => 1, 'precedente' => 1, 'risposta_modulo_id' => 1]) + ['registrata_da' => $utente]);
+            $segnalazione?->update(['protocollo_id' => $registrazione->id, 'stato' => RispostaModulo::PROTOCOLLATA]);
             if ($documento instanceof UploadedFile) {
                 CaricaAllegato::su($registrazione, $documento, $utente);
             }
@@ -216,6 +232,14 @@ class ProtocolloController extends Controller
         $chiave = RegistrazioneProtocollo::daNumero($numero);
 
         return $chiave === null ? null : RegistrazioneProtocollo::query()->where($chiave)->first();
+    }
+
+    /** Risposta a un modulo ancora da protocollare, solo per chi ne segue l'istruttoria. */
+    private function segnalazione(string $id): ?RispostaModulo
+    {
+        $risposta = RispostaModulo::query()->with(['modulo', 'protocollo'])->find($id);
+
+        return $risposta !== null && Gate::allows('istruisci', $risposta) && $risposta->daProtocollare() ? $risposta : null;
     }
 
     private function giaRegistrata(RegistrazioneProtocollo $registrazione): string

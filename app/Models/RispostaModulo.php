@@ -21,9 +21,23 @@ class RispostaModulo extends Model implements HasMedia
     use HaAllegati;
     use HasUuids;
 
+    public const NUOVA = 'nuova';
+
+    public const VERIFICATA = 'verificata';
+
+    public const PROTOCOLLATA = 'protocollata';
+
+    /** A che punto è l'associazione con una segnalazione. */
+    public const STATI = [self::NUOVA => 'Nuova', 'in_verifica' => 'In verifica', self::VERIFICATA => 'Verificata', self::PROTOCOLLATA => 'Protocollata', 'archiviata' => 'Archiviata'];
+
+    /** Quelle di cui l'associazione risponde: solo i loro punti si esportano. */
+    public const VERIFICATE = [self::VERIFICATA, self::PROTOCOLLATA];
+
     protected $table = 'moduli_risposte';
 
-    protected $fillable = ['associazione_id', 'modulo_id', 'socio_id', 'dati', 'informativa', 'elimina_il'];
+    protected $fillable = ['associazione_id', 'modulo_id', 'socio_id', 'dati', 'informativa', 'elimina_il', 'stato', 'nota_interna', 'progetto_id', 'protocollo_id'];
+
+    protected $attributes = ['stato' => self::NUOVA];
 
     /** dati: id del campo => etichetta, tipo, valore. */
     protected function casts(): array
@@ -41,6 +55,30 @@ class RispostaModulo extends Model implements HasMedia
     public function socio(): BelongsTo
     {
         return $this->belongsTo(Socio::class, 'socio_id');
+    }
+
+    /** @return BelongsTo<Progetto, $this> */
+    public function progetto(): BelongsTo
+    {
+        return $this->belongsTo(Progetto::class, 'progetto_id');
+    }
+
+    /** @return BelongsTo<RegistrazioneProtocollo, $this> */
+    public function protocollo(): BelongsTo
+    {
+        return $this->belongsTo(RegistrazioneProtocollo::class, 'protocollo_id');
+    }
+
+    /** Si può ancora registrare in protocollo: mai fatto, o la registrazione è stata annullata. */
+    public function daProtocollare(): bool
+    {
+        return $this->protocollo === null || $this->protocollo->annullata_il !== null;
+    }
+
+    /** @return list<string> i punti sulla mappa indicati nella risposta */
+    public function punti(): array
+    {
+        return array_values(array_filter(array_map(fn (array $v): ?string => $v['tipo'] === 'coordinate' && filled($v['valore']) ? (string) $v['valore'] : null, $this->dati ?? [])));
     }
 
     public function testo(string $campo): string

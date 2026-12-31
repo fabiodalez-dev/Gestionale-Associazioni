@@ -38,6 +38,11 @@ return [
     // non sono scrivibili dall'utente del web server: si usa la CLI).
     'self_update_enabled' => env('UPDATE_SELF_ENABLED', true),
 
+    // Immagine Docker in uso, impostata dal Dockerfile. Se c'è, il codice sta
+    // nell'immagine: l'aggiornamento in-app è spento comunque (pagina e
+    // comando) e la pagina dice di cambiare il tag (docs/DOCKER.md).
+    'immagine' => env('UPDATE_IMMAGINE'),
+
     // Percorsi mai sovrascritti né cancellati dall'aggiornamento (relativi
     // alla radice): configurazione e dati dell'installazione.
     'preserve_paths' => [

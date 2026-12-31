@@ -93,7 +93,23 @@ class UpdateService
 
     public function selfUpdateAbilitato(): bool
     {
-        return (bool) config('update.self_update_enabled', true);
+        return $this->immagine() === null && (bool) config('update.self_update_enabled', true);
+    }
+
+    /** Immagine Docker da cui gira l'app, null fuori dai container. */
+    public function immagine(): ?string
+    {
+        $immagine = trim((string) config('update.immagine'));
+
+        return $immagine !== '' ? $immagine : null;
+    }
+
+    /** Perché da qui non si aggiorna, e cosa fare. */
+    public function motivoDisattivato(): string
+    {
+        return $this->immagine() !== null
+            ? 'L\'app gira in un container: per aggiornare cambia il tag dell\'immagine '.$this->immagine().' e ricrea i container.'
+            : 'Aggiornamento dalla pagina web disattivato (UPDATE_SELF_ENABLED): usa php artisan app:aggiorna.';
     }
 
     // ------------------------------------------------------------------

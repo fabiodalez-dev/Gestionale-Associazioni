@@ -22,6 +22,11 @@
 /public/build/
 /public/hot
 /public/storage
+# L'immagine Docker si costruisce dai sorgenti (docs/DOCKER.md)
+/docker/
+/Dockerfile
+/.dockerignore
+/docker-compose.yml
 # Configurazione e dati locali: mai nel pacchetto
 # (rsync --exclude-from non ha regole di inclusione: .env.example resta
 # perché non è elencato qui)

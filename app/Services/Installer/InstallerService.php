@@ -632,6 +632,7 @@ class InstallerService
         }
     }
 
+    /** @phpstan-impure legge il database: un'altra richiesta può averlo creato nel frattempo */
     public function adminExists(): bool
     {
         return $this->databaseReady()
@@ -689,7 +690,8 @@ class InstallerService
     public function generaPasswordBackup(): ?string
     {
         $editor = app(EnvEditor::class);
-        if (filled($editor->get('BACKUP_ARCHIVE_PASSWORD')) || ! $editor->isWritable()) {
+        // Senza .env la configurazione arriva dalle variabili d'ambiente (container): non se ne crea uno
+        if (! is_file($editor->path()) || filled($editor->get('BACKUP_ARCHIVE_PASSWORD')) || ! $editor->isWritable()) {
             return null;
         }
 

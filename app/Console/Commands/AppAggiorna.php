@@ -22,6 +22,12 @@ class AppAggiorna extends Command
 
     public function handle(UpdateService $updater): int
     {
+        if ($updater->immagine() !== null) {
+            $this->error($updater->motivoDisattivato());
+
+            return self::FAILURE;
+        }
+
         $pacchetto = $this->option('pacchetto') ? (string) $this->option('pacchetto') : null;
         $versione = (string) ($this->option('versione') ?: '');
 

@@ -1,0 +1,88 @@
+<?php
+
+namespace Tests\Unit;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * I file di Docker restano d'accordo con l'app (#472). Che l'immagine funzioni
+ * lo prova .github/prova-docker.sh nella CI.
+ */
+class FileDockerTest extends TestCase
+{
+    private static function leggi(string $file): string
+    {
+        return (string) file_get_contents(dirname(__DIR__, 2).'/'.$file);
+    }
+
+    public function test_dopo_un_cambio_di_immagine_si_fanno_i_passi_dell_aggiornamento_in_app(): void
+    {
+        $servizio = self::leggi('app/Services/Update/UpdateService.php');
+        $metodo = substr($servizio, (int) strpos($servizio, 'protected function postInstallazione'));
+        preg_match_all("/artisanSeparato\(\['([a-z:-]+)'/", substr($metodo, 0, (int) strpos($metodo, "\n    }\n")), $attesi);
+        preg_match_all('/^(?:php artisan|prova) ([a-z:-]+)/m', self::leggi('docker/aggiorna-database.sh'), $fatti);
+
+        // Nell'immagine non ci sono cache da svuotare e public/storage c'è già
+        $this->assertSame(array_values(array_diff($attesi[1], ['optimize:clear', 'storage:link'])), $fatti[1]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function mai(): array
+    {
+        return array_map(fn (string $voce): array => [$voce], array_combine($v = ['.env', '.env.*', 'storage', '.git', 'node_modules', 'vendor', 'tests', 'auth.json', 'plugins/*', 'database/*.sqlite'], $v));
+    }
+
+    #[DataProvider('mai')]
+    public function test_dati_e_segreti_restano_fuori_dall_immagine(string $voce): void
+    {
+        $this->assertContains($voce, explode("\n", self::leggi('.dockerignore')));
+    }
+
+    public function test_l_immagine_gira_senza_root_e_con_l_aggiornamento_in_app_spento(): void
+    {
+        $dockerfile = self::leggi('Dockerfile');
+        $this->assertStringContainsString("\nUSER www-data\n", $dockerfile);
+        foreach (['UPDATE_SELF_ENABLED=false', 'UPDATE_IMMAGINE=ghcr.io/', 'INSTALLER_ENABLED=false', 'LOG_STACK=stderr,daily', 'APP_DEBUG=false', 'AUTO_MIGRATE=false'] as $valore) {
+            $this->assertStringContainsString($valore, $dockerfile);
+        }
+        // Immagini di partenza fissate: la stessa versione si ricostruisce uguale
+        preg_match_all('/^FROM (?:--platform=\S+ )?(\S+)/m', $dockerfile, $basi);
+        $this->assertCount(3, $basi[1]);
+        foreach ($basi[1] as $base) {
+            $this->assertMatchesRegularExpression('/@sha256:[0-9a-f]{64}$/', $base);
+        }
+    }
+
+    /** Un database esterno si sceglie dal .env: il compose non deve vincere sui suoi valori. */
+    public function test_il_database_si_puo_cambiare_dal_env(): void
+    {
+        $compose = self::leggi('docker-compose.yml');
+        foreach (['DB_HOST' => 'database', 'DB_PORT' => '3306', 'DB_DATABASE' => 'gestionale', 'DB_USERNAME' => 'gestionale'] as $chiave => $predefinito) {
+            $this->assertStringContainsString("    {$chiave}: \${{$chiave}:-{$predefinito}}\n", $compose);
+        }
+        $this->assertStringContainsString('MARIADB_USER: ${DB_USERNAME:-gestionale}', $compose);
+        $this->assertStringContainsString('MARIADB_DATABASE: ${DB_DATABASE:-gestionale}', $compose);
+    }
+
+    /** Il tag creato da una Action non ne fa partire altre: l'immagine va chiesta. */
+    public function test_anche_la_versione_pubblicata_a_mano_ha_la_sua_immagine(): void
+    {
+        $this->assertStringContainsString('gh workflow run docker.yml --ref "$TAG"', self::leggi('.github/workflows/release.yml'));
+    }
+
+    public function test_il_modello_del_env_ha_le_variabili_obbligatorie_e_nessun_segreto(): void
+    {
+        $modello = self::leggi('docker/esempio.env');
+        foreach (['APP_KEY', 'DB_PASSWORD', 'BACKUP_ARCHIVE_PASSWORD', 'MAIL_PASSWORD', 'TRUSTED_PROXIES'] as $chiave) {
+            $this->assertMatchesRegularExpression('/^'.$chiave.'=$/m', $modello);
+        }
+        foreach (['APP_URL', 'VERSIONE', 'TZ', 'AUTO_MIGRATE'] as $chiave) {
+            $this->assertMatchesRegularExpression('/^'.$chiave.'=\S/m', $modello);
+        }
+        // Il pacchetto per gli hosting non li contiene: lì non servono
+        foreach (['/docker/', '/Dockerfile', '/.dockerignore', '/docker-compose.yml'] as $voce) {
+            $this->assertContains($voce, explode("\n", self::leggi('bin/release-exclude.txt')));
+        }
+    }
+}

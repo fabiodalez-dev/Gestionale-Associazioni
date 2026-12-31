@@ -39,6 +39,7 @@ class UpdateController extends Controller
             'tessereDoppie' => $inCorso ? 0 : $this->tessereDoppie(),
             'stato' => $this->updater->controllaAggiornamenti(),
             'selfUpdate' => $this->updater->selfUpdateAbilitato(),
+            'immagine' => $this->updater->immagine(),
             'requisiti' => $this->updater->requisiti(),
             'inCorso' => $inCorso,
             'manutenzioneScaduta' => $this->updater->manutenzioneScaduta(),
@@ -74,7 +75,7 @@ class UpdateController extends Controller
     {
         $this->soloSuperAdmin($request);
         if (! $this->updater->selfUpdateAbilitato()) {
-            return $this->rispondi($request, false, 'Aggiornamento dalla pagina web disattivato (UPDATE_SELF_ENABLED): usa php artisan app:aggiorna.');
+            return $this->rispondi($request, false, $this->updater->motivoDisattivato());
         }
 
         /** @var Utente $utente */
@@ -94,7 +95,7 @@ class UpdateController extends Controller
     {
         $this->soloSuperAdmin($request);
         if (! $this->updater->selfUpdateAbilitato()) {
-            return $this->rispondi($request, false, 'Aggiornamento dalla pagina web disattivato (UPDATE_SELF_ENABLED): usa php artisan app:aggiorna.');
+            return $this->rispondi($request, false, $this->updater->motivoDisattivato());
         }
 
         // Validazione a mano: la pagina chiama questo endpoint via fetch e

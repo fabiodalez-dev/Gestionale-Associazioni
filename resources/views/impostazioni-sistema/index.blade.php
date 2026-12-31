@@ -28,9 +28,11 @@
         </div>
     @endforeach
 
-    @unless ($scrivibile)
+    @if ($inContainer && ! $scrivibile)
+        <div class="alert alert-info"><i class="bi bi-box-seam me-1"></i>L'app gira in un container: le impostazioni sono variabili d'ambiente. Qui le leggi; per cambiarle modifica il file <code>.env</code> accanto al <code>docker-compose.yml</code> e ricrea i container.</div>
+    @elseif (! $scrivibile)
         <div class="alert alert-danger"><i class="bi bi-lock me-1"></i>Il file <code>.env</code> non è scrivibile dal server web: le impostazioni sono in sola lettura.</div>
-    @endunless
+    @endif
 
     <ul class="nav nav-tabs mb-4 flex-nowrap overflow-auto">
         @foreach ($sezioni as $chiave => $s)

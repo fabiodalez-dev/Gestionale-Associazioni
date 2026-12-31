@@ -47,7 +47,7 @@ class EstrattoContoService
     public function sincronizzaQuota(Quota $quota, bool $eliminata = false, ?string $registratoDa = null): void
     {
         $importo = round((float) $quota->importo, 2);
-        $dovuta = ! $eliminata && $importo > 0;
+        $dovuta = ! $eliminata && ! $quota->isAnnullata() && $importo > 0;
 
         $this->allinea(
             $quota,
@@ -440,6 +440,10 @@ class EstrattoContoService
     {
         if ($eliminata) {
             return "quota {$quota->annoScritto()} eliminata";
+        }
+
+        if ($quota->isAnnullata()) {
+            return "quota {$quota->annoScritto()} annullata";
         }
 
         if ($riga->socio_id !== $quota->socio_id) {

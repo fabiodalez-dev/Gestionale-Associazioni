@@ -232,6 +232,7 @@ class SocioController extends Controller
 
         return [
             'filtroQuote' => $filtro,
+            'quoteAnnullate' => $socio->quote()->conStato(Quota::STATO_ANNULLATA)->count(),
             'quoteFiltrate' => $filtro->applica(Quota::query()->where('socio_id', $socio->id))
                 ->orderByDesc('data_scadenza')->get()
                 // Già caricato: le azioni di ogni riga leggono nome e tutore

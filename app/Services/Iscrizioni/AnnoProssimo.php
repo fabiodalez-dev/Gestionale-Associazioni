@@ -70,7 +70,7 @@ final class AnnoProssimo
             ->whereNotNull('soci.ammesso_per_anno')
             ->where('soci.ammesso_per_anno', '>', $anno)
             ->whereNotExists(fn (Query $q) => $q->selectRaw('1')->from('quote')
-                ->whereColumn('quote.socio_id', 'soci.id')->where('quote.categoria', Quota::CATEGORIA_ASSOCIATIVA)->where('quote.anno', $anno))
+                ->whereColumn('quote.socio_id', 'soci.id')->where('quote.categoria', Quota::CATEGORIA_ASSOCIATIVA)->where('quote.anno', $anno)->whereNull('quote.annullata_at'))
             ->whereNotExists(fn (Query $q) => $q->selectRaw('1')->from('tessere')
                 ->whereColumn('tessere.socio_id', 'soci.id')->where('tessere.anno_validita', $anno));
     }

@@ -243,7 +243,7 @@ class PaymentService
         $ricevutoIl = Carbon::parse($dataPagamento)->startOfDay();
 
         [$record, $nuovo] = DB::transaction(function () use ($quota, $metodo, $ricevutoIl, $utente, $nota): array {
-            Quota::query()->withoutGlobalScopes()->whereKey($quota->getKey())->lockForUpdate()->first();
+            Quota::ovunque()->whereKey($quota->getKey())->lockForUpdate()->first();
 
             $esistente = PagamentoDaVerificare::query()->withoutGlobalScopes()
                 ->where('quota_id', $quota->id)
@@ -1004,7 +1004,7 @@ class PaymentService
     public static function parteNonAccreditabile(?Quota $quota, PagamentoCumulativoRiga $riga): ?string
     {
         return match (true) {
-            $quota === null => 'la quota è stata eliminata dopo l\'avvio del pagamento',
+            $quota === null => 'la quota è stata annullata o eliminata dopo l\'avvio del pagamento',
             $quota->isPagata() || filled($quota->gateway_transaction_id) => 'la quota risulta già pagata',
             (int) round((float) $quota->importo * 100) !== $riga->centesimi() => 'l\'importo della quota è cambiato dopo l\'avvio del pagamento, la quota resta da pagare',
             default => null,

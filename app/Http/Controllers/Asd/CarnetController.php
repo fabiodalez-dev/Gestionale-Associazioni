@@ -133,7 +133,7 @@ class CarnetController extends Controller
         $eliminate = $this->carnet->annulla($carnet);
 
         $quota = $eliminate === 0 && $carnet->quota_id !== null
-            ? Quota::query()->withoutGlobalScopes()->find($carnet->quota_id)
+            ? Quota::ovunque()->find($carnet->quota_id)
             : null;
         $usati = $quota !== null && QuoteAttivitaSportive::nonPagata($quota) ? $this->carnet->ingressiUsati($carnet) : 0;
         $nota = match (true) {

@@ -79,7 +79,7 @@ class AssociazioneController extends Controller
         $anno = (int) now()->year;
         $adminPerAssociazione = Utente::query()->where('ruolo', Utente::RUOLO_ADMIN_ASSOCIAZIONE)
             ->selectRaw('associazione_id, count(*) as n')->groupBy('associazione_id')->pluck('n', 'associazione_id');
-        $incassiPerAssociazione = Quota::query()->withoutGlobalScopes()->whereNotNull('data_pagamento')->where('anno', $anno)
+        $incassiPerAssociazione = Quota::ovunque()->whereNotNull('data_pagamento')->where('anno', $anno)
             ->selectRaw('associazione_id, sum(importo) as totale')->groupBy('associazione_id')->pluck('totale', 'associazione_id');
         $moduli = RuoliAssociazione::MODULI;
         $ruoliMatrice = array_merge(['admin_associazione'], array_keys(RuoliAssociazione::RUOLI_STAFF));

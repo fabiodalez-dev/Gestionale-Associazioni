@@ -121,6 +121,30 @@
     </div>
 </div>
 
+{{-- Annullo di una quota non pagata --}}
+<div class="modal fade" id="annullaQuotaModal" tabindex="-1" aria-labelledby="annullaQuotaTitolo" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="" id="annullaQuotaForm" class="modal-content">
+            @csrf
+            @if ($socioFisso)<input type="hidden" name="da" value="socio">@endif
+            <div class="modal-header">
+                <h5 class="modal-title" id="annullaQuotaTitolo">Annulla la quota</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2"><strong id="annullaQuotaNome"></strong></p>
+                <p class="small text-muted">Non è più dovuta: esce da totali, solleciti, addebiti SEPA e area soci, e un link di pagamento già spedito non vale più. Resta in elenco con il filtro «Annullate» e si può ripristinare.</p>
+                <label for="annullaQuotaMotivo" class="form-label">Motivo *</label>
+                <input type="text" class="form-control" name="motivo" id="annullaQuotaMotivo" maxlength="255" required>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+                <button type="submit" class="btn btn-danger">Annulla la quota</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 @push('scripts')
 <script @cspNonce>
 document.addEventListener('DOMContentLoaded', function () {
@@ -236,6 +260,16 @@ document.addEventListener('DOMContentLoaded', function () {
                 paganteNome.value = d.pagante_nome || '';
                 document.getElementById('paganteCf').value = d.pagante_codice_fiscale || '';
             }
+        });
+    });
+
+    // --- Modal annullo ---
+    document.querySelectorAll('[data-quota-annulla]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const d = JSON.parse(this.dataset.quotaAnnulla);
+            document.getElementById('annullaQuotaForm').action = d.url;
+            document.getElementById('annullaQuotaNome').textContent = d.quota;
+            document.getElementById('annullaQuotaMotivo').value = '';
         });
     });
 

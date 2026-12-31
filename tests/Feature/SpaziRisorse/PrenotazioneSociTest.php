@@ -161,6 +161,10 @@ class PrenotazioneSociTest extends TestCase
         $this->assertSame([Quota::CATEGORIA_SPAZIO, '15.00', '2027-02-08'], [$quota->categoria, $quota->importo, $quota->data_scadenza->toDateString()]);
         $this->assertTrue($quota->hasValidPaymentToken());
         $this->actingAs($this->socio, 'socio')->get('/area-soci/spazi')->assertSee('Paga ora')->assertSee('Da pagare entro il 02/02/2027 17:00');
+        // Annullata dalla segreteria: non c'è più niente da pagare
+        $quota->forceFill(['annullata_at' => now()])->save();
+        $this->get('/area-soci/spazi')->assertOk()->assertDontSee('Paga ora')->assertDontSee('Da pagare entro');
+        $quota->forceFill(['annullata_at' => null])->save();
 
         $pagata = $this->sua($altro)->quota()->withoutGlobalScopes()->sole();
         $pagata->forceFill(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => '2027-02-02', 'metodo_pagamento' => 'contanti'])->save();

@@ -13,6 +13,8 @@ use App\Models\PaymentGatewaySetting;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\TipoSocio;
+use App\Models\Utente;
+use App\Services\Quote\AnnulloQuota;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Quote\FiltroQuote;
 use App\Services\RegistroAttivita\Annota;
@@ -85,6 +87,7 @@ class QuotaController extends Controller
             Quota::STATO_DA_PAGARE => $perAnno()->conStato(Quota::STATO_DA_PAGARE)->count(),
             Quota::STATO_IN_SCADENZA => $perAnno()->conStato(Quota::STATO_IN_SCADENZA)->count(),
             Quota::STATO_SCADUTA => $perAnno()->conStato(Quota::STATO_SCADUTA)->count(),
+            Quota::STATO_ANNULLATA => $perAnno()->conStato(Quota::STATO_ANNULLATA)->count(),
         ];
 
         $associazione = Associazione::query()->find(Quota::currentAssociazioneId());
@@ -205,6 +208,37 @@ class QuotaController extends Controller
         $sedeId = $quota->socio()->withoutGlobalScopes()->value('sede_id');
 
         return $this->avvisaSeGiornoChiuso($risposta, $quota->data_scadenza, $sedeId, $quota->associazione_id);
+    }
+
+    /** Non più dovuta, ma resta in elenco con il motivo (#404). */
+    public function annulla(Request $request, Quota $quota, AnnulloQuota $annullo): RedirectResponse
+    {
+        $this->authorize('annulla', $quota);
+        $dati = $request->validate(['motivo' => ['required', 'string', 'max:255']], attributes: ['motivo' => 'motivo']);
+        $errore = $annullo->annulla($quota, $dati['motivo'], $this->utente($request));
+
+        return $errore === null
+            ? $this->tornaAlleQuote($quota)->with('success', 'Quota annullata: non è più dovuta. La trovi con il filtro «Annullate».')
+            : $this->tornaAlleQuote($quota)->with('error', $errore);
+    }
+
+    public function ripristina(string $id, AnnulloQuota $annullo): RedirectResponse
+    {
+        $quota = Quota::query()->conAnnullate()->findOrFail($id);
+        $this->authorize('annulla', $quota);
+        $errore = $annullo->ripristina($quota);
+
+        return $errore === null
+            ? $this->tornaAlleQuote($quota)->with('success', 'Quota ripristinata: è di nuovo da pagare.')
+            : $this->tornaAlleQuote($quota)->with('error', $errore);
+    }
+
+    private function utente(Request $request): Utente
+    {
+        $utente = $request->user();
+        abort_unless($utente instanceof Utente, 403);
+
+        return $utente;
     }
 
     /**

@@ -222,7 +222,7 @@ class AbbinamentoBanca
             ? PagamentoCumulativo::query()->with('righe.quota')->whereIn('importo', $importi)
                 ->where(fn ($q) => $q->whereNull('incassato_il')->orWhere('gateway', 'bonifico'))
                 ->whereNotIn('id', RigaBanca::query()->whereNotNull('pagamento_cumulativo_id')->select('pagamento_cumulativo_id'))
-                ->whereDoesntHave('righe', fn ($q) => $q->whereNotNull('quota_id')->whereNotIn('quota_id', Quota::query()->select('id')))->get()
+                ->whereDoesntHave('righe', fn ($q) => $q->whereNotNull('quota_id')->whereNotIn('quota_id', Quota::query()->conAnnullate()->select('id')))->get()
             : collect();
         // L'importo da incassare cambia con la scissione dei pagamenti e le note di credito: si confronta dopo
         $emesse = FatturaEmessa::query()->with('noteCredito')->where('stato', FatturaEmessa::STATO_EMESSA)->whereNull('incassata_il')->get();
@@ -237,8 +237,8 @@ class AbbinamentoBanca
 
         // Movimenti automatici che finiscono con il nome di chi paga ("Quota 2026 — Bianchi Lucia")
         $intestati = array_map(fn (Model $m) => $m->getMorphClass(), [new Quota, new Donazione, new FatturaEmessa, new FatturaRicevuta, new RimborsoSpese]);
-        // Anche le quote pagate, di altre sedi o di importo diverso: chi cita un codice sta pagando quella
-        $codici = $quote->isEmpty() ? [] : Quota::query()->withoutGlobalScopes()->where('associazione_id', $quote->firstOrFail()->associazione_id)
+        // Anche le quote pagate, annullate, di altre sedi o di importo diverso: chi cita un codice sta pagando quella
+        $codici = $quote->isEmpty() ? [] : Quota::ovunque()->conAnnullate()->where('associazione_id', $quote->firstOrFail()->associazione_id)
             ->whereNotNull('codice_pagamento')->pluck('codice_pagamento')
             ->concat(PagamentoCumulativo::query()->pluck('codice'))->mapWithKeys(fn (string $c) => [strtolower($c) => true])->all();
         $proposte = [];
@@ -305,7 +305,7 @@ class AbbinamentoBanca
                     // Se una quota è già pagata, forse il bonifico è stato registrato a mano: decide una persona
                     $intero = $c->incassato_il !== null || $c->righe->every(fn (PagamentoCumulativoRiga $r) => PaymentService::parteNonAccreditabile($r->quota, $r) === null);
                     $altrove = $this->altrove($riga, unico: $c->id);
-                    $voci[] = ['valore' => 'cumulativo:'.$c->id, 'etichetta' => 'Pagamento unico '.$c->codice.' ('.$c->righe->count().' quote'.($intero ? '' : ', alcune già pagate o cambiate').')'.$altrove, 'sicura' => $intero && $altrove === '', 'peso' => -2];
+                    $voci[] = ['valore' => 'cumulativo:'.$c->id, 'etichetta' => 'Pagamento unico '.$c->codice.' ('.$c->righe->count().' quote'.($intero ? '' : ', alcune già pagate, annullate o cambiate').')'.$altrove, 'sicura' => $intero && $altrove === '', 'peso' => -2];
                 }
             }
             $citata = $quote->first(fn (Quota $q) => $q->codice_pagamento !== null && $uguale((float) $q->importo) && str_contains($compatto, strtolower($q->codice_pagamento)))?->id;

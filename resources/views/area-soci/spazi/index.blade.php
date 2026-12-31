@@ -16,7 +16,7 @@
                             {{ \App\Models\PrenotazioneSpazio::STATI[$prenotazione->stato] ?? $prenotazione->stato }}
                             @if ((float) $prenotazione->importo > 0) · € {{ number_format((float) $prenotazione->importo, 2, ',', '.') }}{{ $prenotazione->quota?->isPagata() ? ', pagata' : '' }}@endif
                         </div>
-                        @if ($prenotazione->paga_entro && ! $prenotazione->quota?->isPagata())
+                        @if ($prenotazione->paga_entro && $prenotazione->quota?->isPagata() === false)
                             <div class="small text-danger">Da pagare entro il {{ $prenotazione->paga_entro->copy()->timezone('Europe/Rome')->format('d/m/Y H:i') }}</div>
                         @endif
                     </div>

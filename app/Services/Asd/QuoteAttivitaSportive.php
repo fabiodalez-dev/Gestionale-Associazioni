@@ -64,9 +64,9 @@ class QuoteAttivitaSportive
      * (anche online, o con un movimento di prima nota o una ricevuta),
      * quelle già scadute, che il socio deve comunque, quelle con un
      * pagamento online forse in corso (pagamentoInCorso) e quelle per cui
-     * $daTenere dice di sì (per un corso: il periodo è già cominciato). Le
-     * quote non hanno uno stato "annullata" né la cancellazione logica: si
-     * eliminano, come dall'elenco delle quote, rilette sotto lock (un
+     * $daTenere dice di sì (per un corso: il periodo è già cominciato). Si
+     * eliminano (l'annullo con il motivo è una scelta della segreteria),
+     * rilette sotto lock (un
      * pagamento online concorrente blocca la stessa riga e non si perde).
      * Da chiamare dentro una transazione. Restituisce le quote eliminate.
      *
@@ -76,7 +76,7 @@ class QuoteAttivitaSportive
     public function eliminaNonPagateFuture(Model $riferimento, ?callable $daTenere = null): Collection
     {
         return DB::transaction(function () use ($riferimento, $daTenere): Collection {
-            $quote = Quota::query()->withoutGlobalScopes()
+            $quote = Quota::ovunque()
                 ->where('riferimento_type', $riferimento->getMorphClass())
                 ->where('riferimento_id', $riferimento->getKey())
                 ->whereDate('data_scadenza', '>=', today()->toDateString())

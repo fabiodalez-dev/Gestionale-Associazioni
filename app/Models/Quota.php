@@ -34,6 +34,8 @@ class Quota extends Model implements Pagabile
 
     public const STATO_IN_SCADENZA = 'In Scadenza';
 
+    public const STATO_ANNULLATA = 'Annullata';
+
     /**
      * Quota sociale: l'unica che emette la tessera, attiva il socio in
      * attesa di pagamento e conta per rinnovi, apertura anno, campagna
@@ -90,6 +92,7 @@ class Quota extends Model implements Pagabile
         'riduzioni_automatiche',
         'preavviso_decadenza_il',
         'preavviso_decadenza_entro',
+        'annullata_at',
     ];
 
     protected $hidden = [
@@ -119,11 +122,15 @@ class Quota extends Model implements Pagabile
             'preavviso_decadenza_entro' => 'date',
             'data_pagamento' => 'date',
             'payment_token_expires' => 'datetime',
+            'annullata_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
+        // Annullata = come se non ci fosse, dappertutto (totali, solleciti, SEPA,
+        // rinnovi, pagamenti): chi la deve mostrare la chiede con conAnnullate()
+        static::addGlobalScope('annullate', fn (Builder $query) => $query->whereNull($query->qualifyColumn('annullata_at')));
         static::creating(function (self $quota): void {
             $quota->codice_pagamento ??= self::nuovoCodicePagamento();
         });
@@ -219,6 +226,27 @@ class Quota extends Model implements Pagabile
     }
 
     /**
+     * Anche le quote annullate, che di solito restano fuori.
+     *
+     * @param  Builder<Quota>  $query
+     * @return Builder<Quota>
+     */
+    public function scopeConAnnullate(Builder $query): Builder
+    {
+        return $query->withoutGlobalScope('annullate');
+    }
+
+    /**
+     * Di ogni associazione e di ogni sede; le annullate restano fuori.
+     *
+     * @return Builder<Quota>
+     */
+    public static function ovunque(): Builder
+    {
+        return self::query()->withoutGlobalScopes(['associazione', 'sede']);
+    }
+
+    /**
      * Quote in uno stato, con le stesse regole di statoCalcolato(). Un valore
      * diverso (es. "Tutti") non filtra.
      *
@@ -231,6 +259,7 @@ class Quota extends Model implements Pagabile
         $soglia = $oggi->copy()->addDays($giorniPreavviso);
 
         return match ($stato) {
+            self::STATO_ANNULLATA => $query->withoutGlobalScope('annullate')->whereNotNull('annullata_at'),
             self::STATO_PAGATA => $query->whereNotNull('data_pagamento'),
             self::STATO_SCADUTA => $query->whereNull('data_pagamento')->whereDate('data_scadenza', '<', $oggi),
             self::STATO_IN_SCADENZA => $query->whereNull('data_pagamento')
@@ -272,6 +301,11 @@ class Quota extends Model implements Pagabile
         return $this->data_pagamento !== null;
     }
 
+    public function isAnnullata(): bool
+    {
+        return $this->annullata_at !== null;
+    }
+
     /**
      * Stato calcolato a runtime (la colonna `stato` sul DB è denormalizzata e inaffidabile):
      * Pagata se data_pagamento valorizzata; Scaduta se oltre data_scadenza;
@@ -279,6 +313,10 @@ class Quota extends Model implements Pagabile
      */
     public function statoCalcolato(int $giorniPreavviso = 30): string
     {
+        if ($this->isAnnullata()) {
+            return self::STATO_ANNULLATA;
+        }
+
         if ($this->isPagata()) {
             return self::STATO_PAGATA;
         }
@@ -301,7 +339,8 @@ class Quota extends Model implements Pagabile
         return $this->payment_token !== null
             && $this->payment_token_expires !== null
             && $this->payment_token_expires->isFuture()
-            && ! $this->isPagata();
+            && ! $this->isPagata()
+            && ! $this->isAnnullata();
     }
 
     // ------------------------------------------------------------------

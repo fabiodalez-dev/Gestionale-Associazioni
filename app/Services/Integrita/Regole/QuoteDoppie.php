@@ -33,6 +33,7 @@ class QuoteDoppie implements RegolaIntegrita
             ->when($associazioneId !== null, fn ($q) => $q->where('quote.associazione_id', $associazioneId))
             // Solo le quote sociali: più corsi o carnet nello stesso anno sono normali (modalità ASD)
             ->where('quote.categoria', Quota::CATEGORIA_ASSOCIATIVA)
+            ->whereNull('quote.annullata_at')
             ->groupBy('quote.socio_id', 'quote.anno', 'quote.tipo', 'quote.associazione_id', 'soci.cognome', 'soci.nome')
             ->havingRaw('COUNT(*) > 1')
             ->select([

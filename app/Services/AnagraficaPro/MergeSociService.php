@@ -155,19 +155,19 @@ class MergeSociService
                 $avvisi[] = "{$conflittiTessere} tessere spostate come annullate (il principale aveva già una tessera valida per lo stesso anno).";
             }
 
-            $idQuote = Quota::allTenants()
+            $idQuote = Quota::allTenants()->conAnnullate()
                 ->where('associazione_id', $associazioneId)
                 ->where('socio_id', $duplicato->id)
                 ->pluck('id');
 
-            $quote = Quota::allTenants()
+            $quote = Quota::allTenants()->conAnnullate()
                 ->whereIn('id', $idQuote)
                 ->update(['socio_id' => $principale->id]);
 
             // L'update in blocco salta QuotaObserver: l'estratto conto delle
             // quote spostate si riallinea qui (storno sul duplicato, addebito
             // e pagamento sul principale)
-            Quota::allTenants()->whereIn('id', $idQuote)->get()
+            Quota::allTenants()->conAnnullate()->whereIn('id', $idQuote)->get()
                 ->each(fn (Quota $quota) => $this->estrattoConto->sincronizzaQuota($quota));
 
             // Pagamenti da verificare (#62) del duplicato o delle sue quote

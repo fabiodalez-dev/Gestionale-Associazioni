@@ -162,6 +162,14 @@ class QuoteApiScritturaTest extends TestCase
             $this->manda('', $diverso + $corpo, 'crea')->assertCreated();
         }
         $this->assertSame(4, Quota::query()->withoutGlobalScopes()->count());
+
+        // Una annullata non rinasce alla prossima sincronizzazione; se ce n'è anche una valida risponde quella
+        $corpo['tipo'] = 'Contributo';
+        $id = $this->manda('', $corpo, 'crea')->assertCreated()->json('quota.id');
+        Quota::query()->withoutGlobalScopes()->findOrFail($id)->forceFill(['annullata_at' => now()])->save();
+        $this->manda('', $corpo, 'crea')->assertOk()->assertJsonPath('quota.id', $id)->assertJsonPath('quota.stato', Quota::STATO_ANNULLATA);
+        $valida = $this->manda('', ['non_duplicare' => false] + $corpo, 'crea')->assertCreated()->json('quota.id');
+        $this->manda('', $corpo, 'crea')->assertOk()->assertJsonPath('quota.id', $valida)->assertJsonPath('quota.stato', Quota::STATO_DA_PAGARE);
     }
 
     public function test_dati_non_validi_e_permessi_della_creazione(): void

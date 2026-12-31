@@ -182,7 +182,7 @@ class PrenotazioneSoci
             if ($bloccata === null || in_array($bloccata->stato, PrenotazioneSpazio::CHIUSI, true)) {
                 return false;
             }
-            $quota = Quota::query()->withoutGlobalScopes()->whereKey($bloccata->quota_id)->lockForUpdate()->first();
+            $quota = Quota::ovunque()->whereKey($bloccata->quota_id)->lockForUpdate()->first();
             if ($quota !== null && $quota->payment_token_expires?->isFuture()) {
                 $quota->forceFill(['payment_token_expires' => now()])->save();
             }
@@ -207,7 +207,7 @@ class PrenotazioneSoci
             if ($bloccata === null || $bloccata->stato !== PrenotazioneSpazio::STATO_CONFERMATA || $bloccata->paga_entro === null || $bloccata->paga_entro->isFuture()) {
                 return false;
             }
-            $quota = Quota::query()->withoutGlobalScopes()->whereKey($bloccata->quota_id)->lockForUpdate()->first();
+            $quota = Quota::ovunque()->whereKey($bloccata->quota_id)->lockForUpdate()->first();
             if ($quota === null || ! QuoteAttivitaSportive::nonPagata($quota) || $bloccata->dal->lte($this->adesso())) {
                 $bloccata->forceFill(['paga_entro' => null])->save();
 
@@ -222,7 +222,7 @@ class PrenotazioneSoci
     public function spostata(PrenotazioneSpazio $prenotazione): void
     {
         $prenotazione->forceFill(['promemoria_at' => null])->save();
-        $quota = Quota::query()->withoutGlobalScopes()->whereKey($prenotazione->quota_id)->lockForUpdate()->first();
+        $quota = Quota::ovunque()->whereKey($prenotazione->quota_id)->lockForUpdate()->first();
         if ($quota === null || ! QuoteAttivitaSportive::nonPagata($quota)) {
             return;
         }
@@ -234,7 +234,7 @@ class PrenotazioneSoci
     /** Toglie la quota rimasta a una prenotazione annullata, quando nessun pagamento può più arrivare. */
     public function pulisci(PrenotazioneSpazio $prenotazione): void
     {
-        DB::transaction(fn () => $this->togliQuota($prenotazione, Quota::query()->withoutGlobalScopes()->whereKey($prenotazione->quota_id)->lockForUpdate()->first()));
+        DB::transaction(fn () => $this->togliQuota($prenotazione, Quota::ovunque()->whereKey($prenotazione->quota_id)->lockForUpdate()->first()));
     }
 
     /** Email al socio, o a chi esercita la tutela se è minorenne, dopo il salvataggio. */

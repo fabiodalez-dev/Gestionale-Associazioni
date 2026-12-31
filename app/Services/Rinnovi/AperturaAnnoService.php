@@ -146,6 +146,7 @@ class AperturaAnnoService
     private function querySociDaAprire(Associazione $associazione, int $anno)
     {
         return AnnoProssimo::escludi($this->querySociAttivi($associazione), $anno)
+            // Conta anche una quota annullata: chi l'ha tolta non la vuole riavere
             ->whereNotExists(function ($q) use ($associazione, $anno) {
                 $q->selectRaw('1')
                     ->from('quote')

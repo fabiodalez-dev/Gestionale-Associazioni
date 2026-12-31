@@ -262,7 +262,7 @@ class CompensiService
         $iscrizioni = IscrizioneCorso::query()->withoutGlobalScopes()->select('id')->where('corso_id', $corso->id);
         $carnet = Carnet::query()->withoutGlobalScopes()->select('id')->where('corso_id', $corso->id);
 
-        $totale = Quota::query()->withoutGlobalScopes()
+        $totale = Quota::ovunque()
             ->where('associazione_id', $corso->associazione_id)
             ->whereIn('categoria', self::CATEGORIE_BASE)
             ->whereNotNull('data_pagamento')

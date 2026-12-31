@@ -111,7 +111,7 @@ class DatiPersonali
                 ->map(fn (Model $v) => ['campo' => $v->campo?->nome_campo, 'valore' => $v->valore])->all(),
             'tessere' => $this->righe($socio->tessere()->orderBy('data_emissione')->get()),
             // Lo stato segue la data di pagamento: la colonna può essere rimasta indietro
-            'quote' => $socio->quote()->orderBy('anno')->get()
+            'quote' => $socio->quote()->conAnnullate()->orderBy('anno')->get()
                 ->map(fn (Quota $q) => $this->riga($q, ['stato' => $q->statoCalcolato()], ['stato']))->all(),
             'mandati_sepa' => $this->righe(MandatoSepa::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('firmato_il')->get()),
             'pagamenti_unici' => $this->pagamentiUnici('socio_id', $socio->id),

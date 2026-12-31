@@ -7,7 +7,7 @@ use App\Services\Economia\EstrattoContoService;
 
 /**
  * Estratto conto del socio (issue #61): ogni creazione, pagamento, cambio di
- * importo o di socio ed eliminazione di una quota si riflette in righe di
+ * importo o di socio, annullo ed eliminazione di una quota si riflette in righe di
  * addebito, pagamento o storno. Le righe si scrivono nello stesso processo
  * della modifica: se la modifica è in una transazione, ne fanno parte.
  */
@@ -17,7 +17,7 @@ class QuotaObserver
 
     public function saved(Quota $quota): void
     {
-        if ($quota->wasRecentlyCreated || $quota->wasChanged(['importo', 'socio_id', 'data_pagamento'])) {
+        if ($quota->wasRecentlyCreated || $quota->wasChanged(['importo', 'socio_id', 'data_pagamento', 'annullata_at'])) {
             $this->estrattoConto->sincronizzaQuota($quota);
         }
     }

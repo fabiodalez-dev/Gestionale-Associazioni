@@ -3,6 +3,7 @@
 namespace App\Http\Requests\DocumentiVerbaliScadenze;
 
 use App\Models\Documento;
+use App\Rules\FotoSenzaPosizione;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -20,10 +21,12 @@ class StoreDocumentoRequest extends FormRequest
     {
         return [
             'document_file' => [
+                'bail',
                 'required',
                 'file',
                 'max:10240', // 10 MB
                 'mimes:'.implode(',', Documento::ESTENSIONI_PERMESSE),
+                new FotoSenzaPosizione(documento: true),
             ],
             'descrizione' => ['nullable', 'string'],
             'categoria' => ['nullable', 'string', 'max:100'],

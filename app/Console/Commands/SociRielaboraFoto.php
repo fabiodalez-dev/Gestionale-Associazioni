@@ -69,6 +69,9 @@ class SociRielaboraFoto extends Command
 
         $this->info("Foto rielaborate: {$elaborate}, già a posto: {$saltate}, con errori: {$errori}");
 
-        return $errori > 0 ? self::FAILURE : self::SUCCESS;
+        // Qui perché ogni aggiornamento lancia già questo comando, anche partendo da una versione che non conosce l'altro
+        $pubbliche = $this->call('app:pulisci-foto');
+
+        return $errori > 0 || $pubbliche !== self::SUCCESS ? self::FAILURE : self::SUCCESS;
     }
 }

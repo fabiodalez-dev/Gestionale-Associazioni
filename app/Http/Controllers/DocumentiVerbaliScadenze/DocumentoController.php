@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\DocumentiVerbaliScadenze\StoreDocumentoRequest;
 use App\Models\Documento;
 use App\Support\Media\NomeFileSicuro;
-use App\Support\Media\RiduciImmagine;
+use App\Support\Media\PulisciFoto;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,9 +74,6 @@ class DocumentoController extends Controller
     public function store(StoreDocumentoRequest $request): RedirectResponse
     {
         $file = $request->file('document_file');
-        // Prima di leggere la dimensione: foto ridotta e senza EXIF
-        RiduciImmagine::applica($file);
-
         try {
             DB::transaction(function () use ($request, $file) {
                 $documento = Documento::create([
@@ -133,6 +130,10 @@ class DocumentoController extends Controller
             'categoria_pubblica' => ['required', 'string', Rule::in(Documento::CATEGORIE_PUBBLICHE)],
         ], [], ['categoria_pubblica' => 'categoria pubblica']);
 
+        if (! PulisciFoto::documento($documento)) {
+            return back()->with('error', self::FOTO_CON_DATI);
+        }
+
         $documento->update([
             'pubblico' => true,
             'categoria_pubblica' => $validated['categoria_pubblica'],
@@ -140,6 +141,8 @@ class DocumentoController extends Controller
 
         return back()->with('success', 'Documento pubblicato sulla pagina Trasparenza.');
     }
+
+    private const FOTO_CON_DATI = 'Questa foto contiene dati nascosti, come il luogo dello scatto, che non si riescono a togliere: resta interna. Salvala più piccola e caricala di nuovo.';
 
     /** Mostra il documento ai soci nella loro area, o lo riporta interno. */
     public function visibilita(Request $request, Documento $documento): RedirectResponse
@@ -149,6 +152,9 @@ class DocumentoController extends Controller
 
         if ($documento->pubblico) {
             return back()->with('warning', 'Il documento è pubblico: lo vedono già tutti, anche i soci. Per riservarlo ai soci toglilo prima dalla Trasparenza.');
+        }
+        if ($perSoci && ! PulisciFoto::documento($documento)) {
+            return back()->with('error', self::FOTO_CON_DATI);
         }
         $documento->update(['visibile_ai_soci' => $perSoci]);
 
@@ -165,6 +171,10 @@ class DocumentoController extends Controller
 
         if ($documento->visibile_ai_soci) {
             return back()->with('error', 'Questo documento è per i soci: un link lo aprirebbe a chiunque. I soci lo trovano nella loro area.');
+        }
+
+        if (! PulisciFoto::documento($documento)) {
+            return back()->with('error', self::FOTO_CON_DATI);
         }
 
         $url = URL::temporarySignedRoute(

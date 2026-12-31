@@ -2,7 +2,9 @@
 
 namespace App\Support\Media;
 
+use GdImage;
 use Illuminate\Http\UploadedFile;
+use RuntimeException;
 use Spatie\Image\Enums\ImageDriver;
 use Spatie\Image\Image;
 use Throwable;
@@ -41,6 +43,9 @@ final class RiduciImmagine
 
     private const QUALITA = 85;
 
+    /** Un file già archiviato si ricodifica una volta in più: si perde il meno possibile. */
+    private const QUALITA_ARCHIVIO = 95;
+
     /**
      * Estensioni senza le quali il file resta com'era: GD per ricodificare,
      * exif e fileinfo per l'orientamento (GdDriver::setExif). Pubblica solo
@@ -74,6 +79,20 @@ final class RiduciImmagine
     }
 
     /**
+     * True se è un'immagine che ha ancora metadati. Un file di altro tipo non ne ha di questi.
+     *
+     * @phpstan-impure dopo applica() la risposta può cambiare
+     */
+    public static function conMetadati(UploadedFile|string $file): bool
+    {
+        $percorso = $file instanceof UploadedFile ? $file->getRealPath() : $file;
+        $info = is_string($percorso) && is_file($percorso) ? @getimagesize($percorso) : false;
+        $formato = $info !== false ? (self::FORMATI[$info['mime']] ?? null) : null;
+
+        return $formato !== null && self::haMetadati((string) $percorso, $formato);
+    }
+
+    /**
      * Per le immagini che vede chiunque: applica() e poi controlla che i
      * metadati non ci siano più.
      */
@@ -88,9 +107,14 @@ final class RiduciImmagine
     }
 
     /**
+     * Si lavora su una copia nella stessa cartella, che prende il posto
+     * dell'originale solo se è intera e pulita: con il disco pieno o un
+     * processo interrotto resta il file di prima.
+     *
+     * @param  bool  $riduci  false per un file già archiviato: si tolgono i metadati e resta grande com'è
      * @return bool true se il file è stato riscritto
      */
-    public static function applica(UploadedFile|string $file): bool
+    public static function applica(UploadedFile|string $file, bool $riduci = true): bool
     {
         $percorso = $file instanceof UploadedFile ? $file->getRealPath() : $file;
         if (! is_string($percorso) || ! is_file($percorso)) {
@@ -112,16 +136,18 @@ final class RiduciImmagine
             return false;
         }
 
-        $grande = max($info[0], $info[1]) > self::LATO_MASSIMO;
+        $grande = $riduci && max($info[0], $info[1]) > self::LATO_MASSIMO;
         if (! $grande && ! self::haMetadati($percorso, $formato)) {
             return false;
         }
 
+        $copia = null;
         try {
             // loadFile applica l'orientamento EXIF (autoRotate)
             $immagine = Image::useImageDriver(ImageDriver::Gd)->loadFile($percorso);
 
-            if (max($immagine->getWidth(), $immagine->getHeight()) > self::LATO_MASSIMO) {
+            if ($grande) {
+                self::senzaTavolozza($immagine->image());
                 $immagine->getWidth() >= $immagine->getHeight()
                     ? $immagine->width(self::LATO_MASSIMO)
                     : $immagine->height(self::LATO_MASSIMO);
@@ -129,18 +155,68 @@ final class RiduciImmagine
 
             $immagine->format($formato);
             if ($formato !== 'png') {
-                $immagine->quality(self::QUALITA);
+                $immagine->quality($riduci ? self::QUALITA : self::QUALITA_ARCHIVIO);
             }
-            $immagine->save($percorso);
+
+            $copia = (string) tempnam(dirname($percorso), 'foto');
+            $immagine->save($copia);
+            if (! self::intera($copia, $formato) || self::haMetadati($copia, $formato)) {
+                throw new RuntimeException('Copia senza metadati non riuscita: resta il file di prima');
+            }
+            // tempnam crea file leggibili solo da chi li crea
+            chmod($copia, (int) fileperms($percorso) & 0777);
+            // Da terminale, magari come root: il file deve restare di chi serve le pagine
+            if (fileowner($copia) !== fileowner($percorso) && ! @chown($copia, (int) fileowner($percorso))) {
+                throw new RuntimeException('Il file è di un altro utente: va ripulito da quello che serve il sito');
+            }
+            if (filegroup($copia) !== filegroup($percorso)) {
+                @chgrp($copia, (int) filegroup($percorso));
+            }
+            if (! rename($copia, $percorso)) {
+                throw new RuntimeException('Copia senza metadati non salvata: resta il file di prima');
+            }
         } catch (Throwable $e) {
             report($e);
 
             return false;
         } finally {
+            if ($copia !== null && is_file($copia)) {
+                @unlink($copia);
+            }
             clearstatcache(true, $percorso);
         }
 
         return true;
+    }
+
+    /**
+     * Un PNG a tavolozza con il fondo trasparente, ridotto così com'è,
+     * diventa nero: i colori passano prima a 32 bit, con la loro trasparenza.
+     */
+    private static function senzaTavolozza(mixed $gd): void
+    {
+        if ($gd instanceof GdImage && ! imageistruecolor($gd)) {
+            imagepalettetotruecolor($gd);
+            imagecolortransparent($gd, -1);
+            imagealphablending($gd, false);
+            imagesavealpha($gd, true);
+        }
+    }
+
+    /** Il file finisce come deve: con il disco pieno resterebbe a metà. */
+    private static function intera(string $percorso, string $formato): bool
+    {
+        clearstatcache(true, $percorso);
+        $byte = (int) @filesize($percorso);
+        if ($byte < 12) {
+            return false;
+        }
+
+        return match ($formato) {
+            'jpg' => file_get_contents($percorso, offset: $byte - 2) === "\xFF\xD9",
+            'png' => file_get_contents($percorso, offset: $byte - 8, length: 4) === 'IEND',
+            default => unpack('V', (string) file_get_contents($percorso, offset: 4, length: 4))[1] + 8 === $byte,
+        };
     }
 
     /**

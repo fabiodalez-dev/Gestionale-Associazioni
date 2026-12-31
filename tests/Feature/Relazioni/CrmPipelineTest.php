@@ -56,6 +56,28 @@ class CrmPipelineTest extends TestCase
             ->assertSee('Sponsor e partner')->assertSee('Trattativa')->assertDontSee('Roberto Fabbri');
     }
 
+    /** Il comportamento dei pulsanti è in tests/e2e/specs/73-crm-senza-trascinare.spec.ts. */
+    public function test_le_schede_si_aprono_e_si_spostano_senza_trascinare(): void
+    {
+        $this->nuova(['titolo' => 'Rossi & figli']);
+        $html = (string) $this->get(route('crm.index'))->assertOk()
+            ->assertSee('<button type="button" class="kanban-apri" title="Apri la scheda">Rossi &amp; figli</button>', false)
+            ->assertSee('data-crm-muovi="su" aria-label="Sposta su: Rossi &amp; figli"', false)
+            ->assertSee('data-crm-muovi="giu" aria-label="Sposta giù: Rossi &amp; figli"', false)
+            ->assertSee('role="status" aria-live="polite" id="crmEsito"', false)->getContent();
+        // La scheda resta un articolo, con dentro titolo e pulsanti veri
+        $this->assertSame(1, preg_match('/<article class="kanban-card[^>]*>/', $html, $scheda));
+        $this->assertDoesNotMatchRegularExpression('/role=|tabindex=/', $scheda[0]);
+
+        // Chi può solo guardare legge il titolo e non trova pulsanti che non funzionerebbero
+        $guarda = Role::findOrCreate('solo_relazioni_crm', 'web');
+        $guarda->syncPermissions(['relazioni.view']);
+        $utente = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
+        $utente->syncRoles([$guarda]);
+        $this->actingAs($utente)->get(route('crm.index'))->assertOk()->assertSee('Rossi &amp; figli', false)
+            ->assertDontSee('kanban-apri', false)->assertDontSee('data-crm-muovi', false);
+    }
+
     public function test_crea_modifica_e_elimina(): void
     {
         $this->post(route('crm.store'), [

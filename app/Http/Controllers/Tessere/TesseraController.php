@@ -163,7 +163,7 @@ class TesseraController extends Controller
             ->map(fn ($r) => [
                 'tipo' => (string) $r->tipo,
                 'cnt' => (int) $r->cnt,
-                'ricavi' => (int) round((float) $r->ricavi),
+                'ricavi' => round((float) $r->ricavi, 2),
             ]);
 
         $sociAttivi = Socio::query()

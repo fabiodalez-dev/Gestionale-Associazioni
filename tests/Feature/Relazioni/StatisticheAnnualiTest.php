@@ -90,6 +90,10 @@ class StatisticheAnnualiTest extends TestCase
         $response->assertSee('Statistiche annuali');
         $response->assertSee('Nuovi soci');
 
+        // Il grafico dice a voce gli stessi numeri
+        $response->assertSee('id="chartConfronto" height="120" role="img"', false)
+            ->assertSee('aria-label="Confronto fra 2024 e 2025: Nuovi soci da 5 a 2, Cessazioni da', false);
+
         $dati = $response->viewData('dati');
         $this->assertSame(2, $dati['corrente']['nuovi_soci']);
         $this->assertSame(5, $dati['precedente']['nuovi_soci']);

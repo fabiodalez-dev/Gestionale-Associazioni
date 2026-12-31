@@ -33,6 +33,21 @@ class ReportEconomicoTest extends TestCase
             ->assertForbidden();
     }
 
+    /** Chi non vede il grafico legge gli stessi numeri: un riassunto nel nome e i mesi in tabella. */
+    public function test_il_grafico_mensile_si_legge_anche_senza_vederlo(): void
+    {
+        $dati = ['associazione_id' => $this->associazione->id];
+        Movimento::factory()->entrata()->create($dati + ['importo' => 1234.5, 'data' => '2026-02-10']);
+        Movimento::factory()->uscita()->create($dati + ['importo' => 40, 'data' => '2026-03-05']);
+
+        $this->actingAs($this->admin)->get(route('report-economico.index', ['dal' => '2026-01-01', 'al' => '2026-03-31']))->assertOk()
+            ->assertSee('role="img"', false)
+            ->assertSee('aria-label="Entrate e uscite mese per mese dal 01/01/2026 al 31/03/2026: in tutto 1.234,50 € di entrate e 40,00 € di uscite.', false)
+            ->assertSee('<caption class="caption-top">Entrate e uscite mese per mese, dal 01/01/2026 al 31/03/2026</caption>', false)
+            // Anche il mese senza movimenti
+            ->assertSeeInOrder(['Mostra i dati in tabella', 'gennaio 2026', '0,00 €', '0,00 €', 'febbraio 2026', '1.234,50 €', '0,00 €', 'marzo 2026', '0,00 €', '40,00 €']);
+    }
+
     public function test_report_calcola_totali_e_serie_mensile_del_periodo(): void
     {
         $categoria = CategoriaMovimento::factory()->entrata()->create([

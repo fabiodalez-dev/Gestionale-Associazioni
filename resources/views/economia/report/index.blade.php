@@ -93,10 +93,20 @@
         <div class="card h-100">
             <div class="card-header"><i class="bi bi-bar-chart me-1"></i>Andamento mensile</div>
             <div class="card-body">
-                <canvas id="chartMensile" height="220"
+                @php
+                    $euro = fn (float $v): string => number_format($v, 2, ',', '.').' €';
+                    $periodo = 'dal '.$dal->format('d/m/Y').' al '.$al->format('d/m/Y');
+                @endphp
+                <canvas id="chartMensile" height="220" role="img"
+                        aria-label="Entrate e uscite mese per mese {{ $periodo }}: in tutto {{ $euro($totaleEntrate) }} di entrate e {{ $euro($totaleUscite) }} di uscite. I valori di ogni mese sono nella tabella qui sotto."
                         data-labels='@json(array_keys($mensile))'
                         data-entrate='@json(array_column($mensile, 'entrate'))'
                         data-uscite='@json(array_column($mensile, 'uscite'))'></canvas>
+                @include('partials.dati-grafico', [
+                    'titolo' => 'Entrate e uscite mese per mese, '.$periodo,
+                    'colonne' => ['Mese', 'Entrate', 'Uscite'],
+                    'righe' => collect($mensile)->map(fn (array $m, string $mese): array => [\Carbon\Carbon::createFromFormat('!Y-m', $mese)->locale('it')->translatedFormat('F Y'), $euro($m['entrate']), $euro($m['uscite'])]),
+                ])
             </div>
         </div>
     </div>

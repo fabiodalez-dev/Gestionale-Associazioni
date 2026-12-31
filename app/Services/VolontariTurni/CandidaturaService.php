@@ -24,19 +24,22 @@ class CandidaturaService
 {
     public function __construct(
         private readonly PostiTurnoService $posti = new PostiTurnoService,
+        private readonly RegistroVolontari $registro = new RegistroVolontari,
     ) {}
 
     /**
      * Il socio si candida a un turno aperto e compatibile.
      * Con turno.auto_conferma → confermato subito; altrimenti proposto
-     * e l'admin viene avvisato. Riusa una eventuale assegnazione
+     * e l'admin viene avvisato. Resta proposto anche chi non è nel registro
+     * dei volontari, se il turno lo chiede. Riusa una eventuale assegnazione
      * precedentemente rinunciata (unique turno+socio).
      *
      * @throws ValidationException se il turno è chiuso o senza posti
      */
     public function candidati(Turno $turno, Socio $socio): TurnoAssegnazione
     {
-        $stato = $turno->auto_conferma
+        $scoperto = $this->registro->daVerificarePrima($turno, $socio->id);
+        $stato = $turno->auto_conferma && ! $scoperto
             ? TurnoAssegnazione::STATO_CONFERMATO
             : TurnoAssegnazione::STATO_PROPOSTO;
 
@@ -47,7 +50,7 @@ class CandidaturaService
         $assegnazione = $this->posti->occupa($turno, $socio->id, $stato, richiediApertura: true);
 
         if ($assegnazione->stato === TurnoAssegnazione::STATO_PROPOSTO) {
-            $this->avvisaAdmin($assegnazione, new CandidaturaTurnoNotification($assegnazione));
+            $this->avvisaAdmin($assegnazione, new CandidaturaTurnoNotification($assegnazione, $scoperto));
         }
 
         return $assegnazione;

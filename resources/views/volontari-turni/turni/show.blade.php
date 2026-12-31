@@ -16,6 +16,7 @@
                 {{ $turno->data->format('d/m/Y') }} · {{ substr((string) $turno->ora_inizio, 0, 5) }}–{{ substr((string) $turno->ora_fine, 0, 5) }}
                 <span class="badge {{ $turno->isAperto() ? 'bg-primary' : 'bg-secondary' }} ms-1">{{ ucfirst($turno->stato) }}</span>
                 @if ($turno->auto_conferma)<span class="badge bg-info text-dark">Auto-conferma</span>@endif
+                @if ($turno->richiede_registro_volontari)<span class="badge bg-info text-dark">Solo chi è nel registro dei volontari</span>@endif
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
@@ -28,6 +29,18 @@
             </form>
         </div>
     </div>
+
+    @if (session('copertura'))
+        <div class="alert alert-warning" role="alert">
+            <p>La copertura assicurativa di <strong>{{ session('copertura.nome') }}</strong> per il {{ $turno->data->format('d/m/Y') }} è da verificare: questo turno chiede l'iscrizione nel registro dei volontari almeno dal giorno prima.</p>
+            <form method="POST" action="{{ session('copertura.url') }}" class="d-flex flex-wrap gap-2">
+                @csrf
+                @foreach (session('copertura.campi') as $campo => $valore)<input type="hidden" name="{{ $campo }}" value="{{ $valore }}">@endforeach
+                <button type="submit" name="copertura_verificata" value="1" class="btn btn-warning">Conferma lo stesso</button>
+                @can('viewAny', \App\Models\VolontarioRegistro::class)<a href="{{ route('registro-volontari.index') }}" class="btn btn-outline-secondary">Apri il registro dei volontari</a>@endcan
+            </form>
+        </div>
+    @endif
 
     <div class="row g-3 mb-3">
         <div class="col-md-3"><div class="card text-center"><div class="card-body py-2">
@@ -69,6 +82,7 @@
                                 Aspettiamo la risposta di chi lascia il turno.
                             @else
                                 @can('update', $turno)
+                                    @if ($daVerificare($scambio))<p class="text-danger-emphasis mb-0 mt-1">Prima di approvare controlla la copertura assicurativa: il turno chiede l'iscrizione nel registro dei volontari.</p>@endif
                                     <form method="POST" action="{{ route('turni.scambio', [$turno, $scambio]) }}" class="d-flex flex-wrap gap-2 mt-2">
                                         @csrf
                                         <input type="hidden" name="sostituto" value="{{ $scambio->sostituto_id }}">

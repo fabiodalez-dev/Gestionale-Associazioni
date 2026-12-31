@@ -154,10 +154,23 @@ class RegistroVolontari
             || (! VolontarioRegistro::query()->exists() && ! PolizzaVolontari::query()->exists())) {
             return [];
         }
+
+        return $this->scoperti($turno, $soci);
+    }
+
+    /**
+     * Chi, il giorno del turno, non è ancora coperto. Senza guardare i permessi: serve a
+     * decidere se confermare, non va mostrato a chi non legge il registro.
+     *
+     * @param  list<string>  $soci
+     * @return array<string, string> socio => perché
+     */
+    private function scoperti(Turno $turno, array $soci): array
+    {
         $giorno = $turno->data->toDateString();
-        $schede = Socio::query()->withoutGlobalScope('sede')->whereKey($soci)->get(['id', 'codice_fiscale']);
+        $schede = Socio::query()->withoutGlobalScopes()->where('associazione_id', $turno->associazione_id)->whereKey($soci)->get(['id', 'codice_fiscale']);
         $codici = $schede->pluck('codice_fiscale')->filter()->map(fn ($c): string => strtoupper((string) $c))->values()->all();
-        $righe = VolontarioRegistro::query()
+        $righe = VolontarioRegistro::query()->withoutGlobalScopes()->where('associazione_id', $turno->associazione_id)
             ->where(fn (Builder $q) => $q->whereIn('socio_id', $soci)->orWhere(fn (Builder $s) => $s->whereNull('socio_id')->whereIn('codice_fiscale', $codici)))
             ->whereDate('iniziato_il', '<=', $giorno)
             ->where(fn (Builder $q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', $giorno))
@@ -175,6 +188,15 @@ class RegistroVolontari
         }
 
         return $avvisi;
+    }
+
+    /**
+     * Il turno chiede l'iscrizione nel registro e a questo socio manca? L'assicurazione
+     * decorre dalle 24 del giorno dell'iscrizione: chi si iscrive quel giorno non basta.
+     */
+    public function daVerificarePrima(Turno $turno, string $socioId): bool
+    {
+        return $turno->richiede_registro_volontari && $this->scoperti($turno, [$socioId]) !== [];
     }
 
     /** Avviso dopo un'assegnazione, null se non c'è niente da dire. */

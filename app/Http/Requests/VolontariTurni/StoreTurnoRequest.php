@@ -42,6 +42,7 @@ class StoreTurnoRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:2000'],
             'stato' => ['nullable', Rule::in(Turno::STATI)],
             'auto_conferma' => ['nullable', 'boolean'],
+            'richiede_registro_volontari' => ['nullable', 'boolean'],
         ];
     }
 
@@ -94,6 +95,7 @@ class StoreTurnoRequest extends FormRequest
             'note' => $this->validated('note'),
             'stato' => $this->input('stato', Turno::STATO_APERTO),
             'auto_conferma' => $this->boolean('auto_conferma'),
+            'richiede_registro_volontari' => $this->boolean('richiede_registro_volontari'),
         ];
     }
 }

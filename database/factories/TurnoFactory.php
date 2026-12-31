@@ -29,6 +29,7 @@ class TurnoFactory extends Factory
             'note' => null,
             'stato' => Turno::STATO_APERTO,
             'auto_conferma' => false,
+            'richiede_registro_volontari' => false,
         ];
     }
 

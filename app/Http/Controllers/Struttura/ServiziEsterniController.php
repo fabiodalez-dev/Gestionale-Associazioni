@@ -135,7 +135,7 @@ class ServiziEsterniController extends Controller
     {
         $associazione = $this->associazione();
         $this->authorize('manageSettings', $associazione);
-        $associazione->impostazioni(VolontariatoSettings::class)->aggiorna(['sostituti' => $request->boolean('sostituti'), 'approva_sostituti' => $request->boolean('approva_sostituti')]);
+        $associazione->impostazioni(VolontariatoSettings::class)->aggiorna(['sostituti' => $request->boolean('sostituti'), 'approva_sostituti' => $request->boolean('approva_sostituti'), 'copertura_turni' => $request->boolean('copertura_turni')]);
 
         return redirect()->route('configurazioni.index', ['section' => 'volontariato'])->with('success', 'Impostazioni salvate.');
     }

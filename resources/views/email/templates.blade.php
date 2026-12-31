@@ -169,6 +169,8 @@ const editor = grapesjs.init({
     container: '#gjs-editor',
     height: '560px',
     storageManager: false,
+    // Senza, GrapesJS prende le icone da un sito esterno
+    cssIcons: @json(asset('assets/vendor/font-awesome/css/font-awesome.min.css')),
     canvasCss: emailCanvasCss,
     // Il preset si registra come window['grapesjs-preset-newsletter']: con il
     // nome 'gjs-preset-newsletter' GrapesJS non lo trovava e lo saltava

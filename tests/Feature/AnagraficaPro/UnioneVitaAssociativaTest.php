@@ -47,6 +47,7 @@ use App\Models\StoricoAttivitaSocio;
 use App\Models\Tag;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
+use App\Models\TurnoContributo;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Models\ValoreCampoPersonalizzato;
@@ -179,9 +180,11 @@ class UnioneVitaAssociativaTest extends TestCase
         $turno = Turno::factory()->create(['associazione_id' => $this->associazione->id]);
         $assegnazione = $this->assegnazione($turno, $this->doppia, ['ore_effettive' => 3]);
         $scambio = $this->crea(ScambioTurno::class, ['assegnazione_id' => $assegnazione->id]);
+        $racconto = TurnoContributo::create(['associazione_id' => $this->associazione->id, 'turno_id' => $turno->id, 'socio_id' => $this->doppia->id, 'testo' => 'Tutto bene']);
 
         $esito = $this->unisci();
 
+        $this->assertDelPrincipale($racconto);
         $this->assertDelPrincipale($assegnazione);
         $this->assertSame('3.00', $assegnazione->fresh()->ore_effettive);
         $this->assertTrue($scambio->fresh()->aperto);

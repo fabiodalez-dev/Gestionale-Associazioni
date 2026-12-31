@@ -5371,6 +5371,11 @@ CREATE TABLE `turni` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `richiede_registro_volontari` tinyint(1) NOT NULL DEFAULT '0',
+  `luogo` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `latitudine` decimal(9,6) DEFAULT NULL,
+  `longitudine` decimal(9,6) DEFAULT NULL,
+  `revisione` int unsigned NOT NULL DEFAULT '0',
+  `esito_sopralluogo` text COLLATE utf8mb4_unicode_ci,
   PRIMARY KEY (`id`),
   KEY `idx_turni_assoc_data` (`associazione_id`,`data`),
   KEY `idx_turni_assoc_stato_data` (`associazione_id`,`stato`,`data`),
@@ -5405,6 +5410,24 @@ CREATE TABLE `turni_assegnazioni` (
   CONSTRAINT `turni_assegnazioni_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `turni_assegnazioni_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE CASCADE,
   CONSTRAINT `turni_assegnazioni_turno_id_foreign` FOREIGN KEY (`turno_id`) REFERENCES `turni` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `turni_contributi`;
+CREATE TABLE `turni_contributi` (
+  `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `turno_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `socio_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `testo` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `turni_contributi_associazione_id_foreign` (`associazione_id`),
+  KEY `turni_contributi_turno_id_foreign` (`turno_id`),
+  KEY `turni_contributi_socio_id_foreign` (`socio_id`),
+  CONSTRAINT `turni_contributi_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `turni_contributi_socio_id_foreign` FOREIGN KEY (`socio_id`) REFERENCES `soci` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `turni_contributi_turno_id_foreign` FOREIGN KEY (`turno_id`) REFERENCES `turni` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `tutele`;
@@ -6062,6 +6085,8 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_160002_add_telegram_inviato_at_to_raccolte_and_mansioni_tables', 1),
 ('2026_12_31_170001_add_scheda_uscita_to_eventi_table', 1),
 ('2026_12_31_170002_add_emergenza_to_prenotazione_partecipanti_table', 1),
-('2026_12_31_170003_add_richiede_registro_volontari_to_turni_table', 1);
+('2026_12_31_170003_add_richiede_registro_volontari_to_turni_table', 1),
+('2026_12_31_170004_add_ritrovo_e_relazione_to_turni_table', 1),
+('2026_12_31_170005_create_turni_contributi_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

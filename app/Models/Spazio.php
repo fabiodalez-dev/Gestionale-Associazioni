@@ -62,6 +62,16 @@ class Spazio extends Model
         'soci_ore_annullo' => 24,
     ];
 
+    protected static function booted(): void
+    {
+        // Sul calendario dei volontari il turno porta il nome dello spazio
+        static::updated(function (self $spazio): void {
+            if ($spazio->wasChanged('nome')) {
+                Turno::query()->withoutGlobalScopes()->where('spazio_id', $spazio->id)->toBase()->increment('revisione');
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

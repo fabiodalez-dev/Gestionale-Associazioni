@@ -8,6 +8,7 @@ use App\Models\RichiestaSegreteria;
 use App\Models\RimborsoSpese;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
+use App\Services\VolontariTurni\RelazioneTurno;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Spatie\PersonalDataExport\PersonalDataSelection;
@@ -78,6 +79,13 @@ class ArchivioDatiPersonali
                     if (is_file($file->getPath())) {
                         $selezione->add(DatiPersonali::percorsoRimborso($rimborso, $file), (string) file_get_contents($file->getPath()));
                     }
+                }
+            }
+
+            // Foto e tracce caricate dopo i turni
+            foreach (RelazioneTurno::fileDi($titolare) as $file) {
+                if (is_file($file->getPath())) {
+                    $selezione->add(DatiPersonali::percorsoTurno($file), (string) file_get_contents($file->getPath()));
                 }
             }
 

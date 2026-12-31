@@ -99,7 +99,7 @@ class CalendarioPersonaleService
 
         // Turni di volontariato proposti o confermati
         $assegnazioni = TurnoAssegnazione::query()->withoutGlobalScopes()
-            ->with(['turno' => fn ($q) => $q->withoutGlobalScopes()])
+            ->with(['turno' => fn ($q) => $q->withoutGlobalScopes()->with(['spazio' => fn ($s) => $s->withoutGlobalScopes(), 'evento' => fn ($e) => $e->withoutGlobalScopes()])])
             ->where('associazione_id', $associazione->id)
             ->where('socio_id', $socio->id)
             ->whereIn('stato', [TurnoAssegnazione::STATO_PROPOSTO, TurnoAssegnazione::STATO_CONFERMATO])
@@ -113,6 +113,7 @@ class CalendarioPersonaleService
             }
 
             [$inizio, $fine] = $this->orariTurno($turno->data, $turno->ora_inizio, $turno->ora_fine);
+            $ritrovo = $turno->ritrovo();
             $proposto = $assegnazione->stato === TurnoAssegnazione::STATO_PROPOSTO ? ' (da confermare)' : '';
 
             $voci->push(new VoceCalendario(
@@ -121,7 +122,10 @@ class CalendarioPersonaleService
                 titolo: 'Turno: '.$turno->titolo.$proposto,
                 fine: $fine,
                 giornaliero: $fine === null,
-                aggiornatoIl: $assegnazione->updated_at,
+                luogo: $ritrovo['luogo'] ?? null,
+                aggiornatoIl: collect([$assegnazione->updated_at, $turno->updated_at])->max(),
+                revisione: (int) $turno->revisione,
+                geo: isset($ritrovo['coordinate']) ? str_replace(', ', ';', $ritrovo['coordinate']) : null,
             ));
         }
 

@@ -41,7 +41,7 @@ class TurniPromemoria extends Command
             ->where('titolo', 'not like', 'Ore manuali%')
             // Evento annullato: il turno resta da sistemare a mano, ma non si ricorda
             ->whereDoesntHave('evento', fn ($q) => $q->withoutGlobalScopes()->whereNotNull('annullato_at'))
-            ->with(['spazio', 'assegnazioni' => fn ($q) => $q->where('stato', TurnoAssegnazione::STATO_CONFERMATO)->with('socio')])
+            ->with(['spazio', 'evento' => fn ($q) => $q->withoutGlobalScopes(), 'assegnazioni' => fn ($q) => $q->where('stato', TurnoAssegnazione::STATO_CONFERMATO)->with('socio')])
             ->get();
 
         foreach ($turni as $turno) {

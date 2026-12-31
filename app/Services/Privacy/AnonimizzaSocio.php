@@ -41,12 +41,15 @@ use App\Models\SchedaMinore;
 use App\Models\Socio;
 use App\Models\SocioTag;
 use App\Models\StoricoAttivitaSocio;
+use App\Models\TurnoContributo;
 use App\Models\Tutela;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Models\VerbaleFirmatario;
 use App\Models\ViaggioMezzo;
 use App\Services\PresenzeSede\AnonimizzaPresenzeService;
+use App\Services\VolontariTurni\RelazioneTurno;
 use Illuminate\Support\Facades\DB;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Riduce la scheda di un socio cessato a ciò che serve al libro soci: nome,
@@ -80,6 +83,8 @@ class AnonimizzaSocio
         RichiestaRecesso::class => ['richiedente', 'motivo', 'account_id'],
         // Il foglio di viaggio resta, senza chi guidava
         ViaggioMezzo::class => ['socio_id'],
+        // Com'è andato il turno resta all'associazione, senza chi l'ha scritto
+        TurnoContributo::class => ['socio_id'],
     ];
 
     private const CAMPI_VUOTI = [
@@ -112,6 +117,9 @@ class AnonimizzaSocio
                 foreach (self::DA_SVUOTARE as $modello => $campi) {
                     $modello::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->toBase()->update(array_fill_keys($campi, null));
                 }
+
+                // I file caricati dopo un turno restano al turno, senza più dire di chi sono
+                RelazioneTurno::fileDi($socio)->each(fn (Media $f) => $f->forgetCustomProperty('socio_id')->save());
 
                 // La scelta sulle email resta la sua: senza indirizzo non parte niente, e vale di nuovo se rientra
                 $socio->forceFill(array_fill_keys(self::CAMPI_VUOTI, null) + [

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Models\Concerns\HaCoordinate;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
 use App\Support\Media\TracciaGpx;
@@ -31,6 +32,7 @@ class Evento extends Model implements HasMedia
     public const SEDE_FACOLTATIVA = true;
 
     use BelongsToAssociazione;
+    use HaCoordinate;
     use HasDefaultActivityLog;
     use HasFactory;
     use HasUuids;
@@ -167,6 +169,12 @@ class Evento extends Model implements HasMedia
             if ($prezzo !== null && (float) $evento->prezzo !== $prezzo) {
                 $evento->prezzo_senza_tariffe = $evento->prezzo;
                 $evento->prezzo = $prezzo;
+            }
+        });
+        // Un turno senza un luogo suo mostra quello dell'evento: anche la sua voce va sostituita
+        static::updated(function (self $evento): void {
+            if ($evento->wasChanged(['luogo', 'latitudine', 'longitudine', 'stato_pubblicazione'])) {
+                Turno::query()->withoutGlobalScopes()->where('evento_id', $evento->id)->toBase()->increment('revisione');
             }
         });
         // Evento spostato a un altro giorno: i saldi da pagare seguono la nuova
@@ -308,18 +316,6 @@ class Evento extends Model implements HasMedia
         $chiede = $this->datiPartecipanti();
 
         return $chiede['raccogli'] || $chiede['telefono'] || $chiede['presa_visione'] !== '';
-    }
-
-    /** «45.464200, 9.190000», come le scrivono le mappe; null se il ritrovo non ha un punto. */
-    public function coordinate(): ?string
-    {
-        return $this->latitudine === null || $this->longitudine === null ? null : $this->latitudine.', '.$this->longitudine;
-    }
-
-    /** Link alla mappa: niente mappe incorporate, così nessuno riceve l'indirizzo di chi guarda la pagina. */
-    public function mappa(): ?string
-    {
-        return $this->coordinate() === null ? null : "https://www.openstreetmap.org/?mlat={$this->latitudine}&mlon={$this->longitudine}#map=16/{$this->latitudine}/{$this->longitudine}";
     }
 
     /** Il PDF da leggere prima di confermare la presa visione. */

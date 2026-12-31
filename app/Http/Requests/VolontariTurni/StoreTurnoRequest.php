@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\VolontariTurni;
 
+use App\Http\Requests\Concerns\CoordinateRitrovo;
 use App\Models\Evento;
 use App\Models\Mansione;
 use App\Models\Progetto;
@@ -18,9 +19,16 @@ use Illuminate\Validation\Validator;
  */
 class StoreTurnoRequest extends FormRequest
 {
+    use CoordinateRitrovo;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->preparaCoordinate();
     }
 
     /**
@@ -40,6 +48,8 @@ class StoreTurnoRequest extends FormRequest
             // f.14 piano "Organizzazione 3": progetto collegato al turno (opzionale)
             'progetto_id' => ['nullable', 'uuid'],
             'note' => ['nullable', 'string', 'max:2000'],
+            'luogo' => ['nullable', 'string', 'max:200'],
+            ...$this->regoleCoordinate(),
             'stato' => ['nullable', Rule::in(Turno::STATI)],
             'auto_conferma' => ['nullable', 'boolean'],
             'richiede_registro_volontari' => ['nullable', 'boolean'],
@@ -93,6 +103,9 @@ class StoreTurnoRequest extends FormRequest
             'spazio_id' => $this->validated('spazio_id'),
             'progetto_id' => $this->validated('progetto_id'),
             'note' => $this->validated('note'),
+            'luogo' => $this->validated('luogo'),
+            'latitudine' => $this->validated('latitudine'),
+            'longitudine' => $this->validated('longitudine'),
             'stato' => $this->input('stato', Turno::STATO_APERTO),
             'auto_conferma' => $this->boolean('auto_conferma'),
             'richiede_registro_volontari' => $this->boolean('richiede_registro_volontari'),

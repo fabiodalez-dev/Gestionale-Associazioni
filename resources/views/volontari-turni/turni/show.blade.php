@@ -57,12 +57,13 @@
         </div></div></div>
     </div>
 
-    @if ($turno->mansione || $turno->evento || $turno->spazio || $turno->note)
+    @if ($turno->mansione || $turno->evento || $turno->spazio || $turno->note || $turno->ritrovo() !== null)
         <div class="card mb-3"><div class="card-body">
             <dl class="row mb-0">
                 @if ($turno->mansione)<dt class="col-sm-2">Mansione</dt><dd class="col-sm-10">{{ $turno->mansione->nome }}</dd>@endif
                 @if ($turno->evento)<dt class="col-sm-2">Evento</dt><dd class="col-sm-10">{{ $turno->evento->titolo }}</dd>@endif
                 @if ($turno->spazio)<dt class="col-sm-2">Spazio</dt><dd class="col-sm-10">{{ $turno->spazio->nome }}</dd>@endif
+                @if ($turno->ritrovo() !== null)<dt class="col-sm-2">Ritrovo</dt><dd class="col-sm-10">@include('volontari-turni.turni._ritrovo')</dd>@endif
                 @if ($turno->note)<dt class="col-sm-2">Note</dt><dd class="col-sm-10">{{ $turno->note }}</dd>@endif
             </dl>
         </div></div>
@@ -173,6 +174,7 @@
 
         {{-- Suggerimenti volontari (f.3) --}}
         <div class="col-lg-5">
+            @include('volontari-turni.turni._relazione')
             <div class="card">
                 <div class="card-header bg-white fw-semibold"><i class="bi bi-stars me-1"></i>Volontari suggeriti</div>
                 <div class="card-body">

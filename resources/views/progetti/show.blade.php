@@ -221,9 +221,9 @@
         <div class="card mb-3">
             <div class="card-body">
                 <h2 class="h5 mb-2"><i class="bi bi-people me-1"></i>Turni collegati ({{ $progetto->turni->count() }})</h2>
-                @forelse ($progetto->turni as $turno)
+                @forelse ($progetto->turni->loadMissing(['media', 'contributi']) as $turno)
                     <div class="d-flex justify-content-between border-bottom py-1 small">
-                        <span>{{ $turno->titolo }}</span>
+                        <span>@can('view', $turno)<a href="{{ route('turni.show', $turno) }}">{{ $turno->titolo }}</a>@if ($turno->haRelazione()) <a href="{{ route('turni.show', $turno) }}#relazione" class="badge text-bg-info text-decoration-none">Relazione</a>@endif @else{{ $turno->titolo }}@endcan</span>
                         <span class="text-muted">{{ $turno->data?->format('d/m/Y') }}</span>
                     </div>
                 @empty

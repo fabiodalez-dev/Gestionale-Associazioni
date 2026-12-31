@@ -42,7 +42,7 @@
                 <textarea class="form-control @error('corpo_html') is-invalid @enderror"
                           id="corpo_html" name="corpo_html" rows="10" required data-dettatura>{{ old('corpo_html', $annuncio->corpo_html) }}</textarea>
                 @include('partials.dettatura')
-                <div class="form-text">HTML semplice consentito (paragrafi, liste, link, immagini): viene ripulito al salvataggio.</div>
+                <div class="form-text">HTML semplice consentito (paragrafi, liste, link): viene ripulito al salvataggio. Le immagini si tengono solo se sono file di questo gestionale: quelle di altri siti si tolgono.</div>
                 @error('corpo_html')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 

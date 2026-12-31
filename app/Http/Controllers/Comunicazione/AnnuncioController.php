@@ -59,14 +59,15 @@ class AnnuncioController extends Controller
         Gate::authorize('create', Annuncio::class);
 
         $data = $request->validated();
-        $data['corpo_html'] = $this->sanitizer->clean($data['corpo_html']);
+        $scritto = $this->sanitizer->clean($data['corpo_html']);
+        $data['corpo_html'] = EmailHtmlSanitizer::soloImmaginiLocali($scritto);
         $data['creato_da'] = $request->user()?->id;
 
         Annuncio::create($data);
 
         return redirect()
             ->route('annunci.index')
-            ->with('success', 'Annuncio creato con successo.');
+            ->with('success', 'Annuncio creato con successo.'.self::immaginiTolte($scritto, $data['corpo_html']));
     }
 
     public function edit(Annuncio $annuncio): View
@@ -84,13 +85,19 @@ class AnnuncioController extends Controller
         Gate::authorize('update', $annuncio);
 
         $data = $request->validated();
-        $data['corpo_html'] = $this->sanitizer->clean($data['corpo_html']);
+        $scritto = $this->sanitizer->clean($data['corpo_html']);
+        $data['corpo_html'] = EmailHtmlSanitizer::soloImmaginiLocali($scritto);
 
         $annuncio->update($data);
 
         return redirect()
             ->route('annunci.index')
-            ->with('success', 'Annuncio aggiornato con successo.');
+            ->with('success', 'Annuncio aggiornato con successo.'.self::immaginiTolte($scritto, $data['corpo_html']));
+    }
+
+    private static function immaginiTolte(string $prima, string $dopo): string
+    {
+        return $prima === $dopo ? '' : ' Le immagini di altri siti sono state tolte: farebbero sapere a quei siti chi legge.';
     }
 
     public function destroy(Annuncio $annuncio): RedirectResponse

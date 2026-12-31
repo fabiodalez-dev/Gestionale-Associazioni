@@ -2,6 +2,7 @@
 
 namespace App\Services\Email;
 
+use App\Support\Media\ImmagineLocale;
 use Mews\Purifier\Facades\Purifier;
 
 /**
@@ -24,6 +25,9 @@ class EmailHtmlSanitizer
         'HTML.Allowed' => 'div[style|class|id|align],p[style|class|align],span[style|class],a[href|style|class|target],img[src|alt|style|class|width|height|align],h1[style|class],h2[style|class],h3[style|class],h4[style|class],h5[style|class],h6[style|class],table[style|class|width|cellpadding|cellspacing|border|align|bgcolor],thead,tbody,tfoot,tr[style|class|align|bgcolor],td[style|class|width|height|colspan|rowspan|align|valign|bgcolor],th[style|class|width|colspan|rowspan|align|valign],ul[style|class],ol[style|class],li[style|class],strong,b,em,i,u,s,br,hr[style|class],blockquote[style|class],pre[style|class],code,small,sub,sup',
         'CSS.AllowTricky' => true,
         'Attr.AllowedFrameTargets' => ['_blank', '_self'],
+        // Già così in HTMLPurifier: scritti qui perché non dipendano dalla sua versione
+        'HTML.TargetNoopener' => true,
+        'HTML.TargetNoreferrer' => true,
         'AutoFormat.RemoveEmpty' => false,
     ];
 
@@ -77,6 +81,56 @@ class EmailHtmlSanitizer
         $clean = Purifier::clean($body, $config);
 
         return $clean.$styles;
+    }
+
+    /**
+     * Annunci: come le email, ma senza immagini di altri siti. Vanno anche nel
+     * feed RSS e sulle pagine pubbliche, dove chi legge farebbe sapere al sito
+     * dell'immagine il suo indirizzo IP e quando ha aperto.
+     */
+    public function cleanAnnuncio(string $html): string
+    {
+        return self::soloImmaginiLocali($this->clean($html));
+    }
+
+    /**
+     * Toglie da un HTML già ripulito le immagini che non sono file pubblici di
+     * questa installazione, anche quelle caricate da un attributo style. Si
+     * legge un tag alla volta e i suoi attributi in ordine: il purifier li
+     * scrive tutti tra virgolette, con «"», «<» e «>» codificati, quindi un
+     * testo o un alt che imitano un attributo non confondono la lettura.
+     */
+    public static function soloImmaginiLocali(string $html): string
+    {
+        return (string) preg_replace_callback('/<([a-z][a-z0-9]*)\b([^>]*)>/i', static function (array $tag): string {
+            $sorgente = null;
+            $attributi = (string) preg_replace_callback('/([a-z-]+)="([^"]*)"/i', static function (array $m) use (&$sorgente): string {
+                $nome = strtolower($m[1]);
+                if ($nome === 'src') {
+                    $sorgente = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                }
+
+                return $nome === 'style' ? $m[1].'="'.preg_replace_callback('/\burl\s*\(([^)]*)\)/i', self::sfondoLocale(...), $m[2]).'"' : $m[0];
+            }, $tag[2]);
+
+            if (strtolower($tag[1]) === 'img' && ($sorgente === null || ! ImmagineLocale::e($sorgente))) {
+                return '';
+            }
+
+            return '<'.$tag[1].$attributi.'>';
+        }, $html);
+    }
+
+    /**
+     * Uno sfondo resta solo se è un indirizzo solo, senza altro intorno, di un file del gestionale.
+     *
+     * @param  array<int, string>  $m
+     */
+    private static function sfondoLocale(array $m): string
+    {
+        $dentro = trim(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+        return preg_match('/^(["\']?)([^\s"\'()\\\\]+)\1$/', $dentro, $p) === 1 && ImmagineLocale::e($p[2]) ? $m[0] : 'none';
     }
 
     /**

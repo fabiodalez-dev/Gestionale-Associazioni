@@ -166,6 +166,15 @@ class FeedRssTest extends TestCase
         $this->assertTrue(collect($descrizioni)->contains(fn ($d) => str_contains($d, 'Prezzi < 5 & più')));
     }
 
+    public function test_le_immagini_di_altri_siti_non_vanno_nel_feed(): void
+    {
+        $this->annuncio(['titolo' => 'Con foto', 'pubblicato_dal' => now()->subDay(), 'corpo_html' => '<p>Testo</p><img src="https://spia.example/p.png" alt="" />']);
+
+        $descrizione = (string) $this->feed()->channel->item[0]->description;
+        $this->assertStringContainsString('<p>Testo</p>', $descrizione);
+        $this->assertStringNotContainsString('spia.example', $descrizione);
+    }
+
     public function test_limite_di_venti_eventi_e_venti_annunci(): void
     {
         for ($i = 1; $i <= 22; $i++) {

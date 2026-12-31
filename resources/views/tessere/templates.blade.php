@@ -132,7 +132,7 @@
 </div>
 
 {{-- Modal crea/modifica template --}}
-<div class="modal fade" id="templateModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="templateModal" tabindex="-1" aria-hidden="true" aria-labelledby="templateModalTitle">
     <div class="modal-dialog modal-lg">
         <form class="modal-content" method="POST" action="{{ route('tessere.templates.store') }}" id="templateForm">
             @csrf

@@ -109,12 +109,12 @@
                                             <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i>Approva</button>
                                         </form>
                                         <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rifiuta-{{ $richiesta->id }}">Rifiuta</button>
-                                        <div class="modal fade" id="rifiuta-{{ $richiesta->id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal fade" id="rifiuta-{{ $richiesta->id }}" tabindex="-1" aria-hidden="true" aria-labelledby="rifiuta-{{ $richiesta->id }}-titolo">
                                             <div class="modal-dialog">
                                                 <form method="POST" action="{{ route('richieste-registrazione.rifiuta', $richiesta) }}" class="modal-content text-start">
                                                     @csrf
                                                     <div class="modal-header">
-                                                        <h5 class="modal-title">Rifiuta la richiesta di {{ $richiesta->nome }}</h5>
+                                                        <h5 class="modal-title" id="rifiuta-{{ $richiesta->id }}-titolo">Rifiuta la richiesta di {{ $richiesta->nome }}</h5>
                                                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                                                     </div>
                                                     <div class="modal-body">

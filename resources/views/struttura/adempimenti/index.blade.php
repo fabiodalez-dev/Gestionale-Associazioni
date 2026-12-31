@@ -79,14 +79,14 @@
 
 {{-- Modal nuovo/modifica adempimento --}}
 @php $edit = $adempimentoInModifica; @endphp
-<div class="modal fade" id="adempimentoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="adempimentoModal" tabindex="-1" aria-hidden="true" aria-labelledby="adempimentoModal-titolo">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="{{ $edit ? route('adempimenti.update', $edit) : route('adempimenti.store') }}">
                 @csrf
                 @if ($edit) @method('PUT') @endif
                 <div class="modal-header">
-                    <h5 class="modal-title">{{ $edit ? 'Modifica adempimento' : 'Nuovo adempimento' }}</h5>
+                    <h5 class="modal-title" id="adempimentoModal-titolo">{{ $edit ? 'Modifica adempimento' : 'Nuovo adempimento' }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">

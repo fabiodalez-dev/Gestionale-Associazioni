@@ -157,7 +157,7 @@
 </div>
 
 {{-- Modal crea/modifica tessera --}}
-<div class="modal fade" id="tesseraModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="tesseraModal" tabindex="-1" aria-hidden="true" aria-labelledby="tesseraModalTitle">
     <div class="modal-dialog">
         <form class="modal-content" method="POST" action="{{ route('tessere.store') }}" id="tesseraForm">
             @csrf
@@ -241,12 +241,12 @@
 </div>
 
 {{-- Modal generazione massiva --}}
-<div class="modal fade" id="generaMassivoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="generaMassivoModal" tabindex="-1" aria-hidden="true" aria-labelledby="generaMassivoModal-titolo">
     <div class="modal-dialog">
         <form class="modal-content" method="POST" action="{{ route('tessere.genera-massivo') }}">
             @csrf
             <div class="modal-header">
-                <h5 class="modal-title">Genera Tessere {{ $annoSociale->etichetta($annoCorrente) }}</h5>
+                <h5 class="modal-title" id="generaMassivoModal-titolo">Genera Tessere {{ $annoSociale->etichetta($annoCorrente) }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
             </div>
             <div class="modal-body">

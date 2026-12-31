@@ -184,7 +184,7 @@
     <div class="mt-3">{{ $attrezzature->links() }}</div>
 
     {{-- Modale crea/modifica attrezzatura --}}
-    <div class="modal fade" id="attrezzaturaModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="attrezzaturaModal" tabindex="-1" aria-hidden="true" aria-labelledby="attrezzaturaModalTitolo">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="POST" action="{{ route('attrezzature.store') }}" id="attrezzaturaForm">

@@ -102,13 +102,13 @@
     <div class="mt-3">{{ $prestiti->links() }}</div>
 
     {{-- Modale nuovo prestito --}}
-    <div class="modal fade" id="prestitoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="prestitoModal" tabindex="-1" aria-hidden="true" aria-labelledby="prestitoModal-titolo">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="POST" action="{{ route('prestiti.store') }}">
                     @csrf
                     <div class="modal-header">
-                        <h5 class="modal-title">Nuovo prestito</h5>
+                        <h5 class="modal-title" id="prestitoModal-titolo">Nuovo prestito</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                     </div>
                     <div class="modal-body">

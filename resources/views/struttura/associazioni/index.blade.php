@@ -170,7 +170,7 @@
 </div>
 
 {{-- Modale crea/modifica --}}
-<div class="modal fade" id="modalAssociazione" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalAssociazione" tabindex="-1" aria-hidden="true" aria-labelledby="modalAssociazione-titolo">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <form method="POST" enctype="multipart/form-data"
@@ -180,7 +180,7 @@
                     @method('PUT')
                 @endif
                 <div class="modal-header">
-                    <h5 class="modal-title">{{ $editAssociazione ? 'Modifica Associazione' : 'Nuova Associazione' }}</h5>
+                    <h5 class="modal-title" id="modalAssociazione-titolo">{{ $editAssociazione ? 'Modifica Associazione' : 'Nuova Associazione' }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">
@@ -336,14 +336,14 @@
 @endif
 
 {{-- Modale eliminazione con conferma forte (digitare il nome) --}}
-<div class="modal fade" id="modalElimina" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalElimina" tabindex="-1" aria-hidden="true" aria-labelledby="modalElimina-titolo">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" id="formElimina" action="#">
                 @csrf
                 @method('DELETE')
                 <div class="modal-header">
-                    <h5 class="modal-title text-danger">Elimina associazione</h5>
+                    <h5 class="modal-title text-danger" id="modalElimina-titolo">Elimina associazione</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">

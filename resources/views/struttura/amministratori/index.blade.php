@@ -86,7 +86,7 @@
 </div>
 
 {{-- Modale crea/modifica utente --}}
-<div class="modal fade" id="modalAmministratore" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalAmministratore" tabindex="-1" aria-hidden="true" aria-labelledby="modalAmministratore-titolo">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form method="POST" action="{{ $editUtente ? route('amministratori.update', $editUtente) : route('amministratori.store') }}">
@@ -95,7 +95,7 @@
                     @method('PUT')
                 @endif
                 <div class="modal-header">
-                    <h5 class="modal-title">{{ $editUtente ? 'Modifica Utente' : 'Nuovo Utente' }}</h5>
+                    <h5 class="modal-title" id="modalAmministratore-titolo">{{ $editUtente ? 'Modifica Utente' : 'Nuovo Utente' }}</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">

@@ -171,13 +171,13 @@
                                     </div>
 
                                     {{-- Modale aggiornamento partecipazione --}}
-                                    <div class="modal fade" id="updateModal-{{ $p->id }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal fade" id="updateModal-{{ $p->id }}" tabindex="-1" aria-hidden="true" aria-labelledby="updateModal-{{ $p->id }}-titolo">
                                         <div class="modal-dialog">
                                             <form method="POST" action="{{ route('eventi.partecipanti.update', [$evento, $p->id]) }}" class="modal-content text-start">
                                                 @csrf
                                                 @method('PUT')
                                                 <div class="modal-header">
-                                                    <h5 class="modal-title">{{ $p->socio?->nome }} {{ $p->socio?->cognome }}</h5>
+                                                    <h5 class="modal-title" id="updateModal-{{ $p->id }}-titolo">{{ $p->socio?->nome }} {{ $p->socio?->cognome }}</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                                                 </div>
                                                 <div class="modal-body">
@@ -222,12 +222,12 @@
     </div>
 
     {{-- Modale aggiunta singolo socio --}}
-    <div class="modal fade" id="addSocioModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="addSocioModal" tabindex="-1" aria-hidden="true" aria-labelledby="addSocioModal-titolo">
         <div class="modal-dialog">
             <form method="POST" action="{{ route('eventi.partecipanti.store', $evento) }}" class="modal-content">
                 @csrf
                 <div class="modal-header">
-                    <h5 class="modal-title">Aggiungi Socio all'Evento</h5>
+                    <h5 class="modal-title" id="addSocioModal-titolo">Aggiungi Socio all'Evento</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">

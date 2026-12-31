@@ -101,13 +101,13 @@
 {{ $riunioni->links() }}
 
 {{-- Modal nuova riunione --}}
-<div class="modal fade" id="riunioneModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="riunioneModal" tabindex="-1" aria-hidden="true" aria-labelledby="riunioneModal-titolo">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <form method="POST" action="{{ route('riunioni.store') }}">
                 @csrf
                 <div class="modal-header">
-                    <h5 class="modal-title">Nuova riunione</h5>
+                    <h5 class="modal-title" id="riunioneModal-titolo">Nuova riunione</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">

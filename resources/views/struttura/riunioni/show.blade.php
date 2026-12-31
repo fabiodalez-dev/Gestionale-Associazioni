@@ -443,13 +443,13 @@
 </div></div>
 
 {{-- Modal modifica riunione --}}
-<div class="modal fade" id="riunioneEditModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="riunioneEditModal" tabindex="-1" aria-hidden="true" aria-labelledby="riunioneEditModal-titolo">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <form method="POST" action="{{ route('riunioni.update', $riunione) }}">
                 @csrf @method('PUT')
                 <div class="modal-header">
-                    <h5 class="modal-title">Modifica riunione</h5>
+                    <h5 class="modal-title" id="riunioneEditModal-titolo">Modifica riunione</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">
@@ -466,14 +466,14 @@
 
 {{-- Modal votazione (f.18) --}}
 @if ($riunione->isSvolta())
-<div class="modal fade" id="votazioneModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="votazioneModal" tabindex="-1" aria-hidden="true" aria-labelledby="votazioneModal-titolo">
     <div class="modal-dialog">
         <div class="modal-content">
             <form method="POST" action="{{ route('riunioni.votazioni.store', $riunione) }}">
                 @csrf
                 <input type="hidden" name="punto_indice" id="vot_punto">
                 <div class="modal-header">
-                    <h5 class="modal-title">Esito votazione — <span id="vot_titolo"></span></h5>
+                    <h5 class="modal-title" id="votazioneModal-titolo">Esito votazione — <span id="vot_titolo"></span></h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                 </div>
                 <div class="modal-body">

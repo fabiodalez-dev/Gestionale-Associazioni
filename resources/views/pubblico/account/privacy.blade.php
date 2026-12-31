@@ -21,7 +21,7 @@
                     </a>
                     <hr>
                     <p class="text-muted small mb-2">
-                        {{ __('Archivio completo (JSON, riepilogo PDF e richieste di iscrizione): lo prepariamo e ti inviamo via email un link valido :nome giorni. Una richiesta ogni 24 ore.', ['nome' => config('personal-data-export.delete_after_days')]) }}
+                        {{ __('Archivio completo: lo stesso file JSON con in più un riepilogo in PDF e i file che hai allegato. Lo prepariamo e ti inviamo via email un link valido :nome giorni. Una richiesta ogni 24 ore.', ['nome' => config('personal-data-export.delete_after_days')]) }}
                     </p>
                     <form method="POST" action="{{ route('pubblico.account.privacy.archivio', $associazione->slug) }}">
                         @csrf

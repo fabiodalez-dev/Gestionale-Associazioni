@@ -53,6 +53,7 @@ use App\Models\Socio;
 use App\Models\SquadraMembro;
 use App\Models\Turno;
 use App\Models\TurnoContributo;
+use App\Models\Tutela;
 use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
 use App\Models\ViaggioMezzo;
@@ -316,7 +317,7 @@ class DatiPersonali
                 'data_evento' => $p->evento === null ? null : OraItaliana::istante($p->evento->data_evento)->toIso8601String(),
                 'luogo' => $p->evento?->luogo,
                 'tariffe' => $p->righe()->withoutGlobalScopes()->get()->map->only(['nome', 'prezzo', 'quantita'])->all(),
-                'partecipanti' => $p->partecipanti()->withoutGlobalScopes()->get()->map(fn (PrenotazionePartecipante $c) => $this->riga($c, [], ['prenotazione_id']))->all(),
+                'partecipanti' => $p->partecipanti()->withoutGlobalScopes()->get()->map(fn (PrenotazionePartecipante $c) => ['data_nascita' => $c->data_nascita?->toDateString()] + $this->riga($c, [], ['prenotazione_id']))->all(),
                 'acconto_e_saldo' => $p->pagamenti()->withoutGlobalScopes()->get()->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
                 'rimborsi' => $p->rimborsi()->withoutGlobalScopes()->get()->map->only(['importo', 'stato', 'metodo', 'rimborsato_il'])->all(),
             ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
@@ -329,9 +330,11 @@ class DatiPersonali
     public function account(Account $account, bool $conIntestazione = true): array
     {
         $dati = [
-            'profilo' => $this->riga($account),
+            'profilo' => $this->riga($account, ['socio_collegato' => $account->socio_id !== null]),
             'prenotazioni' => $this->prenotazioni($account->prenotazioni()->getQuery()),
             'pagamenti_unici' => $this->pagamentiUnici('account_id', $account->id),
+            'tutele' => $this->tutele($account),
+            'pagamenti_per_chi_tutela' => $this->pagamentiInTutela($account),
             'richieste_iscrizione' => $this->domandeIscrizione('account_id', $account->id),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),
             'richieste_alla_segreteria' => $this->richiesteSegreteria('account_id', $account->id),
@@ -352,6 +355,43 @@ class DatiPersonali
             'esportato_at' => now()->toIso8601String(),
             'associazione' => $account->associazione?->nome,
         ] + $dati;
+    }
+
+    /**
+     * I minorenni seguiti dall'account. Chi non lo è più resta senza nome: dei
+     * suoi dati risponde chi lo tutela oggi.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function tutele(Account $account): array
+    {
+        $valide = Tutela::attivePer($account)->pluck('id')->all();
+
+        return Tutela::query()->withoutGlobalScopes()->with(['socio' => fn ($q) => $q->withoutGlobalScopes()])->where('account_id', $account->id)->orderBy('valida_dal')->get()
+            ->map(fn (Tutela $t): array => [
+                'minorenne' => in_array($t->id, $valide, true) ? $t->socio?->nome_completo : null,
+                'valida_dal' => $t->valida_dal->toDateString(),
+                'valida_al' => $t->valida_al?->toDateString(),
+                'verificata_il' => $t->verificata_at->toIso8601String(),
+                'revocata_il' => $t->revocata_at?->toIso8601String(),
+            ])->values()->all();
+    }
+
+    /**
+     * Quote e prenotazioni pagate per un minorenne: le stesse che l'account
+     * vede tra le sue ricevute, anche quando la tutela è finita.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function pagamentiInTutela(Account $account): array
+    {
+        $quote = Quota::query()->withoutGlobalScopes()->pagateInTutelaDa($account)->orderBy('data_pagamento')->get()
+            ->map(fn (Quota $q): array => ['tipo' => 'quota', 'descrizione' => $q->etichettaCategoria(), 'anno' => $q->anno, 'importo' => $q->importo, 'metodo' => $q->metodo_pagamento, 'data' => $q->data_pagamento?->toDateString()]);
+        $prenotazioni = Prenotazione::query()->withoutGlobalScopes()->pagateDa($account)->whereNotNull('prenotazioni.socio_tutelato_id')
+            ->with(['evento' => fn ($q) => $q->withoutGlobalScopes(), 'pagamenti' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('prenotazioni.created_at')->get()
+            ->map(fn (Prenotazione $p): array => ['tipo' => 'prenotazione', 'descrizione' => $p->evento?->titolo, 'codice' => $p->codice, 'importo' => number_format($p->versato(), 2, '.', ''), 'data' => ($p->pagata_at ?? $p->pagamenti->max('pagato_at'))?->toIso8601String()]);
+
+        return [...$quote->all(), ...$prenotazioni->all()];
     }
 
     /**
@@ -387,8 +427,13 @@ class DatiPersonali
      */
     private function chiesteDalSocio(Builder $richieste, string $colonna, string $id, array $parole, array $esclusi = []): array
     {
+        // L'ora di un appuntamento è scritta come ora italiana: senza fuso uscirebbe spostata
+        $ore = fn (Model $r): array => $r instanceof Appuntamento
+            ? ['inizio' => OraItaliana::istante($r->inizio)->toIso8601String(), 'fine' => OraItaliana::istante($r->fine)->toIso8601String()]
+            : [];
+
         return $richieste->withoutGlobalScopes()->where($colonna, $id)->orderBy('created_at')->get()
-            ->map(fn (Model $r): array => $this->riga($r, [], $r->getAttribute('da_tutore') && $colonna === 'socio_id' ? [...$esclusi, ...$parole] : $esclusi))->values()->all();
+            ->map(fn (Model $r): array => $ore($r) + $this->riga($r, [], $r->getAttribute('da_tutore') && $colonna === 'socio_id' ? [...$esclusi, ...$parole] : $esclusi))->values()->all();
     }
 
     /** @return list<array<string, mixed>> */

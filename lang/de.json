@@ -121,7 +121,7 @@
     "Esporta i tuoi dati": "Daten exportieren",
     "Scarica una copia completa in formato JSON dei dati del tuo account e di tutte le tue prenotazioni (diritto alla portabilità, art. 20 GDPR).": "Laden Sie eine vollständige Kopie Ihrer Kontodaten und aller Buchungen im JSON-Format herunter (Recht auf Datenübertragbarkeit, Art. 20 DSGVO).",
     "Scarica i miei dati (JSON)": "Meine Daten herunterladen (JSON)",
-    "Archivio completo (JSON, riepilogo PDF e richieste di iscrizione): lo prepariamo e ti inviamo via email un link valido :nome giorni. Una richiesta ogni 24 ore.": "Vollständiges Archiv (JSON, PDF-Übersicht und Aufnahmeanträge): Wir bereiten es vor und senden Ihnen per E-Mail einen :nome Tage gültigen Link. Eine Anfrage alle 24 Stunden.",
+    "Archivio completo: lo stesso file JSON con in più un riepilogo in PDF e i file che hai allegato. Lo prepariamo e ti inviamo via email un link valido :nome giorni. Una richiesta ogni 24 ore.": "Vollständiges Archiv: dieselbe JSON-Datei, dazu eine PDF-Übersicht und die von Ihnen angehängten Dateien. Wir bereiten es vor und senden Ihnen per E-Mail einen :nome Tage gültigen Link. Eine Anfrage alle 24 Stunden.",
     "Ricevi l'archivio via email": "Archiv per E-Mail erhalten",
     "Cancella il mio account": "Mein Konto löschen",
     "La cancellazione è": "Die Löschung ist",

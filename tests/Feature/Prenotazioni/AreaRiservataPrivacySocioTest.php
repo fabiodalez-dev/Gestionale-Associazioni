@@ -4,14 +4,18 @@ namespace Tests\Feature\Prenotazioni;
 
 use App\Models\Accesso;
 use App\Models\Account;
+use App\Models\Appuntamento;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Quota;
+use App\Models\RichiestaSegreteria;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Accounts\RichiestaSocioRicevuta;
+use App\Services\Privacy\DatiPersonali;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -78,10 +82,61 @@ class AreaRiservataPrivacySocioTest extends TestCase
 
         $response->assertOk()
             ->assertHeader('content-disposition', 'attachment; filename="dati-account-'.$this->associazione->slug.'.json"')
-            ->assertJsonPath('account.email', $this->account->email)
-            ->assertJsonPath('account.nome', $this->account->nome)
+            ->assertJsonPath('profilo.email', $this->account->email)
+            ->assertJsonPath('profilo.nome', $this->account->nome)
             ->assertJsonPath('prenotazioni.0.codice', $prenotazione->codice)
-            ->assertJsonPath('prenotazioni.0.evento.titolo', 'Torneo di scacchi');
+            ->assertJsonPath('prenotazioni.0.evento', 'Torneo di scacchi');
+    }
+
+    public function test_export_ha_le_stesse_voci_dell_archivio(): void
+    {
+        $riga = ['associazione_id' => $this->associazione->id, 'guard' => 'account', 'autenticabile_type' => $this->account->getMorphClass(), 'esito' => Accesso::ESITO_LOGIN];
+        Accesso::create($riga + ['autenticabile_id' => $this->account->id, 'ip' => '203.0.113.7']);
+        Accesso::create($riga + ['autenticabile_id' => Account::factory()->create(['associazione_id' => $this->associazione->id])->id, 'ip' => '203.0.113.99']);
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
+        $dati = ['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'richiedente' => 'Anna Neri', 'argomento' => 'altro', 'ultimo_messaggio_il' => now()];
+        RichiestaSegreteria::create($dati + ['account_id' => $this->account->id, 'oggetto' => 'Cambio indirizzo']);
+        RichiestaSegreteria::create($dati + ['account_id' => Account::factory()->create(['associazione_id' => $this->associazione->id])->id, 'oggetto' => 'Di un altro']);
+
+        $risposta = $this->actingAs($this->account, 'account')->get($this->urlTenant('account/privacy/export'))->assertOk();
+        $this->assertSame(array_keys(app(DatiPersonali::class)->account($this->account)), array_keys($risposta->json()));
+        $risposta->assertJsonPath('accessi.0.ip', '203.0.113.7')->assertJsonPath('richieste_alla_segreteria.0.oggetto', 'Cambio indirizzo');
+
+        // Solo le sue cose, e niente che serva a entrare
+        foreach (['203.0.113.99', 'Di un altro', 'remember_token', 'password', $this->account->getAuthPassword()] as $fuori) {
+            $this->assertStringNotContainsString($fuori, (string) $risposta->getContent());
+        }
+    }
+
+    public function test_export_ha_tutele_pagamenti_fatti_per_loro_e_ore_italiane(): void
+    {
+        $this->travelTo('2026-07-10 10:00:00');
+        $suo = ['associazione_id' => $this->associazione->id];
+        $figlio = Socio::factory()->create($suo + ['nome' => 'Leo', 'cognome' => 'Bianchi', 'data_nascita' => '2015-03-01']);
+        $exFiglio = Socio::factory()->create($suo + ['nome' => 'Ugo', 'cognome' => 'Verdi', 'data_nascita' => '2014-03-01']);
+        $tutela = $suo + ['account_id' => $this->account->id, 'valida_dal' => '2026-01-01', 'verificata_at' => now()];
+        Tutela::create($tutela + ['socio_id' => $figlio->id]);
+        Tutela::create(['valida_dal' => '2026-02-01', 'socio_id' => $exFiglio->id, 'revocata_at' => now()] + $tutela);
+
+        $quota = fn (Socio $socio, ?string $pagante, int $importo) => Quota::factory()->create($suo + ['socio_id' => $socio->id, 'importo' => $importo, 'data_pagamento' => '2026-03-04'])
+            ->forceFill(['pagata_da_account_id' => $pagante])->save();
+        $quota($figlio, $this->account->id, 31);
+        $quota($exFiglio, $this->account->id, 32);
+        $quota($figlio, Account::factory()->create($suo)->id, 77);
+        Prenotazione::factory()->confermata()->create($suo + [
+            'evento_id' => Evento::factory()->pubblicato()->create($suo + ['titolo' => 'Campo estivo'])->id,
+            'account_id' => $this->account->id, 'importo_totale' => 45, 'pagata_at' => '2026-05-06 08:00:00',
+        ])->forceFill(['socio_tutelato_id' => $figlio->id, 'pagata_da_account_id' => $this->account->id])->save();
+        Appuntamento::create($suo + ['socio_id' => $figlio->id, 'account_id' => $this->account->id, 'da_tutore' => true, 'inizio' => '2026-07-14 09:30:00', 'fine' => '2026-07-14 10:00:00', 'motivo' => 'Iscrizione']);
+
+        $dati = $this->actingAs($this->account, 'account')->get($this->urlTenant('account/privacy/export'))->assertOk()->json();
+        // Di chi non segue più resta il fatto, non il nome
+        $this->assertSame(['Leo Bianchi', null], array_column($dati['tutele'], 'minorenne'));
+        $this->assertNotNull($dati['tutele'][1]['revocata_il']);
+        $this->assertStringNotContainsString('Verdi', (string) json_encode($dati));
+        // Le ricevute restano di chi ha pagato; quelle pagate da altri no
+        $this->assertEqualsCanonicalizing([['quota', '31.00'], ['quota', '32.00'], ['prenotazione', '45.00']], array_map(fn (array $p): array => [$p['tipo'], $p['importo']], $dati['pagamenti_per_chi_tutela']));
+        $this->assertSame(['2026-07-14T09:30:00+02:00', '2026-07-14T10:00:00+02:00'], [$dati['appuntamenti'][0]['inizio'], $dati['appuntamenti'][0]['fine']]);
     }
 
     public function test_export_non_include_prenotazioni_altrui(): void

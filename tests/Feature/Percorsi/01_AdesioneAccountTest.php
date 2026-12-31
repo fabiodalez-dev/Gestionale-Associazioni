@@ -942,16 +942,17 @@ class Percorso01_AdesioneAccountTest extends TestCase
         $export->assertOk()
             ->assertHeader('content-disposition', 'attachment; filename="dati-account-'.$this->associazione->slug.'.json"')
             ->assertJsonPath('associazione', 'Circolo Arci La Lanterna')
-            ->assertJsonPath('account.nome', 'Giulia')
-            ->assertJsonPath('account.cognome', 'Verdi')
-            ->assertJsonPath('account.email', 'giulia.verdi@example.com')
-            ->assertJsonPath('account.telefono', '3331234567')
-            ->assertJsonPath('account.socio_collegato', false)
+            ->assertJsonPath('profilo.nome', 'Giulia')
+            ->assertJsonPath('profilo.cognome', 'Verdi')
+            ->assertJsonPath('profilo.email', 'giulia.verdi@example.com')
+            ->assertJsonPath('profilo.telefono', '3331234567')
+            ->assertJsonPath('profilo.socio_collegato', false)
+            ->assertJsonCount(1, 'richieste_iscrizione')
             ->assertJsonPath('prenotazioni', []);
 
-        $this->assertNotNull($export->json('account.email_verificata_at'));
-        $this->assertNotNull($export->json('account.privacy_accettata_at'));
-        $this->assertNotNull($export->json('account.richiesta_socio_at'));
+        $this->assertNotNull($export->json('profilo.email_verified_at'));
+        $this->assertNotNull($export->json('profilo.privacy_accettata_at'));
+        $this->assertNotNull($export->json('profilo.richiesta_socio_at'));
 
         // Cancellazione con la password sbagliata: niente succede
         $this->from($this->urlTenant('account/privacy'))

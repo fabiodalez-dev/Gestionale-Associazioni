@@ -212,4 +212,46 @@ class SollecitiQuoteTest extends TestCase
         $this->assertSame(2, $solleciti[$quota->id]['conteggio']);
         $this->assertNotNull($solleciti[$quota->id]['ultimo']);
     }
+
+    public function test_ogni_quota_ha_i_suoi_solleciti(): void
+    {
+        $socio = $this->creaSocio(['email' => 'socio@example.com', 'email_opt_out' => false]);
+        $associativa = $this->creaQuota($socio, ['anno' => 2026]);
+        $divisa = $this->creaQuota($socio, ['anno' => 2026, 'categoria' => Quota::CATEGORIA_ALTRO, 'tipo' => 'Divisa']);
+        $servizio = app(SollecitoQuoteService::class);
+        $this->assertTrue($servizio->invia($divisa));
+        $conta = fn (): array => array_column(array_values($servizio->statoSolleciti([$associativa, $divisa])), 'conteggio');
+        $this->assertSame([0, 1], $conta());
+
+        // Una lettera, o un invio di prima, vale per la quota associativa di quell'anno
+        PromemoriaInviato::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'tipo' => SollecitoQuoteService::TIPO_SOLLECITO_QUOTA, 'step' => 2026, 'inviato_at' => now()]);
+        $this->assertSame([1, 1], $conta());
+    }
+
+    public function test_l_email_dice_che_cosa_c_e_da_pagare(): void
+    {
+        $socio = $this->creaSocio(['nome' => 'Ada', 'cognome' => 'Neri']);
+        $testo = function (Quota $quota, object $a): string {
+            $email = (new SollecitoQuotaNotification($quota))->toMail($a);
+
+            return $email->subject.' | '.implode(' ', $email->introLines);
+        };
+        $divisa = $this->creaQuota($socio, ['importo' => 30, 'categoria' => Quota::CATEGORIA_ALTRO, 'tipo' => 'Divisa']);
+        $this->assertStringContainsString('Promemoria: Divisa da pagare', $testo($divisa, $socio));
+        $this->assertStringContainsString('ti ricordiamo che per «Divisa» restano da pagare € 30,00 (scadenza', $testo($divisa, $socio));
+        $this->assertStringNotContainsString('associativa', $testo($divisa, $socio));
+        $this->assertStringContainsString('«Divisa» di Ada Neri', $testo($divisa, Notification::route('mail', 'tutore@example.com')));
+
+        $associativa = $this->creaQuota($socio, ['anno' => 2026, 'importo' => 50]);
+        $this->assertStringContainsString('la tua quota associativa '.$associativa->annoScritto().' di € 50,00', $testo($associativa, $socio));
+    }
+
+    public function test_una_quota_annullata_non_si_sollecita(): void
+    {
+        $quota = $this->creaQuota($this->creaSocio(['email' => 'socio@example.com', 'email_opt_out' => false]));
+        $quota->forceFill(['annullata_at' => now()])->save();
+        $this->assertFalse(app(SollecitoQuoteService::class)->invia($quota));
+        $this->actingAs($this->admin)->get(route('solleciti-quote.index'))->assertOk()->assertViewHas('quote', fn ($quote) => $quote->total() === 0);
+        Notification::assertNothingSent();
+    }
 }

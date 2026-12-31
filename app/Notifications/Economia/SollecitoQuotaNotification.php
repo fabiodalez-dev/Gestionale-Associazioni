@@ -50,16 +50,25 @@ class SollecitoQuotaNotification extends Notification implements ShouldQueue
         $importo = number_format((float) $this->quota->importo, 2, ',', '.');
         $scadenza = $this->quota->data_scadenza->format('d/m/Y');
 
+        // Di un corso o di una divisa si dice il nome: «quota associativa» sarebbe un'altra cosa
+        $associativa = $this->quota->isAssociativa();
+        $cosa = $associativa ? "quota {$this->quota->annoScritto()}" : $this->quota->tipo;
+        $nome = $notifiable instanceof Socio ? null : $this->quota->socio?->nome_completo;
+        $testo = match (true) {
+            $associativa => ($nome === null ? 'ti ricordiamo che la tua quota associativa' : 'ti ricordiamo che la quota associativa di '.$nome)." {$this->quota->annoScritto()} di € {$importo} risulta ancora da pagare",
+            default => 'ti ricordiamo che per «'.$this->quota->tipo.'»'.($nome === null ? '' : ' di '.$nome)." restano da pagare € {$importo}",
+        };
+
         $message = (new MailMessage)
-            ->subject("Promemoria: quota {$this->quota->annoScritto()} da pagare — {$nomeAssociazione}")
+            ->subject("Promemoria: {$cosa} da pagare — {$nomeAssociazione}")
             ->greeting($notifiable instanceof Socio ? 'Ciao '.$notifiable->nome.',' : 'Buongiorno,')
-            ->line(($notifiable instanceof Socio ? 'ti ricordiamo che la tua quota associativa' : 'ti ricordiamo che la quota associativa di '.$this->quota->socio?->nome_completo)." {$this->quota->annoScritto()} di € {$importo} risulta ancora da pagare (scadenza: {$scadenza}).");
+            ->line($testo." (scadenza: {$scadenza}).");
 
         if ($this->paymentUrl !== null) {
             $message->action('Paga ora online', $this->paymentUrl)
                 ->line('Il link di pagamento è personale e ha una validità limitata.');
         } else {
-            $message->line('Puoi regolarizzare la quota contattando la segreteria o dalla tua area soci.');
+            $message->line('Puoi regolarizzare il pagamento contattando la segreteria o dalla tua area soci.');
         }
 
         $bonifico = app(BonificoQuota::class)->testo($this->quota);

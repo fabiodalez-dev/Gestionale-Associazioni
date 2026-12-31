@@ -12,7 +12,6 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
-use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Integrita\Regole\QuoteDoppie;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Pagamenti\PaymentService;
@@ -238,7 +237,7 @@ class QuotaCategoriaTest extends TestCase
         $this->assertSame(3, Quota::allTenants()->where('socio_id', $socio->id)->count());
     }
 
-    public function test_solleciti_escludono_le_quote_dei_corsi(): void
+    public function test_si_sollecitano_anche_i_corsi_e_si_filtra_per_categoria(): void
     {
         $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
         $admin->assignRole('admin_associazione');
@@ -247,21 +246,15 @@ class QuotaCategoriaTest extends TestCase
         $associato = $this->socio();
         $associato->forceFill(['cognome' => 'Associatounico'])->save();
         $corso = $this->quota($corsista, Quota::CATEGORIA_CORSO);
-        $associativa = $this->quota($associato, Quota::CATEGORIA_ASSOCIATIVA);
+        $this->quota($associato, Quota::CATEGORIA_ASSOCIATIVA);
+        $this->actingAs($admin)->withSession(['associazione_id' => $this->associazione->id]);
 
-        $this->actingAs($admin)->withSession(['associazione_id' => $this->associazione->id])
-            ->get(route('solleciti-quote.index'))
-            ->assertOk()
-            ->assertDontSee('Corsistaunico')
-            ->assertSee('Associatounico');
+        $this->get(route('solleciti-quote.index'))->assertOk()->assertSee('Corsistaunico')->assertSee('Associatounico')->assertSee('data-categoria-quota="corso"', false);
+        $this->get(route('solleciti-quote.index', ['categoria' => Quota::CATEGORIA_CORSO]))->assertOk()->assertSee('Corsistaunico')->assertDontSee('Associatounico');
+        // Una categoria inventata non filtra niente
+        $this->get(route('solleciti-quote.index', ['categoria' => 'x']))->assertOk()->assertSee('Associatounico');
 
-        $this->assertFalse(app(SollecitoQuoteService::class)->invia($corso));
-        $this->assertTrue(app(SollecitoQuoteService::class)->invia($associativa));
-
-        // Il sollecito in blocco salta la quota del corso
-        $this->actingAs($admin)->withSession(['associazione_id' => $this->associazione->id])
-            ->post(route('solleciti-quote.bulk'), ['quota_ids' => [$corso->id]])
-            ->assertSessionHas('error', 'Nessuna quota sollecitabile tra quelle selezionate.');
+        $this->post(route('solleciti-quote.bulk'), ['quota_ids' => [$corso->id]])->assertSessionHas('success', 'Solleciti inviati: 1.');
     }
 
     public function test_ammissione_crea_la_quota_associativa_anche_con_un_corso_dell_anno(): void

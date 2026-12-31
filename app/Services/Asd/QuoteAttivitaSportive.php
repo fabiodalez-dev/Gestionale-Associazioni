@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Quote di corsi, carnet e centri estivi (modalità ASD/SSD, issue #83).
  * Mai associative: non emettono la tessera, non attivano il socio e non
- * contano per rinnovi, solleciti e assemblee (vedi Quota::CATEGORIA_*).
+ * contano per rinnovi e assemblee (vedi Quota::CATEGORIA_*).
  * L'anno è quello sociale in corso (la stagione per le ASD a stagione).
  */
 class QuoteAttivitaSportive

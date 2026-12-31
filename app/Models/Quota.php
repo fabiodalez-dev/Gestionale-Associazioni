@@ -39,7 +39,8 @@ class Quota extends Model implements Pagabile
     /**
      * Quota sociale: l'unica che emette la tessera, attiva il socio in
      * attesa di pagamento e conta per rinnovi, apertura anno, campagna
-     * rinnovi, solleciti, quote doppie e requisito delle assemblee.
+     * rinnovi, quote doppie e requisito delle assemblee. I solleciti
+     * riguardano invece le quote di ogni categoria.
      */
     public const CATEGORIA_ASSOCIATIVA = 'associativa';
 

@@ -9,6 +9,7 @@ use App\Services\Struttura\LogoAssociazione;
 use App\Support\Media\PulisciFoto;
 use App\Support\Media\RiduciImmagine;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Le foto che erano già sul sito prima della 0.24.1 (loghi, gallerie pubbliche,
@@ -41,7 +42,7 @@ class PulisciFotoPubbliche extends Command
         });
 
         Documento::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('pubblico', true)->orWhere('visibile_ai_soci', true))->with('media')->lazyById()
-            ->each(fn (Documento $d) => $this->esamina($d->getFirstMedia(Documento::COLLEZIONE_FILE)?->getPath() ?? $d->percorsoAssoluto(), fn (): bool => PulisciFoto::documento($d), 'Documento '.$d->id));
+            ->each(fn (Documento $d) => $this->esamina($d->getFirstMedia(Documento::COLLEZIONE_FILE)?->getPath() ?? ($d->percorso_file !== '' ? Storage::disk('local')->path($d->percorso_file) : null), fn (): bool => PulisciFoto::documento($d), 'Documento '.$d->id));
 
         $this->info("Foto pubblicate ripulite: {$this->pulite}, da ricaricare a mano: {$this->errori}");
 

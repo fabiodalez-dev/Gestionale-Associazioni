@@ -99,6 +99,45 @@ Lo `scheduler` fa ogni notte il backup completo in `storage/app/private`, come d
 - l'archivio **non contiene la configurazione**, che sta nel file `.env` accanto a `docker-compose.yml`: conservane una copia fuori dal server. Senza `APP_KEY` le credenziali cifrate non si leggono più, senza `BACKUP_ARCHIVE_PASSWORD` l'archivio non si apre;
 - il volume sta sullo stesso server: attiva la copia su FTP, SFTP o S3 dalla pagina «Backup», oppure copia l'archivio con `docker compose cp app:/var/www/html/storage/app/private ./copia`.
 
+## Passare da un hosting a Docker, o ripristinare un backup
+
+Il punto di partenza è un backup completo. Fai prima una prova, con il gestionale di prima ancora acceso: **fermati prima dell'ultimo comando del punto 4**. Senza `scheduler` e `worker` promemoria e email in coda non partono, e i soci non li ricevono due volte. Non basta `MAIL_MAILER=log`: le associazioni possono avere un server di posta proprio, che torna con il database. Nel passaggio vero **spegni il cron e chiudi il gestionale di prima** (`php artisan down`) subito dopo l'ultimo backup: quello che si scrive dopo non passa di là.
+
+**Se su questo server c'è già il gestionale in Docker**, un'altra cartella non basta a separarli: container e volumi hanno lo stesso nome, e la seconda installazione scriverebbe sui dati della prima. Per una prova accanto a quella vera, prima di avviare scrivi nel `.env` della prova un nome e una porta diversi:
+
+```bash
+COMPOSE_PROJECT_NAME=gestionale-prova
+PORTA=8081
+```
+
+**Se invece quella che c'è va sostituita** (una prova finita, o l'installazione da ripristinare), svuotala prima di cominciare: importare sopra i dati di prima li mescola. Copia fuori l'archivio che ti serve e il file `.env`, controlla che l'archivio si apra, controlla con `docker compose ls` di essere su quella giusta, e solo allora lancia `docker compose down --volumes`: cancella il database, i file caricati **e i backup** di quell'installazione.
+
+1. Aggiorna il gestionale di prima alla stessa versione dell'immagine, poi scarica un backup completo e [aprilo](BACKUP.md#ripristino). Servono il file in `db-dumps/` e la cartella `storage/app`: stanno sotto il percorso completo che avevano sul vecchio server.
+2. Prepara `docker-compose.yml` e `.env` come in [Installare](#installare), ma **senza lanciare `app:installa`**. Dal `.env` di prima riporta `APP_KEY` e `BACKUP_ARCHIVE_PASSWORD`, identiche, e tutte le altre che avevi cambiato: posta, accesso con Google o OpenID Connect, `AUTH_SOLO_SSO`, registrazione delle associazioni. Una che manca torna al valore di partenza, e per esempio riapre l'accesso con password. Non riportare le `DB_*` e quelle con percorsi del vecchio server; `DB_PASSWORD` è nuova.
+3. Avvia il sito, che è ancora vuoto, e importa il database e i file. I due percorsi sono quelli del tuo archivio:
+
+   ```bash
+   docker compose up -d --wait app
+   gunzip -c ARCHIVIO/db-dumps/*.sql.gz | docker compose exec -T database sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+   tar -C ARCHIVIO/PERCORSO/storage/app -cf - . | docker compose exec -T app tar -C storage/app -xf -
+   ```
+
+4. Porta il database alla versione dell'immagine:
+
+   ```bash
+   docker compose exec app aggiorna-database
+   ```
+
+   Solo nel passaggio vero, avvia anche promemoria, backup ed email:
+
+   ```bash
+   docker compose up -d --wait
+   ```
+
+5. Controlla come al punto 8 del [ripristino](BACKUP.md#ripristino). In una prova salta il backup finale: senza `scheduler` non può partire, ed è giusto così. Dopo il passaggio vero il gestionale di prima resta spento: con tutti e due accesi le email partono doppie.
+
+I plugin non sono in `storage/app`: copia le loro cartelle come spiegato in [Configurazione](#configurazione).
+
 ## Costruire l'immagine
 
 ```bash
@@ -106,4 +145,4 @@ docker build -t ghcr.io/fabiodalez-dev/gestionale-associazioni:prova .
 bash .github/prova-docker.sh prova
 ```
 
-Il secondo comando installa, usa e aggiorna un gestionale vuoto con il `docker-compose.yml` dell'esempio, e poi cancella tutto. È la stessa prova che gira nella CI prima di pubblicare. Chi pubblica un'immagine propria imposta `UPDATE_IMMAGINE` con il suo nome: è quello che la pagina «Aggiornamenti» suggerisce.
+Il secondo comando installa, usa, aggiorna e ripristina da un backup un gestionale vuoto con il `docker-compose.yml` dell'esempio, e poi cancella tutto. È la stessa prova che gira nella CI prima di pubblicare. Chi pubblica un'immagine propria imposta `UPDATE_IMMAGINE` con il suo nome: è quello che la pagina «Aggiornamenti» suggerisce.

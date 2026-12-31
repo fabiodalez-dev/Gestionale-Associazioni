@@ -65,6 +65,20 @@ class FileDockerTest extends TestCase
         $this->assertStringContainsString('MARIADB_DATABASE: ${DB_DATABASE:-gestionale}', $compose);
     }
 
+    /** I comandi scritti per chi arriva da un hosting sono quelli provati in CI sull'immagine vera. */
+    public function test_la_procedura_di_ripristino_e_quella_provata(): void
+    {
+        $guida = self::leggi('docs/DOCKER.md');
+        $prova = self::leggi('.github/prova-docker.sh');
+        foreach (['exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"', 'exec -T app tar -C storage/app -xf -', 'aggiorna-database'] as $comando) {
+            $this->assertStringContainsString($comando, $guida);
+            $this->assertStringContainsString($comando, $prova);
+        }
+        // Il nome fisso nel compose fa condividere i volumi a due cartelle: una prova ne vuole uno suo
+        $this->assertStringContainsString("\nname: gestionale\n", self::leggi('docker-compose.yml'));
+        $this->assertStringContainsString("\nCOMPOSE_PROJECT_NAME=gestionale-prova\n", $guida);
+    }
+
     /** Il tag creato da una Action non ne fa partire altre: l'immagine va chiesta. */
     public function test_anche_la_versione_pubblicata_a_mano_ha_la_sua_immagine(): void
     {
@@ -80,6 +94,8 @@ class FileDockerTest extends TestCase
         foreach (['APP_URL', 'VERSIONE', 'TZ', 'AUTO_MIGRATE'] as $chiave) {
             $this->assertMatchesRegularExpression('/^'.$chiave.'=\S/m', $modello);
         }
+        // Chi scarica il modello installa l'ultima versione, non una vecchia
+        $this->assertStringContainsString("\nVERSIONE=v".trim(self::leggi('VERSION'))."\n", $modello);
         // Il pacchetto per gli hosting non li contiene: lì non servono
         foreach (['/docker/', '/Dockerfile', '/.dockerignore', '/docker-compose.yml'] as $voce) {
             $this->assertContains($voce, explode("\n", self::leggi('bin/release-exclude.txt')));

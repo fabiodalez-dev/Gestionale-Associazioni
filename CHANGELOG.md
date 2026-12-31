@@ -4,6 +4,29 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.25.0] - 2026-12-31
+
+Installazione con Docker e quattro miglioramenti per chi usa la tastiera, un lettore di schermo o il contrasto elevato. Nessuna migration.
+
+### Docker
+
+- **Immagine ufficiale** (#472): `ghcr.io/fabiodalez-dev/gestionale-associazioni`, per amd64 e arm64, con un `docker-compose.yml` che comprende sito, attività programmate, coda delle email e database. Gira senza privilegi e con il codice in sola lettura; i log escono con `docker compose logs` e restano 14 giorni in `storage/logs`. Si può usare anche un database che c'è già. Istruzioni in [docs/DOCKER.md](docs/DOCKER.md).
+- **Installazione da riga di comando** (#472): `php artisan app:installa` prepara il database e crea il super admin senza aprire la pagina `/install`. Vale anche fuori da Docker.
+- **Aggiornamento nei container** (#472): si fa cambiando il tag dell'immagine. La pagina «Aggiornamenti» avvisa della versione nuova e dice quale tag usare, ma senza pulsanti, e il server rifiuta le richieste dirette. Il database si aggiorna con un comando, o da solo con `AUTO_MIGRATE=true`.
+- **Prova di email e database in sola lettura** (#472): quando le impostazioni di sistema non si possono modificare dalla pagina, i due pulsanti provano la configurazione in uso; prima rispondevano sempre con un errore.
+- **Da un hosting a Docker** (#472): la procedura per riportare un backup completo nei container è in [docs/DOCKER.md](docs/DOCKER.md#passare-da-un-hosting-a-docker-o-ripristinare-un-backup), ed è provata a ogni versione.
+
+### Accessibilità
+
+- **Grafici** (#468): ognuno ha una descrizione e, sotto, i suoi dati in una tabella che si apre. I ricavi teorici delle tessere tengono i centesimi, che prima si arrotondavano all'euro.
+- **Contorno di ciò che si sta usando** (#469): da tastiera è una linea piena, ben visibile su ogni pulsante, campo e link, anche con il contrasto elevato di Windows.
+- **Finestre e riquadri** (#470): tutte le finestre e le anteprime hanno un nome che il lettore di schermo legge all'apertura.
+- **Lavagna dei contatti** (#471): le schede si spostano su e giù anche con due pulsanti, senza trascinarle, e si aprono dal titolo. Lo spostamento viene annunciato. Per cambiare fase si apre la scheda.
+
+### Correzioni
+
+- **`app:pulisci-foto`**: segnala anche i documenti del vecchio programma in una cartella che chi lancia il comando non può aprire; prima li saltava senza dirlo. Se con la 0.24.1 l'hai lanciato a mano, rilancialo con l'utente che serve il sito.
+
 ## [0.24.1] - 2026-12-31
 
 Sicurezza e privacy: otto correzioni. Nessuna migration e nessuna impostazione da cambiare.

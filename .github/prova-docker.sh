@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prova l'immagine come la usa chi segue docs/DOCKER.md: compose dell'esempio,
-# database vuoto, installazione, riavvio con aggiornamento del database.
+# database vuoto, installazione, riavvio con aggiornamento, ripristino da un backup.
 # Uso: bash .github/prova-docker.sh TAG   (immagine già costruita in locale)
 set -euo pipefail
 
@@ -87,6 +87,22 @@ docker compose logs --no-color app | contiene 'nothing to migrate' || fallito "A
 ! docker compose logs --no-color app | contiene 'Avviso:' || fallito "un passo dell'aggiornamento non è riuscito"
 [ "$(curl -fsS "$SITO/storage/prova.txt")" = ciao ] || fallito "i file sono spariti"
 nell_app php artisan admin:recupera-accesso | contiene admin@example.org || fallito "i dati sono spariti"
+
+passo "Backup completo ripristinato in un'installazione nuova, come in docs/DOCKER.md"
+nell_app sh -c 'rm -f storage/app/private/*/*.zip'
+uscita="$(nell_app php artisan backup:run --disable-notifications 2>&1)" || fallito "backup completo: $uscita"
+nell_app php -r '$z = new ZipArchive; $z->open(glob("storage/app/private/*/*.zip")[0]) === true || exit(1); $z->setPassword(getenv("BACKUP_ARCHIVE_PASSWORD")); exit($z->extractTo("/tmp/archivio") ? 0 : 1);' || fallito "l'archivio non si apre"
+nell_app tar -C /tmp -cf - archivio | tar -xf -
+docker compose down --volumes --timeout 30
+COMPOSE_PROJECT_NAME=gestionale-prova docker compose config | contiene 'name: gestionale-prova_storage' || fallito "una prova accanto userebbe i volumi dell'installazione vera"
+docker compose up --detach --wait --wait-timeout 240 app
+gunzip -c archivio/db-dumps/*.sql.gz | docker compose exec -T database sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+tar -C archivio/var/www/html/storage/app -cf - . | docker compose exec -T app tar -C storage/app -xf -
+nell_app aggiorna-database > /dev/null
+docker compose up --detach --wait --wait-timeout 240
+[ "$(curl -fsS "$SITO/storage/prova.txt")" = ciao ] || fallito "i file non sono tornati"
+nell_app php artisan admin:recupera-accesso | contiene admin@example.org || fallito "i dati non sono tornati"
+nell_app sh -c 'echo ciao >> storage/app/public/prova.txt' || fallito "i file ripristinati non si possono scrivere"
 
 passo "Lo stesso passo a mano, e la fine senza forzare"
 nell_app aggiorna-database > /dev/null

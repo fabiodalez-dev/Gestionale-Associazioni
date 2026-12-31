@@ -36,7 +36,7 @@
 @if ($vitaSociale['account'] === null)
     <div class="alert alert-light border mb-3">
         <i class="bi bi-info-circle me-1"></i>
-        Nessun account del frontend pubblico è collegato a questo socio: qui sotto ci sono solo le prenotazioni fatte dalla segreteria o da chi ne ha la tutela.
+        Nessun account del frontend pubblico è collegato a questo socio: qui sotto ci sono solo le prenotazioni fatte dalla segreteria. Quelle fatte dall'account di chi ne ha la tutela sono in «Quote e Tessere», se a pagamento.
     </div>
 @endif
 

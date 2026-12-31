@@ -207,7 +207,10 @@ class IvaMovimento
         if ($movimento->origine_type === (new Quota)->getMorphClass() && $movimento->origine_id !== null) {
             $quota = Quota::allTenants()->find($movimento->origine_id);
             if ($quota !== null) {
-                return [$quota->aliquota_iva !== null ? (float) $quota->aliquota_iva : $predefinita, null];
+                $aliquota = $quota->aliquota_iva !== null ? (float) $quota->aliquota_iva : $predefinita;
+
+                // «Altro» creata a mano: se è esente il codice è quello di «Altre entrate»
+                return [$aliquota, $quota->categoria === Quota::CATEGORIA_ALTRO && $aliquota == 0.0 && filled($categoria?->natura_iva) ? (string) $categoria->natura_iva : null];
             }
         }
 

@@ -39,7 +39,7 @@ class CapienzaEventoService
     /**
      * Messaggio d'errore se la capienza richiesta scende sotto i posti
      * occupati dell'evento, altrimenti null. Solo una vera riduzione è
-     * vietata: un evento già in overbooking (riconferma dopo la scadenza)
+     * vietata: un evento già in overbooking (riconferme dopo la scadenza, fino alla 0.23)
      * resta modificabile a capienza invariata.
      *
      * $occorrenza = true: messaggio per la modifica di serie (indica la data).

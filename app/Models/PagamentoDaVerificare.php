@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 
 /**
  * Secondo incasso su una quota già pagata (issue #62): un pagamento online
@@ -37,6 +38,9 @@ class PagamentoDaVerificare extends Model
 
     /** Inizio della nota di un acconto o saldo pagato due volte. */
     public const DI_PRENOTAZIONE = 'Pagato due volte:';
+
+    /** Inizio della nota di un pagamento arrivato su una prenotazione scaduta, senza più posti. */
+    public const IN_RITARDO = 'Arrivato dopo la scadenza:';
 
     /** Inizio della nota di un pagamento unico, o di una sua parte. */
     public const DI_PAGAMENTO_UNICO = 'Pagamento unico';
@@ -113,9 +117,34 @@ class PagamentoDaVerificare extends Model
         return $this->quota_id === null && str_starts_with((string) $this->nota, self::DI_PAGAMENTO_UNICO);
     }
 
-    /** Acconto o saldo di una prenotazione, non una quota. */
+    /** Una prenotazione, o il suo acconto o saldo, non una quota. */
     public function diPrenotazione(): bool
     {
-        return $this->quota_id === null && str_starts_with((string) $this->nota, self::DI_PRENOTAZIONE);
+        return $this->quota_id === null && (str_starts_with((string) $this->nota, self::DI_PRENOTAZIONE) || $this->inRitardo());
+    }
+
+    /**
+     * I pagamenti online arrivati in ritardo su queste prenotazioni e non ancora
+     * chiusi, per codice: chi sta per registrarne uno a mano deve saperlo.
+     *
+     * @param  Collection<int, Prenotazione>  $prenotazioni
+     * @return Collection<string, self>
+     */
+    public static function inRitardoPer(Collection $prenotazioni): Collection
+    {
+        $inizi = $prenotazioni->where('stato', Prenotazione::STATO_SCADUTA)->mapWithKeys(fn (Prenotazione $p): array => [$p->codice => self::IN_RITARDO." prenotazione {$p->codice},"]);
+        if ($inizi->isEmpty()) {
+            return new Collection;
+        }
+        $pagamenti = self::query()->daVerificare()->whereNull('quota_id')
+            ->where(fn (Builder $q) => $inizi->each(fn (string $inizio) => $q->orWhere('nota', 'like', $inizio.'%')))->get();
+
+        return $inizi->map(fn (string $inizio): ?self => $pagamenti->first(fn (self $p): bool => str_starts_with((string) $p->nota, $inizio)))->filter();
+    }
+
+    /** L'unico incasso di una prenotazione scaduta: non è un doppione. */
+    public function inRitardo(): bool
+    {
+        return $this->quota_id === null && str_starts_with((string) $this->nota, self::IN_RITARDO);
     }
 }

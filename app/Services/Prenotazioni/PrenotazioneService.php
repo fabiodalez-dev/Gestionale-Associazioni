@@ -21,6 +21,7 @@ use App\Notifications\Prenotazioni\EventoRinviatoNotification;
 use App\Notifications\Prenotazioni\InApprovazioneNotification;
 use App\Notifications\Prenotazioni\InAttesaPagamentoNotification;
 use App\Notifications\Prenotazioni\InListaAttesaNotification;
+use App\Notifications\Prenotazioni\PagamentoInRitardoNotification;
 use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
@@ -915,8 +916,8 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      * Conferma una prenotazione a pagamento avvenuto. Idempotente: se la
      * prenotazione è già pagata il webhook viene ack-ato senza effetti
      * (replay sicuro). Pagamento arrivato su una prenotazione già SCADUTA
-     * → riconferma comunque, anche in overbooking (il denaro è stato
-     * incassato; l'eccedenza è visibile in admin). Se però l'evento è stato
+     * → riconferma se i posti ci sono ancora, altrimenti l'incasso va fra i
+     * pagamenti da verificare (incassoSenzaPosto). Se però l'evento è stato
      * eliminato (cestino) o annullato la prenotazione non viene riconfermata:
      * resta annullata con l'incasso registrato e il rimborso da fare.
      *
@@ -930,34 +931,35 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         string $transactionId,
         ?string $pagataDaAccountId = null,
     ): ?Prenotazione {
-        $risultato = DB::transaction(function () use ($prenotazioneId, $associazioneId, $gateway, $transactionId, $pagataDaAccountId): ?Prenotazione {
-            // Prima lettura senza lock: serve solo l'evento_id per il mutex
-            $prenotazione = Prenotazione::allTenants()
-                ->where('associazione_id', $associazioneId)
-                ->whereKey($prenotazioneId)
-                ->first();
+        // Fuori dalla transazione: una SELECT semplice prima del lock fisserebbe la fotografia
+        // dei dati, e i posti presi nel frattempo non si vedrebbero
+        $eventoId = Prenotazione::allTenants()->where('associazione_id', $associazioneId)->whereKey($prenotazioneId)->value('evento_id');
+        if ($eventoId === null) {
+            Log::warning('PrenotazioneService: pagamento per prenotazione inesistente', [
+                'prenotazione_id' => $prenotazioneId,
+                'associazione_id' => $associazioneId,
+                'gateway' => $gateway,
+            ]);
 
-            if ($prenotazione === null) {
-                Log::warning('PrenotazioneService: pagamento per prenotazione inesistente', [
-                    'prenotazione_id' => $prenotazioneId,
-                    'associazione_id' => $associazioneId,
-                    'gateway' => $gateway,
-                ]);
+            return null;
+        }
 
-                return null;
-            }
-
+        $risultato = DB::transaction(function () use ($eventoId, $prenotazioneId, $gateway, $transactionId, $pagataDaAccountId): Prenotazione {
             // Ordine di lock unico: evento, poi prenotazione
-            $evento = $this->lockEvento($prenotazione->evento_id);
+            $evento = $this->lockEvento($eventoId);
 
             $prenotazione = Prenotazione::query()
                 ->withoutGlobalScope('associazione')
-                ->whereKey($prenotazione->id)
+                ->whereKey($prenotazioneId)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             // Idempotenza (webhook replay): già pagata → ack senza effetti
             if ($prenotazione->pagata_at !== null) {
+                return $prenotazione;
+            }
+
+            if ($this->incassoSenzaPosto($prenotazione, $evento, (float) $prenotazione->importo_totale, $gateway, $transactionId)) {
                 return $prenotazione;
             }
 
@@ -978,7 +980,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         // Prima nota (f.13 piano "Gestione 2"): movimento automatico di
         // entrata per la prenotazione incassata — idempotente (unique su
         // origine) e best-effort: non altera mai l'esito del pagamento
-        if ($risultato !== null && $risultato->pagata_at !== null) {
+        if ($risultato->pagata_at !== null) {
             app(PrimaNotaService::class)
                 ->registraIncassoPrenotazioneBestEffort($risultato);
         }
@@ -1011,16 +1013,13 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             if ($pagamento->pagato_at !== null) {
                 if ($pagamento->gateway_transaction_id !== $transactionId) {
                     Log::warning('PrenotazioneService: secondo incasso dello stesso acconto o saldo, da rimborsare a mano', ['pagamento_id' => $pagamentoId, 'gateway' => $gateway, 'transaction_id' => $transactionId]);
-                    PagamentoDaVerificare::query()->withoutGlobalScopes()->firstOrCreate(['gateway' => $gateway, 'transaction_id' => $transactionId], [
-                        'associazione_id' => $pagamento->associazione_id,
-                        'socio_id' => $prenotazione->socio_tutelato_id ?? $prenotazione->account()->withoutGlobalScopes()->value('socio_id'),
-                        'importo' => $pagamento->importo,
-                        'ricevuto_il' => now(),
-                        'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
-                        'nota' => PagamentoDaVerificare::DI_PRENOTAZIONE." {$pagamento->tipo} della prenotazione {$prenotazione->codice}, evento {$evento->titolo}",
-                    ]);
+                    $this->daVerificare($prenotazione, (float) $pagamento->importo, $gateway, $transactionId,
+                        PagamentoDaVerificare::DI_PRENOTAZIONE." {$pagamento->tipo} della prenotazione {$prenotazione->codice}, evento {$evento->titolo}");
                 }
 
+                return [$prenotazione, $pagamento];
+            }
+            if ($this->incassoSenzaPosto($prenotazione, $evento, (float) $pagamento->importo, $gateway, $transactionId)) {
                 return [$prenotazione, $pagamento];
             }
 
@@ -1040,6 +1039,78 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     }
 
     /**
+     * Denaro arrivato su una prenotazione scaduta che non si può riconfermare:
+     * i posti sono andati ad altri, oppure la stessa persona ha già prenotato
+     * di nuovo. La prenotazione resta scaduta e l'incasso va fra i pagamenti da
+     * verificare, dove la segreteria decide se restituirlo. Se a registrarlo è
+     * la segreteria glielo si dice subito e non si registra nulla. Sotto i lock
+     * di chi chiama.
+     */
+    private function incassoSenzaPosto(Prenotazione $prenotazione, Evento $evento, float $importo, string $gateway, string $transactionId): bool
+    {
+        // Lo stesso avviso ripetuto: anche se nel frattempo un posto si è liberato, quel denaro può essere già tornato indietro
+        if (PagamentoDaVerificare::query()->withoutGlobalScopes()->where('gateway', $gateway)->where('transaction_id', $transactionId)->exists()) {
+            return true;
+        }
+        if ($prenotazione->stato !== Prenotazione::STATO_SCADUTA || $evento->trashed() || $evento->isAnnullato()) {
+            return false;
+        }
+        $altre = $this->altrePrenotazioni($prenotazione);
+        $rifatta = $altre->isNotEmpty();
+        if (! $rifatta && ($evento->capienza === null || Prenotazione::postiOccupati($evento->id) + $prenotazione->posti <= $evento->capienza)) {
+            return false;
+        }
+        if ($gateway === 'offline') {
+            throw match (true) {
+                ! $rifatta => PrenotazioneException::scadutaSenzaPosti(),
+                // Una già pagata o in lista d'attesa non accetta un pagamento
+                $altre->intersect([Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_ACCONTO_PAGATO])->isNotEmpty() => PrenotazioneException::scadutaERifatta(),
+                default => PrenotazioneException::scadutaConUnAltra(),
+            };
+        }
+
+        Log::warning('PrenotazioneService: pagamento arrivato dopo la scadenza e non riconfermabile, da verificare', [
+            'prenotazione_id' => $prenotazione->id, 'evento_id' => $evento->id, 'gateway' => $gateway, 'transaction_id' => $transactionId,
+        ]);
+        $this->daVerificare($prenotazione, $importo, $gateway, $transactionId, PagamentoDaVerificare::IN_RITARDO
+            ." prenotazione {$prenotazione->codice}, evento {$evento->titolo}. ".($rifatta ? 'Nel frattempo ha prenotato di nuovo.' : 'I posti erano già andati ad altri.'));
+        $this->accodaNotifica('notificaPagamentoInRitardo', $prenotazione);
+
+        return true;
+    }
+
+    /**
+     * Gli stati delle altre prenotazioni della stessa persona per lo stesso
+     * evento, attive o in lista d'attesa.
+     *
+     * @return Collection<int, string>
+     */
+    private function altrePrenotazioni(Prenotazione $prenotazione): Collection
+    {
+        $socioId = $prenotazione->socio_tutelato_id ?? $prenotazione->account()->withoutGlobalScopes()->value('socio_id');
+        $socio = $socioId === null ? null : Socio::query()->withoutGlobalScopes()->find($socioId);
+
+        return Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $prenotazione->evento_id)->whereKeyNot($prenotazione->id)
+            ->when($socio,
+                fn ($query, $socio) => $query->delSocio($socio),
+                fn ($query) => $query->where('account_id', $prenotazione->account_id)->whereNull('socio_tutelato_id'))
+            ->whereIn('stato', [...Prenotazione::STATI_ATTIVI, Prenotazione::STATO_LISTA_ATTESA])
+            ->toBase()->pluck('stato');
+    }
+
+    private function daVerificare(Prenotazione $prenotazione, float $importo, string $gateway, string $transactionId, string $nota): void
+    {
+        PagamentoDaVerificare::query()->withoutGlobalScopes()->firstOrCreate(['gateway' => $gateway, 'transaction_id' => $transactionId], [
+            'associazione_id' => $prenotazione->associazione_id,
+            'socio_id' => $prenotazione->socio_tutelato_id ?? $prenotazione->account()->withoutGlobalScopes()->value('socio_id'),
+            'importo' => $importo,
+            'ricevuto_il' => now(),
+            'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
+            'nota' => $nota,
+        ]);
+    }
+
+    /**
      * Stato della prenotazione dopo un incasso, sotto i lock di chi chiama.
      *
      * @param  array<string, mixed>  $dati
@@ -1049,7 +1120,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         $confermabile = in_array($prenotazione->stato, [
             Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
             Prenotazione::STATO_ACCONTO_PAGATO,
-            Prenotazione::STATO_SCADUTA, // riconferma post-scadenza: overbooking accettato
+            Prenotazione::STATO_SCADUTA, // i posti ci sono ancora: incassoSenzaPosto() l'ha già guardato
         ], true);
 
         $nonSiFa = $evento->trashed() || $evento->isAnnullato();
@@ -1370,6 +1441,11 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     protected function notificaPagamentoScaduto(Prenotazione $prenotazione): void
     {
         $this->notificaAccount($prenotazione, new PagamentoScadutoNotification($prenotazione));
+    }
+
+    protected function notificaPagamentoInRitardo(Prenotazione $prenotazione): void
+    {
+        $this->notificaAccount($prenotazione, new PagamentoInRitardoNotification($prenotazione));
     }
 
     protected function notificaAnnullata(Prenotazione $prenotazione): void

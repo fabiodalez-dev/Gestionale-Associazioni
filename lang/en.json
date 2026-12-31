@@ -1360,5 +1360,12 @@
     "Questo socio ha già una prenotazione attiva per questo evento.": "This member already has an active booking for this event.",
     "Questo evento è riservato ai soci attivi.": "This event is for active members only.",
     "Questa prenotazione l'ha fatta per te l'associazione: per pagare rivolgiti alla segreteria.": "The association made this booking for you: to pay, contact the office.",
-    "Per confermare i posti completa il pagamento di € :importo entro il :scadenza.": "To confirm your places, complete the payment of € :importo by :scadenza."
+    "Per confermare i posti completa il pagamento di € :importo entro il :scadenza.": "To confirm your places, complete the payment of € :importo by :scadenza.",
+    "Pagamento arrivato in ritardo — :titolo": "Payment arrived late — :titolo",
+    "il pagamento della prenotazione :codice per \":titolo\" del :data è arrivato quando era già scaduta, e non è stato possibile confermarla.": "the payment for booking :codice for \":titolo\" on :data arrived after the booking had expired, and it could not be confirmed.",
+    "Non devi fare nulla: l'associazione ha ricevuto il pagamento e ti contatterà per restituirtelo o trovare un'altra soluzione.": "You do not need to do anything: the association has received the payment and will contact you to refund it or find another solution.",
+    "Se hai completato il pagamento, è arrivato dopo la scadenza: non pagare di nuovo. Se i posti ci sono ancora la prenotazione si conferma da sola, altrimenti ti scriviamo per restituirti quanto hai pagato. Se invece non hai pagato, puoi fare una nuova prenotazione.": "If you completed the payment, it arrived after the deadline: do not pay again. If the places are still available the booking is confirmed automatically, otherwise we will write to you to refund what you paid. If you did not pay, you can make a new booking.",
+    "La prenotazione è scaduta e i suoi posti sono andati ad altri: aumenta la capienza dell'evento o annulla qualcuno, poi registra il pagamento.": "The booking has expired and its places have gone to others: increase the event's capacity or cancel someone, then record the payment.",
+    "La prenotazione è scaduta e la stessa persona ne ha fatta un'altra: registra il pagamento su quella.": "The booking has expired and the same person has made another one: record the payment on that one.",
+    "La prenotazione è scaduta e la stessa persona ne ha un'altra per questo evento che non è da pagare: se deve valere questa, annulla prima l'altra, poi registra il pagamento.": "The booking has expired and the same person has another one for this event that is not awaiting payment: if this is the one to keep, cancel the other first, then record the payment."
 }

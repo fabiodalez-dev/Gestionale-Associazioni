@@ -10,6 +10,7 @@ use App\Models\Evento;
 use App\Models\EventoPartecipante;
 use App\Models\FeedbackEvento;
 use App\Models\Movimento;
+use App\Models\PagamentoDaVerificare;
 use App\Models\PaymentGatewaySetting;
 use App\Models\Prenotazione;
 use App\Models\PrenotazioneSpazio;
@@ -26,6 +27,7 @@ use App\Notifications\Prenotazioni\ConfermataNotification;
 use App\Notifications\Prenotazioni\DaApprovareNotification;
 use App\Notifications\Prenotazioni\InApprovazioneNotification;
 use App\Notifications\Prenotazioni\InAttesaPagamentoNotification;
+use App\Notifications\Prenotazioni\PagamentoInRitardoNotification;
 use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
@@ -1859,10 +1861,10 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // 24. Pagamento tardivo su prenotazione scaduta (overbooking)
+    // 24. Pagamento tardivo su prenotazione scaduta: i posti non ci sono più
     // ------------------------------------------------------------------
 
-    public function test_prenotazione_pagata_dopo_la_scadenza_viene_riconfermata_e_conta_nei_posti_anche_oltre_capienza(): void
+    public function test_prenotazione_pagata_dopo_la_scadenza_senza_piu_posti_va_da_verificare(): void
     {
         $this->configuraStripe();
         $stripe = $this->fakeStripe();
@@ -1893,29 +1895,32 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
         $this->webhookPrenotazione($pB, 'pi_beatrice')->assertOk();
         $this->assertSame(Prenotazione::STATO_CONFERMATA, $pB->fresh()->stato);
 
-        // Arriva il webhook del vecchio checkout di Andrea: il denaro è incassato
+        // Arriva il webhook del vecchio checkout di Andrea: il posto è di Beatrice
         $this->webhookPrenotazione($pA, 'pi_andrea_tardivo')->assertOk();
         $pA->refresh();
-        $this->assertSame(Prenotazione::STATO_CONFERMATA, $pA->stato);
-        $this->assertSame('pi_andrea_tardivo', $pA->gateway_transaction_id);
-        Notification::assertSentTo($andrea, ConfermataNotification::class);
-        $this->assertNotNull($this->movimentoDi($pA));
+        $this->assertSame(Prenotazione::STATO_SCADUTA, $pA->stato);
+        $this->assertNull($pA->pagata_at);
+        Notification::assertNotSentTo($andrea, ConfermataNotification::class);
+        Notification::assertSentTo($andrea, PagamentoInRitardoNotification::class);
+        $this->assertNull($this->movimentoDi($pA));
+        $this->assertDatabaseHas('pagamenti_da_verificare', ['associazione_id' => $evento->associazione_id, 'transaction_id' => 'pi_andrea_tardivo', 'importo' => 40, 'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE]);
 
-        // Overbooking accettato per design: 2 posti occupati su 1
-        $this->assertSame(2, Prenotazione::postiOccupati($evento->id));
+        $this->assertSame(1, Prenotazione::postiOccupati($evento->id));
         $this->assertSame(0, $evento->fresh()->postiDisponibili());
 
         $tab = $this->comeAdmin()->get(route('eventi.prenotazioni.index', $evento))->assertOk();
-        $this->assertSame(2, $tab->viewData('conteggi')['posti_confermati']);
+        $this->assertSame(1, $tab->viewData('conteggi')['posti_confermati']);
         $this->assertSame(1, $tab->viewData('conteggi')['capienza']);
 
         // Chi arriva ora finisce in coda
         $pC = $this->prenota($cesare, $evento, 1);
         $this->assertSame(Prenotazione::STATO_LISTA_ATTESA, $pC->stato);
 
-        // L'evento in overbooking resta modificabile dal form del pannello,
-        // che reinvia sempre la capienza corrente (1): la capienza NON viene
-        // ridotta, quindi la modifica del solo titolo deve essere accettata
+        // Un evento in overbooking (se ne trovano di prima della 0.24) resta
+        // modificabile dal form del pannello, che reinvia sempre la capienza
+        // corrente (1): non viene ridotta, quindi il titolo si cambia
+        $pA->forceFill(['stato' => Prenotazione::STATO_CONFERMATA])->save();
+        $this->assertSame(2, Prenotazione::postiOccupati($evento->id));
         $this->comeAdmin()
             ->put(route('eventi.update', $evento), $this->datiEvento([
                 'titolo' => 'Posto unico in barca a vela — orario confermato',

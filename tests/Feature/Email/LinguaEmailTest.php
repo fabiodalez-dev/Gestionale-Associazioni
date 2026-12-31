@@ -44,7 +44,7 @@ class LinguaEmailTest extends EmailTestCase
         'conferma_richiesta_iscrizione', 'iscrizione_approvata', 'iscrizione_rifiutata', 'pagamento_quota', 'ricevuta_quota', 'benvenuto_socio',
         'prenotazione_confermata', 'prenotazione_in_approvazione', 'prenotazione_in_attesa_pagamento', 'prenotazione_in_lista_attesa', 'prenotazione_promossa',
         'prenotazione_promemoria', 'prenotazione_acconto', 'prenotazione_saldo', 'prenotazione_annullata', 'prenotazione_evento_rinviato', 'prenotazione_rifiutata',
-        'prenotazione_pagamento_scaduto', 'benvenuto_account', 'verifica_email_account', 'reset_password_account',
+        'prenotazione_pagamento_scaduto', 'prenotazione_pagamento_in_ritardo', 'benvenuto_account', 'verifica_email_account', 'reset_password_account',
     ];
 
     protected function setUp(): void

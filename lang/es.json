@@ -1352,5 +1352,12 @@
     "Questo socio ha già una prenotazione attiva per questo evento.": "Este socio ya tiene una reserva activa para este evento.",
     "Questo evento è riservato ai soci attivi.": "Este evento está reservado a los socios activos.",
     "Questa prenotazione l'ha fatta per te l'associazione: per pagare rivolgiti alla segreteria.": "La asociación ha hecho esta reserva por ti: para pagar, dirígete a la secretaría.",
-    "Per confermare i posti completa il pagamento di € :importo entro il :scadenza.": "Para confirmar las plazas, completa el pago de :importo € antes del :scadenza."
+    "Per confermare i posti completa il pagamento di € :importo entro il :scadenza.": "Para confirmar las plazas, completa el pago de :importo € antes del :scadenza.",
+    "Pagamento arrivato in ritardo — :titolo": "Pago recibido con retraso — :titolo",
+    "il pagamento della prenotazione :codice per \":titolo\" del :data è arrivato quando era già scaduta, e non è stato possibile confermarla.": "el pago de la reserva :codice para «:titolo» del :data llegó cuando ya había caducado, y no ha sido posible confirmarla.",
+    "Non devi fare nulla: l'associazione ha ricevuto il pagamento e ti contatterà per restituirtelo o trovare un'altra soluzione.": "No tienes que hacer nada: la asociación ha recibido el pago y se pondrá en contacto contigo para devolvértelo o buscar otra solución.",
+    "Se hai completato il pagamento, è arrivato dopo la scadenza: non pagare di nuovo. Se i posti ci sono ancora la prenotazione si conferma da sola, altrimenti ti scriviamo per restituirti quanto hai pagato. Se invece non hai pagato, puoi fare una nuova prenotazione.": "Si has completado el pago, ha llegado después del plazo: no pagues de nuevo. Si las plazas siguen disponibles la reserva se confirma sola; si no, te escribiremos para devolverte lo que has pagado. Si no has pagado, puedes hacer una nueva reserva.",
+    "La prenotazione è scaduta e i suoi posti sono andati ad altri: aumenta la capienza dell'evento o annulla qualcuno, poi registra il pagamento.": "La reserva ha caducado y sus plazas han pasado a otras personas: aumenta el aforo del evento o anula a alguien y después registra el pago.",
+    "La prenotazione è scaduta e la stessa persona ne ha fatta un'altra: registra il pagamento su quella.": "La reserva ha caducado y la misma persona ha hecho otra: registra el pago en esa.",
+    "La prenotazione è scaduta e la stessa persona ne ha un'altra per questo evento che non è da pagare: se deve valere questa, annulla prima l'altra, poi registra il pagamento.": "La reserva ha caducado y la misma persona tiene otra para este evento que no está pendiente de pago: si debe valer esta, anula antes la otra y después registra el pago."
 }

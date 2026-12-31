@@ -16,7 +16,7 @@ use Tests\TestCase;
  * Macchina a stati delle prenotazioni (PrenotazioneService):
  * esiti di creazione, capienza esatta, doppia prenotazione, annullamento,
  * scadenza pagamenti, promozione FIFO stretto, idempotenza webhook,
- * riconferma post-scadenza (overbooking accettato), promemoria eventi.
+ * riconferma post-scadenza solo se c'è posto, promemoria eventi.
  */
 class PrenotazioneServiceTest extends TestCase
 {
@@ -571,7 +571,7 @@ class PrenotazioneServiceTest extends TestCase
         $this->assertSame([$prenotazione->id], $this->service->idPerTipo('confermata'));
     }
 
-    public function test_riconferma_post_scadenza_accetta_overbooking(): void
+    public function test_pagamento_post_scadenza_senza_piu_posti_non_riconferma(): void
     {
         $evento = Evento::factory()->pubblicato()->conCapienza(1)->aPagamento()->create([
             'data_evento' => now()->addWeek(),
@@ -586,7 +586,7 @@ class PrenotazioneServiceTest extends TestCase
         $this->assertSame(Prenotazione::STATO_IN_ATTESA_PAGAMENTO, $this->fresca($inCoda)->stato);
 
         // Il pagamento della scaduta arriva comunque (era già in volo):
-        // riconferma anche in overbooking, il denaro è stato incassato
+        // il posto non c'è più, il denaro va fra quelli da verificare
         $riconfermata = $this->service->onPagamentoCompletato(
             $inAttesa->id,
             $evento->associazione_id,
@@ -594,10 +594,10 @@ class PrenotazioneServiceTest extends TestCase
             'TX-RITARDATARIO',
         );
 
-        $this->assertSame(Prenotazione::STATO_CONFERMATA, $riconfermata->stato);
-        $this->assertNotNull($riconfermata->pagata_at);
-        // Overbooking visibile: occupati (2) > capienza (1), nessuna retrocessione
-        $this->assertSame(2, Prenotazione::postiOccupati($evento->id));
+        $this->assertSame(Prenotazione::STATO_SCADUTA, $riconfermata->stato);
+        $this->assertNull($riconfermata->pagata_at);
+        // Il posto resta di chi è stato promosso dalla coda
+        $this->assertSame(1, Prenotazione::postiOccupati($evento->id));
         $this->assertSame(Prenotazione::STATO_IN_ATTESA_PAGAMENTO, $this->fresca($inCoda)->stato);
     }
 

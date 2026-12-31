@@ -22,7 +22,7 @@
     </div>
 </div>
 
-<p class="text-muted">Secondi incassi su quote, acconti o saldi già pagati, o incassi online arrivati per una quota nel frattempo eliminata: la quota resta com'è e non viene emessa una seconda ricevuta. Il rimborso si fa a mano dal gateway o in sede; qui si registra com'è stato chiuso.</p>
+<p class="text-muted">Secondi incassi su quote, acconti o saldi già pagati, incassi online arrivati per una quota nel frattempo annullata o eliminata, o per una prenotazione scaduta che non aveva più posto: la quota o la prenotazione resta com'è e non viene emessa un'altra ricevuta. Il rimborso si fa a mano dal gateway o in sede; qui si registra com'è stato chiuso.</p>
 
 <div class="card">
     <div class="table-responsive">

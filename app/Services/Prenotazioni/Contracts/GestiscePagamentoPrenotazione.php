@@ -12,7 +12,7 @@ use App\Models\Prenotazione;
  * Implementato da App\Services\Prenotazioni\PrenotazioneService: conferma
  * la prenotazione sotto lock per-evento, idempotente sul replay (già
  * pagata → ack senza effetti), riconferma una prenotazione già scaduta
- * anche in overbooking (visibile in admin).
+ * solo se i posti ci sono ancora, altrimenti il pagamento è da verificare.
  */
 interface GestiscePagamentoPrenotazione
 {

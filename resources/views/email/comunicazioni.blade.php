@@ -196,7 +196,7 @@ const editor = grapesjs.init({
 });
 
 // Testo già scritto: invio programmato da modificare, o modulo tornato indietro con un errore
-const corpoIniziale = @json(old('corpo_html', $programmata?->corpo_html));
+const corpoIniziale = @json($corpoIniziale);
 if (corpoIniziale) { editor.setComponents(corpoIniziale); }
 
 document.getElementById('comunicazioneForm').addEventListener('submit', function () {

@@ -40,7 +40,7 @@ class PulisciImportati
             }
             if (array_key_exists($tabella.'.'.$colonna, self::HTML)) {
                 $tag = self::HTML[$tabella.'.'.$colonna];
-                $riga[$colonna] = $tag === null ? $this->email->clean($valore) : Purifier::clean($valore, ['HTML.Allowed' => $tag]);
+                $riga[$colonna] = $tag === null ? $this->email->clean($valore, conId: $tabella === 'email_templates') : Purifier::clean($valore, ['HTML.Allowed' => $tag]);
             } elseif ($this->linkAttivo($valore) || (preg_match('/(^|_)(url|sito)$/', $colonna) === 1 && preg_match('#^(?!https?:)[a-z][a-z0-9+.-]*:#i', $this->compatto($valore)) === 1)) {
                 $riga[$colonna] = '';
             } elseif (in_array(ltrim($valore)[0] ?? '', ['{', '[', '"'], true)) {
@@ -66,7 +66,7 @@ class PulisciImportati
         $pulite = [];
         foreach (is_array($dati) ? array_intersect_key($dati, LinguaSito::LINGUE) : [] as $lingua => $testo) {
             if (is_array($testo) && is_string($testo['oggetto'] ?? null) && is_string($testo['corpo_html'] ?? null)) {
-                $pulite[$lingua] = ['oggetto' => $testo['oggetto'], 'corpo_html' => $this->email->clean($testo['corpo_html']), 'corpo_json' => null];
+                $pulite[$lingua] = ['oggetto' => $testo['oggetto'], 'corpo_html' => $this->email->clean($testo['corpo_html'], conId: true), 'corpo_json' => null];
             }
         }
 

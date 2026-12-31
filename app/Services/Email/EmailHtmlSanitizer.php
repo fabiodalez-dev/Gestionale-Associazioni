@@ -62,12 +62,19 @@ class EmailHtmlSanitizer
 
     /**
      * Sanitizza l'HTML preservando l'eventuale blocco <style> di GrapesJS.
+     *
+     * L'editor scrive colori e spaziature come regole «#id{…}»: nelle email gli
+     * id restano ($conId), altrimenti la formattazione si perde. Non negli
+     * annunci, che finiscono dentro le pagine del gestionale e del sito.
      */
-    public function clean(string $html): string
+    public function clean(string $html, bool $conId = false): string
     {
         [$body, $styles] = $this->extractStyleBlocks($html);
 
-        $clean = Purifier::clean($body, self::CONFIG);
+        $config = $conId
+            ? ['HTML.Allowed' => self::CONFIG['HTML.Allowed'].',*[id]', 'Attr.EnableID' => true] + self::CONFIG
+            : self::CONFIG;
+        $clean = Purifier::clean($body, $config);
 
         return $clean.$styles;
     }

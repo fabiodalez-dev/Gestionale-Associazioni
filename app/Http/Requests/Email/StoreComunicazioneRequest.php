@@ -63,7 +63,7 @@ class StoreComunicazioneRequest extends FormRequest
     public function perProgrammare(EmailHtmlSanitizer $sanitizer): array
     {
         $dati = $this->validated();
-        $corpo = $sanitizer->clean($dati['corpo_html']);
+        $corpo = $sanitizer->clean($dati['corpo_html'], conId: true);
         // Un testo troppo lungo per la coda va rifiutato ora, non quando nessuno guarda
         if (strlen($corpo) > EmailTroppoLunga::MASSIMO_TESTO) {
             throw ValidationException::withMessages(['corpo_html' => 'Il testo è troppo lungo per un invio programmato: accorcialo.']);

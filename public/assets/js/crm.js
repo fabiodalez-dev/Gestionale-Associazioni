@@ -17,6 +17,56 @@
         col.querySelector('[data-somma]').textContent = euro(somma);
     }
 
+    // Un salvataggio alla volta. Chi sposta più volte la stessa scheda nella
+    // stessa colonna aspetta un solo invio in più, con l'ultimo ordine
+    var attesa = [];
+    var inCorso = false;
+    var ricarico = false;
+    function salva(scheda) {
+        var lista = scheda.closest('.kanban-list');
+        var voce = {
+            scheda: scheda,
+            fase: lista.dataset.fase,
+            ordine: Array.prototype.map.call(lista.querySelectorAll('.kanban-card'), function (s) { return s.dataset.id; })
+        };
+        var ultima = attesa[attesa.length - 1];
+        if (ultima && ultima.scheda === scheda && ultima.fase === voce.fase) attesa.pop();
+        attesa.push(voce);
+        prossima();
+    }
+
+    function prossima() {
+        if (inCorso || ricarico || !attesa.length) return;
+        inCorso = true;
+        invia(attesa.shift()).then(function () { inCorso = false; prossima(); });
+    }
+
+    function invia(voce) {
+        var scheda = voce.scheda;
+        return fetch(board.dataset.spostaUrl + '/' + scheda.dataset.id + '/sposta', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ fase: voce.fase, ordine: voce.ordine })
+        })
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(function (d) {
+                scheda.classList.toggle('is-won', d.esito === 'vinta');
+                var dati = JSON.parse(scheda.dataset.scheda);
+                dati.fase = voce.fase; dati.esito = d.esito;
+                scheda.dataset.scheda = JSON.stringify(dati);
+            })
+            .catch(function () {
+                ricarico = true;
+                if (typeof showToast === 'function') showToast('Spostamento non salvato: ricarico la pagina', 'error');
+                setTimeout(function () { location.reload(); }, 900);
+            });
+    }
+
+    // Uno spostamento non ancora arrivato al server andrebbe perso cambiando pagina
+    window.addEventListener('beforeunload', function (e) {
+        if (!ricarico && (inCorso || attesa.length)) e.preventDefault();
+    });
+
     if (modificabile && window.Sortable) {
         board.querySelectorAll('.kanban-list').forEach(function (lista) {
             window.Sortable.create(lista, {
@@ -27,31 +77,31 @@
                 delay: 120,
                 delayOnTouchOnly: true,
                 onEnd: function (evt) {
-                    var scheda = evt.item;
-                    var destinazione = evt.to;
                     aggiornaColonna(evt.from);
-                    aggiornaColonna(destinazione);
-                    if (evt.from === destinazione && evt.oldIndex === evt.newIndex) return;
-                    var ordine = Array.prototype.map.call(destinazione.querySelectorAll('.kanban-card'), function (s) { return s.dataset.id; });
-                    fetch(board.dataset.spostaUrl + '/' + scheda.dataset.id + '/sposta', {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' },
-                        body: JSON.stringify({ fase: destinazione.dataset.fase, ordine: ordine })
-                    })
-                        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-                        .then(function (d) {
-                            scheda.classList.toggle('is-won', d.esito === 'vinta');
-                            var dati = JSON.parse(scheda.dataset.scheda);
-                            dati.fase = destinazione.dataset.fase; dati.esito = d.esito;
-                            scheda.dataset.scheda = JSON.stringify(dati);
-                        })
-                        .catch(function () {
-                            if (typeof showToast === 'function') showToast('Spostamento non salvato: ricarico la pagina', 'error');
-                            setTimeout(function () { location.reload(); }, 900);
-                        });
+                    aggiornaColonna(evt.to);
+                    if (evt.from === evt.to && evt.oldIndex === evt.newIndex) return;
+                    salva(evt.item);
                 }
             });
         });
+    }
+
+    // Su e giù nella colonna senza trascinare, anche da tastiera
+    function muovi(pulsante) {
+        var scheda = pulsante.closest('.kanban-card');
+        var su = pulsante.dataset.crmMuovi === 'su';
+        var vicina = su ? scheda.previousElementSibling : scheda.nextElementSibling;
+        var esito = document.getElementById('crmEsito');
+        var titolo = scheda.querySelector('.kanban-title').textContent.trim();
+        if (!vicina) {
+            esito.textContent = titolo + (su ? ' è già la prima' : ' è già l’ultima');
+            return;
+        }
+        scheda.parentNode.insertBefore(scheda, su ? vicina : vicina.nextElementSibling);
+        pulsante.focus();
+        var schede = Array.prototype.slice.call(scheda.parentNode.querySelectorAll('.kanban-card'));
+        esito.textContent = titolo + ': posizione ' + (schede.indexOf(scheda) + 1) + ' di ' + schede.length;
+        salva(scheda);
     }
 
     // ---- Modale ----
@@ -99,11 +149,9 @@
         b.addEventListener('click', function () { apriNuovo(b.dataset.crmNuovo); });
     });
     board.addEventListener('click', function (e) {
+        var pulsante = e.target.closest('[data-crm-muovi]');
+        if (pulsante) { muovi(pulsante); return; }
         var scheda = e.target.closest('.kanban-card');
         if (scheda && modificabile) apriScheda(scheda);
-    });
-    board.addEventListener('keydown', function (e) {
-        var scheda = e.target.closest('.kanban-card');
-        if (scheda && modificabile && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apriScheda(scheda); }
     });
 })();

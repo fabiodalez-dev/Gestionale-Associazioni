@@ -71,11 +71,17 @@
                                 'email' => $o->email, 'telefono' => $o->telefono, 'responsabile_id' => $o->responsabile_id, 'esito' => $o->esito,
                             ];
                         @endphp
-                        <article class="kanban-card {{ $o->esito === 'vinta' ? 'is-won' : '' }}" data-id="{{ $o->id }}" data-valore="{{ (float) $o->valore }}" data-scheda='@json($datiScheda)' tabindex="0" role="button" aria-label="Apri {{ $o->titolo }}">
+                        <article class="kanban-card {{ $o->esito === 'vinta' ? 'is-won' : '' }}" data-id="{{ $o->id }}" data-valore="{{ (float) $o->valore }}" data-scheda='@json($datiScheda)'>
                             @if ($o->origine)
                                 <span class="badge {{ $coloriOrigine[$o->origine] ?? 'tone-4' }}">{{ \App\Models\OpportunitaCrm::ORIGINI[$o->origine] ?? $o->origine }}</span>
                             @endif
-                            <div class="kanban-title">{{ $o->titolo }}</div>
+                            <h3 class="kanban-title">
+                                @if ($puoModificare)
+                                    <button type="button" class="kanban-apri" title="Apri la scheda">{{ $o->titolo }}</button>
+                                @else
+                                    {{ $o->titolo }}
+                                @endif
+                            </h3>
                             @if ($o->descrizione)
                                 <div class="kanban-desc">{{ \Illuminate\Support\Str::limit($o->descrizione, 90) }}</div>
                             @endif
@@ -88,9 +94,17 @@
                                 @if ($o->valore !== null)
                                     <span class="fw-semibold text-body">{{ $euro($o->valore) }}</span>
                                 @endif
+                                <span class="kanban-azioni">
                                 @if ($o->responsabile)
-                                    <span class="avatar avatar-sm ms-auto tone-{{ abs(crc32((string) $o->responsabile_id)) % 6 }}" title="{{ $o->responsabile->nome_completo }}">{{ $iniziali($o->responsabile->nome_completo) }}</span>
+                                    <span class="avatar avatar-sm tone-{{ abs(crc32((string) $o->responsabile_id)) % 6 }}" title="{{ $o->responsabile->nome_completo }}">{{ $iniziali($o->responsabile->nome_completo) }}</span>
                                 @endif
+                                @if ($puoModificare)
+                                    <span class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-secondary" data-crm-muovi="su" aria-label="Sposta su: {{ $o->titolo }}" title="Sposta su"><i class="bi bi-chevron-up me-0" aria-hidden="true"></i></button>
+                                        <button type="button" class="btn btn-outline-secondary" data-crm-muovi="giu" aria-label="Sposta giù: {{ $o->titolo }}" title="Sposta giù"><i class="bi bi-chevron-down me-0" aria-hidden="true"></i></button>
+                                    </span>
+                                @endif
+                                </span>
                             </div>
                         </article>
                     @endforeach
@@ -101,6 +115,9 @@
             </section>
         @endforeach
     </div>
+
+    {{-- Dice a voce dove è finita la scheda spostata con i pulsanti --}}
+    <div class="visually-hidden" role="status" aria-live="polite" id="crmEsito"></div>
 
     @if ($perse->isNotEmpty())
         <details class="card mt-4">

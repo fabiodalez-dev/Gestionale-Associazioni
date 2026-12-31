@@ -46,7 +46,9 @@ class Morosita
         return $this->morose()->whereNull('preavviso_decadenza_il')
             ->whereDate('data_scadenza', '<', $this->oggi()->subDays($regole->giorni_ritardo))
             ->whereExists(fn ($q) => $q->selectRaw('1')->from((new PromemoriaInviato)->getTable())
-                ->whereColumn('promemoria_inviati.socio_id', 'quote.socio_id')->whereColumn('promemoria_inviati.step', 'quote.anno')
+                // Il sollecito di questa quota, o una lettera per quelle dell'anno
+                ->where(fn ($r) => $r->whereColumn('promemoria_inviati.riferimento_id', 'quote.id')->orWhere(fn ($l) => $l->whereNull('promemoria_inviati.riferimento_id')
+                    ->whereColumn('promemoria_inviati.socio_id', 'quote.socio_id')->whereColumn('promemoria_inviati.step', 'quote.anno')))
                 ->where('promemoria_inviati.tipo', SollecitoQuoteService::TIPO_SOLLECITO_QUOTA))
             ->get();
     }

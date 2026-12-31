@@ -37,9 +37,7 @@ class SollecitoQuoteController extends Controller
         // Le quote dei soci cessati non sono sollecitabili, e nemmeno quelle
         // dei soci nel cestino: whereHas applica lo scope SoftDeletes, mentre
         // whereDoesntHave lascerebbe passare i soci cessati già eliminati
-        // Solo le quote sociali: corsi e carnet (modalità ASD) non si sollecitano da qui
         $query = Quota::query()
-            ->associative()
             ->with('socio')
             ->whereNull('data_pagamento')
             ->whereHas('socio', fn ($q) => $q->whereNotIn('stato', Socio::STATI_FUORI))
@@ -50,12 +48,18 @@ class SollecitoQuoteController extends Controller
             $query->where('anno', (int) $request->query('anno'));
         }
 
+        $categoria = $request->query('categoria');
+        $categoria = is_string($categoria) && array_key_exists($categoria, Quota::CATEGORIE) ? $categoria : null;
+        $query->when($categoria !== null, fn ($q) => $q->where('categoria', $categoria));
+
         $quote = $query->paginate(25)->withQueryString();
 
         return view('economia.solleciti.index', [
             'quote' => $quote,
             'solleciti' => $this->solleciti->statoSolleciti($quote->items()),
-            'anni' => Quota::query()->associative()->whereNull('data_pagamento')
+            'filtroCategoria' => $categoria,
+            'categorie' => Quota::query()->whereNull('data_pagamento')->distinct()->pluck('categoria'),
+            'anni' => Quota::query()->whereNull('data_pagamento')
                 ->select('anno')->distinct()->orderByDesc('anno')->pluck('anno'),
             'filtroAnno' => $request->query('anno', 'Tutti'),
             'annoSociale' => AnnoSociale::delTenant(),
@@ -96,7 +100,6 @@ class SollecitoQuoteController extends Controller
 
         // Lookup tenant-scoped: gli id di altri tenant semplicemente non esistono
         $quote = Quota::query()
-            ->associative()
             ->with('socio')
             ->whereIn('id', $validated['quota_ids'])
             ->whereNull('data_pagamento')

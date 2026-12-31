@@ -68,6 +68,20 @@ class MorositaTest extends TestCase
         $this->get(route('morosita.index'))->assertOk()->assertSee('Biancospino')->assertDontSee('Mai, quota')->assertDontSee('Recente');
     }
 
+    public function test_conta_solo_il_sollecito_di_quella_quota(): void
+    {
+        $this->regole();
+        $quota = $this->morosa('Biancospino', sollecitata: false);
+        $divisa = $this->creaQuota($quota->socio, ['anno' => 2027, 'importo' => 20, 'categoria' => Quota::CATEGORIA_ALTRO, 'tipo' => 'Divisa', 'data_scadenza' => '2027-01-31', 'data_pagamento' => null]);
+        $sollecita = fn (Quota $q): bool => app(SollecitoQuoteService::class)->invia($q);
+        $this->assertTrue($sollecita($divisa));
+        $this->get(route('morosita.index'))->assertOk()->assertDontSee('Biancospino, quota');
+        $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]])->assertSessionHasErrors('quote');
+        $this->assertTrue($sollecita($quota));
+        $this->post(route('morosita.avvisa'), ['quote' => [$quota->id]])->assertSessionHasNoErrors();
+        $this->assertNotNull($quota->fresh()->preavviso_decadenza_il);
+    }
+
     public function test_dal_preavviso_alla_delibera(): void
     {
         $this->regole();

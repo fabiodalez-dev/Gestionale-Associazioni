@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Notifications\Economia\SollecitoQuotaNotification;
 use App\Services\Pagamenti\PaymentService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -15,8 +16,10 @@ use Illuminate\Support\Facades\Notification;
 /**
  * Solleciti quote non pagate (f.16 del piano "Gestione 2"): email
  * brandizzata col link di pagamento, singola o in blocco, con tracking
- * in promemoria_inviati (tipo 'sollecito_quota', step = anno della
- * quota) per conteggio solleciti e data ultimo invio per quota.
+ * in promemoria_inviati (tipo 'sollecito_quota', step = anno,
+ * riferimento_id = quota) per conteggio solleciti e data ultimo invio.
+ * Senza riferimento (le lettere, e gli invii prima della 0.24) il
+ * sollecito vale per la quota associativa di quell'anno.
  */
 class SollecitoQuoteService
 {
@@ -34,8 +37,7 @@ class SollecitoQuoteService
      */
     public function invia(Quota $quota): bool
     {
-        // Solo le quote sociali si sollecitano (corsi e carnet: modalità ASD)
-        if ($quota->data_pagamento !== null || ! $quota->isAssociativa()) {
+        if ($quota->data_pagamento !== null || $quota->isAnnullata()) {
             return false;
         }
 
@@ -108,8 +110,7 @@ class SollecitoQuoteService
     }
 
     /**
-     * Conteggio solleciti e data ultimo invio per quota: chiave logica
-     * (socio, tipo sollecito_quota, step = anno della quota).
+     * Conteggio solleciti e data ultimo invio, quota per quota.
      *
      * @param  iterable<Quota>  $quote
      * @return array<string, array{conteggio: int, ultimo: Carbon|null}>
@@ -124,15 +125,20 @@ class SollecitoQuoteService
 
         $righe = PromemoriaInviato::query()
             ->where('tipo', self::TIPO_SOLLECITO_QUOTA)
-            ->whereIn('socio_id', $quote->pluck('socio_id')->filter()->unique())
-            ->whereIn('step', $quote->pluck('anno')->unique())
+            ->where(fn (Builder $q) => $q->whereIn('riferimento_id', $quote->pluck('id'))
+                ->orWhere(fn (Builder $w) => $w->whereNull('riferimento_id')
+                    ->whereIn('socio_id', $quote->pluck('socio_id')->filter()->unique())
+                    ->whereIn('step', $quote->pluck('anno')->unique())))
             ->get()
-            ->groupBy(fn (PromemoriaInviato $p) => $p->socio_id.'|'.$p->step);
+            ->groupBy(fn (PromemoriaInviato $p) => $p->riferimento_id ?? $p->socio_id.'|'.$p->step);
 
         $stato = [];
 
         foreach ($quote as $quota) {
-            $gruppo = $righe->get($quota->socio_id.'|'.$quota->anno, collect());
+            $gruppo = collect($righe->get($quota->id));
+            if ($quota->isAssociativa()) {
+                $gruppo = $gruppo->concat($righe->get($quota->socio_id.'|'.$quota->anno) ?? []);
+            }
 
             $stato[$quota->id] = [
                 'conteggio' => $gruppo->count(),
@@ -175,15 +181,16 @@ class SollecitoQuoteService
      */
     protected function traccia(Quota $quota, Socio $socio): void
     {
-        $this->registra($quota->associazione_id, $socio->id, (int) $quota->anno);
+        $this->registra($quota->associazione_id, $socio->id, (int) $quota->anno, $quota->id);
     }
 
-    private function registra(string $associazioneId, string $socioId, int $anno): void
+    private function registra(string $associazioneId, string $socioId, int $anno, ?string $quotaId = null): void
     {
         PromemoriaInviato::create([
             'associazione_id' => $associazioneId,
             'socio_id' => $socioId,
             'tessera_id' => null,
+            'riferimento_id' => $quotaId,
             'tipo' => self::TIPO_SOLLECITO_QUOTA,
             'step' => $anno,
             'inviato_at' => now(),

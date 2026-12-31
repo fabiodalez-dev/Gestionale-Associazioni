@@ -185,8 +185,9 @@ class QuoteAnnullateTest extends TestCase
 
         // Tenuto come credito arriva nell'estratto conto del socio, senza chiamarlo doppio
         $this->post(route('quote.da-verificare.risolvi', $pagamento->id), ['esito' => PagamentoDaVerificare::STATO_CREDITO])->assertSessionHasNoErrors();
-        $riga = EstrattoContoRiga::allTenants()->where('socio_id', $this->socio->id)->sole();
+        $riga = EstrattoContoRiga::allTenants()->where('socio_id', $this->socio->id)->where('tipo', EstrattoContoRiga::TIPO_PAGAMENTO)->sole();
         $this->assertStringStartsWith("Pagamento dopo l'annullo della quota", $riga->descrizione);
+        $this->assertSame(-30.0, app(EstrattoContoService::class)->saldo($this->socio));
     }
 
     public function test_segue_la_persona_nell_unione_e_nei_suoi_dati(): void

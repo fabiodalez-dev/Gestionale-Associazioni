@@ -94,6 +94,7 @@ uscita="$(nell_app php artisan backup:run --disable-notifications 2>&1)" || fall
 nell_app php -r '$z = new ZipArchive; $z->open(glob("storage/app/private/*/*.zip")[0]) === true || exit(1); $z->setPassword(getenv("BACKUP_ARCHIVE_PASSWORD")); exit($z->extractTo("/tmp/archivio") ? 0 : 1);' || fallito "l'archivio non si apre"
 nell_app tar -C /tmp -cf - archivio | tar -xf -
 docker compose down --volumes --timeout 30
+COMPOSE_PROJECT_NAME=gestionale-prova docker compose config | contiene 'name: gestionale-prova_storage' || fallito "una prova accanto userebbe i volumi dell'installazione vera"
 docker compose up --detach --wait --wait-timeout 240 app
 gunzip -c archivio/db-dumps/*.sql.gz | docker compose exec -T database sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
 tar -C archivio/var/www/html/storage/app -cf - . | docker compose exec -T app tar -C storage/app -xf -

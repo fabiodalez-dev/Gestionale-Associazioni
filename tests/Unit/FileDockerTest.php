@@ -74,6 +74,9 @@ class FileDockerTest extends TestCase
             $this->assertStringContainsString($comando, $guida);
             $this->assertStringContainsString($comando, $prova);
         }
+        // Il nome fisso nel compose fa condividere i volumi a due cartelle: una prova ne vuole uno suo
+        $this->assertStringContainsString("\nname: gestionale\n", self::leggi('docker-compose.yml'));
+        $this->assertStringContainsString("\nCOMPOSE_PROJECT_NAME=gestionale-prova\n", $guida);
     }
 
     /** Il tag creato da una Action non ne fa partire altre: l'immagine va chiesta. */

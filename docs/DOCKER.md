@@ -103,7 +103,14 @@ Lo `scheduler` fa ogni notte il backup completo in `storage/app/private`, come d
 
 Il punto di partenza è un backup completo. Fai prima una prova, con il gestionale di prima ancora acceso: **fermati prima dell'ultimo comando del punto 4**. Senza `scheduler` e `worker` promemoria e email in coda non partono, e i soci non li ricevono due volte. Non basta `MAIL_MAILER=log`: le associazioni possono avere un server di posta proprio, che torna con il database. Nel passaggio vero **spegni il cron e chiudi il gestionale di prima** (`php artisan down`) subito dopo l'ultimo backup: quello che si scrive dopo non passa di là.
 
-**Se in questa cartella c'è già un'installazione Docker** (la prova, o quella da ripristinare), va svuotata prima di cominciare: importare sopra i dati di prima li mescola. Copia fuori l'archivio che ti serve e il file `.env`, controlla che l'archivio si apra, e solo allora lancia `docker compose down --volumes`: cancella il database, i file caricati **e i backup** di quell'installazione.
+**Se su questo server c'è già il gestionale in Docker**, un'altra cartella non basta a separarli: container e volumi hanno lo stesso nome, e la seconda installazione scriverebbe sui dati della prima. Per una prova accanto a quella vera, prima di avviare scrivi nel `.env` della prova un nome e una porta diversi:
+
+```bash
+COMPOSE_PROJECT_NAME=gestionale-prova
+PORTA=8081
+```
+
+**Se invece quella che c'è va sostituita** (una prova finita, o l'installazione da ripristinare), svuotala prima di cominciare: importare sopra i dati di prima li mescola. Copia fuori l'archivio che ti serve e il file `.env`, controlla che l'archivio si apra, controlla con `docker compose ls` di essere su quella giusta, e solo allora lancia `docker compose down --volumes`: cancella il database, i file caricati **e i backup** di quell'installazione.
 
 1. Aggiorna il gestionale di prima alla stessa versione dell'immagine, poi scarica un backup completo e [aprilo](BACKUP.md#ripristino). Servono il file in `db-dumps/` e la cartella `storage/app`: stanno sotto il percorso completo che avevano sul vecchio server.
 2. Prepara `docker-compose.yml` e `.env` come in [Installare](#installare), ma **senza lanciare `app:installa`**. Dal `.env` di prima riporta `APP_KEY` e `BACKUP_ARCHIVE_PASSWORD`, identiche, e tutte le altre che avevi cambiato: posta, accesso con Google o OpenID Connect, `AUTH_SOLO_SSO`, registrazione delle associazioni. Una che manca torna al valore di partenza, e per esempio riapre l'accesso con password. Non riportare le `DB_*` e quelle con percorsi del vecchio server; `DB_PASSWORD` è nuova.
@@ -127,7 +134,7 @@ Il punto di partenza è un backup completo. Fai prima una prova, con il gestiona
    docker compose up -d --wait
    ```
 
-5. Controlla come al punto 8 del [ripristino](BACKUP.md#ripristino). Dopo il passaggio vero il gestionale di prima resta spento: con tutti e due accesi le email partono doppie.
+5. Controlla come al punto 8 del [ripristino](BACKUP.md#ripristino). In una prova salta il backup finale: senza `scheduler` non può partire, ed è giusto così. Dopo il passaggio vero il gestionale di prima resta spento: con tutti e due accesi le email partono doppie.
 
 I plugin non sono in `storage/app`: copia le loro cartelle come spiegato in [Configurazione](#configurazione).
 

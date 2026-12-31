@@ -11,7 +11,7 @@
                 @if ($annuncio->pubblicato_dal)
                     <p style="font-size:12px; color:#888888; margin:0 0 8px;">{{ $annuncio->pubblicato_dal->format('d/m/Y') }}</p>
                 @endif
-                <div style="font-size:14px; line-height:1.6;">{!! $annuncio->corpo_html !!}</div>
+                <div style="font-size:14px; line-height:1.6;">{!! $annuncio->corpoHtmlPerEmail() !!}</div>
             </td>
         </tr>
     </table>

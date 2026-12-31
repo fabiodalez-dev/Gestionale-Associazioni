@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Services\Email\EmailHtmlSanitizer;
 use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,6 +164,15 @@ class Annuncio extends Model
      */
     public function corpoHtmlPerPagina(): string
     {
-        return (string) preg_replace('#<style\b[^>]*>.*?</style\s*>#is', '', (string) $this->corpo_html);
+        return (string) preg_replace('#<style\b[^>]*>.*?</style\s*>#is', '', $this->corpoHtmlPerEmail());
+    }
+
+    /**
+     * Corpo per la newsletter, con i suoi blocchi <style>. Gli annunci scritti
+     * prima della 0.24.1 possono avere immagini di altri siti: qui si tolgono.
+     */
+    public function corpoHtmlPerEmail(): string
+    {
+        return EmailHtmlSanitizer::soloImmaginiLocali((string) $this->corpo_html);
     }
 }

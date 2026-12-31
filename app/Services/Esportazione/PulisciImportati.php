@@ -40,7 +40,7 @@ class PulisciImportati
             }
             if (array_key_exists($tabella.'.'.$colonna, self::HTML)) {
                 $tag = self::HTML[$tabella.'.'.$colonna];
-                $riga[$colonna] = $tag === null ? $this->email->clean($valore, conId: $tabella === 'email_templates') : Purifier::clean($valore, ['HTML.Allowed' => $tag]);
+                $riga[$colonna] = $tag === null ? ($tabella === 'annunci' ? $this->email->cleanAnnuncio($valore) : $this->email->clean($valore, conId: true)) : Purifier::clean($valore, ['HTML.Allowed' => $tag]);
             } elseif ($this->linkAttivo($valore) || (preg_match('/(^|_)(url|sito)$/', $colonna) === 1 && preg_match('#^(?!https?:)[a-z][a-z0-9+.-]*:#i', $this->compatto($valore)) === 1)) {
                 $riga[$colonna] = '';
             } elseif (in_array(ltrim($valore)[0] ?? '', ['{', '[', '"'], true)) {

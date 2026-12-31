@@ -5,6 +5,9 @@ namespace Tests\Feature\Comunicazione;
 use App\Models\Annuncio;
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Services\Email\EmailHtmlSanitizer;
+use App\Services\Esportazione\PulisciImportati;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * f.7 — Bacheca annunci: CRUD admin (permessi email.*), sezione Novità
@@ -268,5 +271,79 @@ class AnnunciTest extends ComunicazioneTestCase
         $this->assertStringNotContainsString('<style', $html);
         $this->assertStringNotContainsString('.navbar', $html);
         $this->assertStringContainsString('<p style="color:red">Ciao</p>', $html);
+    }
+
+    public function test_le_immagini_di_altri_siti_non_restano_negli_annunci(): void
+    {
+        $locale = Storage::disk('public')->url('media/1/sala.png');
+        $dati = [
+            'titolo' => 'Con immagini',
+            'corpo_html' => '<p>Testo</p><img src="https://spia.example/p.png" alt="a>b"><img src="//spia.example/storage/p.png"><img src="/logout">'
+                .'<img src="/storage/../logout"><img src="'.$locale.'" alt="La sala"><img src="/assets/img/x.png" alt="Di casa">'
+                .'<p style="background:url(https://spia.example/q.png);color:red">Sfondo</p>',
+            'pubblicato_dal' => now()->subHour()->format('Y-m-d\TH:i'),
+            'in_evidenza' => '0',
+            'solo_soci' => '0',
+        ];
+        $risposta = $this->actingAs($this->admin)->post(route('annunci.store'), $dati)->assertSessionHasNoErrors();
+        $this->assertStringContainsString('immagini di altri siti sono state tolte', $risposta->getSession()->get('success'));
+
+        $annuncio = Annuncio::allTenants()->where('titolo', 'Con immagini')->sole();
+        foreach (['spia.example', 'logout', 'url('] as $tolto) {
+            $this->assertStringNotContainsString($tolto, $annuncio->corpo_html);
+        }
+        $this->assertSame(2, substr_count($annuncio->corpo_html, '<img'));
+        $this->assertStringContainsString('alt="La sala"', $annuncio->corpo_html);
+        $this->assertStringContainsString('Sfondo', $annuncio->corpo_html);
+
+        // Anche modificandolo; senza niente da togliere non si avvisa
+        $this->put(route('annunci.update', $annuncio), ['corpo_html' => '<p>Solo <a href="https://esempio.example" target="_blank">un link</a></p>'] + $dati)
+            ->assertSessionHas('success', 'Annuncio aggiornato con successo.');
+        $this->put(route('annunci.update', $annuncio), ['corpo_html' => '<img src="http://spia.example/a.png">Ciao'] + $dati)->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('spia.example', $annuncio->fresh()->corpo_html);
+    }
+
+    public function test_uno_sfondo_del_gestionale_resta_e_non_da_avvisi(): void
+    {
+        $pulisci = app(EmailHtmlSanitizer::class);
+        $html = $pulisci->clean('<p style="background:url(/storage/media/1/a.png);color:red">x</p>');
+        $this->assertStringContainsString('/storage/media/1/a.png', $html);
+        $this->assertSame($html, EmailHtmlSanitizer::soloImmaginiLocali($html));
+
+        // Un indirizzo di casa non ne copre un altro nella stessa parentesi
+        foreach (['url(/storage/a.png , url(https://spia.example/b.png)', 'url(&quot;/storage/a.png&quot; url(https://spia.example/b.png)', 'url(/storage/../logout)'] as $sfondo) {
+            $this->assertStringNotContainsString('url(', EmailHtmlSanitizer::soloImmaginiLocali('<p style="background:'.$sfondo.'">x</p>'), $sfondo);
+        }
+    }
+
+    public function test_un_testo_che_imita_un_attributo_non_fa_passare_un_immagine(): void
+    {
+        $pulisci = app(EmailHtmlSanitizer::class);
+        foreach ([
+            '<p>Scrivi style="</p><p style="background:url(https://spia.example/a.png)">x</p>',
+            '<img src="/storage/a.png" alt="style="><p style="background-image:url(https://spia.example/b.png)">x</p>',
+            '<img alt=\'src="/storage/a.png"\' src="https://spia.example/c.png">',
+            '<img src="/storage/a.png" alt=\'x" style="\' style="background:url(https://spia.example/d.png)">',
+            '<table style="background:URL (https://spia.example/e.png)"><tr><td style="background:url( \'https://spia.example/f.png\' )">x</td></tr></table>',
+        ] as $html) {
+            $this->assertDoesNotMatchRegularExpression('#(src="|url\([^)]*)https?://spia#i', $pulisci->cleanAnnuncio($html), $html);
+        }
+
+        // Il testo resta com'è, anche se parla di codice
+        $this->assertSame('<p>Scrivi style="color:red" e url(qui)</p>', $pulisci->cleanAnnuncio('<p>Scrivi style="color:red" e url(qui)</p>'));
+    }
+
+    public function test_un_annuncio_gia_scritto_non_mostra_piu_le_immagini_di_altri_siti(): void
+    {
+        $annuncio = new Annuncio(['corpo_html' => '<style>.a{color:red}</style><p>Prima</p><img src="https://spia.example/p.png" alt="" /><img src="/storage/media/1/a.png" alt="" />']);
+
+        $this->assertSame('<p>Prima</p><img src="/storage/media/1/a.png" alt="" />', $annuncio->corpoHtmlPerPagina());
+        $this->assertSame('<style>.a{color:red}</style><p>Prima</p><img src="/storage/media/1/a.png" alt="" />', $annuncio->corpoHtmlPerEmail());
+
+        // Un archivio importato passa dallo stesso filtro; le email invece le tengono
+        $html = '<p>Ciao</p><img src="https://spia.example/p.png" alt="x" />';
+        $pulisci = app(PulisciImportati::class);
+        $this->assertSame('<p>Ciao</p>', $pulisci->riga('annunci', ['corpo_html' => $html])['corpo_html']);
+        $this->assertStringContainsString('spia.example', $pulisci->riga('email_templates', ['corpo_html' => $html])['corpo_html']);
     }
 }

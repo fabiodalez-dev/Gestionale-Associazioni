@@ -121,6 +121,20 @@ class EmailTemplatesTest extends EmailTestCase
         $this->assertSame(1, substr_count($html, '<style>'));
     }
 
+    public function test_un_link_che_si_apre_in_un_altra_scheda_non_dice_da_dove_si_arriva(): void
+    {
+        $link = app(EmailHtmlSanitizer::class)->clean('<a href="https://esempio.example" target="_blank">x</a>');
+        $this->assertStringContainsString('target="_blank"', $link);
+        $this->assertMatchesRegularExpression('/rel="[^"]*noreferrer[^"]*"/', $link);
+        $this->assertMatchesRegularExpression('/rel="[^"]*noopener[^"]*"/', $link);
+
+        // Informativa privacy: il link si apre nella stessa scheda, oppure con le stesse protezioni
+        $this->actingAs($this->admin)->post(route('configurazioni.privacy-policy'), ['privacy_policy_html' => '<p><a href="https://esempio.example" target="_blank">x</a></p>'])->assertSessionHasNoErrors();
+        $informativa = (string) $this->associazione->fresh()->privacy_policy_html;
+        $this->assertStringContainsString('href="https://esempio.example"', $informativa);
+        $this->assertTrue(! str_contains($informativa, 'target=') || str_contains($informativa, 'noopener'), $informativa);
+    }
+
     public function test_i_template_di_default_non_cambiano_con_la_sanitizzazione_del_css(): void
     {
         $sanitizer = app(EmailHtmlSanitizer::class);

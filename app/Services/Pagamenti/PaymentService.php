@@ -1091,12 +1091,13 @@ class PaymentService
     }
 
     /**
-     * Pagamento online arrivato per una quota che non c'è più: in evidenza
-     * tra i pagamenti da verificare, senza socio né quota collegati.
+     * Pagamento online arrivato per una quota annullata, che resta collegata
+     * con il suo socio, o eliminata, senza socio né quota: in evidenza tra i
+     * pagamenti da verificare.
      */
     protected function registraPagamentoSenzaQuota(string $quotaId, string $associazioneId, string $gateway, string $transactionId, ?float $importo): void
     {
-        Log::warning('PaymentService: pagamento online per una quota che non esiste più, transazione da rimborsare', [
+        Log::warning('PaymentService: pagamento online per una quota annullata o eliminata, transazione da rimborsare', [
             'quota_id' => $quotaId,
             'associazione_id' => $associazioneId,
             'gateway' => $gateway,
@@ -1107,16 +1108,21 @@ class PaymentService
             return;
         }
 
+        // Bloccante, come le altre letture prima di uno scritto: vede l'annullo appena fatto
+        $annullata = Quota::allTenants()->conAnnullate()->where('associazione_id', $associazioneId)->lockForUpdate()->find($quotaId);
+
         PagamentoDaVerificare::query()->withoutGlobalScopes()->firstOrCreate(
             ['gateway' => $gateway, 'transaction_id' => $transactionId],
             [
                 'associazione_id' => $associazioneId,
-                'quota_id' => null,
-                'socio_id' => null,
+                'quota_id' => $annullata?->id,
+                'socio_id' => $annullata?->socio_id,
                 'importo' => $importo,
                 'ricevuto_il' => now(),
                 'stato' => PagamentoDaVerificare::STATO_DA_VERIFICARE,
-                'nota' => "Pagamento online arrivato per una quota che non esiste più (eliminata dopo l'apertura del pagamento, rif. {$quotaId}): da verificare per il rimborso.",
+                'nota' => $annullata !== null
+                    ? PagamentoDaVerificare::SU_ANNULLATA.' la quota non risulta pagata. Rimborsalo, oppure ripristina la quota e registra il pagamento.'
+                    : "Pagamento online arrivato per una quota che non esiste più (eliminata dopo l'apertura del pagamento, rif. {$quotaId}): da verificare per il rimborso.",
             ]
         );
     }

@@ -42,6 +42,9 @@ class PagamentoDaVerificare extends Model
     /** Inizio della nota di un pagamento arrivato su una prenotazione scaduta, senza più posti. */
     public const IN_RITARDO = 'Arrivato dopo la scadenza:';
 
+    /** Inizio della nota di un pagamento online arrivato su una quota annullata. */
+    public const SU_ANNULLATA = 'Arrivato su una quota annullata:';
+
     /** Inizio della nota di un pagamento unico, o di una sua parte. */
     public const DI_PAGAMENTO_UNICO = 'Pagamento unico';
 
@@ -140,6 +143,12 @@ class PagamentoDaVerificare extends Model
             ->where(fn (Builder $q) => $inizi->each(fn (string $inizio) => $q->orWhere('nota', 'like', $inizio.'%')))->get();
 
         return $inizi->map(fn (string $inizio): ?self => $pagamenti->first(fn (self $p): bool => str_starts_with((string) $p->nota, $inizio)))->filter();
+    }
+
+    /** L'unico incasso di una quota annullata: non è un doppione, nemmeno se poi la si ripristina. */
+    public function suAnnullata(): bool
+    {
+        return str_starts_with((string) $this->nota, self::SU_ANNULLATA);
     }
 
     /** L'unico incasso di una prenotazione scaduta: non è un doppione. */

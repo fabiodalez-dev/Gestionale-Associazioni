@@ -156,7 +156,11 @@ class EstrattoContoService
             $pagamento->diPrenotazione() => 'prenotazione',
             default => 'quota',
         };
-        $quale = $pagamento->inRitardo() ? 'Pagamento in ritardo' : 'Pagamento doppio';
+        $quale = match (true) {
+            $pagamento->inRitardo() => 'Pagamento in ritardo',
+            $pagamento->suAnnullata() => 'Pagamento dopo l\'annullo',
+            default => 'Pagamento doppio',
+        };
 
         $this->allinea(
             $pagamento,

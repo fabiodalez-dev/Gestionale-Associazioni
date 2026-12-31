@@ -127,15 +127,15 @@
     </div>
 </form>
 
-<div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="previewModal" tabindex="-1" aria-hidden="true" aria-labelledby="previewModal-titolo">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Anteprima — {{ $current->nome }}</h5>
+                <h5 class="modal-title" id="previewModal-titolo">Anteprima — {{ $current->nome }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
             </div>
             <div class="modal-body p-0">
-                <iframe id="previewFrame" sandbox="allow-same-origin" style="width:100%; height:60vh; border:0;"></iframe>
+                <iframe id="previewFrame" title="Anteprima del template email" sandbox="allow-same-origin" style="width:100%; height:60vh; border:0;"></iframe>
             </div>
         </div>
     </div>

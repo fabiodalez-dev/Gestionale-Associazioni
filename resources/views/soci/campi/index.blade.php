@@ -119,13 +119,13 @@
     </div>
 
     {{-- Modal campi predefiniti (spec §5.3) --}}
-    <div class="modal fade" id="presetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="presetModal" tabindex="-1" aria-hidden="true" aria-labelledby="presetModal-titolo">
         <div class="modal-dialog">
             <form method="POST" action="{{ route('config-campi.preset') }}">
                 @csrf
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title">Campi predefiniti</h5>
+                        <h5 class="modal-title" id="presetModal-titolo">Campi predefiniti</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                     </div>
                     <div class="modal-body">

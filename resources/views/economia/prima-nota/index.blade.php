@@ -235,7 +235,7 @@
 
 {{-- Modale crea/modifica movimento --}}
 @can('create', \App\Models\Movimento::class)
-<div class="modal fade" id="movimentoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="movimentoModal" tabindex="-1" aria-hidden="true" aria-labelledby="movimentoModalTitle">
     <div class="modal-dialog">
         <form method="POST" action="{{ route('prima-nota.store') }}" class="modal-content" id="movimentoForm" enctype="multipart/form-data">
             @csrf

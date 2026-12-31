@@ -101,16 +101,16 @@
     @endif
 </div>
 
-<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="detailModal" tabindex="-1" aria-hidden="true" aria-labelledby="detailModal-titolo">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Dettaglio email</h5>
+                <h5 class="modal-title" id="detailModal-titolo">Dettaglio email</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
             </div>
             <div class="modal-body">
                 <dl class="row small" id="detailMeta"></dl>
-                <iframe id="detailFrame" sandbox="" style="width:100%; height:50vh; border:1px solid #dee2e6; border-radius:.375rem;"></iframe>
+                <iframe id="detailFrame" title="Testo dell'email" sandbox="" style="width:100%; height:50vh; border:1px solid #dee2e6; border-radius:.375rem;"></iframe>
             </div>
         </div>
     </div>

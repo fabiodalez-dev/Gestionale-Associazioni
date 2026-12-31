@@ -234,7 +234,7 @@
                 </div>
             </div>
 
-            <div class="modal fade" id="modalSede" tabindex="-1" aria-hidden="true">
+            <div class="modal fade" id="modalSede" tabindex="-1" aria-hidden="true" aria-labelledby="modalSedeTitolo">
                 <div class="modal-dialog">
                     <div class="modal-content">
                         <form method="POST" action="{{ route('sedi.save') }}">

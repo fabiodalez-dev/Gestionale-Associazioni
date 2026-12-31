@@ -185,7 +185,7 @@
     <div class="mt-3">{{ $prossime->links() }}</div>
 
     {{-- Modale crea/modifica prenotazione --}}
-    <div class="modal fade" id="prenotazioneModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="prenotazioneModal" tabindex="-1" aria-hidden="true" aria-labelledby="prenotazioneModalTitolo">
         <div class="modal-dialog">
             <div class="modal-content">
                 {{-- Giorni chiusi dei prossimi 12 mesi per sede (#36): il browser blocca dal/al prima dell'invio --}}

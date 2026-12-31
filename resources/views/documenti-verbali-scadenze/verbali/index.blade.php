@@ -186,11 +186,11 @@
 
 {{-- Modal visualizzazione (uno per verbale, pattern legacy) --}}
 @foreach ($verbali as $verbale)
-<div class="modal fade" id="viewModal{{ $verbale->id }}" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="viewModal{{ $verbale->id }}" tabindex="-1" aria-hidden="true" aria-labelledby="viewModal{{ $verbale->id }}-titolo">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">
+                <h5 class="modal-title" id="viewModal{{ $verbale->id }}-titolo">
                     @if ($verbale->numero_completo)<span class="badge bg-secondary me-1">{{ $verbale->numero_completo }}</span>@endif
                     {{ $verbale->titolo }}
                 </h5>

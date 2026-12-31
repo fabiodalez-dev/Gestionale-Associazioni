@@ -11,7 +11,7 @@
     $scriveQuote = auth()->user()?->can('create', \App\Models\Quota::class) || auth()->user()?->can('update', new \App\Models\Quota);
 @endphp
 @if ($scriveQuote)
-<div class="modal fade" id="quotaModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="quotaModal" tabindex="-1" aria-hidden="true" aria-labelledby="quotaModalTitle">
     <div class="modal-dialog">
         <form method="POST" action="{{ route('quote.store') }}" id="quotaForm" class="modal-content">
             @csrf
@@ -77,7 +77,7 @@
 @endif
 
 {{-- Modal registra pagamento --}}
-<div class="modal fade" id="pagamentoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="pagamentoModal" tabindex="-1" aria-hidden="true" aria-labelledby="pagamentoModal-titolo">
     <div class="modal-dialog">
         <form method="POST" action="" id="pagamentoForm" class="modal-content">
             @csrf
@@ -86,7 +86,7 @@
                 <input type="hidden" name="_form" value="pagamento_quota">
             @endif
             <div class="modal-header">
-                <h5 class="modal-title">Registra Pagamento</h5>
+                <h5 class="modal-title" id="pagamentoModal-titolo">Registra Pagamento</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
             </div>
             <div class="modal-body">

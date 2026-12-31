@@ -114,7 +114,7 @@
 
     @if ($puoGestire)
         {{-- Modale crea/modifica chiusura --}}
-        <div class="modal fade" id="chiusuraModal" tabindex="-1" aria-hidden="true">
+        <div class="modal fade" id="chiusuraModal" tabindex="-1" aria-hidden="true" aria-labelledby="chiusuraModalTitolo">
             <div class="modal-dialog">
                 <div class="modal-content">
                     @php

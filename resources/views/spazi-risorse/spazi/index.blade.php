@@ -109,7 +109,7 @@
     <div class="mt-3">{{ $spazi->links() }}</div>
 
     {{-- Modale crea/modifica spazio --}}
-    <div class="modal fade" id="spazioModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="spazioModal" tabindex="-1" aria-hidden="true" aria-labelledby="spazioModalTitolo">
         <div class="modal-dialog">
             <div class="modal-content">
                 <form method="POST" action="{{ route('spazi.store') }}" id="spazioForm">

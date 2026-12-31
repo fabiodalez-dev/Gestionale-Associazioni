@@ -381,13 +381,13 @@
     </div>
 
     {{-- Modal conferma pagamento (spec §2.4) --}}
-    <div class="modal fade" id="confermaPagamentoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade" id="confermaPagamentoModal" tabindex="-1" aria-hidden="true" aria-labelledby="confermaPagamentoModal-titolo">
         <div class="modal-dialog">
             <form method="POST" id="confermaPagamentoForm" action="#">
                 @csrf
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title">Conferma pagamento — <span id="cpSocioNome"></span></h5>
+                        <h5 class="modal-title" id="confermaPagamentoModal-titolo">Conferma pagamento — <span id="cpSocioNome"></span></h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                     </div>
                     <div class="modal-body">

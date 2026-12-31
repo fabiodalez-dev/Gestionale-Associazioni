@@ -64,7 +64,7 @@ class IndicatoriProgettoTest extends TestCase
         $this->assertSame(40, $indicatore->fresh()->percentuale());
         $this->get(route('progetti.show', $progetto))->assertOk()->assertSee('Sentieri puliti')->assertSee('5 di 12,5 km')->assertSee('(40%)');
         // La nota è testo libero: nel registro attività non entra
-        $this->assertStringNotContainsString('Neri', Activity::query()->get()->toJson());
+        $this->assertStringNotContainsString('pesati da', Activity::query()->get()->toJson());
         $this->get(route('registro-modifiche.index'))->assertOk()->assertSee('Valore di un risultato')->assertSee('Sentieri puliti');
 
         $this->put(route('progetti.indicatori.update', [$progetto, $indicatore]), ['nome' => 'Sentieri', 'unita' => 'km', 'valore_previsto' => '', 'pubblico' => '1'])->assertSessionHasNoErrors();

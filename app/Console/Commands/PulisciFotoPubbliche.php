@@ -41,17 +41,30 @@ class PulisciFotoPubbliche extends Command
         });
 
         Documento::query()->withoutGlobalScopes()->where(fn ($q) => $q->where('pubblico', true)->orWhere('visibile_ai_soci', true))->with('media')->lazyById()
-            ->each(fn (Documento $d) => $this->esamina($d->percorsoAssoluto(), fn (): bool => PulisciFoto::documento($d), 'Documento '.$d->id));
+            ->each(fn (Documento $d) => $this->esamina($d->getFirstMedia(Documento::COLLEZIONE_FILE)?->getPath() ?? $d->percorsoAssoluto(), fn (): bool => PulisciFoto::documento($d), 'Documento '.$d->id));
 
         $this->info("Foto pubblicate ripulite: {$this->pulite}, da ricaricare a mano: {$this->errori}");
 
         return $this->errori > 0 ? self::FAILURE : self::SUCCESS;
     }
 
+    /**
+     * C'è ma chi lancia il comando non lo può leggere. Le cartelle dei file
+     * privati sono solo di chi serve il sito: da fuori il file sembra mancare.
+     */
+    private static function chiuso(string $percorso): bool
+    {
+        while (! file_exists($percorso) && dirname($percorso) !== $percorso) {
+            $percorso = dirname($percorso);
+        }
+
+        return ! is_readable($percorso);
+    }
+
     /** @param  callable(): bool  $pulisci */
     private function esamina(?string $percorso, callable $pulisci, string $quale): void
     {
-        if ($percorso !== null && is_file($percorso) && ! is_readable($percorso)) {
+        if ($percorso !== null && self::chiuso($percorso)) {
             $this->errori++;
             $this->warn($quale.': il file non si può leggere. Lancia il comando con l\'utente che serve il sito.');
 

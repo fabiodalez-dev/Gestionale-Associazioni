@@ -246,13 +246,21 @@ class FotoSenzaPosizioneTest extends TestCase
             $this->markTestSkipped('Root legge tutto');
         }
         $percorso = $this->galleriaVecchia(pubblica: true)->getFirstMedia(Evento::COLLEZIONE_GALLERIA)->getPath();
-        chmod($percorso, 0000);
-
-        try {
-            $this->artisan('app:pulisci-foto')->expectsOutputToContain('il file non si può leggere')->assertFailed();
-        } finally {
-            chmod($percorso, 0600);
+        // Il file, o la cartella che lo contiene: da fuori sembrerebbe che non ci sia
+        foreach ([$percorso => 0600, dirname($percorso) => 0700] as $chiuso => $permessi) {
+            chmod($chiuso, 0000);
+            clearstatcache();
+            try {
+                $this->artisan('app:pulisci-foto')->expectsOutputToContain('il file non si può leggere')->assertFailed();
+            } finally {
+                chmod($chiuso, $permessi);
+                clearstatcache();
+            }
         }
+
+        // Un file che manca davvero non è un errore: non c'è niente da ripulire
+        unlink($percorso);
+        $this->artisan('app:pulisci-foto')->assertSuccessful();
     }
 
     public function test_ripulita_da_un_altro_utente_la_foto_resta_di_chi_serve_il_sito(): void

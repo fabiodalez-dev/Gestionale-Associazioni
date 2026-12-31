@@ -6,8 +6,8 @@
     $esaurito = $posti !== null && $posti <= 0;
 @endphp
 <div class="card evento-card h-100 shadow-sm position-relative">
-    @if (filled($evento->immagine_url))
-        <img src="{{ $evento->immagine_url }}" class="evento-card-img" alt="{{ $evento->titolo }}">
+    @if (($copertina = $evento->copertina()) !== null)
+        <img src="{{ $copertina }}" class="evento-card-img" alt="{{ $evento->titolo }}">
     @else
         <div class="evento-card-placeholder">
             <i class="bi bi-calendar-event display-5 text-primary"></i>

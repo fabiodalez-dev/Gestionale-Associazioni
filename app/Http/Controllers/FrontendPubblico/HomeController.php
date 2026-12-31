@@ -20,6 +20,7 @@ class HomeController extends Controller
         $prossimiEventi = Evento::query()
             ->where('associazione_id', $associazione->id)
             ->pubblicati()
+            ->with('media')
             ->where('data_evento', '>=', OraItaliana::adesso())
             ->orderBy('data_evento')
             ->withExists(['tariffe' => fn (Builder $q) => $q->where('attiva', true)->where('extra', false)])

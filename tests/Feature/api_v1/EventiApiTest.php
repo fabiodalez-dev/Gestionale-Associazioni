@@ -82,8 +82,9 @@ class EventiApiTest extends TestCase
     {
         $evento = $this->evento('Gita', ['immagine_url' => '/storage/gita.jpg']);
         $this->leggi('eventi/'.$evento->id)->assertJsonPath('evento.immagine_url', url('/storage/gita.jpg'));
+        // Di un altro sito: chi la mostra manderebbe lì i suoi visitatori
         $evento->update(['immagine_url' => 'https://immagini.example/gita.jpg']);
-        $this->leggi('eventi/'.$evento->id)->assertJsonPath('evento.immagine_url', 'https://immagini.example/gita.jpg');
+        $this->leggi('eventi/'.$evento->id)->assertJsonPath('evento.immagine_url', null);
         $evento->update(['immagine_url' => null]);
         $this->leggi('eventi/'.$evento->id)->assertJsonPath('evento.immagine_url', null);
 

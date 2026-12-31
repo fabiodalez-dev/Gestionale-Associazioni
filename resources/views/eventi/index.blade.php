@@ -213,7 +213,7 @@
         <div class="modal-dialog modal-lg">
             <form method="POST"
                   action="{{ $editEvento ? route('eventi.update', $editEvento) : route('eventi.store') }}"
-                  class="modal-content">
+                  enctype="multipart/form-data" class="modal-content">
                 @csrf
                 @if ($editEvento)
                     @method('PUT')
@@ -431,13 +431,7 @@
                             @error('solo_soci')<div class="text-danger small">{{ $message }}</div>@enderror
                         </div>
                     </div>
-                    <div class="mb-2">
-                        <label for="immagine_url" class="form-label">Immagine (URL)</label>
-                        <input type="url" class="form-control @error('immagine_url') is-invalid @enderror"
-                               id="immagine_url" name="immagine_url" placeholder="https://..."
-                               value="{{ old('immagine_url', $editEvento?->immagine_url) }}" maxlength="2048">
-                        @error('immagine_url')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                    </div>
+                    @include('eventi._copertina', ['evento' => $editEvento])
                     {{-- f.14 piano "Organizzazione 3": progetto collegato all'evento (opzionale).
                          Lista risolta inline (global scope sul tenant) per non accoppiarsi al controller. --}}
                     @php($progettiEvento = $progetti ?? \App\Models\Progetto::query()->orderBy('nome')->get(['id', 'nome']))

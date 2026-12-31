@@ -191,11 +191,11 @@ class ImmagineSocialEventoTest extends TestCase
 
     public function test_immagine_dell_evento_ha_la_precedenza(): void
     {
-        $evento = $this->eventoPubblicato(['immagine_url' => 'https://cdn.example.test/locandina.jpg']);
+        $evento = $this->eventoPubblicato(['immagine_url' => '/storage/locandina.jpg']);
 
         $this->get('/a/'.$this->associazione->slug.'/eventi/'.$evento->id)
             ->assertOk()
-            ->assertSee('<meta property="og:image" content="https://cdn.example.test/locandina.jpg">', false)
+            ->assertSee('<meta property="og:image" content="'.url('/storage/locandina.jpg').'">', false)
             ->assertDontSee('immagine-social.png', false)
             ->assertDontSee('og:image:width', false);
     }

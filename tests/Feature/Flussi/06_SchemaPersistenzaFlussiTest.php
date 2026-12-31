@@ -1113,15 +1113,14 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             'richiede_approvazione' => '1',
             'annullamento_entro_ore' => '48',
             'solo_soci' => '1',
-            'immagine_url' => 'https://radici.test/img/primavera.jpg',
             'spazio_id' => $spazio->id,
             'progetto_id' => $progetto->id,
         ])->assertRedirect(route('eventi.index'))->assertSessionHasNoErrors();
 
         $evento = Evento::query()->where('titolo', 'Festa di primavera')->firstOrFail();
         $this->assertSame(
-            [$this->associazione->id, '2026-05-20 18:30', '2026-05-20 23:15', 'Giardino della sede', $sede->id, 'Musica, cena e lotteria.', Evento::STATO_PUBBLICATO, 80, '12.50', '2026-04-01 08:00', '2026-05-18 20:00', 6, false, true, true, 48, true, 'https://radici.test/img/primavera.jpg', $spazio->id, $progetto->id],
-            [$evento->associazione_id, $evento->data_evento->format('Y-m-d H:i'), $evento->data_fine->format('Y-m-d H:i'), $evento->luogo, $evento->sede_id, $evento->descrizione, $evento->stato_pubblicazione, $evento->capienza, $evento->prezzo, $evento->iscrizioni_dal->format('Y-m-d H:i'), $evento->iscrizioni_al->format('Y-m-d H:i'), $evento->max_posti_per_prenotazione, $evento->lista_attesa_attiva, $evento->iscrizioni_aperte, $evento->richiede_approvazione, $evento->annullamento_entro_ore, $evento->solo_soci, $evento->immagine_url, $evento->spazio_id, $evento->progetto_id]
+            [$this->associazione->id, '2026-05-20 18:30', '2026-05-20 23:15', 'Giardino della sede', $sede->id, 'Musica, cena e lotteria.', Evento::STATO_PUBBLICATO, 80, '12.50', '2026-04-01 08:00', '2026-05-18 20:00', 6, false, true, true, 48, true, $spazio->id, $progetto->id],
+            [$evento->associazione_id, $evento->data_evento->format('Y-m-d H:i'), $evento->data_fine->format('Y-m-d H:i'), $evento->luogo, $evento->sede_id, $evento->descrizione, $evento->stato_pubblicazione, $evento->capienza, $evento->prezzo, $evento->iscrizioni_dal->format('Y-m-d H:i'), $evento->iscrizioni_al->format('Y-m-d H:i'), $evento->max_posti_per_prenotazione, $evento->lista_attesa_attiva, $evento->iscrizioni_aperte, $evento->richiede_approvazione, $evento->annullamento_entro_ore, $evento->solo_soci, $evento->spazio_id, $evento->progetto_id]
         );
 
         // Modifica: FK opzionali svuotate → NULL, flag invertiti, prezzo con punto
@@ -1143,7 +1142,6 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             'richiede_approvazione' => '0',
             'annullamento_entro_ore' => '0',
             'solo_soci' => '0',
-            'immagine_url' => '',
             'spazio_id' => '',
             'progetto_id' => '',
         ])->assertRedirect(route('eventi.index'))->assertSessionHasNoErrors();
@@ -1151,8 +1149,8 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
         $evento->refresh();
         $this->assertSame('2026-05-27 19:00', $evento->data_evento->format('Y-m-d H:i'));
         $this->assertSame(
-            [null, null, null, null, null, '0.00', null, null, 2, true, false, false, 0, false, null, null, null, Evento::STATO_BOZZA],
-            [$evento->data_fine, $evento->luogo, $evento->sede_id, $evento->descrizione, $evento->capienza, $evento->prezzo, $evento->iscrizioni_dal, $evento->iscrizioni_al, $evento->max_posti_per_prenotazione, $evento->lista_attesa_attiva, $evento->iscrizioni_aperte, $evento->richiede_approvazione, $evento->annullamento_entro_ore, $evento->solo_soci, $evento->immagine_url, $evento->spazio_id, $evento->progetto_id, $evento->stato_pubblicazione]
+            [null, null, null, null, null, '0.00', null, null, 2, true, false, false, 0, false, null, null, Evento::STATO_BOZZA],
+            [$evento->data_fine, $evento->luogo, $evento->sede_id, $evento->descrizione, $evento->capienza, $evento->prezzo, $evento->iscrizioni_dal, $evento->iscrizioni_al, $evento->max_posti_per_prenotazione, $evento->lista_attesa_attiva, $evento->iscrizioni_aperte, $evento->richiede_approvazione, $evento->annullamento_entro_ore, $evento->solo_soci, $evento->spazio_id, $evento->progetto_id, $evento->stato_pubblicazione]
         );
 
         // Prenotazione interna dello spazio: crea e modifica

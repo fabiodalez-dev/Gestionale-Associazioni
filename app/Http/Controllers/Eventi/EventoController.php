@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Plugin\Agganci;
 use App\Services\ApiV1\AzioniEsterne;
+use App\Services\Eventi\CopertinaEvento;
 use App\Services\Prenotazioni\CapienzaEventoService;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\SpaziRisorse\ConflittoSpazioEvento;
@@ -79,11 +80,12 @@ class EventoController extends Controller
         ]);
     }
 
-    public function store(EventoRequest $request): RedirectResponse
+    public function store(EventoRequest $request, CopertinaEvento $copertine): RedirectResponse
     {
         $this->authorize('create', Evento::class);
 
-        $evento = Evento::create($request->validated());
+        $evento = Evento::create($request->senzaCopertina());
+        $copertine->daModulo($request, [$evento]);
 
         return $this->conConflittiSpazio(
             redirect()->route('eventi.index')->with('success', 'Evento creato con successo.'),
@@ -95,14 +97,15 @@ class EventoController extends Controller
      * Modifica dell'evento sotto il mutex per-evento: la capienza viene
      * ricontrollata sui posti occupati correnti (issue #22).
      */
-    public function update(EventoRequest $request, Evento $evento, CapienzaEventoService $capienza): RedirectResponse
+    public function update(EventoRequest $request, Evento $evento, CapienzaEventoService $capienza, CopertinaEvento $copertine): RedirectResponse
     {
         $this->authorize('update', $evento);
 
         // Salvataggio sotto il mutex per-evento: la capienza viene
         // ricontrollata sui posti occupati correnti (la FormRequest è solo il
         // primo controllo); se scende sotto → errore di validazione su capienza
-        $evento = $capienza->aggiornaEvento($evento, $request->validated());
+        $evento = $capienza->aggiornaEvento($evento, $request->senzaCopertina());
+        $copertine->daModulo($request, [$evento]);
 
         return $this->conConflittiSpazio(
             redirect()->route('eventi.index')->with('success', 'Evento aggiornato con successo.'),

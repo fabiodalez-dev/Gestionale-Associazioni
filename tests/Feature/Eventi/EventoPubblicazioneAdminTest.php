@@ -67,7 +67,8 @@ class EventoPubblicazioneAdminTest extends TestCase
         $this->assertSame(6, $evento->max_posti_per_prenotazione);
         $this->assertTrue($evento->lista_attesa_attiva);
         $this->assertSame(48, $evento->annullamento_entro_ore);
-        $this->assertSame('https://example.org/locandina.jpg', $evento->immagine_url);
+        // Un indirizzo di un altro sito non si salva: l'immagine si carica
+        $this->assertNull($evento->immagine_url);
         $this->assertNotNull($evento->data_fine);
         $this->assertNotNull($evento->iscrizioni_dal);
         $this->assertNotNull($evento->iscrizioni_al);

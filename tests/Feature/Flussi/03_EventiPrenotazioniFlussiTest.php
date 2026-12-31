@@ -395,7 +395,6 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
                 'richiede_approvazione' => '1',
                 'annullamento_entro_ore' => 48,
                 'solo_soci' => '1',
-                'immagine_url' => 'https://img.esempio.test/jazz.jpg',
             ])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('eventi.index'))
@@ -415,7 +414,6 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
             'capienza' => 50,
             'max_posti_per_prenotazione' => 3,
             'annullamento_entro_ore' => 48,
-            'immagine_url' => 'https://img.esempio.test/jazz.jpg',
             'serie_id' => null,
         ]);
         $this->assertSame('12.50', (string) $evento->prezzo);
@@ -460,7 +458,6 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
         $this->assertSame($progetto->id, $evento->progetto_id);
         $this->assertSame('2026-06-10 23:30', $evento->data_fine->format('Y-m-d H:i'));
         $this->assertSame('2026-05-01 09:00', $evento->iscrizioni_dal->format('Y-m-d H:i'));
-        $this->assertSame('https://img.esempio.test/jazz.jpg', $evento->immagine_url);
         $this->assertSame('Tre gruppi locali sul palco della sala teatro.', $evento->descrizione);
     }
 

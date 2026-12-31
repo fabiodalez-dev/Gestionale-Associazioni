@@ -3,6 +3,7 @@
 namespace App\Http\Requests\EventiVita;
 
 use App\Http\Requests\Concerns\CoordinateRitrovo;
+use App\Http\Requests\Concerns\CopertinaDaModulo;
 use App\Http\Requests\Concerns\SchedaUscita;
 use App\Models\Evento;
 use App\Services\Prenotazioni\CapienzaEventoService;
@@ -13,16 +14,18 @@ use Illuminate\Validation\Validator;
 /**
  * Aggiornamento dell'INTERA serie ricorrente (f.8): solo i campi comuni
  * (SerieEventiService::CAMPI_SERIE) — mai le date, che restano proprie
- * di ogni occorrenza. L'autorizzazione (eventi.update) è nella policy.
+ * di ogni occorrenza. Il permesso (EventoPolicy) si
+ * controlla qui, prima di elaborare l'immagine di copertina.
  */
 class SerieUpdateRequest extends FormRequest
 {
     use CoordinateRitrovo;
+    use CopertinaDaModulo;
     use SchedaUscita;
 
     public function authorize(): bool
     {
-        return true;
+        return $this->user()?->can('update', $this->route('evento')) ?? false;
     }
 
     protected function prepareForValidation(): void
@@ -52,7 +55,7 @@ class SerieUpdateRequest extends FormRequest
             'iscrizioni_aperte' => ['required', 'boolean'],
             'richiede_approvazione' => ['required', 'boolean'],
             'solo_soci' => ['required', 'boolean'],
-            'immagine_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
+            ...$this->regoleCopertina(),
         ];
     }
 

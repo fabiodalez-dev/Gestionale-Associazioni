@@ -48,7 +48,7 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 
 ## Screenshot
 
-Le immagini vengono da un'installazione di prova della 0.23.0: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
+Le immagini vengono da un'installazione di prova della 0.24.0: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
 
 ### Soci, iscrizioni e tessere
 
@@ -89,6 +89,10 @@ Le immagini vengono da un'installazione di prova della 0.23.0: persone, associaz
   <tr>
     <td width="50%" valign="top"><a href="docs/screenshots/bonifici.png"><img src="docs/screenshots/bonifici.png" alt="Rimborsi e fatture da pagare con un file per la banca"></a><br><sub>Rimborsi e fatture da pagare con un file per la banca</sub></td>
     <td width="50%" valign="top"><a href="docs/screenshots/pratica-runts.png"><img src="docs/screenshots/pratica-runts.png" alt="Pratica del RUNTS, con lo ZIP da scaricare"></a><br><sub>Pratica del RUNTS, con lo ZIP da scaricare</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/screenshots/solleciti.png"><img src="docs/screenshots/solleciti.png" alt="Solleciti per tutto ciò che è da pagare"></a><br><sub>Solleciti per tutto ciò che è da pagare</sub></td>
+    <td width="50%" valign="top"><a href="docs/screenshots/nuova-prenotazione.png"><img src="docs/screenshots/nuova-prenotazione.png" alt="Prenotazione di un evento fatta dalla segreteria"></a><br><sub>Prenotazione di un evento fatta dalla segreteria</sub></td>
   </tr>
 </table>
 
@@ -219,10 +223,10 @@ Ogni associazione costruisce il proprio modulo (`/a/{slug}/iscriviti`): campi st
 Tessere con numero progressivo, QR e PDF in A4, CR80 o A4 da 10 biglietti, da un modello o da un **editor grafico** con sfondo, testi anche in maiuscolo, logo, foto e QR da trascinare, invio per email con un link al PDF, verifica pubblica (HTML e JSON), scanner, kiosk, lettori di codici USB, ricerca per nome e file dei lettori offline per il check-in, ruolo Addetto check-in, registro delle presenze in sede con kiosk all'ingresso, tessere automatiche all'approvazione. L'anno può essere quello solare o un anno sociale con giorno e mese di inizio scelti dall'associazione. Rinnovo dall'area soci con pagamento online, campagna rinnovi per l'anno in corso o per il successivo, con email personalizzate e promemoria multi-step, apertura del nuovo anno sociale con generazione delle quote, termine per pagare scelto dall'associazione per nuovi soci e rinnovi, stampa massiva (in coda oltre le 500 tessere, con il link allo ZIP), storico tesseramento esportabile.
 
 ### Quote e pagamenti
-Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), solleciti ai morosi con tracciamento, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. **Bonifico** con codice, causale e QR, riduzioni per famiglia, età e periodo, codici sconto, **un pagamento solo per più quote**, decadenza per morosità con preavviso e bozza di delibera.
+Quote per anno e tipo socio, pagamento registrato in sede o online (Stripe, PayPal, Satispay, credenziali per associazione), link pubblico di pagamento, ricevute PDF numerate con codice di verifica pubblica (anche per le prenotazioni degli eventi), **solleciti per ogni pagamento** contati quota per quota, quote annullate con un motivo senza cancellarle, webhook idempotenti, pagamenti doppi messi da parte per la verifica. **Estratto conto del socio** con saldo, storni ed export, anche nell'area soci. Ogni incasso finisce in prima nota. **Bonifico** con codice, causale e QR, riduzioni per famiglia, età e periodo, codici sconto, **un pagamento solo per più quote**, decadenza per morosità con preavviso e bozza di delibera.
 
 ### Eventi
-Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), dal telefono **anche senza rete**, partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS e **calendario pubblico** a cui abbonarsi, anche con il mini-sito spento. Più **tariffe ed extra** per evento, acconto e saldo, **annullo e rinvio** con avviso a chi ha prenotato, rimborsi anche online, attestati di partecipazione con codice di verifica. Per ogni evento si caricano **documenti PDF** e si sceglie che cosa chiedere a chi prenota: nome di ogni partecipante, codice fiscale, data di nascita, telefono, conferma di aver letto condizioni e regolamento, con elenco ed esportazione per la segreteria. Per le uscite, coordinate del ritrovo su OpenStreetMap, tracce GPX, **scheda dell'uscita** con difficoltà, equipaggiamento e accessibilità, contatto di emergenza e foglio per l'accompagnatore, che dice chi è socio con tessera valida e chi viaggia in quale auto. Dalla scheda si scrive a tutti gli iscritti.
+Eventi pubblici o riservati ai soci, bozze, catalogo pubblico con ricerca e filtri, immagine per i social generata per ogni evento, capienza con **lista d'attesa e promozione automatica**, prenotazioni con o senza approvazione, anche **fatte dalla segreteria** per chi non ha un account, eventi a pagamento con conferma offline o online, biglietti PDF con QR e check-in la sera dell'evento (doppio passaggio rifiutato), dal telefono **anche senza rete**, partecipanti e foglio presenze, serie ricorrenti modificabili in blocco, feedback post-evento solo a chi ha partecipato, galleria pubblica o privata, budget e spese, sincronizzazione con Google Calendar, export ICS e **calendario pubblico** a cui abbonarsi, anche con il mini-sito spento. Più **tariffe ed extra** per evento, acconto e saldo, **annullo e rinvio** con avviso a chi ha prenotato, rimborsi anche online, attestati di partecipazione con codice di verifica. Per ogni evento si caricano **documenti PDF** e si sceglie che cosa chiedere a chi prenota: nome di ogni partecipante, codice fiscale, data di nascita, telefono, conferma di aver letto condizioni e regolamento, con elenco ed esportazione per la segreteria. Per le uscite, coordinate del ritrovo su OpenStreetMap, tracce GPX, **scheda dell'uscita** con difficoltà, equipaggiamento e accessibilità, contatto di emergenza e foglio per l'accompagnatore, che dice chi è socio con tessera valida e chi viaggia in quale auto. Dalla scheda si scrive a tutti gli iscritti.
 
 ### Economia
 Prima nota con categorie, giustificativi e movimenti automatici da quote, prenotazioni e donazioni, **conti e casse** con giroconti e commissioni dei pagamenti online, **estratto conto bancario** (CSV, Excel, CAMT.053 e PayPal), un conto alla volta, da abbinare a quote, fatture, donazioni e rimborsi, addebiti SEPA, **movimenti ricorrenti** da confermare, **previsione di cassa** a 3, 6 o 12 mesi, esercizio anche non solare con chiusura dell'anno, report economico per anno con export, **rendiconto per cassa** degli enti del Terzo settore (Modelli D ed E) in PDF con controllo di quadratura, rendiconto del **cinque per mille** con scadenze, **fatture elettroniche** in XML da caricare a mano e fatture dei fornitori importate dal file, donazioni dal sito pubblico anche ricorrenti, **ricevuta numerata** con verifica pubblica, riepilogo annuale per il donatore e file per il 730 precompilato, raccolte fondi con rendiconto, obiettivo e pagina sul sito per donare, **rimborsi ai volontari** chiesti dall'area soci o registrati dalla segreteria, con chilometri a tariffa deliberata e nota spese in PDF, **bonifici** a volontari e fornitori con un file SEPA per la banca e avviso se l'IBAN di una fattura è diverso dal solito, preventivo a confronto con il consuntivo, scadenzario unificato, solleciti, **fascicolo dell'esercizio** per il revisore, che ha un accesso di sola lettura.
@@ -370,18 +374,17 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
-### Aggiornare alla 0.23.0
+### Aggiornare alla 0.24.0
 
-È una versione funzionale, con 12 migration che aggiungono solo tabelle e colonne; l'unica variabile di configurazione nuova è facoltativa. Prima di aggiornare, tieni presente che:
+È una versione funzionale, con 2 migration che non toccano i dati esistenti e nessuna variabile di configurazione nuova. Prima di aggiornare, tieni presente che:
 
-- **chiavi API con «Accesso totale» (`*`)**: possono usare da subito anche i nuovi indirizzi, cioè leggere verbali e copie archiviate, compreso il libro soci, leggere gli annunci non ancora pubblicati, importare e abbinare l'estratto conto e registrare donazioni. Rivedile in «API» e lascia solo ciò che serve. Le altre chiavi fanno quello che facevano prima;
-- **nascono spenti** passkey, contatto di emergenza, scheda dell'uscita, turni riservati al registro dei volontari, segnalazioni e pubblicazione dei risultati dei progetti;
-- **passkey**: funzionano solo in HTTPS e sull'indirizzo di `APP_URL`. Se i soci aprono il sito da un altro indirizzo scrivilo in `PASSKEY_URL` prima di accenderle: cambiandolo dopo, quelle già aggiunte non valgono più;
-- **bonifici**: chiedi alla banca se accetta il file `pain.001.001.09` o `pain.001.001.03` e sceglilo in fondo a *Bonifici in uscita*. Il formato CBI, che alcune banche italiane chiedono ancora, non c'è: la richiesta resta aperta nella #407. Fai la prima prova con un importo piccolo;
-- **IBAN dei volontari**: è un dato personale. In *Conservazione dei dati* puoi scegliere dopo quanto tempo dal pagamento si cancella;
-- **bilancio sociale**: rigenerando i dati di un anno, i progetti in bozza non compaiono più;
-- **PDF delle pratiche RUNTS**: sono in PDF/A-3b, ma non passano da un validatore. Se il portale ne rifiuta uno, controllalo con veraPDF, che è gratuito;
-- **un plugin che si dichiara solo per la 0.22** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.23.
+- **solleciti**: l'elenco ora contiene anche corsi, carnet, centri estivi e altre quote. Prima di un invio in blocco scegli la categoria, se vuoi sollecitare solo la quota associativa;
+- **pagamento arrivato dopo la scadenza di una prenotazione**: se i posti non ci sono più, la prenotazione resta scaduta e l'incasso va in «Da verificare». Guarda quell'elenco: lì decidi se rimborsare o tenere il credito;
+- **corsi e spazi già pagati**: non si liberano più da soli, nemmeno se la banca restituisce l'addebito. Arriva un avviso e la decisione è della segreteria;
+- **programmi che usano le API**: una prenotazione fatta dalla segreteria per chi non ha un account ha `email` vuota; il socio è in `socio_id`. Con `non_duplicare` la richiesta di una quota può rispondere con una quota annullata, che ha `stato` «Annullata»: non se ne crea un'altra;
+- **un plugin che si dichiara solo per la 0.23** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.24.
+
+Se arrivi da una versione precedente alla 0.23.0, leggi prima le note della 0.23.0: riguardano le chiavi API con «Accesso totale», le passkey e i bonifici.
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 

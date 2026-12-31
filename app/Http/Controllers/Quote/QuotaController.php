@@ -121,6 +121,7 @@ class QuotaController extends Controller
             'filtroCategoria' => $filtro->categoria,
             'asdAttiva' => $asdAttiva,
             'corsiAttivi' => $corsiAttivi,
+            'altreCategorie' => $corsiAttivi || Quota::query()->where('categoria', '!=', Quota::CATEGORIA_ASSOCIATIVA)->exists(),
             'hasStripe' => $hasStripe,
             'hasPayPal' => $hasPayPal,
             'hasSatispay' => $config !== null && $config->isSatispayOperational(),
@@ -182,7 +183,7 @@ class QuotaController extends Controller
         $this->authorize('create', Quota::class);
 
         $quota = Quota::create([
-            ...$request->validated(),
+            ...$request->dati(),
             'stato' => Quota::STATO_DA_PAGARE,
         ]);
 
@@ -196,7 +197,7 @@ class QuotaController extends Controller
     {
         $this->authorize('update', $quota);
 
-        $quota->update($request->validated());
+        $quota->update($request->dati($quota));
         $risposta = $this->tornaAlleQuote($quota)->with('success', 'Quota aggiornata.');
 
         return $quota->wasChanged('data_scadenza') ? $this->avvisaScadenzaChiusa($risposta, $quota) : $risposta;

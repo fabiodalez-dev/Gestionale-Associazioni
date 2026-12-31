@@ -31,8 +31,8 @@
                 </select>
             </div>
             {{-- Categoria della quota: sociale o corsi e carnet.
-                 Anche a corsi spenti se il filtro è attivo, per poterlo togliere --}}
-            @if ($corsiAttivi || $filtroCategoria !== null)
+                 Anche a corsi spenti se ci sono quote di altre categorie --}}
+            @if ($altreCategorie || $filtroCategoria !== null)
                 <label class="visually-hidden" for="filterCategoria">Categoria</label>
                 <div class="filter-field">
                     <span><i class="bi bi-tag me-1"></i>Categoria</span>

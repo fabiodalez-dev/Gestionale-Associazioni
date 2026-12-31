@@ -46,7 +46,7 @@ class PrimaNotaService
         ['nome' => 'Quote associative', 'tipo' => CategoriaMovimento::TIPO_ENTRATA],
         ['nome' => 'Eventi', 'tipo' => CategoriaMovimento::TIPO_ENTRATA],
         ['nome' => 'Donazioni', 'tipo' => CategoriaMovimento::TIPO_ENTRATA],
-        ['nome' => 'Altre entrate', 'tipo' => CategoriaMovimento::TIPO_ENTRATA],
+        ['nome' => self::CATEGORIA_ALTRE_ENTRATE, 'tipo' => CategoriaMovimento::TIPO_ENTRATA],
         ['nome' => 'Spese eventi', 'tipo' => CategoriaMovimento::TIPO_USCITA],
         ['nome' => 'Utenze e affitti', 'tipo' => CategoriaMovimento::TIPO_USCITA],
         ['nome' => 'Materiali e forniture', 'tipo' => CategoriaMovimento::TIPO_USCITA],
@@ -54,6 +54,8 @@ class PrimaNotaService
     ];
 
     public const CATEGORIA_QUOTE = 'Quote associative';
+
+    public const CATEGORIA_ALTRE_ENTRATE = 'Altre entrate';
 
     /**
      * Quote di corsi, carnet e centri estivi (modalità ASD/SSD, issue #83).
@@ -95,9 +97,29 @@ class PrimaNotaService
      * @var array<string, list<string>>
      */
     public const CATEGORIE_AUTOMATICHE = [
-        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_SPAZI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE],
+        CategoriaMovimento::TIPO_ENTRATA => [self::CATEGORIA_QUOTE, self::CATEGORIA_CORSI, self::CATEGORIA_SPAZI, self::CATEGORIA_EVENTI, self::CATEGORIA_DONAZIONI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_ALTRE_ENTRATE],
         CategoriaMovimento::TIPO_USCITA => [self::CATEGORIA_COMPENSI, FattureService::CATEGORIA_ENTRATE, self::CATEGORIA_SEPA_RESTITUITI, self::CATEGORIA_RIMBORSI_DONAZIONI, self::CATEGORIA_RIMBORSI_VOLONTARI, self::CATEGORIA_RIMBORSI_EVENTI, self::CATEGORIA_COMMISSIONI, self::CATEGORIA_ATTREZZATURE],
     ];
+
+    /**
+     * Natura e aliquota di una quota «Altro» creata a mano: quelle scelte per
+     * «Altre entrate», così ricevuta e prima nota dicono la stessa cosa. Con la
+     * modalità ASD/SSD spenta la quota non ne ha, e segue la categoria.
+     *
+     * @return array{natura: string|null, aliquota_iva: float|null}
+     */
+    public static function fiscoQuotaAMano(string $associazioneId, string $categoria): array
+    {
+        $altre = $categoria !== Quota::CATEGORIA_ALTRO || Associazione::query()->find($associazioneId)?->asd()->attiva !== true ? null
+            : CategoriaMovimento::allTenants()->where('associazione_id', $associazioneId)->where('tipo', CategoriaMovimento::TIPO_ENTRATA)->where('nome', self::CATEGORIA_ALTRE_ENTRATE)->first();
+
+        return match (true) {
+            $altre === null || ! $altre->isCommerciale() => ['natura' => null, 'aliquota_iva' => null],
+            // Esente o fuori campo: in ricevuta niente IVA
+            filled($altre->natura_iva) => ['natura' => $altre->natura, 'aliquota_iva' => 0.0],
+            default => ['natura' => $altre->natura, 'aliquota_iva' => $altre->aliquota_iva === null ? null : (float) $altre->aliquota_iva],
+        };
+    }
 
     /**
      * Seeding idempotente delle categorie del tenant: al primo accesso
@@ -186,6 +208,7 @@ class PrimaNotaService
                     match (true) {
                         $quota->isAssociativa() => self::CATEGORIA_QUOTE,
                         $quota->categoria === Quota::CATEGORIA_SPAZIO => self::CATEGORIA_SPAZI,
+                        $quota->categoria === Quota::CATEGORIA_ALTRO => self::CATEGORIA_ALTRE_ENTRATE,
                         default => self::CATEGORIA_CORSI,
                     },
                     CategoriaMovimento::TIPO_ENTRATA,

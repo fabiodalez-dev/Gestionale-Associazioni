@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Quote;
 
+use App\Models\Quota;
 use App\Models\Socio;
+use App\Services\Economia\PrimaNotaService;
 use App\Support\PerimetroSedi;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,7 +45,25 @@ class StoreQuotaRequest extends FormRequest
             'importo' => ['required', 'numeric', 'gt:0', 'max:99999999.99'],
             'data_scadenza' => ['required', 'date'],
             'tipo' => ['required', 'string', 'max:100'],
+            // Vuota = quota associativa, come prima che si potesse scegliere
+            'categoria' => ['sometimes', 'required', Rule::in(Quota::CATEGORIE_A_MANO)],
         ];
+    }
+
+    /**
+     * I dati con la natura fiscale, che dipende dalla categoria: si riscrive
+     * solo quando la categoria si sceglie o cambia, così la quota di un corso
+     * tiene quella del corso.
+     *
+     * @return array<string, mixed>
+     */
+    public function dati(?Quota $quota = null): array
+    {
+        $dati = $this->validated();
+        $categoria = $dati['categoria'] ?? null;
+        $tenantId = (string) ($quota->associazione_id ?? session('associazione_id') ?? $this->user()?->associazione_id);
+
+        return is_string($categoria) && $categoria !== $quota?->categoria ? $dati + PrimaNotaService::fiscoQuotaAMano($tenantId, $categoria) : $dati;
     }
 
     /**
@@ -57,6 +77,7 @@ class StoreQuotaRequest extends FormRequest
             'importo' => 'importo',
             'data_scadenza' => 'data di scadenza',
             'tipo' => 'tipo',
+            'categoria' => 'categoria',
         ];
     }
 

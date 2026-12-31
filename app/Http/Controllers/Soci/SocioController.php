@@ -246,6 +246,7 @@ class SocioController extends Controller
             ],
             'annoSociale' => AnnoSociale::per($socio->associazione),
             'asdAttiva' => (bool) $socio->associazione?->asd()->attiva,
+            'corsiAttivi' => $socio->associazione?->corsi() !== null,
             'hasStripe' => $gateway !== null && $gateway->isStripeOperational(),
             'hasPayPal' => $gateway !== null && $gateway->isPayPalOperational(),
             'hasOnlineGateway' => $gateway !== null && $gateway->hasOperationalGateway(),

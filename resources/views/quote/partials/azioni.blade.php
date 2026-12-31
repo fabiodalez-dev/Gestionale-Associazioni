@@ -20,6 +20,9 @@
         'importo' => (string) $quota->importo,
         'data_scadenza' => $quota->data_scadenza?->toDateString(),
         'tipo' => $quota->tipo,
+        'categoria' => $quota->categoria,
+        'categoria_nome' => $quota->etichettaCategoria(),
+        'categoria_fissa' => ! $quota->categoriaModificabile(),
     ]);
 @endphp
 @if ($quota->isAnnullata())

@@ -24,7 +24,7 @@ class PagamentoCumulativo extends Model implements Pagabile
     use HasUuids;
 
     /** Le quote degli spazi hanno un termine di pagamento loro e restano fuori. */
-    public const CATEGORIE = [Quota::CATEGORIA_ASSOCIATIVA, Quota::CATEGORIA_CORSO, Quota::CATEGORIA_CARNET, Quota::CATEGORIA_CENTRO_ESTIVO];
+    public const CATEGORIE = [Quota::CATEGORIA_ASSOCIATIVA, Quota::CATEGORIA_CORSO, Quota::CATEGORIA_CARNET, Quota::CATEGORIA_CENTRO_ESTIVO, Quota::CATEGORIA_ALTRO];
 
     protected $table = 'pagamenti_cumulativi';
 

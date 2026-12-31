@@ -50,17 +50,24 @@ class Quota extends Model implements Pagabile
 
     public const CATEGORIA_CENTRO_ESTIVO = 'centro_estivo';
 
-    /** @var array<string, string> */
     /** Uso di uno spazio prenotato dal socio. */
     public const CATEGORIA_SPAZIO = 'spazio';
 
+    /** Tutto il resto che un socio deve pagare: una divisa, un contributo, un rimborso. */
+    public const CATEGORIA_ALTRO = 'altro';
+
+    /** @var array<string, string> */
     public const CATEGORIE = [
         self::CATEGORIA_ASSOCIATIVA => 'Quota associativa',
         self::CATEGORIA_CORSO => 'Corso',
         self::CATEGORIA_CARNET => 'Carnet',
         self::CATEGORIA_CENTRO_ESTIVO => 'Centro estivo',
         self::CATEGORIA_SPAZIO => 'Uso di uno spazio',
+        self::CATEGORIA_ALTRO => 'Altro',
     ];
+
+    /** Quelle che si scelgono creando una quota a mano: l'uso di uno spazio nasce dalla prenotazione. */
+    public const CATEGORIE_A_MANO = [self::CATEGORIA_ASSOCIATIVA, self::CATEGORIA_CORSO, self::CATEGORIA_CARNET, self::CATEGORIA_CENTRO_ESTIVO, self::CATEGORIA_ALTRO];
 
     protected $table = 'quote';
 
@@ -299,6 +306,12 @@ class Quota extends Model implements Pagabile
     public function isPagata(): bool
     {
         return $this->data_pagamento !== null;
+    }
+
+    /** Da pagata ha già dato (o non dato) la tessera; se nasce da un'attività la categoria la decide quella. */
+    public function categoriaModificabile(): bool
+    {
+        return ! $this->isPagata() && $this->riferimento_id === null;
     }
 
     public function isAnnullata(): bool

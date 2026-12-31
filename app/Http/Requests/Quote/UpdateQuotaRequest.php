@@ -24,6 +24,11 @@ class UpdateQuotaRequest extends StoreQuotaRequest
             $regole['socio_id'][] = Rule::in([$quota->socio_id]);
         }
 
+        if ($quota instanceof Quota) {
+            // La categoria di prima va sempre bene; una nuova solo finché non ha effetti
+            $regole['categoria'] = ['sometimes', 'required', Rule::in($quota->categoriaModificabile() ? [...Quota::CATEGORIE_A_MANO, $quota->categoria] : [$quota->categoria])];
+        }
+
         return $regole;
     }
 
@@ -32,6 +37,6 @@ class UpdateQuotaRequest extends StoreQuotaRequest
      */
     public function messages(): array
     {
-        return parent::messages() + ['socio_id.in' => 'Dalla scheda del socio la quota non può passare a un altro socio.'];
+        return parent::messages() + ['socio_id.in' => 'Dalla scheda del socio la quota non può passare a un altro socio.', 'categoria.in' => 'La categoria di questa quota non si può cambiare: è pagata, o nasce da un\'attività.'];
     }
 }

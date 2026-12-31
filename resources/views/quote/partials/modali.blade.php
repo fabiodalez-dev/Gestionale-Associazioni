@@ -1,7 +1,7 @@
 {{--
     Finestre per creare o modificare una quota e per registrare un pagamento,
     con il loro script. Una volta per pagina, fuori dai tab. Richiede
-    $annoSociale, $hasStripe, $hasPayPal e $asdAttiva. Con $socioFisso (scheda
+    $annoSociale, $hasStripe, $hasPayPal, $asdAttiva e $corsiAttivi. Con $socioFisso (scheda
     del socio) il socio non si sceglie e si torna alla scheda.
 --}}
 @php
@@ -51,7 +51,19 @@
                     <input type="date" class="form-control" name="data_scadenza" id="quotaScadenza" required>
                 </div>
                 <div class="mb-3">
-                    <label for="quotaTipo" class="form-label">Tipo</label>
+                    <label for="quotaCategoria" class="form-label">Categoria *</label>
+                    <select class="form-select" name="categoria" id="quotaCategoria" aria-describedby="quotaCategoriaAiuto" required>
+                        @foreach (\App\Models\Quota::CATEGORIE_A_MANO as $categoria)
+                            {{-- Senza corsi restano la quota associativa e «Altro» --}}
+                            @if ($corsiAttivi || in_array($categoria, [\App\Models\Quota::CATEGORIA_ASSOCIATIVA, \App\Models\Quota::CATEGORIA_ALTRO], true))
+                                <option value="{{ $categoria }}">{{ \App\Models\Quota::CATEGORIE[$categoria] }}</option>
+                            @endif
+                        @endforeach
+                    </select>
+                    <div class="form-text" id="quotaCategoriaAiuto">Solo la quota associativa dà la tessera e conta per rinnovi e voto.</div>
+                </div>
+                <div class="mb-3">
+                    <label for="quotaTipo" class="form-label">Descrizione *</label>
                     <input type="text" class="form-control" name="tipo" id="quotaTipo" value="Quota Associativa" maxlength="100" required>
                 </div>
             </div>
@@ -219,6 +231,30 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // --- Categoria: la descrizione la segue finché non è scritta a mano ---
+    const categoria = document.getElementById('quotaCategoria');
+    const descrizione = document.getElementById('quotaTipo');
+    if (categoria) {
+        categoria.addEventListener('change', function () {
+            const nomi = Array.from(categoria.options, (o) => o.text.toLowerCase());
+            if (descrizione.value.trim() === '' || nomi.includes(descrizione.value.trim().toLowerCase())) {
+                descrizione.value = categoria.value === 'altro' ? '' : categoria.selectedOptions[0].text;
+            }
+        });
+    }
+
+    // La categoria di una quota già nata altrove può non essere fra quelle che si scelgono
+    function scegliCategoria(valore, nome, fissa) {
+        categoria.querySelectorAll('[data-aggiunta]').forEach((o) => o.remove());
+        if (!Array.from(categoria.options).some((o) => o.value === valore)) {
+            const opzione = new Option(nome, valore);
+            opzione.dataset.aggiunta = '1';
+            categoria.add(opzione);
+        }
+        categoria.value = valore;
+        categoria.disabled = fissa;
+    }
+
     // --- Modal modifica quota (precompila dal data-* della riga) ---
     document.querySelectorAll('[data-quota-edit]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -233,6 +269,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('quotaImporto').value = d.importo;
             document.getElementById('quotaScadenza').value = d.data_scadenza;
             document.getElementById('quotaTipo').value = d.tipo;
+            scegliCategoria(d.categoria, d.categoria_nome, d.categoria_fissa);
         });
     });
 
@@ -242,6 +279,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('quotaModalTitle').textContent = 'Nuova Quota';
             erroreSocio(false);
             quotaForm.action = '{{ route('quote.store') }}';
+            scegliCategoria('associativa', '', false);
             quotaForm.reset();
             document.getElementById('quotaFormMethod').value = 'POST';
             socioId.value = '{{ $socioFisso?->id }}';

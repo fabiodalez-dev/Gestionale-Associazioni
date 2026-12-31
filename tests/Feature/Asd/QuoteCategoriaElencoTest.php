@@ -111,14 +111,14 @@ class QuoteCategoriaElencoTest extends TestCase
         $this->assertSame(['associativa', 'carnet', 'corso'], $categorie);
     }
 
-    public function test_con_la_modalita_spenta_l_elenco_resta_come_prima(): void
+    public function test_con_la_modalita_spenta_restano_filtro_e_badge_delle_quote_che_ci_sono(): void
     {
         $this->associazione->asd()->aggiorna(['attiva' => false]);
 
         $this->come()->get(route('quote.index'))->assertOk()
-            ->assertDontSee('id="filterCategoria"', false)
             ->assertDontSee('data-incassato-categorie', false)
-            // I badge restano: segnalano quote non associative create quando era attiva
+            // Filtro e badge restano: ci sono quote non associative create quando era attiva
+            ->assertSee('id="filterCategoria"', false)
             ->assertSee('data-categoria-quota="corso"', false);
     }
 }

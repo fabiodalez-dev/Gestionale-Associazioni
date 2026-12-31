@@ -4,6 +4,44 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.23.0] - 2026-12-31
+
+Uscite e volontariato sul territorio, bonifici da caricare in banca con un file, passkey per i soci, ZIP delle pratiche RUNTS e nuovi indirizzi delle API per eventi, annunci, verbali, donazioni e banca. 12 migration che aggiungono solo tabelle e colonne; una variabile di configurazione nuova, facoltativa (`PASSKEY_URL`).
+
+### Uscite, volontariato e progetti
+
+- **Scheda dell'uscita** (#424): difficoltà, impegno, equipaggiamento e accessibilità di un'escursione o di una visita, facoltativi, nella pagina pubblica dell'evento, nella conferma e nel foglio per l'accompagnatore.
+- **Contatto di emergenza** (#410): per ogni partecipante si può chiedere chi avvisare. Lo vede solo chi accompagna, nel suo foglio, e si cancella da solo una settimana dopo.
+- **Turni e registro dei volontari** (#422): un turno può confermare da solo soltanto chi è nel registro dei volontari; gli altri aspettano che decida la segreteria.
+- **Turni sul territorio** (#422): punto di ritrovo con mappa e link per il navigatore, anche nel calendario del volontario. Alla fine chi coordina scrive la relazione, con foto e documenti, e ogni volontario può aggiungere una riga sua.
+- **Segnalazioni** (#421): un modulo online può chiedere un punto sulla mappa e raccogliere risposte senza legarle al socio. La segreteria segue ogni segnalazione con uno stato e una nota riservata, la passa al protocollo o a un progetto ed esporta i punti in GeoJSON, senza nomi.
+- **Risultati dei progetti** (#423): quanti alberi, quante persone, quanti chili raccolti, con un valore per data e un traguardo. Quelli scelti compaiono in Trasparenza e nel bilancio sociale.
+
+### Pagamenti e adempimenti
+
+- **IBAN di volontari e fornitori** (#407): si legge dalla fattura elettronica o si scrive a mano; per i rimborsi lo dà il volontario. Se il conto di una fattura è diverso da quello già pagato o da quello in rubrica, un avviso lo dice prima di pagare. Un conto diventa «conosciuto» solo se chi registra il pagamento conferma che il bonifico è andato lì. L'IBAN dei rimborsi si può cancellare da solo dopo il tempo scelto in *Conservazione dei dati*.
+- **Bonifici in uscita** (#407): rimborsi approvati e fatture da pagare in un file solo (SEPA `pain.001`) da caricare sul sito della banca. Un documento non può finire in due distinte, i conti nuovi o diversi dal solito si scelgono a mano, e rimborsi e fatture risultano pagati solo quando la banca li ha eseguiti. L'estratto conto riconosce l'addebito.
+- **Pratiche del RUNTS** (#406): uno ZIP con i dati da copiare sul portale, gli allegati e, per il bilancio, rendiconto, verbale di approvazione, raccolte fondi e bilancio sociale dell'esercizio, in PDF/A. Un `LEGGIMI` dice che cosa manca e perché, e quali documenti non si sono potuti fare in PDF/A. Il formato XBRL non c'è: per gli enti del Terzo settore non esiste ancora uno schema approvato.
+
+### Accesso
+
+- **Passkey per i soci** (#420): impronta, volto o codice del telefono al posto della password. Il socio aggiunge e toglie i suoi dispositivi dal profilo, e un'email lo avvisa quando ne aggiunge uno. Spento di base; serve HTTPS.
+- **Dal pannello all'area soci** (#411): chi lavora nella segreteria ed è anche socio collega i due accessi una volta, con la password di tutti e due, e poi passa dall'uno all'altra dal menu del profilo. Il collegamento lo fa solo la persona; un amministratore può soltanto toglierlo. Un'email avvisa il socio quando la sua scheda viene collegata.
+
+### API e webhook
+
+- **Eventi** (#412): in lettura escono anche fine, posizione, prezzo, posti liberi, prenotabilità, immagine, annullo, rinvio, scheda dell'uscita e indirizzo della pagina pubblica. Webhook `evento.aggiornato`, `evento.annullato`, `evento.rinviato` ed `evento.eliminato`.
+- **Annunci** (#412): lettura della bacheca, bozze e annunci riservati compresi, con un filtro per i soli pubblici. Webhook `annuncio.pubblicato`, anche per quelli programmati, `annuncio.aggiornato` e `annuncio.eliminato`.
+- **Verbali e registri archiviati** (#413): elenco, dati e PDF, con permessi separati per i dati dei verbali, il loro testo, il protocollo archiviato e il libro soci con il registro dei volontari. Webhook `verbale.approvato`, `verbale.firmato`, `verbale.allegati_cambiati` e `registro.archiviato`.
+- **Donazioni** (#419): si registra una donazione già ricevuta altrove, con prima nota e ricevuta. La stessa mandata due volte resta una.
+- **Banca** (#408): importazione dell'estratto conto e abbinamento delle sole righe sicure, con permessi separati per leggere, importare e abbinare.
+
+### Correzioni
+
+- **Bilancio sociale** (#423): i progetti ancora in bozza non ci entrano più.
+- **Area soci**: chi lavora in segreteria con un accesso limitato ad alcune sedi può entrare nella propria area soci anche se la sua scheda è di un'altra sede.
+- **Backup** (#435): dopo un backup chiesto dalla pagina, le email di quello stesso processo tornano attive.
+
 ## [0.22.1] - 2026-12-30
 
 Correzioni: calendario pubblico, check-in anche senza rete, email e webhook che non si bloccano a vicenda, backup verificati, dati degli accessi con una scadenza, accessibilità e licenze. Nessuna migration e nessuna nuova variabile di configurazione.

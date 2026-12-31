@@ -8,6 +8,7 @@ use App\Models\EmailTemplate;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\TipoSocio;
 use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -37,6 +38,26 @@ class TessereCrudTest extends TessereTestCase
         $response->assertViewIs('tessere.index');
         $response->assertSee($tessera->numero_tessera);
         $response->assertSee($socio->cognome);
+    }
+
+    public function test_i_grafici_si_leggono_anche_senza_vederli(): void
+    {
+        $assoc = Associazione::factory()->create(['costo_tessera' => 12.5]);
+        $tipo = TipoSocio::create(['associazione_id' => $assoc->id, 'nome' => 'Sostenitore', 'costo_tessera' => 12.75]);
+        foreach ([$tipo->id, $tipo->id, null] as $tipoId) {
+            $socio = Socio::factory()->create(['associazione_id' => $assoc->id, 'tipo_socio_id' => $tipoId]);
+            Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $assoc->id]);
+        }
+
+        $pagina = $this->actingAs($this->creaAdmin($assoc))->get('/tessere')->assertOk();
+        $this->assertSame(2, substr_count((string) $pagina->getContent(), 'role="img" aria-label='));
+        $pagina->assertSee(': 3 in tutto. I valori di ogni tipo', false)->assertSee(': 38,00 € in tutto. I valori di ogni tipo', false)
+            ->assertSeeInOrder(['<caption class="caption-top">Tesserati per tipo</caption>', '<th scope="row">Sostenitore</th>', '<td class="text-end text-nowrap">2</td>'], false)
+            ->assertSeeInOrder(['<caption class="caption-top">Ricavi teorici per tipo</caption>', '<th scope="row">Sostenitore</th>', '<td class="text-end text-nowrap">25,50 €</td>'], false);
+
+        // Senza tessere non c'è né grafico né tabella
+        $vuota = Associazione::factory()->create();
+        $this->actingAs($this->creaAdmin($vuota))->get('/tessere')->assertOk()->assertDontSee('data-dati-grafico', false);
     }
 
     public function test_index_in_modalita_ajax_risponde_json_con_count_e_html(): void

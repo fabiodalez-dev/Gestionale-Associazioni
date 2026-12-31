@@ -86,7 +86,8 @@
     <div class="card">
         <div class="card-header"><i class="bi bi-bar-chart me-1"></i>Confronto {{ $dati['etichetta_precedente'] }} vs {{ $dati['etichetta'] }}</div>
         <div class="card-body">
-            <canvas id="chartConfronto" height="120"
+            <canvas id="chartConfronto" height="120" role="img"
+                    aria-label="Confronto fra {{ $dati['etichetta_precedente'] }} e {{ $dati['etichetta'] }}: @foreach ($etichetteGrafico as $i => $voce){{ $voce }} da {{ $fmt($chiaviGrafico[$i], $datiPrecedenti[$i]) }} a {{ $fmt($chiaviGrafico[$i], $datiCorrenti[$i]) }}{{ $loop->last ? '.' : ', ' }}@endforeach"
                     data-labels='@json($etichetteGrafico)'
                     data-precedente='@json($datiPrecedenti)'
                     data-corrente='@json($datiCorrenti)'

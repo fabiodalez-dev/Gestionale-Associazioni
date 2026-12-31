@@ -29,6 +29,7 @@ use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\SatispayGateway;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Prenotazioni\Contracts\GestiscePagamentoPrenotazione;
+use App\Services\Quote\AttivitaPagate;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
@@ -124,6 +125,7 @@ class PaymentService
         // operatori con la pagina non aggiornata non registrano due volte
         // (il secondo sovrascriverebbe data e metodo del primo)
         DB::transaction(function () use ($quota, $metodo, $dataPagamento, $pagante): void {
+            AttivitaPagate::blocca($quota);
             /** @var Quota $bloccata */
             $bloccata = Quota::allTenants()->lockForUpdate()->findOrFail($quota->id);
 
@@ -171,7 +173,8 @@ class PaymentService
         $anno = ModalitaAsdAttiva::annoSociale($quota->associazione_id)->corrente();
 
         return DB::transaction(function () use ($quota, $metodo, $dataPagamento, $utente, $pagante, $anno): bool {
-            // Stesso ordine del pagamento online: quota, socio, contatore delle tessere
+            // Stesso ordine del pagamento online: attività, quota, socio, contatore delle tessere
+            AttivitaPagate::blocca($quota);
             Quota::allTenants()->lockForUpdate()->findOrFail($quota->id);
             $socio = Socio::allTenants()->withTrashed()->lockForUpdate()->find($quota->socio_id);
             $this->bloccaContatoreTessere($quota, $socio, $anno);
@@ -1147,17 +1150,19 @@ class PaymentService
         // le descrizioni della quota scritte dentro non lo rileggono
         $annoAttivazione = ModalitaAsdAttiva::annoSociale($associazioneId)->corrente();
 
-        // Anche chi ha pagato si legge prima, per lo stesso motivo
-        $socioId = $pagatore !== null ? Quota::allTenants()->whereKey($quotaId)->value('socio_id') : null;
+        // Anche chi ha pagato, e l'attività da cui nasce la quota, si leggono prima, per lo stesso motivo
+        $primaLettura = Quota::allTenants()->where('associazione_id', $associazioneId)->find($quotaId);
+        $socioId = $pagatore !== null ? $primaLettura?->socio_id : null;
         $pagante = $pagatore !== null
             ? PaganteOnline::per($pagatore, $socioId !== null ? Socio::allTenants()->withTrashed()->find($socioId) : null)
             : null;
 
-        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, $pagatore, $pagante, $riga, &$notifiche): bool {
+        $ok = DB::transaction(function () use ($quotaId, $associazioneId, $gateway, $transactionId, $importoIncassato, $annoAttivazione, $pagatore, $pagante, $riga, $primaLettura, &$notifiche): bool {
             // Nuovo tentativo dopo un deadlock: si riparte senza le notifiche
             // raccolte da quello annullato
             $notifiche = [];
 
+            AttivitaPagate::blocca($primaLettura);
             /** @var Quota|null $quota */
             $quota = Quota::allTenants()
                 ->where('id', $quotaId)

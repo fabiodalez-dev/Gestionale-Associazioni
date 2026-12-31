@@ -12,6 +12,7 @@ use App\Models\Spazio;
 use App\Models\Utente;
 use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
 use App\Services\Economia\PrimaNotaService;
+use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\CalcoloQuota;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -199,6 +200,25 @@ class PrenotazioneSociTest extends TestCase
         $this->put($rimborso)->assertSessionHas('success');
         $this->put($rimborso)->assertSessionHas('error');
         $this->get('/spazi/prenotazioni')->assertOk()->assertDontSee('Annullata, da rimborsare');
+    }
+
+    public function test_pagata_l_orario_non_si_libera_piu_da_solo(): void
+    {
+        $this->spazio->update(['soci_tariffa' => 15, 'soci_ore_pagamento' => 24]);
+        $this->prenota('2027-02-08 09:00');
+        $quota = $this->sua()->quota()->withoutGlobalScopes()->sole();
+        $this->assertNotNull($this->sua()->paga_entro);
+        $this->assertTrue(app(PaymentService::class)->onPaymentCompleted($quota->id, $quota->associazione_id, 'stripe', 'pi_1'));
+        $this->assertNull($this->sua()->paga_entro);
+        // Tolto l'incasso, la quota è di nuovo da pagare ma l'orario resta
+        $quota->fresh()->forceFill(['data_pagamento' => null, 'gateway_transaction_id' => null, 'stato' => Quota::STATO_DA_PAGARE])->save();
+        Carbon::setTestNow('2027-02-07 12:00:00');
+        $this->artisan('spazi:prenotazioni')->assertSuccessful();
+        $this->assertSame(PrenotazioneSpazio::STATO_CONFERMATA, $this->sua()->stato);
+        $this->assertStringContainsString('la prenotazione di '.$this->spazio->nome, (string) $this->sua()->nomeAttivita());
+        foreach (PrenotazioneSpazio::CHIUSI as $chiusa) {
+            $this->assertNull($this->sua()->forceFill(['stato' => $chiusa])->nomeAttivita());
+        }
     }
 
     public function test_annullo_con_il_link_aperto_chiude_il_link_e_poi_toglie_la_quota(): void

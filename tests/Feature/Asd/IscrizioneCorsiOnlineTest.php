@@ -18,6 +18,8 @@ use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Asd\IscrizioneCorsoNotification;
 use App\Services\Asd\CorsiService;
+use App\Services\Pagamenti\PaymentService;
+use App\Services\Quote\AttivitaPagate;
 use App\Services\Quote\CalcoloQuota;
 use App\Settings\CorsiSettings;
 use Database\Seeders\RolesSeeder;
@@ -362,5 +364,62 @@ class IscrizioneCorsiOnlineTest extends TestCase
         Carbon::setTestNow('2026-09-30 12:00:00');
         $this->artisan('corsi:libera-posti')->assertSuccessful();
         $this->assertSame(0, IscrizioneCorso::query()->withoutGlobalScopes()->count());
+    }
+
+    public function test_pagata_il_posto_e_suo_anche_se_poi_la_banca_restituisce_l_addebito(): void
+    {
+        $this->iscrivi($this->socio);
+        $quota = $this->unica()->quota;
+        $this->assertNotNull($this->unica()->paga_entro);
+        $mandato = MandatoSepa::query()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'riferimento' => 'M1', 'iban' => 'IT60X0542811101000000123456', 'intestatario' => 'Prova', 'firmato_il' => '2026-09-01']);
+        $distinta = DistintaSepa::query()->create(['associazione_id' => $this->associazione->id, 'messaggio' => 'D1', 'addebito_il' => '2026-09-12', 'totale' => 200]);
+        $addebito = AddebitoSepa::query()->create(['associazione_id' => $this->associazione->id, 'distinta_id' => $distinta->id, 'mandato_id' => $mandato->id, 'quota_id' => $quota->id, 'importo' => 200, 'descrizione' => 'Inglese', 'esito' => AddebitoSepa::ESITO_IN_CORSO]);
+        Carbon::setTestNow('2026-09-13 10:00:00');
+        $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
+        $admin->assignRole('admin_associazione');
+        $this->actingAs($admin, 'web')->withSession(['associazione_id' => $this->associazione->id]);
+        $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
+        $this->assertTrue($quota->fresh()->isPagata());
+        $this->assertNull($this->unica()->paga_entro);
+
+        $risposta = $this->post(route('sepa.contesta', $addebito), ['data' => '2026-09-13'])->assertSessionHasNoErrors();
+        $this->assertStringContainsString('Resta valida l\'iscrizione a Inglese', (string) $risposta->getSession()->get('success'));
+        $this->assertNull($quota->fresh()->data_pagamento);
+        // Il termine di prima è passato, ma decide la segreteria
+        Carbon::setTestNow('2026-09-20 12:00:00');
+        $this->artisan('corsi:libera-posti')->assertSuccessful();
+        $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $this->unica()->stato);
+        $this->assertDatabaseHas('storico_attivita_socio', ['socio_id' => $this->socio->id, 'tipo_attivita' => 'Pagamento restituito']);
+    }
+
+    public function test_pagato_il_carnet_il_posto_e_suo(): void
+    {
+        $this->piano->update(['tipo' => PianoAbbonamento::TIPO_CARNET, 'ingressi' => 5]);
+        $this->iscrivi($this->socio);
+        $quota = $this->unica()->quota;
+        $this->assertSame([Quota::CATEGORIA_CARNET, true], [$quota?->categoria, $this->unica()->paga_entro !== null]);
+        app(PaymentService::class)->registerOfflinePayment($quota, 'contanti', '2026-09-10');
+        $this->assertNull($this->unica()->paga_entro);
+        // L'incasso torna indietro: il posto resta, e la segreteria sa di quale iscrizione si parla
+        $quota->fresh()->forceFill(['data_pagamento' => null, 'stato' => Quota::STATO_DA_PAGARE])->save();
+        Carbon::setTestNow('2026-09-20 12:00:00');
+        $this->artisan('corsi:libera-posti')->assertSuccessful();
+        $this->assertSame(IscrizioneCorso::STATO_ATTIVA, $this->unica()->stato);
+        $this->assertSame('l\'iscrizione a Inglese', AttivitaPagate::origine($quota->fresh())?->nomeAttivita());
+        // Ritirata: non c'è più niente che resti valido
+        $this->unica()->forceFill(['stato' => IscrizioneCorso::STATO_RITIRATA])->save();
+        $this->assertNull(AttivitaPagate::origine($quota->fresh())?->nomeAttivita());
+        // Un carnet comprato senza un corso non ne ha
+        $this->assertNull(AttivitaPagate::origine(Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'riferimento_type' => (new Carnet)->getMorphClass(), 'riferimento_id' => (string) str()->uuid()])));
+    }
+
+    public function test_il_pagamento_allo_sportello_toglie_il_termine_e_quello_di_una_quota_a_mano_non_tocca_niente(): void
+    {
+        $this->iscrivi($this->socio);
+        $aMano = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'categoria' => Quota::CATEGORIA_CORSO, 'data_pagamento' => null, 'stato' => Quota::STATO_DA_PAGARE]);
+        app(PaymentService::class)->registerOfflinePayment($aMano, 'contanti', '2026-09-10');
+        $this->assertNotNull($this->unica()->paga_entro);
+        app(PaymentService::class)->registerOfflinePayment($this->unica()->quota, 'contanti', '2026-09-10');
+        $this->assertNull($this->unica()->paga_entro);
     }
 }

@@ -147,9 +147,10 @@ class SepaController extends Controller
         $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$distinta->addebito_il->toDateString(), 'before_or_equal:today']]);
         /** @var Utente $utente */
         $utente = $request->user();
-        $this->addebiti->contesta($addebito, $dati['data'], $utente);
+        $resta = $this->addebiti->contesta($addebito, $dati['data'], $utente);
 
-        return redirect()->route('sepa.show', $distinta)->with('success', 'Restituzione registrata: la quota è di nuovo da pagare e la sua ricevuta è annullata.');
+        return redirect()->route('sepa.show', $distinta)->with('success', 'Restituzione registrata: la quota è di nuovo da pagare e la sua ricevuta è annullata.'
+            .($resta === null ? '' : " Resta valida {$resta}: se il pagamento non arriva, decidi tu se toglierla."));
     }
 
     public function esito(Request $request, DistintaSepa $distinta): RedirectResponse

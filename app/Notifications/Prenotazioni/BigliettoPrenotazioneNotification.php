@@ -2,10 +2,10 @@
 
 namespace App\Notifications\Prenotazioni;
 
-use App\Models\Account;
 use App\Models\Prenotazione;
 use App\Services\Email\TenantNotificationMailer;
 use App\Services\Prenotazioni\BigliettoService;
+use App\Services\Prenotazioni\DestinatarioPrenotazione;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -29,7 +29,6 @@ class BigliettoPrenotazioneNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        /** @var Account $notifiable */
         $associazione = $this->prenotazione->associazione;
         $evento = $this->prenotazione->evento()->withoutGlobalScope('associazione')->first();
 
@@ -41,7 +40,7 @@ class BigliettoPrenotazioneNotification extends Notification
 
         $message = (new MailMessage)
             ->subject(__('Il tuo biglietto — :titolo', ['titolo' => $titolo]))
-            ->greeting(__('Ciao :nome,', ['nome' => $notifiable->nome]))
+            ->greeting(__('Ciao :nome,', ['nome' => $notifiable->nome ?? DestinatarioPrenotazione::socio($this->prenotazione)?->nome]))
             ->line($data === null
                 ? __('in allegato trovi il biglietto della tua prenotazione :codice per ":titolo".', ['codice' => $this->prenotazione->codice, 'titolo' => $titolo])
                 : __('in allegato trovi il biglietto della tua prenotazione :codice per ":titolo" del :data.', ['codice' => $this->prenotazione->codice, 'titolo' => $titolo, 'data' => $data]))

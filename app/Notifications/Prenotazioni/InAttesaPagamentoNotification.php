@@ -15,16 +15,15 @@ class InAttesaPagamentoNotification extends PrenotazioneNotification
     {
         $importo = number_format($this->prenotazione->importoDovuto(), 2, ',', '.');
         $saldo = $this->prenotazione->pagamenti->last();
-        $scadenza = $this->prenotazione->scadenza_pagamento_at;
+        $scadenza = $this->prenotazione->pagareEntro();
 
-        $message = $this->baseMail($notifiable, __('Completa il pagamento — :titolo', $this->dati()))
+        $message = $this->perPagare($this->baseMail($notifiable, __('Completa il pagamento — :titolo', $this->dati()))
             ->line((int) $this->prenotazione->posti === 1
                 ? __('abbiamo riservato 1 posto per ":titolo" del :data (prenotazione :codice).', $this->dati())
                 : __('abbiamo riservato :posti posti per ":titolo" del :data (prenotazione :codice).', $this->dati()))
             ->line($saldo?->tipo === PagamentoPrenotazione::SALDO
                 ? __('Importo da pagare: € :importo, come acconto. Il saldo di € :saldo va pagato entro il :entro.', ['importo' => $importo, 'saldo' => number_format((float) $saldo->importo, 2, ',', '.'), 'entro' => $saldo->entro?->format('d/m/Y')])
-                : __('Importo da pagare: € :importo.', ['importo' => $importo]))
-            ->action(__('Paga ora'), $this->urlPagamento());
+                : __('Importo da pagare: € :importo.', ['importo' => $importo])), __('Paga ora'));
 
         if ($scadenza !== null) {
             $message->line(__('I posti restano riservati fino alle :ora del :giorno: dopo, la prenotazione scade e i posti vengono liberati.', ['ora' => $scadenza->format('H:i'), 'giorno' => $scadenza->format('d/m/Y')]));

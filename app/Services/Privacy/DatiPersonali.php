@@ -121,6 +121,8 @@ class DatiPersonali
                 ->whereIn('documento_id', RimborsoSpese::query()->withoutGlobalScopes()->select('id')->where('socio_id', $socio->id))->orderBy('created_at')->get(), ['distinta_id', 'documento_type', 'documento_id']),
             'registro_volontari' => $this->righe(VolontarioRegistro::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('numero')->get()),
             'candidature_volontari' => $this->righe(CandidaturaVolontario::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->orderBy('created_at')->get()),
+            // Fatte dalla segreteria per chi non ha un account: le altre sono nei dati dell'account
+            'prenotazioni_eventi' => $this->prenotazioni(Prenotazione::query()->where('associazione_id', $socio->associazione_id)->whereNull('account_id')->where('socio_tutelato_id', $socio->id)),
             'prenotazioni_spazi' => PrenotazioneSpazio::query()->withoutGlobalScopes()->with(['spazio' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->orderBy('dal')->get()
                 ->map(fn (PrenotazioneSpazio $p) => $this->riga($p, ['spazio' => $p->spazio?->nome], ['spazio_id', 'quota_id', 'richiedente_id']))->all(),
             'materiale' => ConsegnaMateriale::query()->withoutGlobalScopes()->with(['articolo' => fn ($q) => $q->withoutGlobalScopes()])->where('socio_id', $socio->id)->get()
@@ -303,27 +305,32 @@ class DatiPersonali
     }
 
     /**
+     * @param  Builder<Prenotazione>  $prenotazioni
+     * @return array<int, array<string, mixed>>
+     */
+    private function prenotazioni(Builder $prenotazioni): array
+    {
+        return $prenotazioni->withoutGlobalScopes()->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])->orderBy('created_at')->get()
+            ->map(fn (Prenotazione $p) => $this->riga($p, [
+                'evento' => $p->evento?->titolo,
+                'data_evento' => $p->evento === null ? null : OraItaliana::istante($p->evento->data_evento)->toIso8601String(),
+                'luogo' => $p->evento?->luogo,
+                'tariffe' => $p->righe()->withoutGlobalScopes()->get()->map->only(['nome', 'prezzo', 'quantita'])->all(),
+                'partecipanti' => $p->partecipanti()->withoutGlobalScopes()->get()->map(fn (PrenotazionePartecipante $c) => $this->riga($c, [], ['prenotazione_id']))->all(),
+                'acconto_e_saldo' => $p->pagamenti()->withoutGlobalScopes()->get()->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
+                'rimborsi' => $p->rimborsi()->withoutGlobalScopes()->get()->map->only(['importo', 'stato', 'metodo', 'rimborsato_il'])->all(),
+            ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
+            ->all();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function account(Account $account, bool $conIntestazione = true): array
     {
         $dati = [
             'profilo' => $this->riga($account),
-            'prenotazioni' => $account->prenotazioni()
-                ->withoutGlobalScopes()
-                ->with(['evento' => fn ($q) => $q->withoutGlobalScopes()])
-                ->orderBy('created_at')
-                ->get()
-                ->map(fn (Prenotazione $p) => $this->riga($p, [
-                    'evento' => $p->evento?->titolo,
-                    'data_evento' => $p->evento === null ? null : OraItaliana::istante($p->evento->data_evento)->toIso8601String(),
-                    'luogo' => $p->evento?->luogo,
-                    'tariffe' => $p->righe()->withoutGlobalScopes()->get()->map->only(['nome', 'prezzo', 'quantita'])->all(),
-                    'partecipanti' => $p->partecipanti()->withoutGlobalScopes()->get()->map(fn (PrenotazionePartecipante $c) => $this->riga($c, [], ['prenotazione_id']))->all(),
-                    'acconto_e_saldo' => $p->pagamenti()->withoutGlobalScopes()->get()->map->only(['tipo', 'importo', 'entro', 'pagato_at'])->all(),
-                    'rimborsi' => $p->rimborsi()->withoutGlobalScopes()->get()->map->only(['importo', 'stato', 'metodo', 'rimborsato_il'])->all(),
-                ], ['qr_token', 'gateway_transaction_id', 'checkin_utente_id', 'approvata_da']))
-                ->all(),
+            'prenotazioni' => $this->prenotazioni($account->prenotazioni()->getQuery()),
             'pagamenti_unici' => $this->pagamentiUnici('account_id', $account->id),
             'richieste_iscrizione' => $this->domandeIscrizione('account_id', $account->id),
             'richieste_di_consultazione' => $this->consultazioni('account_id', $account->id),

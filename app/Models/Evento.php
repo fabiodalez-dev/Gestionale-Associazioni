@@ -516,6 +516,12 @@ class Evento extends Model implements HasMedia
         return true;
     }
 
+    /** La segreteria prenota per un socio anche a iscrizioni chiuse, ma non per un evento annullato, passato o in bozza. */
+    public function accettaDallaSegreteria(): bool
+    {
+        return ! $this->isAnnullato() && $this->stato_pubblicazione === self::STATO_PUBBLICATO && $this->data_evento->gt(OraItaliana::adesso());
+    }
+
     /**
      * Data entro cui versare il saldo per chi prenota oggi. Null se l'evento
      * non chiede l'acconto o se la data è già arrivata: allora si paga tutto.

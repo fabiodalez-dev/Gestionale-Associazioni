@@ -9,7 +9,7 @@
                     @php
                         [$colore, $stato] = \App\Models\Prenotazione::ETICHETTE[$prenotazione->stato] ?? ['bg-secondary', $prenotazione->stato];
                         $dovuto = $prenotazione->pagamentoDovuto();
-                        $entro = $prenotazione->stato === \App\Models\Prenotazione::STATO_ACCONTO_PAGATO ? $dovuto?->entro : $prenotazione->scadenza_pagamento_at?->timezone('Europe/Rome');
+                        $entro = $prenotazione->stato === \App\Models\Prenotazione::STATO_ACCONTO_PAGATO ? $dovuto?->entro : $prenotazione->pagareEntro();
                         $rimborsato = (float) $prenotazione->rimborsi->where('stato', \App\Models\RimborsoPrenotazione::FATTO)->sum('importo');
                         $daRimborsare = (float) $prenotazione->rimborsi->where('stato', \App\Models\RimborsoPrenotazione::DA_FARE)->sum('importo');
                         $aperto = in_array($prenotazione->stato, [\App\Models\Prenotazione::STATO_ACCONTO_PAGATO, \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO], true);

@@ -123,7 +123,7 @@ class PrenotaEventoHttpTest extends TestCase
             ->get("/a/{$this->associazione->slug}/prenotazioni/{$prenotazione->id}/esito")
             ->assertOk()
             ->assertSee('completa il pagamento')
-            ->assertSee($prenotazione->scadenza_pagamento_at->format('H:i'));
+            ->assertSee('<strong>'.$prenotazione->scadenza_pagamento_at->timezone('Europe/Rome')->format('H:i').'</strong>', false);
     }
 
     public function test_ospite_non_autenticato_non_prenota(): void

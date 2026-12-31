@@ -138,7 +138,7 @@
                                 @endif
                             @elseif ($prenotazione->stato === \App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
                                 <dt class="col-5">{{ __('Scadenza pagamento') }}</dt>
-                                <dd class="col-7">{{ $prenotazione->scadenza_pagamento_at?->format('d/m/Y H:i') }}</dd>
+                                <dd class="col-7">{{ $prenotazione->pagareEntro()?->format('d/m/Y H:i') }}</dd>
                             @endif
                         </dl>
                         @if (in_array($prenotazione->stato, [\App\Models\Prenotazione::STATO_IN_ATTESA_PAGAMENTO, \App\Models\Prenotazione::STATO_ACCONTO_PAGATO], true))

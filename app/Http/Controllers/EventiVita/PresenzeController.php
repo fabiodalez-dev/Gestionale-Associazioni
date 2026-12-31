@@ -124,10 +124,10 @@ class PresenzeController extends Controller
         return Prenotazione::query()
             ->where('evento_id', $evento->id)
             ->where('stato', Prenotazione::STATO_CONFERMATA)
-            ->with(['account' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed()])
+            ->with(['account' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed(), 'socioTutelato'])
             ->get()
             ->sortBy(fn (Prenotazione $p): string => mb_strtolower(
-                trim($p->account->cognome.' '.$p->account->nome)
+                trim($p->titolare()?->cognome.' '.$p->titolare()?->nome)
             ))
             ->values();
     }

@@ -20,18 +20,17 @@ class PromozioneListaAttesaNotification extends PrenotazioneNotification
 
         if ($this->prenotazione->stato === Prenotazione::STATO_IN_ATTESA_PAGAMENTO) {
             $importo = number_format($this->prenotazione->importoDovuto(), 2, ',', '.');
-            $scadenza = $this->prenotazione->scadenza_pagamento_at?->format('d/m/Y H:i');
+            $scadenza = $this->prenotazione->pagareEntro()?->format('d/m/Y H:i');
 
-            $message
-                ->line($scadenza === null
-                    ? __('Per confermare i posti completa il pagamento di € :importo.', ['importo' => $importo])
-                    : __('Per confermare i posti completa il pagamento di € :importo entro il :scadenza (hai 24 ore).', ['importo' => $importo, 'scadenza' => $scadenza]))
-                ->action(__('Paga ora'), $this->urlPagamento())
+            // Con un termine scelto dalla segreteria le ore possono essere di più
+            $this->perPagare($message->line(match (true) {
+                $scadenza === null => __('Per confermare i posti completa il pagamento di € :importo.', ['importo' => $importo]),
+                $this->prenotazione->account_id === null || $this->prenotazione->scadenza_pagamento_at->gt(now()->addDays(2)) => __('Per confermare i posti completa il pagamento di € :importo entro il :scadenza.', ['importo' => $importo, 'scadenza' => $scadenza]),
+                default => __('Per confermare i posti completa il pagamento di € :importo entro il :scadenza (hai 24 ore).', ['importo' => $importo, 'scadenza' => $scadenza]),
+            }), __('Paga ora'))
                 ->line(__('Se non paghi entro la scadenza i posti verranno liberati per il prossimo in coda.'));
         } else {
-            $message
-                ->line(__('La prenotazione è confermata: non devi fare altro.'))
-                ->action(__('Vedi la prenotazione'), $this->urlDettaglio())
+            $this->pulsante($message->line(__('La prenotazione è confermata: non devi fare altro.')), __('Vedi la prenotazione'), $this->urlDettaglio())
                 ->line(__('Presenta il QR code del biglietto all\'ingresso per il check-in.'));
         }
 

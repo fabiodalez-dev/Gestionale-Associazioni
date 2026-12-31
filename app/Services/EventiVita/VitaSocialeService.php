@@ -45,21 +45,21 @@ class VitaSocialeService
             ->where('socio_id', $socio->id)
             ->first();
 
-        $prenotazioni = $account === null
-            ? collect()
-            : Prenotazione::query()
-                ->forAssociazione($socio->associazione_id)
-                ->where('account_id', $account->id)
-                ->whereIn('stato', [
-                    Prenotazione::STATO_CONFERMATA,
-                    Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
-                    Prenotazione::STATO_ACCONTO_PAGATO,
-                    Prenotazione::STATO_IN_APPROVAZIONE,
-                    Prenotazione::STATO_LISTA_ATTESA,
-                ])
-                ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
-                ->orderByDesc('created_at')
-                ->get();
+        $prenotazioni = Prenotazione::query()
+            ->forAssociazione($socio->associazione_id)
+            // Anche quelle fatte dalla segreteria per chi non ha un account
+            ->where(fn ($q) => $q->whereIn('account_id', array_filter([$account?->id]))
+                ->orWhere(fn ($w) => $w->whereNull('account_id')->where('socio_tutelato_id', $socio->id)))
+            ->whereIn('stato', [
+                Prenotazione::STATO_CONFERMATA,
+                Prenotazione::STATO_IN_ATTESA_PAGAMENTO,
+                Prenotazione::STATO_ACCONTO_PAGATO,
+                Prenotazione::STATO_IN_APPROVAZIONE,
+                Prenotazione::STATO_LISTA_ATTESA,
+            ])
+            ->with(['evento' => fn ($q) => $q->withoutGlobalScope('associazione')])
+            ->orderByDesc('created_at')
+            ->get();
 
         // Solo gli eventi già svolti concorrono al tasso di partecipazione
         $confermateSvolte = $prenotazioni->filter(

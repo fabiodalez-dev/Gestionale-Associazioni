@@ -79,7 +79,7 @@ class PagamentoPrenotazione extends Model implements HaScadenze, Pagabile
             ->map(fn (Prenotazione $p) => [
                 'titolo' => ($p->pagamentoDovuto() === null ? 'Pagamento di ' : 'Acconto di ').$p->nomePagante(),
                 'dettaglio' => '€ '.number_format($p->importoDovuto(), 2, ',', '.').', '.($p->evento->titolo ?? 'evento'),
-                'data' => $p->scadenza_pagamento_at,
+                'data' => $p->pagareEntro(),
                 'url' => route('eventi.prenotazioni.index', ['evento' => $p->evento_id, 'stato' => Prenotazione::STATO_IN_ATTESA_PAGAMENTO]),
                 'importo' => $p->importoDovuto(),
             ]);

@@ -19,10 +19,9 @@ class SaldoDaPagareNotification extends PrenotazioneNotification
         $scaduto = $this->saldo->inRitardo();
         $entro = ['entro' => $this->saldo->entro?->format('d/m/Y')];
 
-        return $this->baseMail($notifiable, $scaduto ? __('Saldo scaduto — :titolo', $this->dati()) : __('Saldo da pagare — :titolo', $this->dati()))
+        return $this->perPagare($this->baseMail($notifiable, $scaduto ? __('Saldo scaduto — :titolo', $this->dati()) : __('Saldo da pagare — :titolo', $this->dati()))
             ->line(__('per ":titolo" del :data (prenotazione :codice) resta da pagare il saldo di € :importo.', $this->dati(['importo' => number_format((float) $this->saldo->importo, 2, ',', '.')])))
-            ->line($scaduto ? __('Andava pagato entro il :entro. Se non puoi più partecipare avvisa l\'associazione.', $entro) : __('Va pagato entro il :entro.', $entro))
-            ->action(__('Paga il saldo'), $this->urlPagamento())
+            ->line($scaduto ? __('Andava pagato entro il :entro. Se non puoi più partecipare avvisa l\'associazione.', $entro) : __('Va pagato entro il :entro.', $entro)), __('Paga il saldo'))
             ->salutation(__('A presto!'));
     }
 

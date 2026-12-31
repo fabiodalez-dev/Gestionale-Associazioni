@@ -49,15 +49,32 @@ class DatiPartecipanti
      *
      * @return array{nome: string, cognome: string, codice_fiscale: string|null, data_nascita: string|null}
      */
-    public function primo(Account $account, ?Socio $tutelato): array
+    public function primo(?Account $account, ?Socio $tutelato): array
     {
-        $socio = $tutelato ?? $account->socio;
+        $socio = $tutelato ?? $account?->socio;
 
         return [
-            'nome' => (string) ($socio->nome ?? $account->nome),
-            'cognome' => (string) ($socio->cognome ?? $account->cognome),
+            'nome' => (string) ($socio->nome ?? $account?->nome),
+            'cognome' => (string) ($socio->cognome ?? $account?->cognome),
             'codice_fiscale' => $socio?->codice_fiscale,
             'data_nascita' => $socio?->data_nascita?->toDateString(),
+        ];
+    }
+
+    /**
+     * Quando prenota la segreteria: il primo posto è del socio, con ciò che
+     * c'è nella sua scheda. Gli altri nomi e la presa visione restano da
+     * chiedere: nell'elenco dell'evento si vede che mancano.
+     *
+     * @param  list<RigaTariffa>  $righe
+     * @return Dati
+     */
+    public function dallaScheda(Socio $socio, Evento $evento, int $posti, array $righe): array
+    {
+        return [
+            'partecipanti' => $evento->datiPartecipanti()['raccogli'] ? [$this->primo(null, $socio) + ['tariffa_id' => $this->posti($posti, $righe)[0]['tariffa_id'] ?? null]] : [],
+            'telefono' => $socio->telefono,
+            'versione' => null,
         ];
     }
 
@@ -163,7 +180,7 @@ class DatiPartecipanti
         $regolamento = $evento->regolamento();
         $prenotazione->forceFill([
             'telefono' => $chiede['telefono'] ? $dati['telefono'] : null,
-            'presa_visione' => $chiede['presa_visione'] === '' ? null : [
+            'presa_visione' => $chiede['presa_visione'] === '' || $dati['versione'] === null ? null : [
                 'il' => now()->toIso8601String(),
                 'testo' => $chiede['presa_visione'],
                 'documento' => $regolamento === null ? null : AllegatiController::nomeAllegato($regolamento),

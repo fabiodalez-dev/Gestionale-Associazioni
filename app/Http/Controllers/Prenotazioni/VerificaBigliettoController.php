@@ -103,8 +103,8 @@ class VerificaBigliettoController extends Controller
      */
     private function nominativoAbbreviato(Prenotazione $prenotazione): string
     {
-        $nome = (string) $prenotazione->account?->nome;
-        $cognome = (string) $prenotazione->account?->cognome;
+        $nome = (string) $prenotazione->titolare()?->nome;
+        $cognome = (string) $prenotazione->titolare()?->cognome;
 
         return trim($nome.' '.($cognome !== '' ? mb_substr($cognome, 0, 1).'.' : ''));
     }

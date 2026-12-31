@@ -2,11 +2,11 @@
 
 namespace App\Services\EventiVita;
 
-use App\Models\Account;
 use App\Models\Evento;
 use App\Models\FeedbackEvento;
 use App\Models\Prenotazione;
 use App\Notifications\EventiVita\FeedbackEventoNotification;
+use App\Services\Prenotazioni\DestinatarioPrenotazione;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -67,16 +67,12 @@ class FeedbackEventiService
 
     /**
      * Crea il feedback (token + inviato_at) e notifica l'account della
-     * prenotazione. False se l'account non esiste o è disattivato.
+     * prenotazione, o il socio se non ne ha uno. False se non c'è a chi scrivere.
      */
     protected function inviaPerPrenotazione(Prenotazione $prenotazione): bool
     {
-        /** @var Account|null $account */
-        $account = $prenotazione->account()
-            ->withoutGlobalScope('associazione')
-            ->first();
-
-        if ($account === null || ! $account->attivo) {
+        $destinatario = DestinatarioPrenotazione::di($prenotazione);
+        if ($destinatario === null) {
             return false;
         }
 
@@ -88,7 +84,7 @@ class FeedbackEventiService
             'inviato_at' => now(),
         ]);
 
-        $account->notify(new FeedbackEventoNotification($feedback));
+        $destinatario->notify(new FeedbackEventoNotification($feedback));
 
         return true;
     }

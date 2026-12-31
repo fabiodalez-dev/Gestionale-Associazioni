@@ -66,6 +66,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     // ---- Prenotazioni dal frontend pubblico (tab admin dell'evento) ----
     Route::get('/eventi/{evento}/prenotazioni', [PrenotazioneEventoController::class, 'index'])
         ->name('eventi.prenotazioni.index');
+    Route::get('/eventi/{evento}/prenotazioni/nuova', [PrenotazioneEventoController::class, 'create'])
+        ->name('eventi.prenotazioni.create');
+    Route::post('/eventi/{evento}/prenotazioni', [PrenotazioneEventoController::class, 'store'])
+        ->name('eventi.prenotazioni.store');
     Route::get('/eventi/{evento}/prenotazioni/export', [PrenotazioneEventoController::class, 'export'])
         ->name('eventi.prenotazioni.export');
     Route::post('/eventi/{evento}/prenotazioni/promuovi', [PrenotazioneEventoController::class, 'promuovi'])

@@ -15,10 +15,9 @@ class ConfermataNotification extends PrenotazioneNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
-        $message = $this->baseMail($notifiable, __('Prenotazione confermata — :titolo', $this->dati()))
+        $message = $this->pulsante($this->baseMail($notifiable, __('Prenotazione confermata — :titolo', $this->dati()))
             ->line(__('la tua prenotazione :codice per ":titolo" del :data è confermata!', $this->dati()))
-            ->line(__('Posti prenotati: :posti.', ['posti' => $this->prenotazione->posti]))
-            ->action(__('Vedi la prenotazione'), $this->urlDettaglio())
+            ->line(__('Posti prenotati: :posti.', ['posti' => $this->prenotazione->posti])), __('Vedi la prenotazione'), $this->urlDettaglio())
             ->line(__('Presenta il QR code del biglietto all\'ingresso per il check-in.'))
             ->salutation(__('A presto!'));
 

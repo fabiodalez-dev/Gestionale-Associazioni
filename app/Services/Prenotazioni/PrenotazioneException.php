@@ -67,6 +67,16 @@ class PrenotazioneException extends RuntimeException
         return new self(__('Hai già una prenotazione attiva per questo evento.'));
     }
 
+    public static function socioGiaPrenotato(): self
+    {
+        return new self(__('Questo socio ha già una prenotazione attiva per questo evento.'));
+    }
+
+    public static function soloSociAttivi(): self
+    {
+        return new self(__('Questo evento è riservato ai soci attivi.'));
+    }
+
     public static function postiEsauriti(): self
     {
         return new self(__('I posti per questo evento sono esauriti.'));

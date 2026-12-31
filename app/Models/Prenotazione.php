@@ -6,6 +6,9 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use App\Services\Pagamenti\ConPagatore;
 use App\Services\Pagamenti\Pagabile;
+use App\Services\Prenotazioni\DestinatarioPrenotazione;
+use App\Support\OraItaliana;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -463,10 +466,26 @@ class Prenotazione extends Model implements Pagabile
         return $this->hasMany(PagamentoPrenotazione::class, 'prenotazione_id')->orderBy('tipo');
     }
 
+    /**
+     * Chi ha prenotato: l'account o, se l'ha fatto la segreteria per chi non
+     * ne ha uno, il socio. Null se l'account è stato rimosso o se il socio è
+     * di una sede che chi guarda non vede.
+     */
+    public function titolare(): Account|Socio|null
+    {
+        return $this->account_id === null ? $this->socioTutelato : $this->account;
+    }
+
+    /** Il termine per pagare con l'ora italiana, da mostrare: salvato è un istante UTC. */
+    public function pagareEntro(): ?CarbonInterface
+    {
+        return $this->scadenza_pagamento_at?->copy()->timezone(OraItaliana::FUSO);
+    }
+
     /** Chi deve pagare, per gli elenchi della segreteria. */
     public function nomePagante(): string
     {
-        return trim($this->account?->nome.' '.$this->account?->cognome);
+        return trim($this->titolare()?->nome.' '.$this->titolare()?->cognome);
     }
 
     /** Acconto o saldo ancora da versare, null se si paga tutto insieme o è già tutto pagato. */
@@ -522,6 +541,11 @@ class Prenotazione extends Model implements Pagabile
 
     public function getEmailPagatore(): ?string
     {
+        if ($this->account_id === null) {
+            $destinatario = DestinatarioPrenotazione::di($this);
+
+            return $destinatario === null ? null : DestinatarioPrenotazione::email($destinatario);
+        }
         $email = $this->account()->withTrashed()->first()?->email;
 
         return filled($email) ? $email : null;

@@ -3491,7 +3491,7 @@ CREATE TABLE `prenotazioni` (
   `id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `associazione_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
   `evento_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `account_id` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `account_id` char(36) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `codice` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
   `qr_token` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
   `stato` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -6219,6 +6219,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_180002_create_passkey_soci_table', 1),
 ('2026_12_31_190001_add_iban_to_rimborsi_e_fatture', 1),
 ('2026_12_31_190002_create_bonifici_tables', 1),
-('2027_01_02_090001_add_annullata_to_quote', 1);
+('2027_01_02_090001_add_annullata_to_quote', 1),
+('2027_01_02_100001_make_account_id_nullable_on_prenotazioni', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

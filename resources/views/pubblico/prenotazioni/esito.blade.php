@@ -85,8 +85,8 @@
                     @if ($prenotazione->scadenza_pagamento_at !== null)
                         <p class="text-muted">
                             {{ __('I tuoi posti restano riservati fino alle') }}
-                            <strong>{{ $prenotazione->scadenza_pagamento_at->format('H:i') }}</strong>
-                            {{ __('del :data (', ['data' => $prenotazione->scadenza_pagamento_at->format('d/m/Y')]) }}<span id="countdown" data-scadenza="{{ $prenotazione->scadenza_pagamento_at->toIso8601String() }}">&mdash;</span>).
+                            <strong>{{ $prenotazione->pagareEntro()->format('H:i') }}</strong>
+                            {{ __('del :data (', ['data' => $prenotazione->pagareEntro()->format('d/m/Y')]) }}<span id="countdown" data-scadenza="{{ $prenotazione->scadenza_pagamento_at->toIso8601String() }}">&mdash;</span>).
                         </p>
                     @endif
                     @if (Route::has('pubblico.prenotazioni.paga'))

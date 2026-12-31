@@ -1367,5 +1367,9 @@
     "Nuova passkey per la tua area soci — :nome": "Neuer Passkey für deinen Mitgliederbereich — :nome",
     "Nuova passkey": "Neuer Passkey",
     "il :quando è stata aggiunta una passkey («:dispositivo») per entrare nella tua area soci di :associazione.": "am :quando wurde ein Passkey („:dispositivo“) für deinen Mitgliederbereich bei :associazione hinzugefügt.",
-    "Se non sei stato tu, cambia subito la password con «Password dimenticata»: così si tolgono tutte le passkey.": "Falls du das nicht warst, ändere sofort dein Passwort über „Password dimenticata“ (Passwort vergessen): Dadurch werden alle Passkeys entfernt."
+    "Se non sei stato tu, cambia subito la password con «Password dimenticata»: così si tolgono tutte le passkey.": "Falls du das nicht warst, ändere sofort dein Passwort über „Password dimenticata“ (Passwort vergessen): Dadurch werden alle Passkeys entfernt.",
+    "Questo socio ha già una prenotazione attiva per questo evento.": "Dieses Mitglied hat bereits eine aktive Buchung für diese Veranstaltung.",
+    "Questo evento è riservato ai soci attivi.": "Diese Veranstaltung ist aktiven Mitgliedern vorbehalten.",
+    "Questa prenotazione l'ha fatta per te l'associazione: per pagare rivolgiti alla segreteria.": "Der Verein hat diese Buchung für dich vorgenommen: Zum Bezahlen wende dich an das Sekretariat.",
+    "Per confermare i posti completa il pagamento di € :importo entro il :scadenza.": "Um die Plätze zu bestätigen, bezahle € :importo bis :scadenza."
 }

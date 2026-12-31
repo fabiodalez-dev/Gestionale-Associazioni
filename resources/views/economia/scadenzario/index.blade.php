@@ -49,6 +49,30 @@
     </div>
 </form>
 
+{{-- Prima del periodo scelto, ma ancora da incassare: si vedono sempre --}}
+@if ($arretrati['numero'] > 0)
+    <details class="card mb-3" data-arretrati="{{ $arretrati['numero'] }}" @if ($arretrati['numero'] <= 10) open @endif>
+        <summary class="card-header text-danger">
+            <i class="bi bi-exclamation-triangle me-1"></i>Pagamenti scaduti prima del {{ $arretrati['prima']->format('d/m/Y') }}: {{ $arretrati['numero'] }}, € {{ number_format($arretrati['importo'], 2, ',', '.') }}
+        </summary>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="visually-hidden">
+                    <tr><th>Data</th><th>Tipo</th><th>Titolo</th><th>Dettaglio</th><th>Apri</th></tr>
+                </thead>
+                <tbody>
+                    @foreach ($arretrati['voci'] as $voce)
+                        @include('economia.scadenzario._riga')
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+        @if ($arretrati['numero'] > $arretrati['voci']->count())
+            <div class="card-footer small text-muted">Qui i {{ $arretrati['voci']->count() }} più vecchi. @can('viewAny', \App\Models\Quota::class)<a href="{{ route('solleciti-quote.index') }}">Vedi tutte le quote da sollecitare</a>@endcan</div>
+        @endif
+    </details>
+@endif
+
 <div class="table-responsive">
     <table class="table table-hover align-middle">
         <thead>
@@ -62,26 +86,7 @@
         </thead>
         <tbody>
             @forelse ($voci as $voce)
-                @php
-                    [$icona, $colore, $etichetta] = $tipoBadge[$voce['tipo']] ?? ['dot', 'secondary', $voce['tipo']];
-                    $scaduta = $voce['data'] !== null && $voce['data']->isPast();
-                @endphp
-                <tr>
-                    <td class="{{ $scaduta ? 'text-danger fw-semibold' : '' }}">
-                        {{ $voce['data']?->format('d/m/Y') }}
-                        @if ($scaduta)
-                            <i class="bi bi-exclamation-triangle ms-1" title="Scaduta"></i>
-                        @endif
-                    </td>
-                    <td><span class="badge bg-{{ $colore }}"><i class="bi bi-{{ $icona }} me-1"></i>{{ $etichetta }}</span></td>
-                    <td>{{ $voce['titolo'] }}</td>
-                    <td class="text-muted">{{ $voce['dettaglio'] }}</td>
-                    <td class="text-end">
-                        @if (! empty($voce['url']))
-                            <a href="{{ $voce['url'] }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-right"></i></a>
-                        @endif
-                    </td>
-                </tr>
+                @include('economia.scadenzario._riga')
             @empty
                 <tr><td colspan="5" class="text-center text-muted py-4">Nessuna scadenza nel periodo selezionato.</td></tr>
             @endforelse

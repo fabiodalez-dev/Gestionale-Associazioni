@@ -84,6 +84,23 @@ class Prenotazione extends Model implements Pagabile
     ];
 
     /**
+     * Colore e nome, per la segreteria.
+     *
+     * @api usato dalle viste
+     *
+     * @var array<string, array{string, string}>
+     */
+    public const ETICHETTE = [
+        self::STATO_CONFERMATA => ['bg-success', 'Confermata'],
+        self::STATO_IN_ATTESA_PAGAMENTO => ['bg-warning text-dark', 'In attesa di pagamento'],
+        self::STATO_IN_APPROVAZIONE => ['bg-primary', 'In approvazione'],
+        self::STATO_ACCONTO_PAGATO => ['bg-warning text-dark', 'Acconto pagato'],
+        self::STATO_LISTA_ATTESA => ['bg-info text-dark', "Lista d'attesa"],
+        self::STATO_ANNULLATA => ['bg-secondary', 'Annullata'],
+        self::STATO_SCADUTA => ['bg-dark', 'Scaduta'],
+    ];
+
+    /**
      * Stati che consumano posti (riservati o confermati).
      * Le 'in_approvazione' riservano il posto come le in_attesa_pagamento.
      */
@@ -444,6 +461,12 @@ class Prenotazione extends Model implements Pagabile
     public function pagamenti(): HasMany
     {
         return $this->hasMany(PagamentoPrenotazione::class, 'prenotazione_id')->orderBy('tipo');
+    }
+
+    /** Chi deve pagare, per gli elenchi della segreteria. */
+    public function nomePagante(): string
+    {
+        return trim($this->account?->nome.' '.$this->account?->cognome);
     }
 
     /** Acconto o saldo ancora da versare, null se si paga tutto insieme o è già tutto pagato. */

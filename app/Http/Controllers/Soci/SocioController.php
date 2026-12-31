@@ -11,7 +11,9 @@ use App\Models\Associazione;
 use App\Models\CampoPersonalizzato;
 use App\Models\CategoriaSocio;
 use App\Models\GruppoDinamico;
+use App\Models\PagamentoPrenotazione;
 use App\Models\PaymentGatewaySetting;
+use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
 use App\Models\SavedFilter;
@@ -210,6 +212,10 @@ class SocioController extends Controller
             'socio' => $socio,
             'vedeQuote' => $vedeQuote,
             ...($vedeQuote ? $this->datiQuote($request, $socio) : []),
+            // Eventi a pagamento, aperti e passati: acconti e saldi non sono quote ma li deve la stessa persona
+            'eventiPagati' => $vedeQuote && $request->user()?->can('viewAny', PagamentoPrenotazione::class)
+                ? Prenotazione::query()->delSocio($socio)->where('importo_totale', '>', 0)->with(['evento' => fn ($q) => $q->withTrashed(), 'pagamenti', 'rimborsi'])->latest()->limit(100)->get()
+                : collect(),
             'attestati' => app(AttestatiPartecipazione::class)->delSocio($socio)->get(),
             // Costo tessera mostrato: override tipo socio, fallback associazione (spec §3.4)
             'costoTessera' => $socio->tipoSocio->costo_tessera ?? $socio->associazione?->costo_tessera,

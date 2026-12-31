@@ -12,7 +12,7 @@ Otto correzioni di sicurezza e privacy, senza migration e senza variabili da cam
 - **chi legge il file JSON dei dati dell'account** con un programma trova nomi diversi: `account` è diventato `profilo`;
 - **programmi che usano le API degli eventi**: `immagine_url` è vuoto se l'immagine stava su un altro sito.
 
-Se arrivi da una versione precedente alla 0.24.0, leggi prima le [note della 0.24.0](NOTE-DI-AGGIORNAMENTO.md): riguardano solleciti, pagamenti in ritardo e API.
+Se arrivi da una versione precedente alla 0.24.0, leggi prima le [note della 0.24.0](#aggiornare-alla-0240): riguardano solleciti, pagamenti in ritardo e API.
 
 L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
 

@@ -99,6 +99,31 @@ Lo `scheduler` fa ogni notte il backup completo in `storage/app/private`, come d
 - l'archivio **non contiene la configurazione**, che sta nel file `.env` accanto a `docker-compose.yml`: conservane una copia fuori dal server. Senza `APP_KEY` le credenziali cifrate non si leggono più, senza `BACKUP_ARCHIVE_PASSWORD` l'archivio non si apre;
 - il volume sta sullo stesso server: attiva la copia su FTP, SFTP o S3 dalla pagina «Backup», oppure copia l'archivio con `docker compose cp app:/var/www/html/storage/app/private ./copia`.
 
+## Passare da un hosting a Docker, o ripristinare un backup
+
+Il punto di partenza è un backup completo. La prima volta fallo con calma, tenendo acceso il gestionale di prima.
+
+1. Aggiorna il gestionale di prima alla stessa versione dell'immagine, poi scarica un backup completo e [aprilo](BACKUP.md#ripristino). Servono il file in `db-dumps/` e la cartella `storage/app`: stanno sotto il percorso completo che avevano sul vecchio server.
+2. Prepara `docker-compose.yml` e `.env` come in [Installare](#installare), ma **senza lanciare `app:installa`**. Dal `.env` di prima riporta `APP_KEY` e `BACKUP_ARCHIVE_PASSWORD`, identiche, e le variabili della posta. `DB_PASSWORD` invece è nuova.
+3. Avvia il sito, che è ancora vuoto, e importa il database e i file. I due percorsi sono quelli del tuo archivio:
+
+   ```bash
+   docker compose up -d --wait app
+   gunzip -c ARCHIVIO/db-dumps/*.sql.gz | docker compose exec -T database sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"'
+   tar -C ARCHIVIO/PERCORSO/storage/app -cf - . | docker compose exec -T app tar -C storage/app -xf -
+   ```
+
+4. Porta il database alla versione dell'immagine e avvia il resto:
+
+   ```bash
+   docker compose exec app aggiorna-database
+   docker compose up -d --wait
+   ```
+
+5. Controlla come al punto 8 del [ripristino](BACKUP.md#ripristino), poi spegni il cron del gestionale di prima: se restano accesi tutti e due, le email partono doppie.
+
+I plugin non sono in `storage/app`: copia le loro cartelle come spiegato in [Configurazione](#configurazione).
+
 ## Costruire l'immagine
 
 ```bash
@@ -106,4 +131,4 @@ docker build -t ghcr.io/fabiodalez-dev/gestionale-associazioni:prova .
 bash .github/prova-docker.sh prova
 ```
 
-Il secondo comando installa, usa e aggiorna un gestionale vuoto con il `docker-compose.yml` dell'esempio, e poi cancella tutto. È la stessa prova che gira nella CI prima di pubblicare. Chi pubblica un'immagine propria imposta `UPDATE_IMMAGINE` con il suo nome: è quello che la pagina «Aggiornamenti» suggerisce.
+Il secondo comando installa, usa, aggiorna e ripristina da un backup un gestionale vuoto con il `docker-compose.yml` dell'esempio, e poi cancella tutto. È la stessa prova che gira nella CI prima di pubblicare. Chi pubblica un'immagine propria imposta `UPDATE_IMMAGINE` con il suo nome: è quello che la pagina «Aggiornamenti» suggerisce.

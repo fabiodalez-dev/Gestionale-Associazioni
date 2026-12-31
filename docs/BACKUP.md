@@ -52,6 +52,8 @@ Per ogni errore (`failed`) parte anche un'email a `HEALTH_TO_ADDRESS` o, se manc
 
 ## Ripristino
 
+Con Docker i passi sono diversi: [ripristinare un backup nei container](DOCKER.md#passare-da-un-hosting-a-docker-o-ripristinare-un-backup).
+
 Prova la procedura almeno una volta su uno spazio di prova, prima di averne bisogno.
 
 1. **Apri l'archivio.** Se è cifrato (AES-256) serve [7-Zip](https://www.7-zip.org/) o un programma equivalente: l'estrazione di Windows, di macOS e di molti pannelli non lo apre. I file stanno sotto il percorso completo che avevano sul vecchio server, il database è in `db-dumps/`.

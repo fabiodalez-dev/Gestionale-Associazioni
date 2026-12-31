@@ -392,7 +392,7 @@ Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni v
 Nessuna migration e nessuna variabile da cambiare: chi ha già il gestionale su un hosting aggiorna come sempre, e Docker non lo riguarda. Tieni presente solo che:
 
 - **un plugin che si dichiara solo per la 0.24** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.25;
-- **chi vuole passare a Docker** installa un gestionale nuovo con [docs/DOCKER.md](docs/DOCKER.md) e ci riporta il backup: servono la stessa `APP_KEY` e la cartella `storage/app`.
+- **chi vuole passare a Docker** segue [questa procedura](docs/DOCKER.md#passare-da-un-hosting-a-docker-o-ripristinare-un-backup): serve un backup completo, con la stessa `APP_KEY`.
 
 Se arrivi da una versione precedente alla 0.24.1, leggi prima le [note delle versioni in mezzo](docs/NOTE-DI-AGGIORNAMENTO.md).
 

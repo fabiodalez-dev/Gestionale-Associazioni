@@ -106,7 +106,7 @@ class EventoApiController extends Controller
         $total = (clone $query)->count();
 
         $eventi = $query
-            ->with('associazione:id,nome,slug,attiva,frontend_pubblico_attivo')
+            ->with(['associazione:id,nome,slug,attiva,frontend_pubblico_attivo', 'media'])
             ->conPostiOccupati()
             ->orderByDesc('data_evento')
             ->forPage($page, $limit)
@@ -468,7 +468,7 @@ class EventoApiController extends Controller
             'avviso_cambio' => $evento->avviso_cambio,
             'url_pubblico' => $evento->stato_pubblicazione === Evento::STATO_PUBBLICATO && $associazione?->isVisibilePubblicamente()
                 ? route('pubblico.eventi.show', ['associazione' => $associazione->slug, 'evento' => $evento->id]) : null,
-            'immagine_url' => filled($evento->immagine_url) ? url($evento->immagine_url) : null,
+            'immagine_url' => $evento->copertina(),
             'scheda_uscita' => $evento->schedaUscita(),
         ];
     }

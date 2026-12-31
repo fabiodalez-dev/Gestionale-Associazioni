@@ -13,7 +13,7 @@
         </a>
     </div>
 
-    <form method="POST" action="{{ route('eventi-ricorrenti.store') }}" class="card">
+    <form method="POST" action="{{ route('eventi-ricorrenti.store') }}" enctype="multipart/form-data" class="card">
         @csrf
         <div class="card-body">
             <h6 class="mb-3">Dati dell'evento</h6>
@@ -77,6 +77,7 @@
             <hr>
             <h6 class="mb-1"><i class="bi bi-globe2 me-1"></i>Pubblicazione frontend</h6>
             <p class="text-muted small mb-3">Le impostazioni valgono per tutte le occorrenze della serie.</p>
+            @include('eventi._copertina', ['evento' => null])
             <div class="row">
                 <div class="col-12 col-md-4 mb-3">
                     <label for="stato_pubblicazione" class="form-label">Stato</label>

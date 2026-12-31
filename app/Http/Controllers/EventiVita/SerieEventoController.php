@@ -5,6 +5,7 @@ namespace App\Http\Controllers\EventiVita;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EventiVita\SerieUpdateRequest;
 use App\Models\Evento;
+use App\Services\Eventi\CopertinaEvento;
 use App\Services\EventiVita\SerieEventiService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ class SerieEventoController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(protected SerieEventiService $serie) {}
+    public function __construct(protected SerieEventiService $serie, protected CopertinaEvento $copertine) {}
 
     public function show(Evento $evento): View
     {
@@ -51,7 +52,8 @@ class SerieEventoController extends Controller
 
         abort_if($evento->serie_id === null, 404);
 
-        $aggiornate = $this->serie->aggiornaSerie($evento, $request->validated());
+        $aggiornate = $this->serie->aggiornaSerie($evento, $request->senzaCopertina());
+        $this->copertine->daModulo($request, Evento::query()->dellaSerie($evento->serie_id)->get());
 
         return redirect()
             ->route('eventi.serie.show', $evento)

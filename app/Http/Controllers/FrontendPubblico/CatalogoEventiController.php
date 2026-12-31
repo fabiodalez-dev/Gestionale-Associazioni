@@ -47,6 +47,7 @@ class CatalogoEventiController extends Controller
             ->pubblicati()
             ->where('data_evento', '>=', OraItaliana::adesso())
             ->conPostiOccupati()
+            ->with('media')
             ->orderBy('data_evento');
 
         foreach (preg_split('/\s+/u', $filtri['q'], -1, PREG_SPLIT_NO_EMPTY) ?: [] as $parola) {

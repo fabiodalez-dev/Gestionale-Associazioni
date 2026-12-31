@@ -72,7 +72,7 @@ class DatiStrutturati
             'name' => $evento->titolo,
             'url' => $url,
             'description' => $this->testo($evento->descrizione),
-            'image' => $this->urlAssoluto($evento->immagine_url),
+            'image' => $evento->copertina(),
             'startDate' => OraItaliana::istante($evento->data_evento)->toIso8601String(),
             'endDate' => $evento->data_fine === null ? null : OraItaliana::istante($evento->data_fine)->toIso8601String(),
             'eventStatus' => 'https://schema.org/'.match (true) {
@@ -244,14 +244,5 @@ class DatiStrutturati
         $testo = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($valore), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 
         return $testo === '' ? null : Str::limit($testo, 5000, '…');
-    }
-
-    protected function urlAssoluto(?string $url): ?string
-    {
-        if (blank($url)) {
-            return null;
-        }
-
-        return preg_match('#^https?://#i', (string) $url) === 1 ? (string) $url : url((string) $url);
     }
 }

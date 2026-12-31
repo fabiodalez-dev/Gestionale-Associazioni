@@ -10,9 +10,8 @@
 @php
     // Anteprima social: immagine dell'evento se c'è, altrimenti quella generata (1200x630);
     // se il server non può generarla ($immagineSocial null) resta quella predefinita del layout
-    $immagineOg = filled($evento->immagine_url)
-        ? (preg_match('~^https?://~i', (string) $evento->immagine_url) ? (string) $evento->immagine_url : url((string) $evento->immagine_url))
-        : $immagineSocial;
+    $copertina = $evento->copertina();
+    $immagineOg = $copertina ?? $immagineSocial;
     $descrizioneOg = filled($evento->descrizione)
         ? \Illuminate\Support\Str::limit(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $evento->descrizione))), 200)
         : $evento->data_evento->locale(app()->getLocale())->translatedFormat(__('j F Y, \\o\\r\\e H:i')).(filled($evento->luogo) ? ' — '.$evento->luogo : '');
@@ -25,7 +24,7 @@
     @section('og_image', $immagineOg)
     @section('twitter_card', 'summary_large_image')
 @endif
-@if (! filled($evento->immagine_url) && $immagineOg !== null)
+@if ($copertina === null && $immagineOg !== null)
     @push('meta')
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
@@ -73,8 +72,8 @@
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="card evento-card shadow-sm">
-                @if (filled($evento->immagine_url))
-                    <img src="{{ $evento->immagine_url }}" class="evento-card-img" style="height: 280px;" alt="{{ $evento->titolo }}">
+                @if ($copertina !== null)
+                    <img src="{{ $copertina }}" class="evento-card-img" style="height: 280px;" alt="{{ $evento->titolo }}">
                 @else
                     <div class="evento-card-placeholder" style="height: 200px;">
                         <i class="bi bi-calendar-event display-4 text-primary"></i>

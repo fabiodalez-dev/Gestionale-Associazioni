@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaCoordinate;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Support\Media\ImmagineLocale;
 use App\Support\Media\TracciaGpx;
 use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
@@ -53,6 +54,9 @@ class Evento extends Model implements HasMedia
 
     /** Galleria foto dell'evento (f.24 — piano "Organizzazione 3"). */
     public const COLLEZIONE_GALLERIA = 'galleria';
+
+    /** Immagine di copertina: sul disco pubblico, la mostra il sito */
+    public const COLLEZIONE_COPERTINA = 'copertina';
 
     /** Numero massimo di foto nella galleria (f.24). */
     public const GALLERIA_MAX_FOTO = 20;
@@ -656,12 +660,32 @@ class Evento extends Model implements HasMedia
      */
     public function registerMediaCollections(): void
     {
+        $this->addMediaCollection(self::COLLEZIONE_COPERTINA)
+            ->useDisk('public')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp'])
+            ->singleFile();
         $this->addMediaCollection(self::COLLEZIONE_GALLERIA)
             ->useDisk('media_private')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp'])
             ->onlyKeepLatest(self::GALLERIA_MAX_FOTO);
         // Stesso disco privato: li serve solo DocumentiEventoController
         $this->addMediaCollection(self::COLLEZIONE_DOCUMENTI)->useDisk('media_private')->acceptsMimeTypes(['application/pdf', ...TracciaGpx::MIME]);
+    }
+
+    /**
+     * Indirizzo dell'immagine di copertina, null se non c'è. Un indirizzo di
+     * un altro sito, scritto prima della 0.24.1, non si usa: quel sito
+     * saprebbe chi visita la pagina.
+     */
+    public function copertina(): ?string
+    {
+        $media = $this->getFirstMedia(self::COLLEZIONE_COPERTINA);
+        if ($media !== null) {
+            return $media->getFullUrl();
+        }
+        $indirizzo = trim((string) $this->immagine_url);
+
+        return $indirizzo !== '' && ImmagineLocale::e($indirizzo) ? url($indirizzo) : null;
     }
 
     public function registerMediaConversions(?Media $media = null): void

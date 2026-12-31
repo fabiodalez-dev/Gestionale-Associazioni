@@ -32,7 +32,7 @@ class EventoRicorrenteRequest extends EventoRequest
      */
     public function datiEvento(): array
     {
-        $dati = $this->validated();
+        $dati = $this->senzaCopertina();
 
         unset($dati['frequenza'], $dati['fino_al']);
 

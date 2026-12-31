@@ -5,6 +5,7 @@ namespace App\Http\Controllers\EventiVita;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EventiVita\EventoRicorrenteRequest;
 use App\Models\Evento;
+use App\Services\Eventi\CopertinaEvento;
 use App\Services\EventiVita\SerieEventiService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -19,7 +20,7 @@ class EventoRicorrenteController extends Controller
 {
     use AuthorizesRequests;
 
-    public function __construct(protected SerieEventiService $serie) {}
+    public function __construct(protected SerieEventiService $serie, protected CopertinaEvento $copertine) {}
 
     public function create(): View
     {
@@ -41,6 +42,7 @@ class EventoRicorrenteController extends Controller
             Carbon::parse($request->validated('fino_al'))->endOfDay(),
         );
 
+        $this->copertine->daModulo($request, $occorrenze);
         $totale = count($occorrenze);
 
         return redirect()

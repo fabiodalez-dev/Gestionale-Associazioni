@@ -92,7 +92,7 @@
         </div>
 
         <div class="col-lg-5">
-            <form method="POST" action="{{ route('eventi.serie.update', $evento) }}" class="card">
+            <form method="POST" action="{{ route('eventi.serie.update', $evento) }}" enctype="multipart/form-data" class="card">
                 @csrf
                 @method('PUT')
                 <div class="card-header bg-white fw-semibold">Modifica tutta la serie</div>
@@ -118,6 +118,7 @@
                                   name="descrizione" rows="3">{{ old('descrizione', $evento->descrizione) }}</textarea>
                         @error('descrizione')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
+                    @include('eventi._copertina', ['evento' => $evento])
                     <div class="row">
                         <div class="col-6 mb-3">
                             <label for="stato_pubblicazione" class="form-label">Stato</label>

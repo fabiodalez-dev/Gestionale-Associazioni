@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Eventi;
 
 use App\Http\Requests\Concerns\CoordinateRitrovo;
+use App\Http\Requests\Concerns\CopertinaDaModulo;
 use App\Http\Requests\Concerns\SchedaUscita;
 use App\Models\Evento;
 use App\Models\Progetto;
@@ -23,12 +24,15 @@ use Illuminate\Validation\Validator;
 class EventoRequest extends FormRequest
 {
     use CoordinateRitrovo;
+    use CopertinaDaModulo;
     use SchedaUscita;
 
     public function authorize(): bool
     {
-        // L'autorizzazione è gestita dalla EventoPolicy nel controller
-        return true;
+        // EventoPolicy, prima di elaborare l'immagine di copertina
+        $evento = $this->route('evento');
+
+        return $this->user()?->can($evento instanceof Evento ? 'update' : 'create', $evento instanceof Evento ? $evento : Evento::class) ?? false;
     }
 
     /**
@@ -107,7 +111,7 @@ class EventoRequest extends FormRequest
             'acconto_percentuale' => ['sometimes', 'nullable', 'integer', 'between:1,99'],
             'saldo_giorni_prima' => ['sometimes', 'required', 'integer', 'between:0,365'],
             'acconto_rimborsabile' => ['sometimes', 'boolean'],
-            'immagine_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
+            ...$this->regoleCopertina(),
             // f.11 piano "Organizzazione 3": spazio dell'evento (opzionale).
             // exists scopato sul tenant (Spazio ha il global scope). Il conflitto
             // con prenotazioni/altri eventi è solo un warning NON bloccante,
@@ -208,7 +212,7 @@ class EventoRequest extends FormRequest
             'richiede_approvazione' => 'approvazione richiesta',
             'annullamento_entro_ore' => 'annullamento entro (ore)',
             'solo_soci' => 'riservato ai soci',
-            'immagine_url' => 'immagine (URL)',
+            'copertina' => 'immagine di copertina',
             ...$this->nomiSchedaUscita(),
         ];
     }

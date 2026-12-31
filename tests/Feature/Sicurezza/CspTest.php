@@ -66,21 +66,34 @@ class CspTest extends TestCase
         $scriptSrc = $this->direttiva($csp, 'script-src');
         $this->assertMatchesRegularExpression("/^'self' 'nonce-[A-Za-z0-9]+'$/", $scriptSrc);
         $this->assertStringNotContainsString('cdn.jsdelivr.net', $csp);
-        // Nessun host esterno per gli script; l'unica eccezione è il percorso
-        // delle icone Font Awesome che GrapesJS carica da sé, solo come stile e font
-        $this->assertStringNotContainsString('cdnjs.cloudflare.com', $scriptSrc);
-        $icone = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/';
-        $this->assertStringContainsString($icone, $this->direttiva($csp, 'style-src'));
-        $this->assertStringContainsString($icone, $this->direttiva($csp, 'font-src'));
-        foreach (preg_split('/[\s;]+/', $csp) as $token) {
-            if (str_contains($token, 'cdnjs.cloudflare.com')) {
-                $this->assertSame($icone, $token, 'unico host cdnjs ammesso: il percorso delle icone');
-            }
-        }
+        // Nessun sito esterno, per nessun tipo di file: nemmeno per le icone dell'editor
+        $this->assertDoesNotMatchRegularExpression('#https?://|//#', $csp);
+        $this->assertSame("'self' data:", $this->direttiva($csp, 'font-src'));
         // Gli attributi style="" restano ammessi (dichiarato nel preset)
         $this->assertStringContainsString("'unsafe-inline'", $this->direttiva($csp, 'style-src'));
 
         $this->assertScriptInlineConNonce($response, $scriptSrc);
+    }
+
+    /** GrapesJS, se non gli si dice altro, prende le icone da un sito esterno. */
+    public function test_le_icone_dell_editor_delle_email_sono_nel_gestionale(): void
+    {
+        $foglio = 'assets/vendor/font-awesome/css/font-awesome.min.css';
+        $css = (string) file_get_contents(public_path($foglio));
+        preg_match_all('/url\(\'?([^\')?]+)/', $css, $file);
+        $this->assertNotEmpty($file[1]);
+        foreach ($file[1] as $font) {
+            $this->assertFileExists(dirname(public_path($foglio)).'/'.$font);
+        }
+
+        $con = 0;
+        foreach ($this->sorgentiView() as $percorso => $contenuto) {
+            if (str_contains($contenuto, 'grapesjs.init(')) {
+                $con++;
+                $this->assertStringContainsString("cssIcons: @json(asset('{$foglio}'))", $contenuto, $percorso);
+            }
+        }
+        $this->assertSame(2, $con);
     }
 
     public function test_il_nonce_cambia_a_ogni_richiesta(): void

@@ -13,8 +13,8 @@ use Spatie\Csp\Scheme;
  * Policy CSP dell'app.
  *
  * Tutti gli asset (Bootstrap, Chart.js, GrapesJS, html5-qrcode…) sono
- * vendorizzati in public/assets/vendor: nessun CDN esterno è ammesso per gli
- * script (eccezione stile/font per le icone di GrapesJS, vedi ICONE_GRAPESJS).
+ * vendorizzati in public/assets/vendor, comprese le icone dell'editor delle
+ * email: nessun sito esterno è ammesso, per nessun tipo di file.
  *
  * script-src: 'self' + nonce della richiesta (ogni <script> inline delle view
  * porta @cspNonce, gli handler on* sono stati sostituiti da attributi data-*
@@ -27,13 +27,6 @@ use Spatie\Csp\Scheme;
  */
 class AppCspPreset implements Preset
 {
-    /**
-     * Unica eccezione esterna: l'editor GrapesJS (email e comunicazioni) carica
-     * da sé le icone Font Awesome 4.7 da cdnjs. Ammesse solo come stile e font,
-     * solo da quel percorso: mai come script.
-     */
-    private const ICONE_GRAPESJS = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/';
-
     public function configure(Policy $policy): void
     {
         $policy
@@ -45,9 +38,9 @@ class AppCspPreset implements Preset
             ->add(Directive::CONNECT, Keyword::SELF)
             ->add(Directive::WORKER, Keyword::SELF)
             ->add(Directive::IMG, [Keyword::SELF, Scheme::DATA])
-            ->add(Directive::FONT, [Keyword::SELF, Scheme::DATA, self::ICONE_GRAPESJS])
-            ->add(Directive::STYLE, [Keyword::SELF, Keyword::UNSAFE_INLINE, self::ICONE_GRAPESJS])
-            ->add(Directive::STYLE_ELEM, [Keyword::SELF, Keyword::UNSAFE_INLINE, self::ICONE_GRAPESJS])
+            ->add(Directive::FONT, [Keyword::SELF, Scheme::DATA])
+            ->add(Directive::STYLE, [Keyword::SELF, Keyword::UNSAFE_INLINE])
+            ->add(Directive::STYLE_ELEM, [Keyword::SELF, Keyword::UNSAFE_INLINE])
             ->add(Directive::SCRIPT, [Keyword::SELF, CspNonce::sorgenteScript()]);
     }
 }

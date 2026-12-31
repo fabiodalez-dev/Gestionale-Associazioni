@@ -4,6 +4,28 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.24.0] - 2026-12-31
+
+Pagamenti e scadenze (#404): le quote si annullano senza cancellarle, si sollecita tutto ciò che è da pagare, lo scadenzario mostra anche gli arretrati e la segreteria prenota gli eventi per i soci, anche per chi non ha un account. 2 migration, che non toccano i dati esistenti.
+
+### Quote e scadenze
+
+- **Quote annullate**: una quota non più dovuta si annulla con un motivo e resta in elenco, con il filtro «Annullate»; si può ripristinare. Non conta in totali, solleciti, addebiti SEPA, rinnovi e morosità, e non si può pagare. La campagna rinnovi e le lettere non la richiedono di nuovo; il socio, se vuole, può ancora rinnovare dalla sua area.
+- **Categoria delle quote create a mano**: oltre alla quota associativa si può scegliere corso, carnet, centro estivo o «Altro», come una divisa o un contributo. Solo la quota associativa dà la tessera; «Altro» in prima nota va fra le altre entrate e, con la modalità ASD/SSD, prende da quella categoria natura e IVA, anche in ricevuta.
+- **Solleciti per ogni pagamento**: si sollecitano anche corsi, carnet, centri estivi e il resto, con un filtro per categoria. Il conteggio è della singola quota, non più dell'anno del socio.
+- **Scadenzario**: i pagamenti scaduti prima del periodo scelto restano in vista, con il totale. Ci sono anche acconti e pagamenti interi degli eventi, non più solo i saldi.
+- **Scheda del socio**: gli eventi a pagamento, aperti e passati, con quanto è versato, rimborsato e quanto manca.
+
+### Pagamenti che fanno avanzare l'attività
+
+- **Corsi e spazi**: appena la quota è pagata, da qualunque strada arrivi il pagamento, l'iscrizione al corso o la prenotazione dello spazio non ha più un termine e non si libera. Se la banca restituisce un addebito SEPA, un avviso dice che cosa resta valido e decide la segreteria.
+- **Pagamento arrivato dopo la scadenza**: la prenotazione di un evento si riconferma solo se i posti ci sono ancora. Altrimenti resta scaduta, l'incasso va in «Da verificare» e un'email avvisa chi ha pagato; la segreteria lo vede anche nella pagina delle prenotazioni, accanto al pulsante per registrare un incasso. Prima si riconfermava anche oltre la capienza.
+
+### Eventi
+
+- **Nuova prenotazione dalla segreteria**: dalla pagina delle prenotazioni di un evento, anche per un socio senza account, a iscrizioni chiuse e con più posti di quelli ammessi dal sito. Il termine per pagare lo sceglie chi prenota. Le email vanno all'indirizzo della scheda, o a quello del tutore per un minorenne; se il socio apre poi un account ritrova lì la prenotazione.
+- **Termine per pagare in ora italiana**: nelle email e nelle pagine delle prenotazioni il termine era scritto in UTC, una o due ore prima di quello vero.
+
 ## [0.23.0] - 2026-12-31
 
 Uscite e volontariato sul territorio, bonifici da caricare in banca con un file, passkey per i soci, ZIP delle pratiche RUNTS e nuovi indirizzi delle API per eventi, annunci, verbali, donazioni e banca. 12 migration che aggiungono solo tabelle e colonne; una variabile di configurazione nuova, facoltativa (`PASSKEY_URL`).

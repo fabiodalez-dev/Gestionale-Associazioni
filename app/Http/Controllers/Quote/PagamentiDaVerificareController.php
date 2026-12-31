@@ -30,7 +30,7 @@ class PagamentiDaVerificareController extends Controller
         $tutti = $request->boolean('tutti');
 
         $pagamenti = PagamentoDaVerificare::query()
-            ->with(['quota', 'socio', 'risoltoDa'])
+            ->with(['quota' => fn ($q) => $q->withoutGlobalScope('annullate'), 'socio', 'risoltoDa'])
             ->when(! $tutti, fn ($q) => $q->daVerificare())
             ->orderByDesc('ricevuto_il')
             ->paginate(25)

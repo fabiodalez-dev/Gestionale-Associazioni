@@ -5,6 +5,7 @@ namespace Tests\Feature\Quote;
 use App\Models\AddebitoSepa;
 use App\Models\Associazione;
 use App\Models\DistintaSepa;
+use App\Models\EstrattoContoRiga;
 use App\Models\Lettera;
 use App\Models\MandatoSepa;
 use App\Models\PagamentoDaVerificare;
@@ -174,8 +175,19 @@ class QuoteAnnullateTest extends TestCase
         ]]], ['Stripe-Signature' => 't=1,v1=abc'])->assertOk();
 
         $this->assertNull($this->riletta($quota)->data_pagamento);
-        $this->assertSame(1, PagamentoDaVerificare::allTenants()->count());
+        $pagamento = PagamentoDaVerificare::allTenants()->sole();
+        $this->assertSame([$quota->id, $this->socio->id, '30.00'], [$pagamento->quota_id, $pagamento->socio_id, $pagamento->importo]);
+        $this->assertTrue($pagamento->suAnnullata());
         $this->assertSame(0, Ricevuta::allTenants()->count());
+        $this->actingAs($this->admin)->get(route('quote.da-verificare'))->assertOk()
+            ->assertSee('annullata il '.$this->riletta($quota)->annullata_at->format('d/m/Y').', si può ripristinare')
+            ->assertSee($this->socio->nome_completo)->assertDontSee('Quota eliminata');
+
+        // Tenuto come credito arriva nell'estratto conto del socio, senza chiamarlo doppio
+        $this->post(route('quote.da-verificare.risolvi', $pagamento->id), ['esito' => PagamentoDaVerificare::STATO_CREDITO])->assertSessionHasNoErrors();
+        $riga = EstrattoContoRiga::allTenants()->where('socio_id', $this->socio->id)->where('tipo', EstrattoContoRiga::TIPO_PAGAMENTO)->sole();
+        $this->assertStringStartsWith("Pagamento dopo l'annullo della quota", $riga->descrizione);
+        $this->assertSame(-30.0, app(EstrattoContoService::class)->saldo($this->socio));
     }
 
     public function test_segue_la_persona_nell_unione_e_nei_suoi_dati(): void

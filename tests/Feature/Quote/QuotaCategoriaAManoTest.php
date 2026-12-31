@@ -106,8 +106,9 @@ class QuotaCategoriaAManoTest extends TestCase
         $altre->update(['natura' => 'commerciale', 'aliquota_iva' => 22]);
         $this->assertSame(['commerciale', 22.0, 'commerciale'], $paga());
         // Esente: commerciale, senza imposta
-        $altre->update(['aliquota_iva' => null, 'natura_iva' => 'N4']);
+        $altre->update(['aliquota_iva' => 0, 'natura_iva' => 'N4']);
         $this->assertSame(['commerciale', 0.0, 'commerciale'], $paga());
+        $this->assertSame([[null, '22.00'], ['N4', '0.00']], Movimento::allTenants()->whereNotNull('imponibile')->orderBy('imposta', 'desc')->get()->map(fn (Movimento $m): array => [$m->natura_iva, $m->imposta])->all());
         // Le altre categorie non la prendono da lì, e cambiando categoria se ne va
         $this->crea(['categoria' => Quota::CATEGORIA_CORSO]);
         $quota = Quota::query()->whereNull('data_pagamento')->sole();

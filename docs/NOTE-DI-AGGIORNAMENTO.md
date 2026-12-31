@@ -2,6 +2,21 @@
 
 Che cosa controllare dopo l'aggiornamento a ogni versione, dalla più recente. Le note dell'ultima sono nel [README](../README.md#aggiornamenti); le novità complete nel [CHANGELOG](../CHANGELOG.md).
 
+## Aggiornare alla 0.23.0
+
+È una versione funzionale, con 12 migration che aggiungono solo tabelle e colonne; l'unica variabile di configurazione nuova è facoltativa. Prima di aggiornare, tieni presente che:
+
+- **chiavi API con «Accesso totale» (`*`)**: possono usare da subito anche i nuovi indirizzi, cioè leggere verbali e copie archiviate, compreso il libro soci, leggere gli annunci non ancora pubblicati, importare e abbinare l'estratto conto e registrare donazioni. Rivedile in «API» e lascia solo ciò che serve. Le altre chiavi fanno quello che facevano prima;
+- **nascono spenti** passkey, contatto di emergenza, scheda dell'uscita, turni riservati al registro dei volontari, segnalazioni e pubblicazione dei risultati dei progetti;
+- **passkey**: funzionano solo in HTTPS e sull'indirizzo di `APP_URL`. Se i soci aprono il sito da un altro indirizzo scrivilo in `PASSKEY_URL` prima di accenderle: cambiandolo dopo, quelle già aggiunte non valgono più;
+- **bonifici**: chiedi alla banca se accetta il file `pain.001.001.09` o `pain.001.001.03` e sceglilo in fondo a *Bonifici in uscita*. Il formato CBI, che alcune banche italiane chiedono ancora, non c'è: la richiesta resta aperta nella #407. Fai la prima prova con un importo piccolo;
+- **IBAN dei volontari**: è un dato personale. In *Conservazione dei dati* puoi scegliere dopo quanto tempo dal pagamento si cancella;
+- **bilancio sociale**: rigenerando i dati di un anno, i progetti in bozza non compaiono più;
+- **PDF delle pratiche RUNTS**: sono in PDF/A-3b, ma non passano da un validatore. Se il portale ne rifiuta uno, controllalo con veraPDF, che è gratuito;
+- **un plugin che si dichiara solo per la 0.22** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.23.
+
+L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
+
 ## Aggiornare alla 0.22.1
 
 È una versione di correzioni: nessuna migration e nessuna nuova variabile di configurazione. Prima di aggiornare, tieni presente che:

@@ -77,7 +77,11 @@ class RisolviTenantPubblico
         // e l'account potrebbe appartenere a un'altra associazione
         $account = Account::allTenants()->withTrashed()->find($accountId);
 
-        if ($account instanceof Account && $account->associazione_id === $associazione->id) {
+        // Un account cancellato o disattivato esce anche dalle pagine pubbliche: da lì
+        // potrebbe ancora iscriversi o prenotare. Sulle pagine dell'account ci pensa
+        // il loro middleware, che spiega perché
+        if ($account instanceof Account && $account->associazione_id === $associazione->id
+            && (($account->attivo && ! $account->trashed()) || $this->rottaRichiedeAccount($request))) {
             return false;
         }
 

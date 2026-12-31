@@ -65,6 +65,22 @@ class AccountCrossTenantTest extends TestCase
         $this->assertGuest('account');
     }
 
+    public function test_un_account_disattivato_o_cancellato_esce_anche_dalle_pagine_pubbliche(): void
+    {
+        $guardName = Auth::guard('account')->getName();
+        $this->accountA->forceFill(['attivo' => false])->save();
+        $this->withSession([$guardName => $this->accountA->id])->get('/a/tenant-a')->assertOk()->assertSessionMissing($guardName);
+        $this->assertGuest('account');
+
+        $cancellato = Account::factory()->create(['associazione_id' => $this->accountA->associazione_id]);
+        $cancellato->delete();
+        $this->withSession([$guardName => $cancellato->id])->get('/a/tenant-a')->assertOk()->assertSessionMissing($guardName);
+
+        // Chi è attivo resta dentro
+        $attivo = Account::factory()->create(['associazione_id' => $this->accountA->associazione_id]);
+        $this->withSession([$guardName => $attivo->id])->get('/a/tenant-a')->assertOk()->assertSessionHas($guardName, $attivo->id);
+    }
+
     public function test_account_di_a_resta_loggato_sulle_rotte_riservate_di_a(): void
     {
         $guardName = Auth::guard('account')->getName();

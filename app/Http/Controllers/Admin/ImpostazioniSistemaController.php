@@ -171,7 +171,7 @@ class ImpostazioniSistemaController extends Controller
             return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('error', 'Invio di prova fallito: '.$e->getMessage());
         }
 
-        $nota = $cfg['MAIL_MAILER'] === 'log' ? ' Con il mailer "log" l\'email è stata scritta nel log, non inviata davvero.' : '';
+        $nota = $cfg['MAIL_MAILER'] === 'log' ? ' Con il mailer "log" non parte davvero: finisce nel log, e solo se il livello di log è «debug».' : '';
 
         return back()->withInput($request->except($this->daNonRiproporre($campi)))->with('success', 'Email di prova inviata a '.$dati['test_destinatario'].'.'.$nota.' Ricordati di salvare la configurazione.');
     }
@@ -269,7 +269,7 @@ class ImpostazioniSistemaController extends Controller
                     'APP_ENV' => ['label' => 'Ambiente', 'tipo' => 'select', 'opzioni' => ['production' => 'Produzione', 'staging' => 'Staging', 'local' => 'Sviluppo locale'], 'rules' => ['required', Rule::in(['production', 'staging', 'local'])], 'default' => 'production'],
                     'APP_DEBUG' => ['label' => 'Modalità debug', 'tipo' => 'bool', 'rules' => $bool, 'help' => 'Mostra i dettagli degli errori. Da tenere SEMPRE spenta in produzione.'],
                     'APP_LOCALE' => ['label' => 'Lingua', 'tipo' => 'select', 'opzioni' => ['it' => 'Italiano', 'en' => 'English'], 'rules' => ['required', Rule::in(['it', 'en'])], 'default' => 'it'],
-                    'LOG_LEVEL' => ['label' => 'Livello di log', 'tipo' => 'select', 'opzioni' => ['debug' => 'debug', 'info' => 'info', 'notice' => 'notice', 'warning' => 'warning', 'error' => 'error', 'critical' => 'critical'], 'rules' => ['required', Rule::in(['debug', 'info', 'notice', 'warning', 'error', 'critical'])], 'default' => 'debug'],
+                    'LOG_LEVEL' => ['label' => 'Livello di log', 'tipo' => 'select', 'opzioni' => ['debug' => 'debug', 'info' => 'info', 'notice' => 'notice', 'warning' => 'warning', 'error' => 'error', 'critical' => 'critical'], 'rules' => ['required', Rule::in(['debug', 'info', 'notice', 'warning', 'error', 'critical'])], 'default' => 'warning', 'help' => 'Per un sito in uso: «warning», cioè avvisi ed errori. «debug» scrive nei file di log molti più dettagli, anche sulle persone: usalo solo mentre cerchi un problema, poi rimetti «warning».'],
                 ],
             ],
             'email' => [

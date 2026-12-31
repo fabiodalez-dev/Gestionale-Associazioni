@@ -311,7 +311,7 @@ In alternativa, installazione manuale da terminale (solo ruoli e permessi: il su
 composer install --no-dev
 cp .env.example .env
 php artisan key:generate
-# configura APP_ENV=production, APP_DEBUG=false, APP_URL e DB_* nel .env
+# configura APP_ENV=production, APP_DEBUG=false, LOG_LEVEL=warning, APP_URL e DB_* nel .env
 php artisan migrate --force
 php artisan db:seed --class=RolesSeeder --force
 npm install && npm run build

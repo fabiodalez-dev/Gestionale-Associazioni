@@ -121,6 +121,42 @@ class ImpostazioniSistemaTest extends TestCase
         $this->assertSame(1, app(EnvEditor::class)->backupCount());
     }
 
+    public function test_senza_un_livello_di_log_in_produzione_si_propone_e_si_usa_warning(): void
+    {
+        // Il file di prova non ha LOG_LEVEL
+        $this->assertArrayNotHasKey('LOG_LEVEL', $this->env());
+        $pagina = (string) $this->actingAs($this->superAdmin())->get('/impostazioni-sistema/generale')->assertOk()->assertSee('rimetti «warning»')->getContent();
+        $this->assertMatchesRegularExpression('/<option value="warning"\s+selected/', $pagina);
+
+        $scrivi = function (string $nome, ?string $valore): void {
+            unset($_ENV[$nome], $_SERVER[$nome]);
+            putenv($nome);
+            if ($valore !== null) {
+                $_ENV[$nome] = $_SERVER[$nome] = $valore;
+                putenv($nome.'='.$valore);
+            }
+        };
+        $prima = ['LOG_LEVEL' => env('LOG_LEVEL'), 'APP_ENV' => env('APP_ENV')];
+        $livello = function (?string $scelto, string $ambiente) use ($scrivi): array {
+            $scrivi('LOG_LEVEL', $scelto);
+            $scrivi('APP_ENV', $ambiente);
+            $canali = (require config_path('logging.php'))['channels'];
+
+            return [$canali['single']['level'], $canali['daily']['level'], $canali['stderr']['level']];
+        };
+        try {
+            $this->assertSame(['warning', 'warning', 'warning'], $livello(null, 'production'));
+            $this->assertSame(['debug', 'debug', 'debug'], $livello(null, 'local'));
+            // Quello scelto vale sempre
+            $this->assertSame(['error', 'error', 'error'], $livello('error', 'local'));
+            $this->assertSame(['debug', 'debug', 'debug'], $livello('debug', 'production'));
+        } finally {
+            foreach ($prima as $nome => $valore) {
+                $scrivi($nome, $valore);
+            }
+        }
+    }
+
     public function test_validazione_rifiuta_valori_non_validi(): void
     {
         $this->actingAs($this->superAdmin())
@@ -160,7 +196,7 @@ class ImpostazioniSistemaTest extends TestCase
                 'MAIL_MAILER' => 'log', 'MAIL_HOST' => '', 'MAIL_PORT' => '587', 'MAIL_SCHEME' => '',
                 'MAIL_FROM_ADDRESS' => 'noreply@example.com', 'MAIL_FROM_NAME' => 'Test', 'test_destinatario' => 'dest@example.com',
             ])
-            ->assertSessionHas('success');
+            ->assertSessionHas('success', fn (string $m): bool => str_contains($m, 'non parte davvero') && str_contains($m, 'livello di log è «debug»'));
 
         // Il test non salva nulla
         $this->assertSame('log', $this->env()['MAIL_MAILER']);

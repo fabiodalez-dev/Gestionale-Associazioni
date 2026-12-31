@@ -174,9 +174,10 @@ class FattureService
         });
     }
 
-    public function paga(FatturaRicevuta $fattura, string $data, ?string $metodo, ?string $categoriaId, ?string $utenteId): void
+    /** @param  bool  $contoConfermato  il bonifico è andato sull'IBAN della fattura, che da ora è un conto conosciuto */
+    public function paga(FatturaRicevuta $fattura, string $data, ?string $metodo, ?string $categoriaId, ?string $utenteId, bool $contoConfermato = false): void
     {
-        DB::transaction(function () use ($fattura, $data, $metodo, $categoriaId, $utenteId): void {
+        DB::transaction(function () use ($fattura, $data, $metodo, $categoriaId, $utenteId, $contoConfermato): void {
             $fattura = FatturaRicevuta::query()->lockForUpdate()->findOrFail($fattura->id);
             if ($fattura->pagata_il !== null) {
                 throw ValidationException::withMessages(['fattura' => 'La fattura risulta già pagata.']);
@@ -192,7 +193,7 @@ class FattureService
             }
             $tipo = $fattura->isNotaCredito() ? Movimento::TIPO_ENTRATA : Movimento::TIPO_USCITA;
             $categoria = $categoriaId !== null ? CategoriaMovimento::query()->where('tipo', $tipo)->find($categoriaId) : null;
-            $fattura->update(['pagata_il' => $data, 'categoria_id' => $categoria->id ?? null]);
+            $fattura->update(['pagata_il' => $data, 'categoria_id' => $categoria->id ?? null, 'iban_confermato' => $contoConfermato && $fattura->iban !== null]);
 
             $this->primaNota->registraDocumento($fattura, [
                 'associazione_id' => $fattura->associazione_id,
@@ -212,7 +213,7 @@ class FattureService
     {
         DB::transaction(function () use ($fattura): void {
             $this->primaNota->annullaDocumento($fattura);
-            $fattura->update([$fattura instanceof FatturaEmessa ? 'incassata_il' : 'pagata_il' => null]);
+            $fattura->update($fattura instanceof FatturaEmessa ? ['incassata_il' => null] : ['pagata_il' => null, 'iban_confermato' => false]);
         });
     }
 

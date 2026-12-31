@@ -16,6 +16,7 @@ use App\Models\PrestitoAttrezzatura;
 use App\Models\Ricevuta;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaSegreteria;
+use App\Models\RimborsoSpese;
 use App\Models\Sede;
 use App\Models\Sinistro;
 use App\Models\Socio;
@@ -82,6 +83,7 @@ class TipiAttivitaTest extends TestCase
         'Services/Accesso/CambioCariche.php' => Utente::class,
         'Services/Asd/NotaFiscaleRicevuta.php' => Ricevuta::class,
         'Services/Asd/SchedeMinori.php' => Socio::class,
+        'Services/Economia/RimborsiVolontari.php' => RimborsoSpese::class,
         'Services/Iscrizioni/ApprovazioneIscrizioneService.php' => RichiestaIscrizione::class,
         'Services/Privacy/DatiPersonali.php' => Sinistro::class,
         // Esportazioni e invii: i tipi li controlla la prova qui sotto

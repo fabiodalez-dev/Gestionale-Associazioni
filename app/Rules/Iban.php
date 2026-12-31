@@ -18,6 +18,19 @@ class Iban implements ValidationRule
         }
     }
 
+    /** Senza spazi e maiuscolo, come lo vogliono le banche; null se vuoto. */
+    public static function pulito(?string $iban): ?string
+    {
+        $pulito = strtoupper((string) preg_replace('/\s+/', '', (string) $iban));
+
+        return $pulito === '' ? null : $pulito;
+    }
+
+    public static function mascherato(string $iban): string
+    {
+        return substr($iban, 0, 4).' … '.substr($iban, -4);
+    }
+
     public static function valido(string $iban): bool
     {
         $iban = strtoupper((string) preg_replace('/\s+/', '', $iban));

@@ -17,6 +17,7 @@ use App\Models\RichiestaInteressato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaPrestito;
 use App\Models\RichiestaSegreteria;
+use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\ViaggioMezzo;
@@ -85,6 +86,7 @@ class Conservazione
                         $riga instanceof Beneficiario, $riga instanceof ViaggioMezzo => $riga->riduci(),
                         $riga instanceof CandidaturaVolontario, $riga instanceof RichiestaSegreteria, $riga instanceof RichiestaPrestito, $riga instanceof Appuntamento, $riga instanceof PassaggioConsegne => $riga->delete(),
                         $riga instanceof Evento => Prenotazione::togliPartecipanti(Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $riga->id)),
+                        $riga instanceof RimborsoSpese => $riga->update(['iban' => null, 'intestatario_conto' => null]),
                         $riga instanceof Account => activity()->withoutLogging(fn () => $riga->anonimizza()),
                         default => null,
                     };
@@ -113,7 +115,7 @@ class Conservazione
             ->whereIn('categoria', array_keys(RegolaConservazione::CATEGORIE))->orderBy('categoria')->pluck('mesi', 'categoria')->all();
     }
 
-    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<RichiestaSegreteria>|Builder<RichiestaPrestito>|Builder<Appuntamento>|Builder<PassaggioConsegne>|Builder<Evento> */
+    /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<RichiestaSegreteria>|Builder<RichiestaPrestito>|Builder<Appuntamento>|Builder<PassaggioConsegne>|Builder<Evento>|Builder<RimborsoSpese> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
         $limite = today()->subMonthsNoOverflow($mesi);
@@ -142,6 +144,11 @@ class Conservazione
                 ->whereRaw('COALESCE(data_fine, data_evento) < ?', [$limite->toDateString()])
                 ->whereHas('prenotazioni', fn (Builder $q) => $q->withoutGlobalScopes()->where(fn (Builder $p) => $p->whereNotNull('telefono')
                     ->orWhereHas('partecipanti', fn (Builder $c) => $c->withoutGlobalScopes()))),
+            'iban_rimborsi' => RimborsoSpese::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
+                ->where(fn (Builder $q) => $q->whereNotNull('iban')->orWhereNotNull('intestatario_conto'))
+                ->where(fn (Builder $q) => $q->where(fn (Builder $p) => $p->where('stato', RimborsoSpese::STATO_PAGATO)->where('pagato_il', '<', $limite->toDateString()))
+                    ->orWhere(fn (Builder $r) => $r->where('stato', RimborsoSpese::STATO_RIFIUTATO)->where('deciso_il', '<', $limite)))
+                ->with(['socio' => fn ($q) => $q->withoutGlobalScopes()]),
             'fogli_viaggio' => ViaggioMezzo::query()->withoutGlobalScopes()->where('associazione_id', $associazioneId)
                 ->where('rientrato_il', '<', $limite)
                 ->where(fn (Builder $q) => $q->whereNotNull('socio_id')->orWhereNotNull('autista')->orWhereNotNull('motivo'))
@@ -232,6 +239,7 @@ class Conservazione
             $m instanceof RichiestaSegreteria => ['nome' => $m->richiedente, 'dettaglio' => 'chiusa il '.$data($m->chiusa_il)],
             $m instanceof PassaggioConsegne => ['nome' => $m->persona, 'dettaglio' => 'chiuso il '.$data($m->chiuso_il)],
             $m instanceof Evento => ['nome' => $m->titolo, 'dettaglio' => 'evento del '.$data($m->data_evento)],
+            $m instanceof RimborsoSpese => ['nome' => $m->socio->nome_completo ?? '', 'dettaglio' => $m->pagato_il !== null ? 'pagato il '.$data($m->pagato_il) : 'rifiutato il '.$data($m->deciso_il)],
             $m instanceof ViaggioMezzo => ['nome' => $m->nomeAutista(), 'dettaglio' => $m->attrezzatura?->nome.', viaggio del '.$data($m->partito_il)],
             $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data($m->created_at) : 'ultimo accesso il '.$data($m->ultimo_accesso_at)],
             default => ['nome' => '', 'dettaglio' => ''],

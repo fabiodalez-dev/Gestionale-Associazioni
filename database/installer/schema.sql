@@ -1978,6 +1978,10 @@ CREATE TABLE `fatture_ricevute` (
   `pagata_il` date DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `iban` varchar(34) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `modalita_pagamento` varchar(4) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `pagamento_diverso` tinyint(1) NOT NULL DEFAULT '0',
+  `iban_confermato` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   KEY `fatture_ricevute_contatto_esterno_id_foreign` (`contatto_esterno_id`),
   KEY `fatture_ricevute_categoria_id_foreign` (`categoria_id`),
@@ -4486,6 +4490,8 @@ CREATE TABLE `rimborsi_spese` (
   `manifestazione` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `data_manifestazione` date DEFAULT NULL,
   `su_carta` tinyint(1) NOT NULL DEFAULT '0',
+  `iban` text COLLATE utf8mb4_unicode_ci,
+  `intestatario_conto` varchar(70) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `rimborsi_spese_socio_id_foreign` (`socio_id`),
   KEY `rimborsi_spese_deciso_da_foreign` (`deciso_da`),
@@ -6162,6 +6168,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_170007_create_progetti_indicatori_tables', 1),
 ('2026_12_31_170008_add_webhook_inviato_at_to_annunci', 1),
 ('2026_12_31_180001_add_socio_to_utenti_table', 1),
-('2026_12_31_180002_create_passkey_soci_table', 1);
+('2026_12_31_180002_create_passkey_soci_table', 1),
+('2026_12_31_190001_add_iban_to_rimborsi_e_fatture', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

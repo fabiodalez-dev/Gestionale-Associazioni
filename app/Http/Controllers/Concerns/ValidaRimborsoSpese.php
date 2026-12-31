@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Http\Controllers\AllegatiController;
+use App\Rules\Iban;
 use Illuminate\Http\Request;
 
 /** Spese di un rimborso: stesse regole dall'area soci e dalla segreteria. */
@@ -21,7 +22,7 @@ trait ValidaRimborsoSpese
         $piene = fn (string $campo, string $numero): array => array_values(array_filter((array) $request->input($campo), fn ($v) => is_array($v) && (filled($v['descrizione'] ?? null) || filled($v[$numero] ?? null))));
         $request->merge(['voci' => $piene('voci', 'importo'), 'viaggi' => $piene('viaggi', 'km')]);
 
-        $dati = $request->validate($regole + [
+        $dati = $request->validate($regole + self::regoleConto() + [
             'descrizione' => ['required', 'string', 'max:200'],
             'voci' => ['required_without:viaggi', 'array', 'max:30'],
             'voci.*.data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
@@ -43,5 +44,24 @@ trait ValidaRimborsoSpese
         $dati['voci'] = [...array_values($dati['voci'] ?? []), ...array_values($dati['viaggi'] ?? [])];
 
         return $dati;
+    }
+
+    /** @return array<string, list<mixed>> */
+    protected static function regoleConto(): array
+    {
+        return ['iban' => ['nullable', 'string', 'max:42', new Iban], 'intestatario_conto' => ['nullable', 'string', 'max:70']];
+    }
+
+    /**
+     * L'intestatario senza IBAN non serve a niente e non si tiene.
+     *
+     * @param  array<string, mixed>  $dati
+     * @return array{iban: string|null, intestatario_conto: string|null}
+     */
+    protected static function conto(array $dati): array
+    {
+        $iban = Iban::pulito($dati['iban'] ?? null);
+
+        return ['iban' => $iban, 'intestatario_conto' => $iban === null ? null : ($dati['intestatario_conto'] ?? null)];
     }
 }

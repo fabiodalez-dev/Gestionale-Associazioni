@@ -59,6 +59,9 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
         self::STATO_RIFIUTATO => 'Rifiutati',
     ];
 
+    /** @var list<string> */
+    protected array $activityLogExcept = ['iban', 'intestatario_conto'];
+
     protected $table = 'rimborsi_spese';
 
     protected $attributes = [
@@ -82,6 +85,8 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
         'manifestazione',
         'data_manifestazione',
         'su_carta',
+        'iban',
+        'intestatario_conto',
     ];
 
     protected function casts(): array
@@ -94,7 +99,20 @@ class RimborsoSpese extends Model implements HaScadenze, HasMedia
             'data_manifestazione' => 'date',
             // La dichiarazione è sul modulo firmato, registrato dalla segreteria
             'su_carta' => 'boolean',
+            'iban' => 'encrypted',
         ];
+    }
+
+    /** Finché il bonifico non è partito l'IBAN si può scrivere o correggere. */
+    public function daPagare(): bool
+    {
+        return in_array($this->stato, [self::STATO_RICHIESTO, self::STATO_APPROVATO], true);
+    }
+
+    /** Chi ha chiesto il rimborso non cambia il conto già visto da chi ha approvato: può solo aggiungerlo se manca. */
+    public function ibanDalVolontario(): bool
+    {
+        return $this->stato === self::STATO_RICHIESTO || ($this->stato === self::STATO_APPROVATO && $this->iban === null);
     }
 
     public function registerMediaCollections(): void

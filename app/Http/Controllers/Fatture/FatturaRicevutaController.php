@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\CategoriaMovimento;
 use App\Models\ContattoEsterno;
 use App\Models\FatturaRicevuta;
+use App\Rules\Iban;
 use App\Services\Fatture\FattureService;
 use App\Services\Fatture\LetturaFattura;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -36,7 +37,7 @@ class FatturaRicevutaController extends Controller
         $daPagare = $request->boolean('da_pagare');
 
         return view('fatture.ricevute', [
-            'fatture' => FatturaRicevuta::query()->withCount('media')
+            'fatture' => FatturaRicevuta::query()->with('contattoEsterno')->withCount('media')
                 ->when($daPagare, fn ($q) => $q->whereNull('pagata_il')->orderBy('scadenza'), fn ($q) => $q->whereYear('data', $anno)->orderByDesc('data'))
                 ->paginate(25)->withQueryString(),
             'anno' => $anno,
@@ -73,6 +74,7 @@ class FatturaRicevutaController extends Controller
         $nostri = array_filter([self::codice($associazione->partita_iva), self::codice($associazione->codice_fiscale)]);
         $nuove = 0;
         $scartate = [];
+        $daControllare = [];
 
         foreach ($request->file('file') as $file) {
             $nome = $file->getClientOriginalName();
@@ -102,15 +104,21 @@ class FatturaRicevutaController extends Controller
 
                     continue;
                 }
-                FatturaRicevuta::create(['fornitore' => $letta['fornitore']['nome'], 'contatto_esterno_id' => $contatto?->id] + $fattura);
+                $nuova = FatturaRicevuta::create(['fornitore' => $letta['fornitore']['nome'], 'contatto_esterno_id' => $contatto?->id] + $fattura);
                 $nuove++;
+                foreach ($nuova->avvisiPagamento() as $avviso) {
+                    $daControllare[] = 'Fattura '.$nuova->numero.' di '.$nuova->fornitore.'. '.$avviso;
+                }
             }
         }
 
         $risposta = redirect()->route('fatture-ricevute.index');
         // PHP scarta i file oltre il limite senza dirlo: a limite pieno si avvisa
         if (count($request->file('file')) === self::fileAllaVolta()) {
-            $risposta->with('warning', 'Sono arrivati '.self::fileAllaVolta().' file, il massimo per volta: se ne avevi scelti di più, carica anche gli altri.');
+            $daControllare[] = 'Sono arrivati '.self::fileAllaVolta().' file, il massimo per volta: se ne avevi scelti di più, carica anche gli altri.';
+        }
+        if ($daControllare !== []) {
+            $risposta->with('warning', implode(' ', $daControllare));
         }
         if ($nuove > 0) {
             $risposta->with('success', $nuove === 1 ? 'Una fattura registrata.' : $nuove.' fatture registrate.');
@@ -151,8 +159,9 @@ class FatturaRicevutaController extends Controller
             'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'metodo' => ['nullable', 'string', 'max:50'],
             'categoria_id' => ['nullable', 'uuid'],
+            'conto_confermato' => ['boolean'],
         ]);
-        $this->fatture->paga($fattura, $dati['data'], $dati['metodo'] ?? null, $dati['categoria_id'] ?? null, $request->user()?->id);
+        $this->fatture->paga($fattura, $dati['data'], $dati['metodo'] ?? null, $dati['categoria_id'] ?? null, $request->user()?->id, contoConfermato: $request->boolean('conto_confermato'));
 
         return redirect()->route('fatture-ricevute.index')->with('success', 'Pagamento registrato in prima nota.');
     }
@@ -181,9 +190,12 @@ class FatturaRicevutaController extends Controller
             'imposta' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'lt:totale'],
             'totale' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
             'ritenuta' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'lt:totale'],
+            'iban' => ['nullable', 'string', 'max:42', new Iban],
+            'modalita_pagamento' => ['nullable', Rule::in(array_keys(FatturaRicevuta::MODALITA))],
+            'pagamento_diverso' => ['boolean'],
         ]);
 
-        return ['imposta' => $dati['imposta'] ?? 0, 'ritenuta' => $dati['ritenuta'] ?? 0] + $dati;
+        return ['imposta' => $dati['imposta'] ?? 0, 'ritenuta' => $dati['ritenuta'] ?? 0, 'iban' => Iban::pulito($dati['iban'] ?? null), 'pagamento_diverso' => $request->boolean('pagamento_diverso')] + $dati;
     }
 
     private function doppia(string $fornitore, string $numero, string $data, ?FatturaRicevuta $tranne = null): bool

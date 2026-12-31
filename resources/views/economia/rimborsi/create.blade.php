@@ -34,6 +34,7 @@
             </div>
             <div class="col-md-6"><label class="form-label" for="file">Giustificativi</label><input type="file" class="form-control" id="file" name="file[]" multiple accept=".pdf,.jpg,.jpeg,.png,.webp"></div>
         </div>
+        @include('economia.rimborsi._conto', ['conto' => null])
         <button type="submit" class="btn btn-primary">Registra il rimborso</button>
     </form>
 </div></div>

@@ -29,6 +29,10 @@ final class PerimetroSedi
         if (in_array(auth()->getDefaultDriver(), ['socio', 'account'], true)) {
             return null;
         }
+        // Chi sta entrando nell'area soci (password, link, reimpostazione) non è ancora riconosciuto
+        if (app()->bound('request') && request()->routeIs('area-soci.*')) {
+            return null;
+        }
 
         $utente = auth()->guard('web')->user()
             // Token API Sanctum (AuthenticateApiV1): stesso perimetro dell'utente

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Utente;
+use App\Services\Accesso\PonteAreaSoci;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Accesso\SoloSso;
@@ -24,13 +25,15 @@ use Symfony\Component\HttpFoundation\Response;
  * E per le sessioni che la persona ha chiuso dal profilo («Dove sei connesso»),
  * che il provider OpenID Connect ha detto di chiudere
  * o che ha aperto con la password, se ora si entra solo con l'SSO.
+ * L'area soci aperta dal pannello si chiude con lui, o se il collegamento non c'è più.
  */
 class EnsureUtenteAttivo
 {
-    public function __construct(private readonly SessioniStaff $sessioni, private readonly SoloSso $soloSso) {}
+    public function __construct(private readonly SessioniStaff $sessioni, private readonly SoloSso $soloSso, private readonly PonteAreaSoci $ponte) {}
 
     public function handle(Request $request, Closure $next): Response
     {
+        $this->ponte->controlla($request);
         $utente = $request->user('web');
 
         if ($utente instanceof Utente && ! $utente->attivo) {
@@ -68,6 +71,7 @@ class EnsureUtenteAttivo
 
     private function tornaAlLogin(Request $request, string $messaggio): Response
     {
+        $this->ponte->chiudi($request);
         // Il tenant selezionato e la conferma della password non sopravvivono al logout forzato
         $request->session()->forget(['associazione_id', 'associazione_nome', 'auth.password_confirmed_at', SenzaPassword::SESSIONE, SoloSso::SESSIONE, SessioniStaff::SESSIONE]);
         // regenerate (non invalidate): le altre guard nello stesso browser sopravvivono

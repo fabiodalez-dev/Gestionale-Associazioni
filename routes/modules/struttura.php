@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AccessoGoogleController;
 use App\Http\Controllers\Auth\AccessoOidcController;
+use App\Http\Controllers\Auth\PonteAreaSociController;
 use App\Http\Controllers\Struttura\AmministratoreController;
 use App\Http\Controllers\Struttura\AsdController;
 use App\Http\Controllers\Struttura\AssociazioneController;
@@ -96,6 +97,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/amministratori/{utente}', [AmministratoreController::class, 'update'])->name('amministratori.update');
     Route::delete('/amministratori/{utente}', [AmministratoreController::class, 'destroy'])->name('amministratori.destroy');
     Route::post('/amministratori/{utente}/reinvia-invito', [AmministratoreController::class, 'reinviaInvito'])->name('amministratori.reinvia-invito');
+    Route::delete('/amministratori/{utente}/area-soci', [PonteAreaSociController::class, 'scollegaAltri'])->name('amministratori.area-soci.scollega');
 
     // Configurazioni tenant: richiedono il contesto associazione
     Route::middleware(['tenant'])->group(function () {

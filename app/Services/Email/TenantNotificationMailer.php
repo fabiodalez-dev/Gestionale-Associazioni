@@ -5,6 +5,7 @@ namespace App\Services\Email;
 use App\Models\Associazione;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
+use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -47,6 +48,24 @@ class TenantNotificationMailer
         return $nome === null ? $message : $message
             ->mailer($nome)
             ->from($associazione->smtpSetting->from_email, $associazione->smtpSetting->from_name !== '' ? $associazione->smtpSetting->from_name : null);
+    }
+
+    /**
+     * Manda subito un avviso al socio, nella sua lingua e con l'SMTP dell'associazione
+     * come le altre email che la riguardano. Chi non ha un'email non lo riceve.
+     */
+    public static function avvisa(Socio $socio, Mailable $mail): void
+    {
+        $associazione = $socio->associazione;
+        if ($associazione === null || blank($socio->email)) {
+            return;
+        }
+        $nome = static::mailer($associazione);
+        if ($nome !== null) {
+            $mail->from($associazione->smtpSetting->from_email, $associazione->smtpSetting->from_name ?: $associazione->nome);
+        }
+        // Il socio e non il suo indirizzo: è da lui che Laravel sa la lingua
+        Mail::mailer($nome)->to($socio)->send($mail);
     }
 
     /**

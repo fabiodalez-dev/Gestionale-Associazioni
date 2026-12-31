@@ -456,6 +456,7 @@ class DatiPersonali
                 'ruoli' => $utente->getRoleNames()->map(RuoliAssociazione::label(...))->all(),
                 'doppio_fattore_attivo' => $utente->hasEnabledTwoFactorAuthentication(),
                 'doppio_fattore_chiesto_dal' => $utente->obbligo_2fa_dal,
+                'scheda_socio_collegata' => $utente->socio_id !== null,
             ],
             'dispositivi' => SessioneStaff::query()->di($utente)->orderBy('created_at')->get()
                 ->map(fn (SessioneStaff $s): array => $s->only(['descrizione', 'ip', 'created_at', 'ultimo_uso_at', 'chiusa_il']))->all(),

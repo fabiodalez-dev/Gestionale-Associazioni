@@ -60,7 +60,8 @@ return [
         ],
 
         'soci' => [
-            'driver' => 'eloquent',
+            // Come eloquent, ma senza il filtro delle sedi del pannello (AppServiceProvider)
+            'driver' => 'soci',
             'model' => Socio::class,
         ],
 

@@ -220,6 +220,49 @@
             </div>
         @endforeach
 
+        {{-- La propria scheda socio: la collega solo chi ha aperti tutti e due gli accessi --}}
+        @if ($utente->associazione_id !== null)
+            <div class="col-12 col-lg-6" id="area-soci">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-person-badge me-2"></i>La mia area soci</span>
+                        <span class="badge {{ $socioCollegato ? 'bg-success' : 'bg-secondary' }}">{{ $socioCollegato ? 'Collegata' : 'Non collegata' }}</span>
+                    </div>
+                    <div class="card-body">
+                        @if ($socioCollegato)
+                            <p>Scheda collegata: <strong>{{ $socioCollegato->nome_completo }}</strong>. La apri dal menu con il tuo nome, senza un secondo accesso.</p>
+                        @elseif ($utente->socio_id !== null)
+                            <p class="text-muted">Il collegamento non vale più: la password o l'email della scheda è cambiata, o la scheda non può entrare nell'area soci.</p>
+                        @endif
+                        @if ($socioDaCollegare === null)
+                            @unless ($socioCollegato)
+                                <p class="text-muted">Sei anche socio? Entra una volta nell'area soci in questo browser, poi torna qui e collega la tua scheda: dopo basta un clic.</p>
+                                <a href="{{ route('area-soci.login') }}" class="btn btn-outline-primary">Entra nell'area soci</a>
+                            @endunless
+                        @elseif ($primaDiCollegare !== null)
+                            <p class="text-muted">{{ $primaDiCollegare }}</p>
+                            @if ($daRiconfermare !== null)
+                                <a href="{{ route($daRiconfermare->sigla().'.conferma') }}" class="btn btn-outline-primary">Conferma con {{ $daRiconfermare->nome() }}</a>
+                            @endif
+                        @else
+                            <p class="text-muted">In questo browser sei entrato nell'area soci come <strong>{{ $socioDaCollegare->nome_completo }}</strong>. Collega questa scheda solo se è la tua.</p>
+                            <form method="POST" action="{{ route('profile.area-soci.collega') }}" class="d-inline-block">
+                                @csrf
+                                <button type="submit" class="btn btn-primary">Collega la mia scheda socio</button>
+                            </form>
+                        @endif
+                        @if ($utente->socio_id !== null)
+                            <form method="POST" action="{{ route('profile.area-soci.scollega') }}" class="d-inline-block">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-outline-danger">Scollega</button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @endif
+
         @if ($riepilogoAssociazione)
             <div class="col-12 col-lg-6" id="riepilogo">
                 <div class="card h-100">

@@ -372,6 +372,13 @@ class MergeSociService
             // se il principale non ne ha già uno.
             $accountSpostato = $this->spostaAccount($associazioneId, $principale, $duplicato, $avvisi);
 
+            // Il passaggio dal pannello all'area soci apre la scheda con cui la persona è
+            // entrata: non diventa in automatico la chiave di un'altra
+            foreach (Utente::query()->where('socio_id', $duplicato->id)->get() as $operatore) {
+                $operatore->forceFill(Utente::SENZA_SOCIO)->save();
+                $avvisi[] = "{$operatore->nome_completo} passava dal pannello all'area soci con la scheda doppia: ora deve collegare questa, dal suo profilo.";
+            }
+
             // Ricevute delle prenotazioni intestate al duplicato: passano al
             // principale, l'area soci le serve solo al socio intestatario
             Ricevuta::allTenants()

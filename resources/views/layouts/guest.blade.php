@@ -61,7 +61,7 @@
             transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
         }
         .btn-login:hover { background: var(--ds-accent-fondo-hover); border-color: var(--ds-accent-fondo-hover); }
-        .btn-login:focus-visible { box-shadow: 0 0 0 3px var(--ds-accent-ring); outline: none; }
+        .btn-login:focus-visible { outline: 2px solid var(--ds-accent-ink); outline-offset: 2px; box-shadow: 0 0 0 3px var(--ds-accent-ring); }
         .login-alert {
             border-radius: 10px;
             padding: 12px 14px;

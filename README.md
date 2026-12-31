@@ -48,7 +48,7 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 
 ## Screenshot
 
-Le immagini vengono da un'installazione di prova della 0.24.0: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
+Le immagini vengono da un'installazione di prova della 0.24.1: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
 
 ### Soci, iscrizioni e tessere
 
@@ -374,17 +374,17 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
-### Aggiornare alla 0.24.0
+### Aggiornare alla 0.24.1
 
-È una versione funzionale, con 2 migration che non toccano i dati esistenti e nessuna variabile di configurazione nuova. Prima di aggiornare, tieni presente che:
+Otto correzioni di sicurezza e privacy, senza migration e senza variabili da cambiare. Dopo l'aggiornamento:
 
-- **solleciti**: l'elenco ora contiene anche corsi, carnet, centri estivi e altre quote. Prima di un invio in blocco scegli la categoria, se vuoi sollecitare solo la quota associativa;
-- **pagamento arrivato dopo la scadenza di una prenotazione**: se i posti non ci sono più, la prenotazione resta scaduta e l'incasso va in «Da verificare». Guarda quell'elenco: lì decidi se rimborsare o tenere il credito;
-- **corsi e spazi già pagati**: non si liberano più da soli, nemmeno se la banca restituisce l'addebito. Arriva un avviso e la decisione è della segreteria;
-- **programmi che usano le API**: una prenotazione fatta dalla segreteria per chi non ha un account ha `email` vuota; il socio è in `socio_id`. Con `non_duplicare` la richiesta di una quota può rispondere con una quota annullata, che ha `stato` «Annullata»: non se ne crea un'altra;
-- **un plugin che si dichiara solo per la 0.23** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.24.
+- **eventi con un'immagine presa da un altro sito**: non si mostra più. Apri l'evento: il modulo lo segnala e chiede di caricarla;
+- **annunci con immagini di altri siti**: restano solo quelle caricate nel gestionale. Il testo non cambia;
+- **foto già sul sito**: l'aggiornamento toglie da solo il luogo dello scatto da loghi, gallerie pubbliche e documenti già mostrati. Chi copia i file a mano lancia `php artisan soci:rielabora-foto`, che ora fa anche questo; se una foto non si riesce a ripulire, il comando dice quale ricaricare;
+- **chi legge il file JSON dei dati dell'account** con un programma trova nomi diversi: `account` è diventato `profilo`;
+- **programmi che usano le API degli eventi**: `immagine_url` è vuoto se l'immagine stava su un altro sito.
 
-Se arrivi da una versione precedente alla 0.23.0, leggi prima le note della 0.23.0: riguardano le chiavi API con «Accesso totale», le passkey e i bonifici.
+Se arrivi da una versione precedente alla 0.24.0, leggi prima le [note della 0.24.0](docs/NOTE-DI-AGGIORNAMENTO.md): riguardano solleciti, pagamenti in ritardo e API.
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 

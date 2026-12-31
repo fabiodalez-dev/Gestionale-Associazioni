@@ -276,7 +276,7 @@ class ImportaAssociazioneTest extends TestCase
         $this->assertSame(['operatore', $this->associazione->id, []], [$admin->ruolo, $admin->associazione_id, $admin->getRoleNames()->all()]);
         $this->assertSame('', DocumentoSocio::query()->withoutGlobalScopes()->findOrFail($this->documento->id)->percorso_file);
         $this->assertSame(0, DB::table('media')->count());
-        $this->assertSame([], array_filter([...Storage::disk('public')->allFiles(), ...Storage::disk('local')->allFiles()], fn (string $f): bool => str_contains($f, 'php')));
+        $this->assertSame([], array_filter([...Storage::disk('public')->allFiles(), ...Storage::disk('local')->allFiles()], fn (string $f): bool => str_contains($f, '.php')));
     }
 
     public function test_i_file_passano_solo_se_sono_quello_che_dicono(): void

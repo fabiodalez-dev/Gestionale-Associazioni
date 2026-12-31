@@ -4,6 +4,24 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.24.1] - 2026-12-31
+
+Sicurezza e privacy: otto correzioni. Nessuna migration e nessuna impostazione da cambiare.
+
+### Sicurezza
+
+- **Editor dei template email** (#460): se un salvataggio veniva respinto, il testo appena scritto tornava nella pagina senza essere ripulito. Ora passa dagli stessi controlli di quello salvato, anche nell'editor delle comunicazioni. I colori e le spaziature scelti nell'editor non si perdono più, né dopo un errore né nell'email che parte.
+- **Immagini negli annunci** (#461): negli annunci, nel feed RSS e nella newsletter restano solo le immagini caricate nel gestionale. Una presa da un altro sito gli farebbe sapere chi legge e quando: si toglie anche dagli annunci già scritti, e chi salva riceve un avviso.
+- **Account cancellato** (#462): con la cancellazione dell'account smette di valere anche il link per la password chiesto prima. Un account cancellato o disattivato esce subito anche dalle pagine pubbliche, su ogni dispositivo, e i link per la password scaduti si eliminano ogni notte.
+- **Livello di log** (#463): su un'installazione in produzione che non ne ha scelto uno è `warning`, non più `debug`, che scrive molto e può contenere dati personali. Chi ne ha già scelto uno tiene il suo. L'email di prova con il mailer `log` avvisa che per leggerla nel log serve il livello `debug`.
+
+### Privacy
+
+- **Icone dell'editor delle email** (#464): sono nel gestionale. La pagina non chiama più un sito esterno e la CSP non ne ammette nessuno.
+- **Luogo dello scatto nelle foto** (#465): da logo, galleria degli eventi e documenti si toglie sempre; se non ci si riesce la foto si rifiuta, con un messaggio che spiega come fare. Un documento già caricato si ripulisce quando lo si pubblica, lo si mostra ai soci o se ne crea un link; una galleria, quando la si rende pubblica. Le foto già sul sito le ripulisce l'aggiornamento, con il nuovo comando `app:pulisci-foto`. Un logo PNG con il fondo trasparente non diventa più nero quando si riduce, e se manca lo spazio sul disco resta il file di prima. Il logo può misurare al massimo 7000×7000 pixel.
+- **Dati dell'account** (#466): il file JSON che si scarica dalla pagina Privacy contiene le stesse voci dell'archivio completo, anche accessi, richieste alla segreteria, appuntamenti, passaggi e prestiti. In entrambi ci sono anche le tutele e i pagamenti fatti per i minorenni seguiti, e gli appuntamenti hanno l'ora italiana. Cambiano alcuni nomi: `account` diventa `profilo`, e l'evento di una prenotazione è il suo titolo.
+- **Immagine di copertina degli eventi** (#467): si carica dal modulo dell'evento o della serie, invece di scrivere un indirizzo. Un'immagine presa da un altro sito non si mostra più, né sul sito né nelle API (`immagine_url` è vuoto): il modulo lo segnala e chiede di caricarla.
+
 ## [0.24.0] - 2026-12-31
 
 Pagamenti e scadenze (#404): le quote si annullano senza cancellarle, si sollecita tutto ciò che è da pagare, lo scadenzario mostra anche gli arretrati e la segreteria prenota gli eventi per i soci, anche per chi non ha un account. 2 migration, che non toccano i dati esistenti.

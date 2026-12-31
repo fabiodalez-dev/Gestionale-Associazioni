@@ -73,7 +73,8 @@ trait ProviderOidcFinto
         $dati = openssl_pkey_get_details(self::chiave($nome));
 
         return ['kid' => $nome, 'use' => 'sig'] + ($nome === 'ec'
-            ? ['kty' => 'EC', 'crv' => 'P-256', 'alg' => 'ES256', 'x' => JWT::urlsafeB64Encode($dati['ec']['x']), 'y' => JWT::urlsafeB64Encode($dati['ec']['y'])]
+            // OpenSSL toglie gli zeri iniziali, ma in una JWK le coordinate sono sempre di 32 byte
+            ? ['kty' => 'EC', 'crv' => 'P-256', 'alg' => 'ES256', 'x' => JWT::urlsafeB64Encode(str_pad($dati['ec']['x'], 32, "\0", STR_PAD_LEFT)), 'y' => JWT::urlsafeB64Encode(str_pad($dati['ec']['y'], 32, "\0", STR_PAD_LEFT))]
             : ['kty' => 'RSA', 'alg' => 'RS256', 'n' => JWT::urlsafeB64Encode($dati['rsa']['n']), 'e' => JWT::urlsafeB64Encode($dati['rsa']['e'])]);
     }
 

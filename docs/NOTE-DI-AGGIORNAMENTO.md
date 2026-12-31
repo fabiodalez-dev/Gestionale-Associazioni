@@ -2,6 +2,20 @@
 
 Che cosa controllare dopo l'aggiornamento a ogni versione, dalla più recente. Le note dell'ultima sono nel [README](../README.md#aggiornamenti); le novità complete nel [CHANGELOG](../CHANGELOG.md).
 
+## Aggiornare alla 0.24.0
+
+È una versione funzionale, con 2 migration che non toccano i dati esistenti e nessuna variabile di configurazione nuova. Prima di aggiornare, tieni presente che:
+
+- **solleciti**: l'elenco ora contiene anche corsi, carnet, centri estivi e altre quote. Prima di un invio in blocco scegli la categoria, se vuoi sollecitare solo la quota associativa;
+- **pagamento arrivato dopo la scadenza di una prenotazione**: se i posti non ci sono più, la prenotazione resta scaduta e l'incasso va in «Da verificare». Guarda quell'elenco: lì decidi se rimborsare o tenere il credito;
+- **corsi e spazi già pagati**: non si liberano più da soli, nemmeno se la banca restituisce l'addebito. Arriva un avviso e la decisione è della segreteria;
+- **programmi che usano le API**: una prenotazione fatta dalla segreteria per chi non ha un account ha `email` vuota; il socio è in `socio_id`. Con `non_duplicare` la richiesta di una quota può rispondere con una quota annullata, che ha `stato` «Annullata»: non se ne crea un'altra;
+- **un plugin che si dichiara solo per la 0.23** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.24.
+
+Se arrivi da una versione precedente alla 0.23.0, leggi prima le note della 0.23.0: riguardano le chiavi API con «Accesso totale», le passkey e i bonifici.
+
+L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
+
 ## Aggiornare alla 0.23.0
 
 È una versione funzionale, con 12 migration che aggiungono solo tabelle e colonne; l'unica variabile di configurazione nuova è facoltativa. Prima di aggiornare, tieni presente che:

@@ -25,7 +25,7 @@ Uscite e volontariato sul territorio, bonifici da caricare in banca con un file,
 
 ### Accesso
 
-- **Passkey per i soci** (#420): impronta, volto o codice del telefono al posto della password. Il socio aggiunge e toglie i suoi dispositivi dal profilo, e un'email lo avvisa. Spento di base; serve HTTPS.
+- **Passkey per i soci** (#420): impronta, volto o codice del telefono al posto della password. Il socio aggiunge e toglie i suoi dispositivi dal profilo, e un'email lo avvisa quando ne aggiunge uno. Spento di base; serve HTTPS.
 - **Dal pannello all'area soci** (#411): chi lavora nella segreteria ed è anche socio collega i due accessi una volta, con la password di tutti e due, e poi passa dall'uno all'altra dal menu del profilo. Il collegamento lo fa solo la persona; un amministratore può soltanto toglierlo. Un'email avvisa il socio quando la sua scheda viene collegata.
 
 ### API e webhook

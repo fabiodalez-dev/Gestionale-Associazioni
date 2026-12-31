@@ -145,8 +145,10 @@ return [
     */
 
     'passkeys' => [
-        'relying_party_id' => parse_url(config('app.url'), PHP_URL_HOST),
-        'allowed_origins' => [config('app.url')],
+        // PASSKEY_URL solo se i soci aprono il sito da un indirizzo diverso da APP_URL. Cambiandolo,
+        // le passkey già aggiunte non valgono più
+        'relying_party_id' => parse_url(env('PASSKEY_URL') ?: config('app.url'), PHP_URL_HOST),
+        'allowed_origins' => [env('PASSKEY_URL') ?: config('app.url')],
         'timeout' => 60000,
     ],
 

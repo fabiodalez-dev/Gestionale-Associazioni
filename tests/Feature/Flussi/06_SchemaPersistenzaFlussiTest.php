@@ -38,6 +38,7 @@ use App\Models\NotaSocio;
 use App\Models\Nucleo;
 use App\Models\OpportunitaCrm;
 use App\Models\OraIstruttore;
+use App\Models\PasskeySocio;
 use App\Models\PaymentGatewaySetting;
 use App\Models\PianoAbbonamento;
 use App\Models\Prenotazione;
@@ -1960,6 +1961,8 @@ class Flussi06_SchemaPersistenzaFlussiTest extends TestCase
             'utenti' => Utente::class,
             'api_keys' => ApiKey::class,
             'richieste_registrazione' => RichiestaRegistrazione::class,
+            // All'ingresso si cerca dal solo identificativo, unico in tutta l'installazione; dopo, solo da $socio->passkeys()
+            'passkey_soci' => PasskeySocio::class,
         ];
         // Tabelle tecniche senza modello Eloquent dedicato; il registro modifiche
         // usa quello del pacchetto e lo isola RegistroAttivita. I tag delle associazioni

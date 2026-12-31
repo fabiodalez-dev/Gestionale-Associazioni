@@ -1363,5 +1363,9 @@
     "Risultato": "Ergebnis",
     "Raggiunto": "Erreicht",
     "Previsto": "Geplant",
-    "Aggiornato al": "Stand vom"
+    "Aggiornato al": "Stand vom",
+    "Nuova passkey per la tua area soci — :nome": "Neuer Passkey für deinen Mitgliederbereich — :nome",
+    "Nuova passkey": "Neuer Passkey",
+    "il :quando è stata aggiunta una passkey («:dispositivo») per entrare nella tua area soci di :associazione.": "am :quando wurde ein Passkey („:dispositivo“) für deinen Mitgliederbereich bei :associazione hinzugefügt.",
+    "Se non sei stato tu, cambia subito la password con «Password dimenticata»: così si tolgono tutte le passkey.": "Falls du das nicht warst, ändere sofort dein Passwort über „Password dimenticata“ (Passwort vergessen): Dadurch werden alle Passkeys entfernt."
 }

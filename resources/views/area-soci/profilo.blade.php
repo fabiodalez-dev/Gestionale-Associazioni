@@ -153,6 +153,9 @@
                 </div>
             </div>
         </div>
+        @if ($passkeyAttive || $passkey->isNotEmpty())
+            <div class="col-lg-4">@include('area-soci._passkey')</div>
+        @endif
         <div class="col-lg-4">
             @include('eventi-vita._calendario-personale-box', [
                 'tokenAttivo' => $calendarioToken ?? null,

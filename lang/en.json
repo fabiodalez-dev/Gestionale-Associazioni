@@ -1352,5 +1352,9 @@
     "Risultato": "Result",
     "Raggiunto": "Achieved",
     "Previsto": "Planned",
-    "Aggiornato al": "Updated on"
+    "Aggiornato al": "Updated on",
+    "Nuova passkey per la tua area soci — :nome": "New passkey for your members' area — :nome",
+    "Nuova passkey": "New passkey",
+    "il :quando è stata aggiunta una passkey («:dispositivo») per entrare nella tua area soci di :associazione.": "on :quando a passkey (“:dispositivo”) was added to sign in to your members' area at :associazione.",
+    "Se non sei stato tu, cambia subito la password con «Password dimenticata»: così si tolgono tutte le passkey.": "If this wasn't you, change your password right away with “Password dimenticata” (forgotten password): this removes all passkeys."
 }

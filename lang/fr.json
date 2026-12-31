@@ -1359,5 +1359,9 @@
     "Risultato": "Résultat",
     "Raggiunto": "Atteint",
     "Previsto": "Prévu",
-    "Aggiornato al": "Mis à jour le"
+    "Aggiornato al": "Mis à jour le",
+    "Nuova passkey per la tua area soci — :nome": "Nouvelle clé d'accès pour votre espace membre — :nome",
+    "Nuova passkey": "Nouvelle clé d'accès",
+    "il :quando è stata aggiunta una passkey («:dispositivo») per entrare nella tua area soci di :associazione.": "le :quando, une clé d'accès (« :dispositivo ») a été ajoutée pour entrer dans votre espace membre de :associazione.",
+    "Se non sei stato tu, cambia subito la password con «Password dimenticata»: così si tolgono tutte le passkey.": "Si ce n'était pas vous, changez tout de suite votre mot de passe avec « Password dimenticata » (mot de passe oublié) : toutes les clés d'accès seront retirées."
 }

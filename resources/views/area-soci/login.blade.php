@@ -29,6 +29,15 @@
                 </div>
                 <button type="submit" class="btn-login">Accedi</button>
             </form>
+            @if (\App\Services\Accesso\PasskeySoci::daQualcheParte())
+                <form method="POST" action="{{ route('area-soci.passkey.entra') }}" id="passkey-entra" class="mt-3" hidden data-origine="{{ \App\Services\Accesso\PasskeySoci::origine() }}" data-opzioni="{{ route('area-soci.passkey.entra.opzioni') }}">
+                    <button type="submit" class="btn btn-outline-secondary w-100"><i class="bi bi-fingerprint me-2"></i>Accedi con passkey</button>
+                    <p class="form-text mb-0" role="status"></p>
+                </form>
+                @push('scripts')
+                    <script src="{{ asset('assets/js/passkey.js') }}"></script>
+                @endpush
+            @endif
             @if (\App\Services\Accesso\AccessoConLink::attivoDaQualcheParte())
                 <hr>
                 <form method="POST" action="{{ route('area-soci.accesso-link') }}">

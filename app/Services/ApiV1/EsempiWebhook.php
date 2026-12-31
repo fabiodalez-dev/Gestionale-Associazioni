@@ -57,7 +57,7 @@ class EsempiWebhook
             'donazione.ricevuta' => (new Donazione)->forceFill(['importo' => 50, 'anonimo' => false, 'donatore_nome' => 'Mario Esempio', 'donatore_email' => 'mario@example.com']),
             'prenotazione.creata' => $prenotazione(Prenotazione::STATO_CONFERMATA),
             'prenotazione.annullata' => $prenotazione(Prenotazione::STATO_ANNULLATA),
-            'evento.pubblicato' => (new Evento)->forceFill(['titolo' => 'Evento di esempio', 'data_evento' => $anno.'-06-15 18:30:00', 'luogo' => 'Sala di esempio']),
+            'evento.pubblicato', 'evento.aggiornato', 'evento.annullato', 'evento.rinviato', 'evento.eliminato' => (new Evento)->forceFill(['titolo' => 'Evento di esempio', 'data_evento' => $anno.'-06-15 18:30:00', 'luogo' => 'Sala di esempio', 'stato_pubblicazione' => Evento::STATO_PUBBLICATO, 'solo_soci' => false]),
             'modulo.risposta_ricevuta' => (new RispostaModulo)->forceFill(['modulo_id' => self::ALTRO, 'socio_id' => self::SOCIO]),
             'protocollo.registrato' => $registrazione,
             'protocollo.annullato' => $registrazione->forceFill(['annullata_il' => now()]),

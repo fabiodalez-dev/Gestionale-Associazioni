@@ -39,6 +39,10 @@ class WebhookInUscita
 
     private const CAMPI_RICHIESTA = ['socio_id', 'argomento', 'stato', 'da_rispondere'];
 
+    /** Ciò che un sito esterno mostra di un evento: se cambia, va aggiornato */
+    private const CAMPI_EVENTO = ['titolo', 'descrizione', 'data_evento', 'data_fine', 'luogo', 'latitudine', 'longitudine', 'prezzo', 'capienza', 'lista_attesa_attiva', 'stato_pubblicazione', 'solo_soci',
+        'iscrizioni_aperte', 'iscrizioni_dal', 'iscrizioni_al', 'annullato_at', 'rinviato_at', 'rinviato_dal', 'avviso_cambio', 'scheda_uscita', 'immagine_url'];
+
     /** La coda è la stessa delle email. */
     public const MASSIMO_RIPROVE = 100;
 
@@ -49,7 +53,22 @@ class WebhookInUscita
 
     public function modificato(Model $modello, bool $creato): void
     {
-        $eventi = $this->eventi($modello, $creato);
+        $this->manda($modello, $this->eventi($modello, $creato));
+    }
+
+    /** Eliminato: chi lo aveva pubblicato altrove deve toglierlo. */
+    public function eliminato(Model $modello): void
+    {
+        // Svuotare il cestino toglie una cosa già annunciata come eliminata
+        $dalCestino = $modello instanceof Evento && $modello->isForceDeleting() && $modello->getRawOriginal('deleted_at') !== null;
+        if ($modello instanceof Evento && ! $dalCestino && $modello->stato_pubblicazione === Evento::STATO_PUBBLICATO) {
+            $this->manda($modello, ['evento.eliminato']);
+        }
+    }
+
+    /** @param  list<string>  $eventi */
+    private function manda(Model $modello, array $eventi): void
+    {
         // Un file non ha un'associazione sua: conta quella di ciò a cui è allegato
         $associazioneId = (string) ($modello instanceof Media ? $modello->model : $modello)?->getAttribute('associazione_id');
         if ($eventi === [] || $associazioneId === '') {
@@ -243,7 +262,7 @@ class WebhookInUscita
             $modello instanceof Socio => [$creato ? 'socio.creato' : (array_diff(array_keys($modello->getChanges()), self::CAMPI_TECNICI) !== [] ? 'socio.aggiornato' : null)],
             $modello instanceof Quota => [$modello->data_pagamento !== null && ($creato || ($modello->wasChanged('data_pagamento') && ($modello->getPrevious()['data_pagamento'] ?? null) === null)) ? 'quota.pagata' : null],
             $modello instanceof Donazione => [$diventato('stato', Donazione::STATO_PAGATA) ? 'donazione.ricevuta' : null],
-            $modello instanceof Evento => [$diventato('stato_pubblicazione', Evento::STATO_PUBBLICATO) ? 'evento.pubblicato' : null],
+            $modello instanceof Evento => [$this->diUnEvento($modello, $creato)],
             $modello instanceof RegistrazioneProtocollo => [$creato ? 'protocollo.registrato' : null, $modello->annullata_il !== null && ! $creato && $modello->wasChanged('annullata_il') ? 'protocollo.annullato' : null],
             $modello instanceof Media => [$creato && $modello->model instanceof RegistrazioneProtocollo ? 'protocollo.allegato_aggiunto' : null],
             $modello instanceof RichiestaSegreteria => [$creato ? 'segreteria.richiesta_aperta' : null],
@@ -252,6 +271,23 @@ class WebhookInUscita
             $modello instanceof Appuntamento => [$creato ? 'appuntamento.prenotato' : null, ! $creato && $modello->disdetto_il !== null && $modello->wasChanged('disdetto_il') ? 'appuntamento.disdetto' : null],
             default => [],
         }));
+    }
+
+    /** Un avviso solo per ogni salvataggio, e solo se l'evento si vede o si vedeva fino a un attimo prima. */
+    private function diUnEvento(Evento $evento, bool $creato): ?string
+    {
+        $pubblicato = $evento->stato_pubblicazione === Evento::STATO_PUBBLICATO;
+        $era = ! $creato && ($evento->wasChanged('stato_pubblicazione') ? ($evento->getPrevious()['stato_pubblicazione'] ?? null) === Evento::STATO_PUBBLICATO : $pubblicato);
+
+        return match (true) {
+            // Anche quando torna dal cestino
+            $pubblicato && (! $era || $evento->wasChanged('deleted_at')) => 'evento.pubblicato',
+            ! $era => null,
+            $evento->wasChanged('annullato_at') && $evento->annullato_at !== null => 'evento.annullato',
+            $evento->wasChanged('rinviato_at') && $evento->rinviato_at !== null => 'evento.rinviato',
+            $evento->wasChanged(self::CAMPI_EVENTO) => 'evento.aggiornato',
+            default => null,
+        };
     }
 
     /**
@@ -271,7 +307,7 @@ class WebhookInUscita
             $modello instanceof Cessazione => ['socio_id', 'tipo', 'data'],
             $modello instanceof Tessera => ['socio_id', 'numero_tessera', 'anno_validita', 'data_scadenza'],
             $modello instanceof RispostaModulo => ['modulo_id', 'socio_id'],
-            $modello instanceof Evento => ['titolo', 'data_evento', 'luogo'],
+            $modello instanceof Evento => ['titolo', 'data_evento', 'luogo', 'stato_pubblicazione', 'solo_soci'],
             // Oggetto e corrispondente restano nel gestionale e nell'API
             $modello instanceof RegistrazioneProtocollo => ['numero_completo', 'anno', 'numero', 'verso', 'mezzo', 'data'],
             // Mai oggetto, testo e motivo: li scrive il socio, e possono essere delicati

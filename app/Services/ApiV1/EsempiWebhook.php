@@ -2,6 +2,7 @@
 
 namespace App\Services\ApiV1;
 
+use App\Models\Annuncio;
 use App\Models\Appuntamento;
 use App\Models\Cessazione;
 use App\Models\Donazione;
@@ -58,6 +59,7 @@ class EsempiWebhook
             'prenotazione.creata' => $prenotazione(Prenotazione::STATO_CONFERMATA),
             'prenotazione.annullata' => $prenotazione(Prenotazione::STATO_ANNULLATA),
             'evento.pubblicato', 'evento.aggiornato', 'evento.annullato', 'evento.rinviato', 'evento.eliminato' => (new Evento)->forceFill(['titolo' => 'Evento di esempio', 'data_evento' => $anno.'-06-15 18:30:00', 'luogo' => 'Sala di esempio', 'stato_pubblicazione' => Evento::STATO_PUBBLICATO, 'solo_soci' => false]),
+            'annuncio.pubblicato', 'annuncio.aggiornato', 'annuncio.eliminato' => (new Annuncio)->forceFill(['titolo' => 'Annuncio di esempio', 'tipo' => Annuncio::TIPO_COMUNICAZIONE, 'solo_soci' => false, 'pubblicato_dal' => $anno.'-01-01 09:00:00', 'pubblicato_al' => $anno.'-12-31 23:59:00']),
             'modulo.risposta_ricevuta' => (new RispostaModulo)->forceFill(['modulo_id' => self::ALTRO, 'socio_id' => self::SOCIO]),
             'protocollo.registrato' => $registrazione,
             'protocollo.annullato' => $registrazione->forceFill(['annullata_il' => now()]),

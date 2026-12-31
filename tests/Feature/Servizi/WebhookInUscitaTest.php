@@ -3,6 +3,7 @@
 namespace Tests\Feature\Servizi;
 
 use App\Jobs\ConsegnaWebhook;
+use App\Models\Annuncio;
 use App\Models\Cessazione;
 use App\Models\Donazione;
 use App\Models\Evento;
@@ -363,6 +364,88 @@ class WebhookInUscitaTest extends TestCase
         $evento->delete();
         $evento->forceDelete();
         $this->assertSame(['evento.pubblicato', 'evento.eliminato'], $nomi());
+    }
+
+    /** Chi ascolta solo le pubblicazioni deve sapere anche di un annuncio che ricompare (#412). */
+    public function test_un_annuncio_scaduto_o_ritirato_e_poi_rimesso_e_una_nuova_pubblicazione(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $this->travelTo('2026-05-10 08:00:00');
+        $this->webhook(['annuncio.pubblicato', 'annuncio.aggiornato']);
+        $partiti = function (): array {
+            $consegne = WebhookConsegna::query()->pluck('evento')->all();
+            WebhookConsegna::query()->delete();
+
+            return $consegne;
+        };
+        $annuncio = Annuncio::factory()->create(['associazione_id' => $this->associazione->id, 'pubblicato_dal' => '2026-05-01 09:00:00', 'pubblicato_al' => null]);
+        $this->assertSame(['annuncio.pubblicato'], $partiti());
+
+        // Ritirato con «Pubblicato fino al» e riaperto
+        $annuncio->update(['pubblicato_al' => '2026-05-09 09:00:00']);
+        $this->assertSame(['annuncio.aggiornato'], $partiti());
+        $annuncio->update(['pubblicato_al' => '2026-05-12 09:00:00']);
+        $this->assertSame(['annuncio.pubblicato'], $partiti());
+        // Prolungato mentre si vede: resta una modifica
+        $annuncio->update(['pubblicato_al' => '2026-05-13 09:00:00']);
+        $this->assertSame(['annuncio.aggiornato'], $partiti());
+
+        // Scaduto da solo e riusato con date nuove, già cominciate
+        $this->travelTo('2026-06-10 08:00:00');
+        $annuncio->update(['titolo' => 'Di nuovo']);
+        $this->assertSame(['annuncio.aggiornato'], $partiti());
+        $annuncio->update(['pubblicato_dal' => '2026-06-09 09:00:00', 'pubblicato_al' => null]);
+        $this->assertSame(['annuncio.pubblicato'], $partiti());
+        $this->artisan('annunci:webhook')->expectsOutput('Annunci diventati visibili: 0');
+        $this->assertSame([], $partiti());
+    }
+
+    /** Anche un annuncio programmato arriva quando si vede, e una volta sola (#412). */
+    public function test_vita_di_un_annuncio(): void
+    {
+        Queue::fake([ConsegnaWebhook::class]);
+        $this->travelTo('2026-05-01 08:00:00');
+        $this->webhook(['annuncio.pubblicato', 'annuncio.aggiornato', 'annuncio.eliminato']);
+        $partiti = function (): array {
+            $consegne = WebhookConsegna::query()->get()->map(fn (WebhookConsegna $c): array => [$c->evento, json_decode($c->contenuto, true)['dati']['visibile']])->all();
+            WebhookConsegna::query()->delete();
+
+            return $consegne;
+        };
+        $annuncio = fn (array $dati): Annuncio => Annuncio::factory()->create($dati + ['associazione_id' => $this->associazione->id, 'pubblicato_al' => null]);
+
+        // In bozza non lo sa nessuno, nemmeno se si modifica o si elimina
+        $bozza = $annuncio(['pubblicato_dal' => null]);
+        $bozza->update(['titolo' => 'Altro titolo']);
+        $bozza->delete();
+        $this->assertSame([], $partiti());
+
+        // Programmato per le 11 italiane: al salvataggio niente, poi una volta sola
+        $programmato = $annuncio(['pubblicato_dal' => '2026-05-01 11:00:00', 'solo_soci' => true]);
+        $this->artisan('annunci:webhook')->expectsOutput('Annunci diventati visibili: 0');
+        $this->assertSame([], $partiti());
+        $this->travelTo('2026-05-01 09:01:00');
+        $this->artisan('annunci:webhook')->expectsOutput('Annunci diventati visibili: 1')->assertSuccessful();
+        $this->artisan('annunci:webhook')->expectsOutput('Annunci diventati visibili: 0');
+        $this->assertSame([['annuncio.pubblicato', true]], $partiti());
+
+        $programmato->refresh()->update(['titolo' => 'Corretto']);
+        $programmato->update(['titolo' => 'Corretto']);
+        $this->assertSame([['annuncio.aggiornato', true]], $partiti());
+        // Ritirato e poi rimesso: sono due notizie diverse
+        $programmato->update(['pubblicato_dal' => null]);
+        $this->assertSame([['annuncio.aggiornato', false]], $partiti());
+        $programmato->update(['titolo' => 'In bozza']);
+        $this->assertSame([], $partiti());
+        $programmato->update(['pubblicato_dal' => '2026-05-01 10:00:00']);
+        $this->assertSame([['annuncio.pubblicato', true]], $partiti());
+        $programmato->delete();
+        $this->assertSame([['annuncio.eliminato', true]], $partiti());
+
+        // Visibile da subito: parte al salvataggio, e il controllo dopo non lo ripete
+        $annuncio(['pubblicato_dal' => '2026-05-01 10:30:00']);
+        $this->artisan('annunci:webhook')->expectsOutput('Annunci diventati visibili: 0');
+        $this->assertSame([['annuncio.pubblicato', true]], $partiti());
     }
 
     /** Gli eventi aggiunti con la #325: una volta sola, senza motivi. */

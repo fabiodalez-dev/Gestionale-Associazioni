@@ -333,6 +333,11 @@ Schedule::command('passaggi:pulisci')
     ->dailyAt('03:50')
     ->withoutOverlapping();
 
+// Annunci programmati: appena si vedono, lo sanno anche i programmi collegati
+Schedule::command('annunci:webhook')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10);
+
 // Contatti di emergenza delle uscite: via una settimana dopo l'evento
 Schedule::command('emergenza:pulisci')
     ->dailyAt('03:55')

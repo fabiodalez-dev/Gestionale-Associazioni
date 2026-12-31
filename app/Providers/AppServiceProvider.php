@@ -13,6 +13,7 @@ use App\Http\Middleware\EnsureStaff2fa;
 use App\Listeners\RegistraAccesso;
 use App\Listeners\ScriviLogSicurezza;
 use App\Models\Account;
+use App\Models\Annuncio;
 use App\Models\Appuntamento;
 use App\Models\Cessazione;
 use App\Models\Donazione;
@@ -166,6 +167,7 @@ class AppServiceProvider extends ServiceProvider
         RichiestaSegreteria::observe(WebhookObserver::class);
         MessaggioSegreteria::observe(WebhookObserver::class);
         Appuntamento::observe(WebhookObserver::class);
+        Annuncio::observe(WebhookObserver::class);
 
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);

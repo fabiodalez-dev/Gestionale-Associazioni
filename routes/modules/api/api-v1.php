@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AnnuncioApiController;
 use App\Http\Controllers\Api\V1\AppuntamentoApiController;
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
 use App\Http\Controllers\Api\V1\AttivitaApiController;
@@ -174,6 +175,12 @@ Route::get('/protocollo/{id}/allegati/{allegato}', [ProtocolloApiController::cla
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo.allegati:read'])
     ->name('api.v1.protocollo.allegati.show');
 
+// Annunci della bacheca (#412)
+Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':annunci:read'])->group(function () use ($uuidPattern) {
+    Route::get('/annunci', [AnnuncioApiController::class, 'index'])->name('api.v1.annunci.index');
+    Route::get('/annunci/{id}', [AnnuncioApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.annunci.show');
+});
+
 // Attività della segreteria (#329)
 Route::get('/attivita', [AttivitaApiController::class, 'index'])
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':attivita:read'])
@@ -211,5 +218,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|moduli|attivita|protocollo|segreteria|appuntamenti|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|annunci|moduli|attivita|protocollo|segreteria|appuntamenti|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

@@ -228,6 +228,7 @@ CREATE TABLE `annunci` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `telegram_inviato_at` timestamp NULL DEFAULT NULL,
+  `webhook_inviato_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_annunci_pubblicazione` (`associazione_id`,`pubblicato_dal`,`pubblicato_al`),
   KEY `annunci_creato_da_foreign` (`creato_da`),
@@ -6135,6 +6136,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_170004_add_ritrovo_e_relazione_to_turni_table', 1),
 ('2026_12_31_170005_create_turni_contributi_table', 1),
 ('2026_12_31_170006_add_istruttoria_to_moduli', 1),
-('2026_12_31_170007_create_progetti_indicatori_tables', 1);
+('2026_12_31_170007_create_progetti_indicatori_tables', 1),
+('2026_12_31_170008_add_webhook_inviato_at_to_annunci', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -3,20 +3,29 @@
 namespace App\Http\Controllers\Eventi;
 
 use App\Http\Controllers\Controller;
+use App\Models\Account;
 use App\Models\Evento;
 use App\Models\Prenotazione;
+use App\Models\Socio;
+use App\Models\TariffaEvento;
 use App\Models\Utente;
 use App\Notifications\Prenotazioni\BigliettoPrenotazioneNotification;
 use App\Policies\PrenotazionePolicy;
+use App\Services\Prenotazioni\DestinatarioPrenotazione;
 use App\Services\Prenotazioni\PrenotazioneException;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -71,6 +80,82 @@ class PrenotazioneEventoController extends Controller
             'stato' => $stato,
             'stati' => Prenotazione::STATI,
         ]);
+    }
+
+    /** Il modulo con cui la segreteria prenota per un socio, anche senza account. */
+    public function create(Evento $evento): View|RedirectResponse
+    {
+        $this->authorize('update', $evento);
+        $this->authorize('viewAny', Socio::class);
+        if (! $evento->accettaDallaSegreteria()) {
+            return redirect()->route('eventi.prenotazioni.index', $evento)->with('error', 'Si può prenotare solo per un evento pubblicato, non annullato e non ancora iniziato.');
+        }
+        $tariffe = $evento->tariffe()->attive()->orderByDesc('prezzo')->get();
+
+        return view('eventi.prenotazione-nuova', [
+            'evento' => $evento,
+            'tariffe' => $tariffe,
+            'aPagamento' => (float) $evento->prezzo > 0 || $tariffe->contains(fn (TariffaEvento $t) => (float) $t->prezzo > 0),
+            'liberi' => $evento->capienza === null ? null : max(0, $evento->capienza - Prenotazione::postiOccupati($evento->id)),
+            'soci' => Socio::query()->whereNotIn('stato', Socio::STATI_FUORI)->orderBy('cognome')->orderBy('nome')->get(['id', 'nome', 'cognome', 'numero_socio']),
+            'termine' => $this->termineProposto($evento),
+            'ultimo' => $this->ultimoGiorno($evento),
+        ]);
+    }
+
+    public function store(Request $request, Evento $evento): RedirectResponse
+    {
+        $this->authorize('update', $evento);
+        $this->authorize('viewAny', Socio::class);
+        $dati = $request->validate([
+            'socio_id' => ['required', 'uuid'],
+            'posti' => ['nullable', 'integer', 'min:1', 'max:'.PrenotazioneService::POSTI_SEGRETERIA],
+            'tariffe' => ['nullable', 'array'],
+            'tariffe.*' => ['integer', 'min:0', 'max:'.PrenotazioneService::POSTI_SEGRETERIA],
+            'entro' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.OraItaliana::adesso()->toDateString(), 'before_or_equal:'.$this->ultimoGiorno($evento)->toDateString()],
+        ], [
+            'entro.before_or_equal' => 'Il pagamento va chiesto entro il '.$this->ultimoGiorno($evento)->format('d/m/Y').'.',
+        ], ['socio_id' => 'socio', 'entro' => 'termine per pagare']);
+
+        // Solo fra quelli che chi è collegato può vedere
+        $socio = Socio::query()->whereNotIn('stato', Socio::STATI_FUORI)->find($dati['socio_id']);
+        if ($socio === null) {
+            throw ValidationException::withMessages(['socio_id' => 'Scegli un socio dall\'elenco.']);
+        }
+        /** @var Utente $utente */
+        $utente = $request->user();
+        $entro = isset($dati['entro']) ? Carbon::parse($dati['entro']) : $this->termineProposto($evento);
+
+        try {
+            $prenotazione = $this->prenotazioni->creaPerSocio($evento, $socio, $utente, (int) ($dati['posti'] ?? 1), array_map(intval(...), $dati['tariffe'] ?? []), OraItaliana::istante($entro->endOfDay())->utc());
+        } catch (PrenotazioneException $e) {
+            return redirect()->route('eventi.prenotazioni.create', $evento)->withInput()->with('error', $e->getMessage());
+        }
+
+        $messaggio = "Prenotazione {$prenotazione->codice} per {$socio->nome_completo}: ".match ($prenotazione->stato) {
+            Prenotazione::STATO_CONFERMATA => 'confermata.',
+            Prenotazione::STATO_LISTA_ATTESA => 'in lista d\'attesa, i posti sono esauriti.',
+            default => 'da pagare € '.number_format($prenotazione->importoDovuto(), 2, ',', '.').' entro il '.$prenotazione->pagareEntro()?->format('d/m/Y').', poi i posti si liberano.',
+        };
+        if (DestinatarioPrenotazione::di($prenotazione) === null) {
+            $messaggio .= ' Non ha un indirizzo email che funziona: avvisalo tu.';
+        }
+        if ($evento->chiedeDati()) {
+            $messaggio .= ' Controlla in «Dati dei partecipanti» se manca qualcosa: la presa visione, per esempio, va chiesta alla persona.';
+        }
+
+        return redirect()->route('eventi.prenotazioni.index', $evento)->with('success', $messaggio);
+    }
+
+    /** Il giorno del saldo se si paga in due volte, altrimenti quello dell'evento. */
+    private function ultimoGiorno(Evento $evento): CarbonInterface
+    {
+        return $evento->saldoEntro() ?? $evento->data_evento->copy()->startOfDay();
+    }
+
+    private function termineProposto(Evento $evento): CarbonInterface
+    {
+        return OraItaliana::adesso()->startOfDay()->addDays(7)->min($this->ultimoGiorno($evento));
     }
 
     /**
@@ -253,14 +338,14 @@ class PrenotazioneEventoController extends Controller
                 ->with('error', 'Il biglietto si può reinviare solo per le prenotazioni confermate.');
         }
 
-        $account = $record->account()->first();
+        $account = DestinatarioPrenotazione::di($record);
 
-        if ($account === null || ! $account->attivo || blank($account->email)
-            || ($record->socio_tutelato_id !== null
+        if ($account === null || blank(DestinatarioPrenotazione::email($account))
+            || ($account instanceof Account && $record->socio_tutelato_id !== null
                 && (! $account->hasVerifiedEmail() || ! app(PrenotazionePolicy::class)->view($account, $record)))) {
             return redirect()
                 ->route('eventi.prenotazioni.index', $evento)
-                ->with('error', 'L\'account della prenotazione non è più raggiungibile via email.');
+                ->with('error', 'Chi ha prenotato non è raggiungibile via email.');
         }
 
         try {
@@ -278,7 +363,7 @@ class PrenotazioneEventoController extends Controller
 
         return redirect()
             ->route('eventi.prenotazioni.index', $evento)
-            ->with('success', "Biglietto {$record->codice} reinviato a {$account->email}.");
+            ->with('success', "Biglietto {$record->codice} reinviato a ".DestinatarioPrenotazione::email($account).'.');
     }
 
     /**
@@ -300,6 +385,7 @@ class PrenotazioneEventoController extends Controller
                 'checkinUtente',
                 'righe',
                 'pagamenti',
+                'socioTutelato',
             ])
             ->when($stato !== 'all', fn ($q) => $q->where('stato', $stato))
             ->orderByDesc('created_at')
@@ -309,7 +395,9 @@ class PrenotazioneEventoController extends Controller
 
         Annota::esportazione($evento, 'Elenco delle prenotazioni', $prenotazioni->count(), ['stato' => $stato !== 'all']);
 
-        return response()->streamDownload(function () use ($prenotazioni) {
+        $vedeSoci = Gate::allows('viewAny', Socio::class);
+
+        return response()->streamDownload(function () use ($prenotazioni, $vedeSoci) {
             $out = fopen('php://output', 'w');
             // BOM UTF-8 per Excel
             fwrite($out, "\xEF\xBB\xBF");
@@ -321,9 +409,10 @@ class PrenotazioneEventoController extends Controller
             foreach ($prenotazioni as $p) {
                 fputcsv($out, CellaSicura::riga([
                     $p->codice,
-                    $p->account?->cognome,
-                    $p->account?->nome,
-                    $p->account?->email,
+                    $p->titolare()?->cognome,
+                    $p->titolare()?->nome,
+                    // L'email di una scheda la vede chi vede i soci
+                    $p->account_id !== null || $vedeSoci ? $p->titolare()?->email : null,
                     $p->posti,
                     $p->stato,
                     number_format((float) $p->importo_totale, 2, ',', ''),

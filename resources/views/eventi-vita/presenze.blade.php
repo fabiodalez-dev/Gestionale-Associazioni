@@ -93,9 +93,9 @@
                                            value="{{ $prenotazione->id }}" {{ $prenotazione->isEntrataCompleta() ? 'disabled' : '' }}>
                                 </td>
                                 <td>
-                                    <span class="fw-semibold">{{ $prenotazione->account?->nome_completo ?: 'Account rimosso' }}</span>
-                                    @if ($prenotazione->account?->email && $puoVedereContatti)
-                                        <div class="text-muted small">{{ $prenotazione->account->email }}</div>
+                                    <span class="fw-semibold">{{ $prenotazione->titolare()?->nome_completo ?: ($prenotazione->account_id === null ? 'Socio non visibile' : 'Account rimosso') }}</span>
+                                    @if ($prenotazione->titolare()?->email && $puoVedereContatti && ($prenotazione->account_id !== null || auth()->user()?->can('viewAny', \App\Models\Socio::class)))
+                                        <div class="text-muted small">{{ $prenotazione->titolare()->email }}</div>
                                     @endif
                                 </td>
                                 <td><code>{{ $prenotazione->codice }}</code></td>

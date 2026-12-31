@@ -31,8 +31,7 @@ class PromemoriaEventoNotification extends PrenotazioneNotification
             $message->line(__('Equipaggiamento: :equipaggiamento', ['equipaggiamento' => array_shift($righe)]))->lines($righe);
         }
 
-        return $message
-            ->action(__('Vedi il biglietto'), $this->urlDettaglio())
+        return $this->pulsante($message, __('Vedi il biglietto'), $this->urlDettaglio())
             ->line(__('Presenta il QR code del biglietto all\'ingresso per il check-in.'))
             ->salutation(__('A presto!'));
     }

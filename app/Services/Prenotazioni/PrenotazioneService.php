@@ -9,6 +9,7 @@ use App\Models\PagamentoDaVerificare;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\RimborsoPrenotazione;
+use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Prenotazioni\AccontoPagatoNotification;
@@ -69,6 +70,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
 
     /** Finestra di pagamento dedicata ai promossi dalla lista d'attesa. */
     public const ORE_FINESTRA_PROMOZIONE = 24;
+
+    /** Il limite per prenotazione vale per chi prenota dal sito; la segreteria arriva fin qui. */
+    public const POSTI_SEGRETERIA = 50;
 
     /** Il saldo si ricorda da una settimana prima della sua data. */
     private const GIORNI_PROMEMORIA_SALDO = 7;
@@ -173,79 +177,143 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 throw PrenotazioneException::doppiaPrenotazione();
             }
 
-            // Anche per la lista d'attesa: la promozione non ripassa dal modulo
-            app(DatiPartecipanti::class)->controlla($evento, $posti, $righe, $dati);
-
-            // Prezzi del momento della prenotazione
-            $importo = round($righe === []
-                ? (float) $evento->prezzo * $posti
-                : array_sum(array_map(fn (array $r) => $r['prezzo'] * $r['quantita'], $righe)), 2);
-            $aPagamento = $importo > 0;
-            $disponibili = $this->postiDisponibiliLocked($evento);
-
-            if ($disponibili === null || $posti <= $disponibili) {
-                if ($evento->richiede_approvazione) {
-                    // Posti riservati, NESSUNA scadenza: l'eventuale pagamento
-                    // parte solo dopo l'approvazione dell'admin
-                    $stato = Prenotazione::STATO_IN_APPROVAZIONE;
-                    $scadenzaPagamento = null;
-                } else {
-                    $stato = $aPagamento
-                        ? Prenotazione::STATO_IN_ATTESA_PAGAMENTO
-                        : Prenotazione::STATO_CONFERMATA;
-                    $scadenzaPagamento = $aPagamento
-                        ? now()->addMinutes(self::MINUTI_FINESTRA_PAGAMENTO)
-                        : null;
-                }
-            } elseif ($evento->lista_attesa_attiva) {
-                $stato = Prenotazione::STATO_LISTA_ATTESA;
-                $scadenzaPagamento = null;
-            } else {
-                throw PrenotazioneException::postiEsauriti();
-            }
-
-            $prenotazione = Prenotazione::create([
-                'associazione_id' => $evento->associazione_id,
-                'evento_id' => $evento->id,
-                'account_id' => $account->id,
-                'socio_tutelato_id' => $socioTutelato?->id,
-                'codice' => $this->generaCodiceUnivoco($evento->associazione_id),
-                'qr_token' => Prenotazione::generaQrToken(),
-                'stato' => $stato,
-                'posti' => $posti,
-                // Con le tariffe è una media: il dettaglio sta nelle righe
-                'prezzo_unitario' => round($importo / $posti, 2),
-                'importo_totale' => $importo,
-                'scadenza_pagamento_at' => $scadenzaPagamento,
-            ]);
-            foreach ($righe as $riga) {
-                $prenotazione->righe()->create($riga + ['associazione_id' => $evento->associazione_id]);
-            }
-            app(DatiPartecipanti::class)->salva($prenotazione, $evento, $righe, $dati);
-            $this->dividiPagamento($prenotazione, $evento);
-
-            $this->accodaNotifica(match ($stato) {
-                Prenotazione::STATO_CONFERMATA => 'notificaConfermata',
-                Prenotazione::STATO_IN_ATTESA_PAGAMENTO => 'notificaInAttesaPagamento',
-                Prenotazione::STATO_IN_APPROVAZIONE => 'notificaInApprovazione',
-                default => 'notificaInListaAttesa',
-            }, $prenotazione);
-
-            // Richiesta da approvare: avviso anche agli admin del tenant
-            if ($stato === Prenotazione::STATO_IN_APPROVAZIONE) {
-                $this->accodaNotifica('notificaDaApprovare', $prenotazione);
-            }
-
-            // L'evento ha appena raggiunto la capienza (questa prenotazione
-            // ha consumato esattamente gli ultimi posti): avviso agli admin
-            if ($disponibili !== null && $disponibili > 0 && $posti === $disponibili) {
-                $this->accodaNotifica('notificaEventoEsaurito', $prenotazione);
-            }
-
-            return $prenotazione;
+            return $this->registra($evento, $account, $socioTutelato, $posti, $righe, $dati);
         });
 
         $this->inviaNotifichePendenti();
+
+        return $prenotazione;
+    }
+
+    /**
+     * La segreteria prenota per un socio, anche senza account (#404): decide
+     * lei entro quando si paga, e vale anche a iscrizioni chiuse. Con un
+     * account, suo o di chi ne ha la tutela, è come se avesse prenotato da sé.
+     *
+     * @param  array<string, int>  $tariffe  tariffa_id => quantità
+     *
+     * @throws PrenotazioneException
+     */
+    public function creaPerSocio(Evento $evento, Socio $socio, Utente $utente, int $posti = 1, array $tariffe = [], ?CarbonInterface $entro = null): Prenotazione
+    {
+        if ($socio->associazione_id !== $evento->associazione_id) {
+            throw PrenotazioneException::tenantNonCoerente();
+        }
+        $prenotazione = DB::transaction(function () use ($evento, $socio, $utente, $posti, $tariffe, $entro): Prenotazione {
+            $evento = $this->lockEvento($evento->id);
+            if ($evento->trashed() || ! $evento->accettaDallaSegreteria()) {
+                throw PrenotazioneException::eventoNonPrenotabile();
+            }
+            $attivo = $socio->isAttivo();
+            if ($evento->isRiservatoAiSoci() && ! $attivo) {
+                throw PrenotazioneException::soloSociAttivi();
+            }
+            ['posti' => $posti, 'righe' => $righe] = app(TariffeEvento::class)->componi($evento, $posti, $tariffe, $attivo);
+            if ($posti < 1 || $posti > self::POSTI_SEGRETERIA) {
+                throw PrenotazioneException::postiNonValidi(self::POSTI_SEGRETERIA);
+            }
+            if (Prenotazione::query()->withoutGlobalScopes()->where('evento_id', $evento->id)->delSocio($socio)
+                ->whereIn('stato', [...Prenotazione::STATI_ATTIVI, Prenotazione::STATO_LISTA_ATTESA])->exists()) {
+                throw PrenotazioneException::socioGiaPrenotato();
+            }
+
+            $suo = Account::forAssociazione($socio->associazione_id)->where('socio_id', $socio->id)->where('attivo', true)->first();
+            $tutela = $suo === null ? Tutela::perSocio($socio) : null;
+            $account = $tutela === null ? $suo : Account::forAssociazione($socio->associazione_id)->find($tutela->account_id);
+            $dati = $evento->chiedeDati() ? app(DatiPartecipanti::class)->dallaScheda($socio, $evento, $posti, $righe) : null;
+
+            return $this->registra($evento, $account, $suo === null ? $socio : null, $posti, $righe, $dati, $utente, $entro);
+        });
+
+        $this->inviaNotifichePendenti();
+
+        return $prenotazione;
+    }
+
+    /**
+     * Posti, prezzo e stato di una prenotazione nuova, sotto il mutex
+     * dell'evento e dopo i controlli di chi chiama.
+     *
+     * @param  list<array{tariffa_id: string|null, nome: string, prezzo: float, quantita: int, extra: bool}>  $righe
+     * @param  array{partecipanti: list<array{nome: string, cognome: string, codice_fiscale: string|null, data_nascita: string|null, tariffa_id: string|null}>, telefono: string|null, versione: string|null}|null  $dati
+     */
+    private function registra(Evento $evento, ?Account $account, ?Socio $socioTutelato, int $posti, array $righe, ?array $dati, ?Utente $segreteria = null, ?CarbonInterface $entro = null): Prenotazione
+    {
+        // Anche per la lista d'attesa: la promozione non ripassa dal modulo
+        // (la segreteria non può confermare di aver letto al posto del socio)
+        if ($segreteria === null) {
+            app(DatiPartecipanti::class)->controlla($evento, $posti, $righe, $dati);
+        }
+
+        // Prezzi del momento della prenotazione
+        $importo = round($righe === []
+            ? (float) $evento->prezzo * $posti
+            : array_sum(array_map(fn (array $r) => $r['prezzo'] * $r['quantita'], $righe)), 2);
+        $aPagamento = $importo > 0;
+        $disponibili = $this->postiDisponibiliLocked($evento);
+
+        if ($disponibili === null || $posti <= $disponibili) {
+            if ($evento->richiede_approvazione && $segreteria === null) {
+                // Posti riservati, NESSUNA scadenza: l'eventuale pagamento
+                // parte solo dopo l'approvazione dell'admin
+                $stato = Prenotazione::STATO_IN_APPROVAZIONE;
+                $scadenzaPagamento = null;
+            } else {
+                $stato = $aPagamento
+                    ? Prenotazione::STATO_IN_ATTESA_PAGAMENTO
+                    : Prenotazione::STATO_CONFERMATA;
+                $scadenzaPagamento = $aPagamento
+                    ? ($entro ?? now()->addMinutes(self::MINUTI_FINESTRA_PAGAMENTO))
+                    : null;
+            }
+        } elseif ($evento->lista_attesa_attiva) {
+            $stato = Prenotazione::STATO_LISTA_ATTESA;
+            // Il termine scelto dalla segreteria vale quando si libera il posto
+            $scadenzaPagamento = $aPagamento ? $entro : null;
+        } else {
+            throw PrenotazioneException::postiEsauriti();
+        }
+
+        $approvata = $segreteria !== null && $evento->richiede_approvazione && $stato !== Prenotazione::STATO_LISTA_ATTESA;
+        $prenotazione = Prenotazione::create([
+            'associazione_id' => $evento->associazione_id,
+            'evento_id' => $evento->id,
+            'account_id' => $account?->id,
+            'socio_tutelato_id' => $socioTutelato?->id,
+            'codice' => $this->generaCodiceUnivoco($evento->associazione_id),
+            'qr_token' => Prenotazione::generaQrToken(),
+            'stato' => $stato,
+            'posti' => $posti,
+            // Con le tariffe è una media: il dettaglio sta nelle righe
+            'prezzo_unitario' => round($importo / $posti, 2),
+            'importo_totale' => $importo,
+            'scadenza_pagamento_at' => $scadenzaPagamento,
+            'approvata_at' => $approvata ? now() : null,
+            'approvata_da' => $approvata ? $segreteria->id : null,
+        ]);
+        foreach ($righe as $riga) {
+            $prenotazione->righe()->create($riga + ['associazione_id' => $evento->associazione_id]);
+        }
+        app(DatiPartecipanti::class)->salva($prenotazione, $evento, $righe, $dati);
+        $this->dividiPagamento($prenotazione, $evento);
+
+        $this->accodaNotifica(match ($stato) {
+            Prenotazione::STATO_CONFERMATA => 'notificaConfermata',
+            Prenotazione::STATO_IN_ATTESA_PAGAMENTO => 'notificaInAttesaPagamento',
+            Prenotazione::STATO_IN_APPROVAZIONE => 'notificaInApprovazione',
+            default => 'notificaInListaAttesa',
+        }, $prenotazione);
+
+        // Richiesta da approvare: avviso anche agli admin del tenant
+        if ($stato === Prenotazione::STATO_IN_APPROVAZIONE) {
+            $this->accodaNotifica('notificaDaApprovare', $prenotazione);
+        }
+
+        // L'evento ha appena raggiunto la capienza (questa prenotazione
+        // ha consumato esattamente gli ultimi posti): avviso agli admin
+        if ($disponibili !== null && $disponibili > 0 && $posti === $disponibili) {
+            $this->accodaNotifica('notificaEventoEsaurito', $prenotazione);
+        }
 
         return $prenotazione;
     }
@@ -292,7 +360,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                     ? Prenotazione::STATO_IN_ATTESA_PAGAMENTO
                     : Prenotazione::STATO_CONFERMATA,
                 'scadenza_pagamento_at' => $aPagamento
-                    ? now()->addMinutes(self::MINUTI_FINESTRA_PAGAMENTO)
+                    ? $this->termine($prenotazione, now()->addMinutes(self::MINUTI_FINESTRA_PAGAMENTO))
                     : null,
                 'approvata_at' => now(),
                 'approvata_da' => $utente->id,
@@ -391,7 +459,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
      *
      * @throws PrenotazioneException
      */
-    public function annulla(Prenotazione $prenotazione, Account|Utente $attore, ?string $motivo = null): Prenotazione
+    public function annulla(Prenotazione $prenotazione, Account|Utente|null $attore, ?string $motivo = null): Prenotazione
     {
         $risultato = DB::transaction(function () use ($prenotazione, $attore, $motivo): Prenotazione {
             // Lock SEMPRE prima sull'evento (ordine unico anti-deadlock)...
@@ -409,7 +477,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             $consumavaPosti = $prenotazione->isAttiva();
             // Chi rinuncia alla nuova data di un evento rinviato non annulla
             // per scelta sua: ciò che ha versato va restituito, acconto compreso
-            $rinuncia = $attore instanceof Account && $this->rispondeAlRinvio($prenotazione, $evento);
+            $rinuncia = ! $attore instanceof Utente && $this->rispondeAlRinvio($prenotazione, $evento);
 
             $prenotazione->forceFill([
                 'stato' => Prenotazione::STATO_ANNULLATA,
@@ -649,7 +717,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     /**
      * @throws PrenotazioneException
      */
-    protected function verificaAnnullabile(Prenotazione $prenotazione, Evento $evento, Account|Utente $attore): void
+    protected function verificaAnnullabile(Prenotazione $prenotazione, Evento $evento, Account|Utente|null $attore): void
     {
         if (in_array($prenotazione->stato, [Prenotazione::STATO_ANNULLATA, Prenotazione::STATO_SCADUTA], true)) {
             throw PrenotazioneException::nonAnnullabile(__('È già annullata o scaduta.'));
@@ -660,7 +728,8 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             return;
         }
 
-        if (! app(PrenotazionePolicy::class)->annulla($attore, $prenotazione)) {
+        // Senza account si rinuncia solo a un rinvio, dal link personale dell'email
+        if ($attore === null ? $prenotazione->account_id !== null || ! $this->rispondeAlRinvio($prenotazione, $evento) : ! app(PrenotazionePolicy::class)->annulla($attore, $prenotazione)) {
             throw PrenotazioneException::nonAutorizzato();
         }
 
@@ -792,11 +861,10 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
 
             if ($evento->richiede_approvazione) {
                 // L'uscita dalla coda non salta la revisione: posti riservati,
-                // nessuna scadenza, pagamento solo dopo l'approvazione
+                // il pagamento parte solo dopo l'approvazione
                 $candidata->forceFill([
                     'stato' => Prenotazione::STATO_IN_APPROVAZIONE,
                     'promossa_at' => now(),
-                    'scadenza_pagamento_at' => null,
                 ])->save();
             } else {
                 $candidata->forceFill([
@@ -807,11 +875,11 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                     // Se la scadenza cade in un giorno in cui la sede dell'evento
                     // è chiusa slitta al primo giorno aperto, stessa ora (#35)
                     'scadenza_pagamento_at' => $aPagamento
-                        ? app(CalendarioAperture::class)->slittaSeChiuso(
+                        ? $this->termine($candidata, app(CalendarioAperture::class)->slittaSeChiuso(
                             now()->addHours(self::ORE_FINESTRA_PROMOZIONE),
                             $evento->sede_id,
                             $evento->associazione_id,
-                        )
+                        ))
                         : null,
                 ])->save();
                 $this->dividiPagamento($candidata, $evento);
@@ -829,6 +897,14 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
         }
 
         return $promosse;
+    }
+
+    /** Il termine scelto dalla segreteria, se è più lontano di quello che darebbe il sito. */
+    private function termine(Prenotazione $prenotazione, CarbonInterface $delSito): CarbonInterface
+    {
+        $scelto = $prenotazione->scadenza_pagamento_at;
+
+        return $scelto !== null && $scelto->gt($delSito) ? $scelto : $delSito;
     }
 
     // ------------------------------------------------------------------
@@ -1125,7 +1201,11 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
             ->each(function (Prenotazione $prenotazione) use (&$inviati): void {
                 $account = $prenotazione->account;
 
-                if ($account === null || ! $account->attivo
+                if ($prenotazione->account_id === null) {
+                    if (DestinatarioPrenotazione::di($prenotazione) === null) {
+                        return;
+                    }
+                } elseif ($account === null || ! $account->attivo
                 || ($prenotazione->socio_tutelato_id !== null
                     && (! $account->hasVerifiedEmail() || ! app(PrenotazionePolicy::class)->view($account, $prenotazione)))) {
                     return;
@@ -1375,22 +1455,13 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     }
 
     /**
-     * Invio best-effort all'account della prenotazione (caricato senza
-     * global scope tenant: gli scheduler girano fuori dal contesto del
-     * frontend). Gli account disattivati/anonimizzati non ricevono nulla.
+     * Invio best-effort a chi ha prenotato (DestinatarioPrenotazione). Gli
+     * account disattivati o anonimizzati non ricevono nulla.
      */
     protected function notificaAccount(Prenotazione $prenotazione, NotificationMessage $notifica): void
     {
         try {
-            $account = $prenotazione->account()
-                ->withoutGlobalScope('associazione')
-                ->first();
-
-            if ($account === null || ! $account->attivo) {
-                return;
-            }
-
-            $account->notify($notifica);
+            DestinatarioPrenotazione::di($prenotazione)?->notify($notifica);
         } catch (\Throwable $e) {
             Log::error('PrenotazioneService: invio notifica account fallito', [
                 'prenotazione_id' => $prenotazione->id,

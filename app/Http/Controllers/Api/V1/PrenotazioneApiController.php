@@ -100,8 +100,8 @@ class PrenotazioneApiController extends Controller
             'evento_id' => $prenotazione->evento_id,
             'evento' => $evento?->titolo,
             'data_evento' => $evento?->data_evento === null ? null : OraItaliana::istante($evento->data_evento)->format('c'),
-            'nome' => $prenotazione->account?->nome,
-            'cognome' => $prenotazione->account?->cognome,
+            'nome' => $prenotazione->titolare()?->nome,
+            'cognome' => $prenotazione->titolare()?->cognome,
             'email' => $prenotazione->account?->email,
             // Se ha prenotato un tutore, il socio è chi partecipa
             'socio_id' => $prenotazione->socio_tutelato_id ?? $prenotazione->account?->socio_id,

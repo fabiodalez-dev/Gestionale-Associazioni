@@ -62,7 +62,7 @@
                         <p class="text-muted mt-2 mb-0">
                             {{ __('I tuoi posti restano riservati ancora per') }}
                             <strong><span id="countdown" data-scadenza="{{ $prenotazione->scadenza_pagamento_at->toIso8601String() }}">&mdash;</span></strong>
-                            ({{ __('fino alle :data del :data2).', ['data' => $prenotazione->scadenza_pagamento_at->format('H:i'), 'data2' => $prenotazione->scadenza_pagamento_at->format('d/m/Y')]) }}
+                            ({{ __('fino alle :data del :data2).', ['data' => $prenotazione->pagareEntro()->format('H:i'), 'data2' => $prenotazione->pagareEntro()->format('d/m/Y')]) }}
                         </p>
                     @endif
                 </div>

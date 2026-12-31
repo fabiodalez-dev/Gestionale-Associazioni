@@ -28,6 +28,9 @@
                 <i class="bi bi-download me-1"></i>Esporta CSV
             </a>
             @can('update', $evento)
+                @if ($evento->accettaDallaSegreteria() && auth()->user()?->can('viewAny', \App\Models\Socio::class))
+                    <a href="{{ route('eventi.prenotazioni.create', $evento) }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Nuova prenotazione</a>
+                @endif
                 @if ($evento->chiedeDati())
                     <a href="{{ route('eventi.dati-partecipanti.show', $evento) }}" class="btn btn-outline-secondary"><i class="bi bi-person-vcard me-1"></i>Dati dei partecipanti</a>
                 @endif
@@ -112,7 +115,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Codice</th>
-                            <th>Account</th>
+                            <th>Chi ha prenotato</th>
                             <th class="text-center">Posti</th>
                             <th>Stato</th>
                             <th>Pagamento</th>
@@ -142,6 +145,9 @@
                                                 <div class="small">Per {{ $prenotazione->socioTutelato->nome_completo }}</div>
                                             @endif
                                         @endif
+                                    @elseif ($prenotazione->account_id === null && $prenotazione->socioTutelato)
+                                        <a href="{{ route('soci.show', $prenotazione->socioTutelato) }}">{{ $prenotazione->socioTutelato->cognome }} {{ $prenotazione->socioTutelato->nome }}</a>
+                                        <div class="text-muted small">Senza account, prenotato dalla segreteria</div>
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif
@@ -183,7 +189,7 @@
                                             </div>
                                         @elseif ($prenotazione->stato === Prenotazione::STATO_IN_ATTESA_PAGAMENTO)
                                             <div class="text-warning small">
-                                                <i class="bi bi-clock me-1"></i>entro {{ $prenotazione->scadenza_pagamento_at?->format('d/m/Y H:i') }}
+                                                <i class="bi bi-clock me-1"></i>entro {{ $prenotazione->pagareEntro()?->format('d/m/Y H:i') }}
                                             </div>
                                         @elseif ($prenotazione->stato === Prenotazione::STATO_IN_APPROVAZIONE)
                                             <div class="text-primary small">

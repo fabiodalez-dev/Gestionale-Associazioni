@@ -386,8 +386,8 @@ class CheckinBigliettoService
             'posti_da_entrare' => $prenotazione->postiDaEntrare(),
             'stato' => $prenotazione->stato,
             'evento_titolo' => $prenotazione->evento?->titolo,
-            'account_nome' => $prenotazione->account?->nome,
-            'account_cognome' => $prenotazione->account?->cognome,
+            'account_nome' => $prenotazione->titolare()?->nome,
+            'account_cognome' => $prenotazione->titolare()?->cognome,
         ];
     }
 }

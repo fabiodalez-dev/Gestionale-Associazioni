@@ -36,13 +36,13 @@
 @if ($vitaSociale['account'] === null)
     <div class="alert alert-light border mb-3">
         <i class="bi bi-info-circle me-1"></i>
-        Nessun account del frontend pubblico è collegato a questo socio: le prenotazioni online non sono tracciabili.
+        Nessun account del frontend pubblico è collegato a questo socio: qui sotto ci sono solo le prenotazioni fatte dalla segreteria o da chi ne ha la tutela.
     </div>
 @endif
 
 <div class="row g-3">
     <div class="col-lg-6">
-        <h6 class="mb-2"><i class="bi bi-ticket-perforated me-1"></i>Ultime prenotazioni online</h6>
+        <h6 class="mb-2"><i class="bi bi-ticket-perforated me-1"></i>Ultime prenotazioni</h6>
         @if ($vitaSociale['prenotazioni']->isEmpty())
             <p class="text-muted small">Nessuna prenotazione.</p>
         @else

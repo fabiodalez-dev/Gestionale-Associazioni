@@ -121,9 +121,12 @@ class DatiPartecipantiController extends Controller
         $righe = [];
         $prenotazioni = $this->prenotazioni($evento)->with(['account.socio' => fn ($q) => $q->withoutGlobalScope('sede'), 'socioTutelato' => fn ($q) => $q->withoutGlobalScope('sede')])->get();
         $vedeSoci = Gate::allows('viewAny', Socio::class);
+        $schede = $foglio->visibili($prenotazioni->toBase()->whereNull('account_id')->pluck('socioTutelato')->filter()->values());
         $posizioni = PosizionePartecipanti::per($evento, $prenotazioni->toBase()->flatMap(fn (Prenotazione $p) => $p->partecipanti));
         foreach ($prenotazioni as $p) {
-            $fisse = [$p->telefono, $this->conferma($p), $p->account?->trashed() ? null : $p->account?->email];
+            // Senza account l'email è quella della scheda: solo di chi si può vedere
+            $chi = $p->account_id !== null || $schede->has($p->socio_tutelato_id) ? $p->titolare() : null;
+            $fisse = [$p->telefono, $this->conferma($p), $chi?->trashed() ? null : $chi?->email];
             foreach ($p->partecipanti as $c) {
                 $righe[] = [$p->codice, $p->stato, $c->cognome, $c->nome, $c->codice_fiscale, $c->data_nascita?->format('d/m/Y'), $c->tariffa, ...$fisse, $posizioni->delNominativo($c)];
             }

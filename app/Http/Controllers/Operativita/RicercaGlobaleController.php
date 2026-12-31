@@ -258,14 +258,14 @@ class RicercaGlobaleController extends Controller
         }
 
         $risultati = Prenotazione::query()
-            ->with(['evento', 'account' => fn ($query) => $query->withTrashed()])
+            ->with(['evento', 'account' => fn ($query) => $query->withTrashed(), 'socioTutelato'])
             ->where('codice', 'like', '%'.$this->escapeLike($q).'%')
             ->orderByDesc('created_at')
             ->limit(self::LIMITE_PER_GRUPPO)
             ->get()
             ->map(fn (Prenotazione $p) => [
                 'titolo' => (string) $p->codice,
-                'sottotitolo' => trim($p->evento->titolo.' — '.$p->account->nome_completo),
+                'sottotitolo' => trim($p->evento->titolo.' — '.$p->titolare()?->nome_completo),
                 'url' => route('eventi.prenotazioni.index', ['evento' => $p->evento_id, 'stato' => 'all']),
             ]);
 

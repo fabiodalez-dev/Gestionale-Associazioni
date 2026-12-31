@@ -16,10 +16,9 @@ class AccontoPagatoNotification extends PrenotazioneNotification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->baseMail($notifiable, __('Acconto ricevuto — :titolo', $this->dati()))
+        return $this->perPagare($this->baseMail($notifiable, __('Acconto ricevuto — :titolo', $this->dati()))
             ->line(__('abbiamo ricevuto l\'acconto per ":titolo" del :data (prenotazione :codice): i tuoi posti sono riservati.', $this->dati()))
-            ->line(__('Resta da pagare il saldo di € :importo entro il :entro. Il biglietto arriva dopo il saldo.', ['importo' => number_format((float) $this->saldo->importo, 2, ',', '.'), 'entro' => $this->saldo->entro?->format('d/m/Y')]))
-            ->action(__('Paga il saldo'), $this->urlPagamento())
+            ->line(__('Resta da pagare il saldo di € :importo entro il :entro. Il biglietto arriva dopo il saldo.', ['importo' => number_format((float) $this->saldo->importo, 2, ',', '.'), 'entro' => $this->saldo->entro?->format('d/m/Y')])), __('Paga il saldo'))
             ->salutation(__('A presto!'));
     }
 

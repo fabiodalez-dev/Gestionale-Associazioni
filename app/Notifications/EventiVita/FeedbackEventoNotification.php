@@ -5,9 +5,12 @@ namespace App\Notifications\EventiVita;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\FeedbackEvento;
+use App\Models\Prenotazione;
 use App\Services\Email\TenantNotificationMailer;
+use App\Services\Prenotazioni\DestinatarioPrenotazione;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\URL;
@@ -32,7 +35,7 @@ class FeedbackEventoNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        return $notifiable instanceof AnonymousNotifiable ? ['mail'] : ['database', 'mail'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -42,7 +45,7 @@ class FeedbackEventoNotification extends Notification implements ShouldQueue
 
         $message = (new MailMessage)
             ->subject('Com\'è andata? Raccontacelo — '.$titolo)
-            ->greeting('Ciao '.($notifiable->nome ?? '').',')
+            ->greeting('Ciao '.($notifiable->nome ?? $this->nomeSocio()).',')
             ->line('grazie per aver partecipato a "'.$titolo.'"'
                 .($evento?->data_evento !== null ? ' del '.$evento->data_evento->format('d/m/Y') : '').'.')
             ->line('Ci piacerebbe sapere come ti sei trovato: bastano 30 secondi.')
@@ -65,6 +68,14 @@ class FeedbackEventoNotification extends Notification implements ShouldQueue
             'evento_titolo' => $this->evento()->titolo ?? 'Evento',
             'prenotazione_id' => $this->feedback->prenotazione_id,
         ];
+    }
+
+    /** Per chi non ha un account la prenotazione l'ha fatta la segreteria. */
+    private function nomeSocio(): string
+    {
+        $prenotazione = Prenotazione::allTenants()->find($this->feedback->prenotazione_id);
+
+        return (string) ($prenotazione === null ? '' : DestinatarioPrenotazione::socio($prenotazione)?->nome);
     }
 
     /** Giorni di validità del link firmato del form di feedback. */

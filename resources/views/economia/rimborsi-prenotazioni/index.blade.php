@@ -24,7 +24,7 @@
     @php
         $prenotazione = $rimborso->prenotazione;
         $versamento = $rimborso->versamento();
-        $persona = $prenotazione?->account;
+        $persona = $prenotazione?->titolare();
         $pagatoCon = $versamento?->gateway;
         $online = $rimborso->stato === RimborsoPrenotazione::DA_FARE ? $rimborso->online_stato : null;
         $nomeOnline = RimborsoPrenotazione::METODI[$rimborso->gatewayOnline()] ?? null;
@@ -34,8 +34,8 @@
         <div class="card-body">
             <div class="d-flex justify-content-between flex-wrap gap-2">
                 <div>
-                    <h2 class="h6 mb-1">{{ $persona && ! $persona->trashed() ? trim($persona->nome.' '.$persona->cognome) : 'Account eliminato' }} &middot; {{ $prenotazione?->codice }}</h2>
-                    @if ($prenotazione?->socioTutelato)<div>Per {{ $prenotazione->socioTutelato->nome_completo }}</div>@endif
+                    <h2 class="h6 mb-1">{{ $persona && ! $persona->trashed() ? trim($persona->nome.' '.$persona->cognome) : ($prenotazione !== null && $prenotazione->account_id === null ? 'Socio eliminato o di un\'altra sede' : 'Account eliminato') }} &middot; {{ $prenotazione?->codice }}</h2>
+                    @if ($prenotazione?->account_id !== null && $prenotazione->socioTutelato)<div>Per {{ $prenotazione->socioTutelato->nome_completo }}</div>@endif
                     <div class="text-muted">{{ $rimborso->evento?->titolo }}{{ $rimborso->evento ? ', '.$rimborso->evento->data_evento->format('d/m/Y') : '' }}</div>
                     <div class="text-muted">{{ $rimborso->motivo }}{{ $rimborso->pagamento ? ' · '.$rimborso->pagamento->tipo : '' }}</div>
                     <div class="text-muted">Pagato {{ $rimborso->pagatoIl() ? 'il '.$rimborso->pagatoIl()->format('d/m/Y') : '' }}{{ $pagatoCon ? ' con '.(RimborsoPrenotazione::METODI[$pagatoCon] ?? ucfirst($pagatoCon)) : '' }}@if ($versamento?->gateway_transaction_id && $pagatoCon !== 'offline')<span class="text-break"> ({{ $versamento->gateway_transaction_id }})</span>@endif</div>

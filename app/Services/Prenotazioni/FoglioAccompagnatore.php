@@ -35,7 +35,9 @@ class FoglioAccompagnatore
         // Chi può vedere i soci vede anche chi, tra i partecipanti, lo è
         $posizioni = $datiSoci ? PosizionePartecipanti::per($evento, $nominativi) : null;
         $segreteria = $this->soloSegreteria($evento, $nominativi);
-        $visibili = $datiSoci ? $this->visibili($segreteria) : new Collection;
+        // Chi è prenotato senza un account ha il telefono solo nella scheda
+        $senzaAccount = $prenotazioni->whereNull('account_id')->map(fn (Prenotazione $p): ?Socio => $p->socioTutelato)->filter()->toBase();
+        $visibili = $datiSoci ? $this->visibili($segreteria->concat($senzaAccount)) : new Collection;
         $soci = $segreteria
             ->map(fn (Socio $s): array => [
                 'nome' => $s->cognome.' '.$s->nome, 'tariffa' => 'Iscritto dalla segreteria',
@@ -45,7 +47,7 @@ class FoglioAccompagnatore
                 'emergenza' => null,
                 'posizione' => $posizioni?->delSocio($s),
             ]);
-        $righe = fn (Prenotazione $p): array => $this->righe($p, $posizioni);
+        $righe = fn (Prenotazione $p): array => $this->righe($p, $posizioni, $visibili);
         $confermati = $this->ordina([...$confermate->flatMap($righe), ...$soci]);
         $daSaldare = $this->ordina($di(Prenotazione::STATO_ACCONTO_PAGATO)->flatMap($righe)->all());
 
@@ -62,11 +64,13 @@ class FoglioAccompagnatore
      * Una riga per posto: quelli senza nominativo (non chiesto, o chiesto dopo)
      * portano il nome di chi ha prenotato, così nessuno manca dal conto.
      *
+     * @param  Collection<string, int>  $visibili  soci di cui si può mostrare il telefono
      * @return list<Riga>
      */
-    private function righe(Prenotazione $prenotazione, ?PosizionePartecipanti $posizioni): array
+    private function righe(Prenotazione $prenotazione, ?PosizionePartecipanti $posizioni, Collection $visibili): array
     {
-        $telefono = $prenotazione->telefono ?? $prenotazione->account?->telefono;
+        $telefono = $prenotazione->telefono ?? $prenotazione->account->telefono
+            ?? ($prenotazione->account_id === null && $visibili->has((string) $prenotazione->socio_tutelato_id) ? $prenotazione->socioTutelato->telefono : null);
         $righe = [];
         foreach ($prenotazione->partecipanti as $p) {
             $righe[] = ['nome' => $p->cognome.' '.$p->nome, 'tariffa' => $p->tariffa, 'telefono' => $telefono, 'nascita' => $p->data_nascita?->format('d/m/Y'), 'cf' => $p->codice_fiscale, 'emergenza' => $p->contattoEmergenza(), 'posizione' => $posizioni?->delNominativo($p)];

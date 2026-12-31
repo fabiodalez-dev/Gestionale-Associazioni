@@ -1768,7 +1768,7 @@ class Flussi03_EventiPrenotazioniFlussiTest extends TestCase
 
         $this->comeAdmin()
             ->post($this->urlAdminPrenotazione('reinvia', $pConfermata))
-            ->assertSessionHas('error', 'L\'account della prenotazione non è più raggiungibile via email.');
+            ->assertSessionHas('error', 'Chi ha prenotato non è raggiungibile via email.');
         Notification::assertSentToTimes($vera, BigliettoPrenotazioneNotification::class, 1);
 
         $csv = $this->get(route('eventi.prenotazioni.export', $evento))

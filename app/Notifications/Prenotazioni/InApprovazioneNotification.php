@@ -24,8 +24,7 @@ class InApprovazioneNotification extends PrenotazioneNotification
             $message->line(__('Se la richiesta verrà approvata ti invieremo il link per completare il pagamento.'));
         }
 
-        return $message
-            ->action(__('Vedi la tua prenotazione'), $this->urlDettaglio())
+        return $this->pulsante($message, __('Vedi la tua prenotazione'), $this->urlDettaglio())
             ->salutation(__('A presto!'));
     }
 

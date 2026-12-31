@@ -8,8 +8,10 @@ use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Policies\PrenotazionePolicy;
 use App\Services\Email\TenantNotificationMailer;
+use App\Services\Prenotazioni\DestinatarioPrenotazione;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -37,11 +39,14 @@ abstract class PrenotazioneNotification extends Notification implements ShouldQu
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        return $notifiable instanceof AnonymousNotifiable ? ['mail'] : ['database', 'mail'];
     }
 
     public function shouldSend(object $notifiable): bool
     {
+        if ($notifiable instanceof AnonymousNotifiable) {
+            return DestinatarioPrenotazione::valeAncora($this->prenotazione, $notifiable);
+        }
         if ($this->prenotazione->socio_tutelato_id === null) {
             return true;
         }
@@ -87,13 +92,30 @@ abstract class PrenotazioneNotification extends Notification implements ShouldQu
      */
     protected function baseMail(object $notifiable, string $subject): MailMessage
     {
-        $nome = $notifiable->nome ?? '';
+        $nome = $notifiable->nome ?? DestinatarioPrenotazione::socio($this->prenotazione)->nome ?? '';
 
         $message = (new MailMessage)
             ->subject($subject)
             ->greeting(__('Ciao :nome,', ['nome' => $nome]));
 
         return TenantNotificationMailer::applica($message, $this->associazione());
+    }
+
+    /**
+     * Il pulsante verso l'area riservata; niente se la prenotazione l'ha
+     * fatta la segreteria per chi non ha un account con cui entrare.
+     */
+    protected function pulsante(MailMessage $messaggio, string $testo, string $url): MailMessage
+    {
+        return $this->prenotazione->account_id === null ? $messaggio : $messaggio->action($testo, $url);
+    }
+
+    /** Il pulsante per pagare o, senza account, a chi rivolgersi. */
+    protected function perPagare(MailMessage $messaggio, string $testo): MailMessage
+    {
+        return $this->prenotazione->account_id === null
+            ? $messaggio->line(__('Questa prenotazione l\'ha fatta per te l\'associazione: per pagare rivolgiti alla segreteria.'))
+            : $messaggio->action($testo, $this->urlPagamento());
     }
 
     /**

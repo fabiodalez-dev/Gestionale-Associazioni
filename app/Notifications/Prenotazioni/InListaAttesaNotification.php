@@ -13,11 +13,10 @@ class InListaAttesaNotification extends PrenotazioneNotification
 {
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->baseMail($notifiable, __('Sei in lista d\'attesa — :titolo', $this->dati()))
+        return $this->pulsante($this->baseMail($notifiable, __('Sei in lista d\'attesa — :titolo', $this->dati()))
             ->line(__('":titolo" del :data è al completo: la tua prenotazione :codice è in lista d\'attesa.', $this->dati()))
             ->line(__('Posizione in coda: :posizione.', ['posizione' => $this->posizioneInCoda()]))
-            ->line(__('Se si liberano posti verrai promosso automaticamente e riceverai una email.'))
-            ->action(__('Vedi la prenotazione'), $this->urlDettaglio())
+            ->line(__('Se si liberano posti verrai promosso automaticamente e riceverai una email.')), __('Vedi la prenotazione'), $this->urlDettaglio())
             ->salutation(__('A presto!'));
     }
 

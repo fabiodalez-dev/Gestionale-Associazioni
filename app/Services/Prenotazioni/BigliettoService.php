@@ -2,7 +2,6 @@
 
 namespace App\Services\Prenotazioni;
 
-use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Prenotazione;
@@ -81,8 +80,7 @@ class BigliettoService
     {
         /** @var Evento $evento */
         $evento = $prenotazione->evento()->withoutGlobalScope('associazione')->firstOrFail();
-        /** @var Account $account */
-        $account = $prenotazione->account()->withoutGlobalScope('associazione')->firstOrFail();
+        $account = $prenotazione->account_id === null ? null : $prenotazione->account()->withoutGlobalScope('associazione')->firstOrFail();
         /** @var Associazione $associazione */
         $associazione = $prenotazione->associazione()->firstOrFail();
         $socioTutelato = $prenotazione->socio_tutelato_id !== null
@@ -93,7 +91,7 @@ class BigliettoService
             'prenotazione' => $prenotazione,
             'evento' => $evento,
             'intestatario' => $socioTutelato !== null ? $socioTutelato->nome_completo
-                : ($prenotazione->socio_tutelato_id === null ? $account->nome_completo : 'Socio archiviato'),
+                : ($prenotazione->socio_tutelato_id === null && $account !== null ? $account->nome_completo : 'Socio archiviato'),
             'associazione' => $associazione,
             'qr' => $this->qr->perPdf($this->signedUrl($prenotazione), 6),
             'logoImg' => $this->logoImg($associazione),

@@ -194,11 +194,11 @@ class PrevisioneCassa
     /** @return list<Voce> */
     private function eventi(): array
     {
-        return array_values(PagamentoPrenotazione::query()->with(['prenotazione.evento', 'prenotazione.account'])
+        return array_values(PagamentoPrenotazione::query()->with(['prenotazione.evento', 'prenotazione.account', 'prenotazione.socioTutelato'])
             ->where('tipo', PagamentoPrenotazione::SALDO)->whereNull('pagato_at')
             ->whereHas('prenotazione', fn ($q) => $q->where('stato', Prenotazione::STATO_ACCONTO_PAGATO))
             ->get()->map(fn (PagamentoPrenotazione $p) => $this->voce('eventi',
-                ($p->prenotazione->evento->titolo ?? 'Evento').', '.trim($p->prenotazione?->account?->nome.' '.$p->prenotazione?->account?->cognome),
+                ($p->prenotazione->evento->titolo ?? 'Evento').', '.$p->prenotazione?->nomePagante(),
                 $p->entro, ScorporoIva::inCentesimi($p->importo)))->all());
     }
 
@@ -350,8 +350,8 @@ class PrevisioneCassa
         $compensi = CompensoIstruttore::query()->with(['istruttore' => fn ($q) => $q->withTrashed()])->whereNull('data_pagamento')->where('importo_totale', '>', 0)->get()
             ->map(fn (CompensoIstruttore $c) => $this->voce('compensi', 'Compenso di '.$c->istruttore?->nome_completo.' fino al '.$c->periodo_al->format('d/m/Y'), $this->oggi, -ScorporoIva::inCentesimi($c->importo_totale)));
 
-        $eventi = RimborsoPrenotazione::query()->with(['evento', 'prenotazione.account'])->daFare()->get()
-            ->map(fn (RimborsoPrenotazione $r) => $this->voce('rimborsi_eventi', ($r->evento->titolo ?? 'Evento').', '.trim($r->prenotazione?->account?->nome.' '.$r->prenotazione?->account?->cognome), $this->oggi, -ScorporoIva::inCentesimi($r->importo)));
+        $eventi = RimborsoPrenotazione::query()->with(['evento', 'prenotazione.account', 'prenotazione.socioTutelato'])->daFare()->get()
+            ->map(fn (RimborsoPrenotazione $r) => $this->voce('rimborsi_eventi', ($r->evento->titolo ?? 'Evento').', '.$r->prenotazione?->nomePagante(), $this->oggi, -ScorporoIva::inCentesimi($r->importo)));
 
         return [...$rimborsi->all(), ...$eventi->all(), ...$compensi->all()];
     }

@@ -100,7 +100,7 @@ class PrenotazioniAccountController extends Controller
             'evento' => $prenotazione->evento,
             // Rinvio ancora aperto: stessa pagina del link nell'email
             'urlRinvio' => $puoAnnullare && $prenotazione->evento !== null && app(PrenotazioneService::class)->rispondeAlRinvio($prenotazione, $prenotazione->evento)
-                ? RinvioPubblicoController::url($prenotazione, $prenotazione->evento)
+                ? RinvioPubblicoController::url($prenotazione, $prenotazione->evento, $request->user('account'))
                 : null,
             'qrSvg' => $prenotazione->stato === Prenotazione::STATO_CONFERMATA
                 ? $this->biglietti->qrSvg($prenotazione)

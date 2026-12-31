@@ -42,7 +42,7 @@
             @forelse ($prenotazioni as $prenotazione)
                 <tr>
                     <td class="center">{{ $loop->iteration }}</td>
-                    <td>{{ $prenotazione->account?->nome_completo ?: '—' }}</td>
+                    <td>{{ $prenotazione->titolare()?->nome_completo ?: '—' }}</td>
                     <td>{{ $prenotazione->codice }}</td>
                     <td class="center">{{ $prenotazione->posti }}</td>
                     <td class="center">{{ $prenotazione->checkin_at?->format('H:i') ?? '' }}@if ($prenotazione->checkin_at !== null && $prenotazione->postiDaEntrare() > 0) ({{ $prenotazione->posti_entrati }}/{{ $prenotazione->posti }})@endif</td>

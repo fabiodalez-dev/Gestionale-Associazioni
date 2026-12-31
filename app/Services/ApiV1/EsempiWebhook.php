@@ -11,11 +11,13 @@ use App\Models\MessaggioSegreteria;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RegistrazioneProtocollo;
+use App\Models\RegistroArchiviato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Verbale;
 use App\Support\Media\CaricaAllegato;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -63,6 +65,8 @@ class EsempiWebhook
             'modulo.risposta_ricevuta' => (new RispostaModulo)->forceFill(['modulo_id' => self::ALTRO, 'socio_id' => self::SOCIO]),
             'protocollo.registrato' => $registrazione,
             'protocollo.annullato' => $registrazione->forceFill(['annullata_il' => now()]),
+            'verbale.approvato', 'verbale.allegati_cambiati', 'verbale.firmato' => (new Verbale)->forceFill(['anno' => $anno, 'numero' => 3, 'tipo_riunione' => 'Consiglio Direttivo', 'data_riunione' => today(), 'approvato' => true]),
+            'registro.archiviato' => (new RegistroArchiviato)->forceFill(['tipo' => RegistroArchiviato::PROTOCOLLO, 'anno' => $anno - 1, 'lotto' => self::ALTRO, 'parte' => 1, 'parti' => 1]),
             'segreteria.richiesta_aperta' => $richiesta,
             'segreteria.messaggio_socio' => (new MessaggioSegreteria)->forceFill(['richiesta_id' => self::ALTRO, 'dalla_segreteria' => false])->setRelation('richiesta', $richiesta),
             'appuntamento.prenotato' => $appuntamento,

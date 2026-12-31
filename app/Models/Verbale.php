@@ -87,6 +87,20 @@ class Verbale extends Model implements HasMedia
         return $this->firmatari()->withoutGlobalScopes()->whereNotNull('firmato_at')->exists();
     }
 
+    /** Hanno firmato tutti quelli previsti, e almeno uno era previsto. */
+    public function firmatoDaTutti(): bool
+    {
+        $firme = $this->relationLoaded('firmatari') ? $this->firmatari : $this->firmatari()->withoutGlobalScopes()->get();
+
+        return $firme->isNotEmpty() && $firme->every(fn (VerbaleFirmatario $f): bool => $f->firmato_at !== null);
+    }
+
+    /** Non più una bozza: si può mandare a un archivio esterno. */
+    public function definitivo(): bool
+    {
+        return $this->approvato || $this->firmatoDaTutti();
+    }
+
     /** @throws ValidationException */
     public function controllaNonFirmato(): void
     {

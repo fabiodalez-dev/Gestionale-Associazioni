@@ -13,11 +13,14 @@ use App\Models\MessaggioSegreteria;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RegistrazioneProtocollo;
+use App\Models\RegistroArchiviato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Models\Verbale;
+use App\Models\VerbaleFirmatario;
 use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Rules\HostSmtpPubblico;
@@ -61,7 +64,36 @@ class WebhookInUscita
 
             return;
         }
+        if ($modello instanceof VerbaleFirmatario) {
+            if ($modello->firmato_at !== null && $modello->wasChanged('firmato_at')) {
+                $this->verbaleFirmato($modello);
+            }
+
+            return;
+        }
         $this->manda($modello, $this->eventi($modello, $creato));
+    }
+
+    /**
+     * Allegato aggiunto o tolto a un verbale già approvato: chi lo ha archiviato
+     * ha una copia che non è più quella. Prima dell'approvazione non lo sa nessuno.
+     */
+    public function allegatiCambiati(Model $modello): void
+    {
+        if ($modello instanceof Verbale && $modello->approvato) {
+            // Lo vede anche chi rilegge l'elenco senza ricevere gli avvisi
+            $modello->touchQuietly();
+            $this->manda($modello, ['verbale.allegati_cambiati']);
+        }
+    }
+
+    /** L'ultima firma, oppure tolto l'unico che non aveva firmato: l'avviso parla del verbale, non della persona. */
+    private function verbaleFirmato(VerbaleFirmatario $firmatario): void
+    {
+        $verbale = Verbale::allTenants()->find($firmatario->verbale_id);
+        if ($verbale?->firmatoDaTutti() === true) {
+            $this->manda($verbale, ['verbale.firmato']);
+        }
     }
 
     /**
@@ -113,6 +145,9 @@ class WebhookInUscita
     {
         if ($modello instanceof Annuncio && $modello->getRawOriginal('webhook_inviato_at') !== null) {
             $this->manda($modello, ['annuncio.eliminato']);
+        }
+        if ($modello instanceof VerbaleFirmatario) {
+            $this->verbaleFirmato($modello);
         }
         // Svuotare il cestino toglie una cosa già annunciata come eliminata
         $dalCestino = $modello instanceof Evento && $modello->isForceDeleting() && $modello->getRawOriginal('deleted_at') !== null;
@@ -319,6 +354,8 @@ class WebhookInUscita
             $modello instanceof Donazione => [$diventato('stato', Donazione::STATO_PAGATA) ? 'donazione.ricevuta' : null],
             $modello instanceof Evento => [$this->diUnEvento($modello, $creato)],
             $modello instanceof RegistrazioneProtocollo => [$creato ? 'protocollo.registrato' : null, $modello->annullata_il !== null && ! $creato && $modello->wasChanged('annullata_il') ? 'protocollo.annullato' : null],
+            $modello instanceof Verbale => [$modello->approvato && ($creato || $modello->wasChanged('approvato')) ? 'verbale.approvato' : null],
+            $modello instanceof RegistroArchiviato => [$creato ? 'registro.archiviato' : null],
             $modello instanceof Media => [$creato && $modello->model instanceof RegistrazioneProtocollo ? 'protocollo.allegato_aggiunto' : null],
             $modello instanceof RichiestaSegreteria => [$creato ? 'segreteria.richiesta_aperta' : null],
             // Il primo messaggio nasce con la richiesta, che ha già il suo evento
@@ -366,6 +403,8 @@ class WebhookInUscita
             $modello instanceof Annuncio => ['titolo', 'tipo', 'solo_soci', 'pubblicato_dal', 'pubblicato_al'],
             // Oggetto e corrispondente restano nel gestionale e nell'API
             $modello instanceof RegistrazioneProtocollo => ['numero_completo', 'anno', 'numero', 'verso', 'mezzo', 'data'],
+            $modello instanceof Verbale => ['numero_completo', 'tipo_riunione', 'data_riunione'],
+            $modello instanceof RegistroArchiviato => ['tipo', 'anno', 'lotto', 'parte', 'parti'],
             // Mai oggetto, testo e motivo: li scrive il socio, e possono essere delicati
             $modello instanceof RichiestaSegreteria => self::CAMPI_RICHIESTA,
             $modello instanceof Appuntamento => ['socio_id', 'sede_id', 'inizio', 'fine'],
@@ -392,7 +431,7 @@ class WebhookInUscita
             if (in_array($campo, ['data_evento', 'inizio', 'fine', 'pubblicato_dal', 'pubblicato_al'], true) && $valore instanceof \DateTimeInterface) {
                 $valore = OraItaliana::istante($valore);
             }
-            $dati[$campo] = $valore instanceof \DateTimeInterface ? $valore->format(in_array($campo, ['data_pagamento', 'data', 'data_scadenza'], true) ? 'Y-m-d' : 'c') : $valore;
+            $dati[$campo] = $valore instanceof \DateTimeInterface ? $valore->format(in_array($campo, ['data_pagamento', 'data', 'data_scadenza', 'data_riunione'], true) ? 'Y-m-d' : 'c') : $valore;
         }
 
         return $dati;

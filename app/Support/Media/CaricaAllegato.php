@@ -37,6 +37,7 @@ final class CaricaAllegato
             ->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
         // Qui e non alla creazione della riga: il file ora c'è, e chi riceve l'avviso lo può scaricare
         app(WebhookInUscita::class)->modificato($allegato->setRelation('model', $modello), true);
+        app(WebhookInUscita::class)->allegatiCambiati($modello);
     }
 
     /** Nome originale ripulito da separatori di percorso e caratteri di controllo. */

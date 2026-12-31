@@ -22,6 +22,7 @@ use App\Models\MessaggioSegreteria;
 use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\RegistrazioneProtocollo;
+use App\Models\RegistroArchiviato;
 use App\Models\RichiestaIscrizione;
 use App\Models\RichiestaSegreteria;
 use App\Models\RispostaModulo;
@@ -29,6 +30,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Models\Verbale;
+use App\Models\VerbaleFirmatario;
 use App\Observers\AccountObserver;
 use App\Observers\EventoGoogleCalendarObserver;
 use App\Observers\PrenotazioneObserver;
@@ -168,6 +170,9 @@ class AppServiceProvider extends ServiceProvider
         MessaggioSegreteria::observe(WebhookObserver::class);
         Appuntamento::observe(WebhookObserver::class);
         Annuncio::observe(WebhookObserver::class);
+        Verbale::observe(WebhookObserver::class);
+        VerbaleFirmatario::observe(WebhookObserver::class);
+        RegistroArchiviato::observe(WebhookObserver::class);
 
         // Sincronizzazione eventi → Google Calendar (solo associazioni che l'hanno attivata)
         Evento::observe(EventoGoogleCalendarObserver::class);

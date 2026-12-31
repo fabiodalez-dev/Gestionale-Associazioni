@@ -25,7 +25,7 @@ final class PermessiApi
     public const ASSOCIAZIONI = 'associazioni:read';
 
     /** Dati di tutta l'associazione: non li legge il token di chi è limitato ad alcune sedi. */
-    private const DI_TUTTE_LE_SEDI = ['donazioni', 'donazioni.ricevute', 'moduli.risposte', 'protocollo', 'protocollo.allegati'];
+    private const DI_TUTTE_LE_SEDI = ['donazioni', 'donazioni.ricevute', 'moduli.risposte', 'protocollo', 'protocollo.allegati', 'verbali', 'verbali.pdf', 'registri.protocollo', 'registri.soci'];
 
     /**
      * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: string|list<string>|null}>}>
@@ -102,6 +102,19 @@ final class PermessiApi
         'protocollo' => ['nome' => 'Protocollo della corrispondenza', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco e dettaglio delle registrazioni, con i nomi degli allegati', 'proprietario' => ['protocollo.view', 'verbali.view']],
             self::SCRITTURA => ['descrizione' => 'Nuove registrazioni, che prendono un numero, i loro allegati, i termini e i collegamenti', 'proprietario' => 'verbali.create'],
+        ]],
+        'verbali' => ['nome' => 'Verbali', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Elenco e dettaglio dei verbali, con le firme raccolte e i nomi degli allegati, ma senza il testo', 'proprietario' => 'verbali.view'],
+        ]],
+        'verbali.pdf' => ['nome' => 'PDF e allegati dei verbali', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Testo completo e allegati dei verbali approvati o firmati da tutti', 'proprietario' => 'verbali.view'],
+        ]],
+        // Divisi come nel gestionale: chi vede il protocollo può non vedere i soci, e il contrario
+        'registri.protocollo' => ['nome' => 'Registro di protocollo archiviato', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Copie archiviate del registro di protocollo, con il PDF', 'proprietario' => ['protocollo.view', 'verbali.view']],
+        ]],
+        'registri.soci' => ['nome' => 'Libro soci e volontari archiviati', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Copie archiviate del libro soci e del registro dei volontari, con il PDF: contengono i codici fiscali di tutti', 'proprietario' => 'soci.view'],
         ]],
         'azioni-esterne' => ['nome' => 'Azioni esterne', 'azioni' => [
             self::SCRITTURA => ['descrizione' => 'Verifica il gettone di un\'azione esterna', 'proprietario' => null],

@@ -37,6 +37,7 @@ use App\Notifications\Prenotazioni\EventoRinviatoNotification;
 use App\Notifications\Prenotazioni\InApprovazioneNotification;
 use App\Notifications\Prenotazioni\InAttesaPagamentoNotification;
 use App\Notifications\Prenotazioni\InListaAttesaNotification;
+use App\Notifications\Prenotazioni\PagamentoInRitardoNotification;
 use App\Notifications\Prenotazioni\PagamentoScadutoNotification;
 use App\Notifications\Prenotazioni\PromemoriaEventoNotification;
 use App\Notifications\Prenotazioni\PromozioneListaAttesaNotification;
@@ -241,6 +242,11 @@ class EmailAnteprimaService
                 'nome' => 'Pagamento prenotazione scaduto',
                 'categoria' => 'Prenotazioni',
                 'descrizione' => 'All\'account quando il termine di pagamento è superato.',
+            ],
+            'prenotazione_pagamento_in_ritardo' => [
+                'nome' => 'Pagamento arrivato in ritardo',
+                'categoria' => 'Prenotazioni',
+                'descrizione' => 'All\'account quando il pagamento arriva dopo la scadenza e i posti non ci sono più.',
             ],
             'prenotazione_da_approvare_admin' => [
                 'nome' => 'Prenotazione da approvare (agli admin)',
@@ -453,6 +459,10 @@ class EmailAnteprimaService
             ],
             'prenotazione_pagamento_scaduto' => [
                 new PagamentoScadutoNotification($this->prenotazioneCampione($associazione, Prenotazione::STATO_SCADUTA)),
+                $account,
+            ],
+            'prenotazione_pagamento_in_ritardo' => [
+                new PagamentoInRitardoNotification($this->prenotazioneCampione($associazione, Prenotazione::STATO_SCADUTA)),
                 $account,
             ],
             'prenotazione_da_approvare_admin' => [

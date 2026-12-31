@@ -156,6 +156,7 @@ class EstrattoContoService
             $pagamento->diPrenotazione() => 'prenotazione',
             default => 'quota',
         };
+        $quale = $pagamento->inRitardo() ? 'Pagamento in ritardo' : 'Pagamento doppio';
 
         $this->allinea(
             $pagamento,
@@ -165,10 +166,10 @@ class EstrattoContoService
             $credito ? [
                 'importo' => $importo,
                 'data' => ($pagamento->ricevuto_il ?? now())->toDateString(),
-                'descrizione' => "Pagamento doppio della {$riferimento} tenuto come credito",
+                'descrizione' => "{$quale} della {$riferimento} tenuto come credito",
                 'metodo' => $pagamento->gateway,
             ] : null,
-            fn (EstrattoContoRiga $riga) => "pagamento doppio della {$riferimento} non più tenuto come credito",
+            fn (EstrattoContoRiga $riga) => lcfirst($quale)." della {$riferimento} non più tenuto come credito",
             $registratoDa,
         );
     }

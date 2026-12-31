@@ -138,7 +138,11 @@
                     <i class="bi bi-hourglass-bottom text-warning" style="font-size: 4rem;"></i>
                     <h2 class="h5 mt-3">{{ __('Prenotazione scaduta') }}</h2>
                     <p class="text-muted mb-0">
-                        {{ __('Il pagamento non è arrivato entro la finestra di tempo e i posti sono stati rilasciati. Puoi effettuare una nuova prenotazione.') }}
+                        @if (($esitoPagamento ?? null) === 'success')
+                            {{ __('Se hai completato il pagamento, è arrivato dopo la scadenza: non pagare di nuovo. Se i posti ci sono ancora la prenotazione si conferma da sola, altrimenti ti scriviamo per restituirti quanto hai pagato. Se invece non hai pagato, puoi fare una nuova prenotazione.') }}
+                        @else
+                            {{ __('Il pagamento non è arrivato entro la finestra di tempo e i posti sono stati rilasciati. Puoi effettuare una nuova prenotazione.') }}
+                        @endif
                     </p>
                 </div>
             @else

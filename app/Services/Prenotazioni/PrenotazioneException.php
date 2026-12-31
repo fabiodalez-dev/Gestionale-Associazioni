@@ -127,6 +127,21 @@ class PrenotazioneException extends RuntimeException
         return new self(__('Il tempo per rispondere al rinvio è passato, o la prenotazione non è più attiva.'));
     }
 
+    public static function scadutaSenzaPosti(): self
+    {
+        return new self(__('La prenotazione è scaduta e i suoi posti sono andati ad altri: aumenta la capienza dell\'evento o annulla qualcuno, poi registra il pagamento.'));
+    }
+
+    public static function scadutaERifatta(): self
+    {
+        return new self(__('La prenotazione è scaduta e la stessa persona ne ha fatta un\'altra: registra il pagamento su quella.'));
+    }
+
+    public static function scadutaConUnAltra(): self
+    {
+        return new self(__('La prenotazione è scaduta e la stessa persona ne ha un\'altra per questo evento che non è da pagare: se deve valere questa, annulla prima l\'altra, poi registra il pagamento.'));
+    }
+
     public static function nonInApprovazione(): self
     {
         return new self(__('La prenotazione non è in attesa di approvazione.'));

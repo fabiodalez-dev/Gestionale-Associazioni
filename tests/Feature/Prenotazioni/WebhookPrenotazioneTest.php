@@ -122,7 +122,7 @@ class WebhookPrenotazioneTest extends TestCase
 
     public function test_webhook_stripe_prenotazione_scaduta_viene_riconfermata(): void
     {
-        // Pagamento arrivato dopo la scadenza: riconferma anche in overbooking
+        // Pagamento arrivato dopo la scadenza: riconferma, perché il posto c'è ancora
         $prenotazione = $this->creaPrenotazioneInAttesa();
         $prenotazione->forceFill([
             'stato' => Prenotazione::STATO_SCADUTA,

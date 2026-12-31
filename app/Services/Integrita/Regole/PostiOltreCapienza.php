@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Eventi non ancora iniziati con più posti occupati (prenotazioni confermate
- * o riservate) della capienza. Succede quando un pagamento arriva dopo la
- * scadenza della prenotazione: l'incasso la riconferma anche in overbooking.
+ * o riservate) della capienza. Succede con le prenotazioni pagate dopo la
+ * scadenza prima della 0.24.0, che si riconfermavano anche senza posto.
  * Non riparabile in automatico: alzare la capienza o annullare qualcuno è
  * una scelta dell'associazione. Gli eventi già passati non contano più.
  */

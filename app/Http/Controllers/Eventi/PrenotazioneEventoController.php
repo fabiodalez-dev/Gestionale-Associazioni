@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Eventi;
 use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\Evento;
+use App\Models\PagamentoDaVerificare;
 use App\Models\Prenotazione;
 use App\Models\Socio;
 use App\Models\TariffaEvento;
@@ -76,6 +77,7 @@ class PrenotazioneEventoController extends Controller
         return view('eventi.prenotazioni', [
             'evento' => $evento,
             'prenotazioni' => $prenotazioni,
+            'inRitardo' => PagamentoDaVerificare::inRitardoPer($prenotazioni->getCollection()->toBase()),
             'conteggi' => $this->conteggi($evento),
             'stato' => $stato,
             'stati' => Prenotazione::STATI,
@@ -161,8 +163,8 @@ class PrenotazioneEventoController extends Controller
     /**
      * Conferma manuale di un pagamento ricevuto offline (contanti,
      * bonifico, ...): delega a onPagamentoCompletato, che è idempotente
-     * e gestisce anche la riconferma di una prenotazione scaduta
-     * (overbooking accettato, visibile in questa stessa lista).
+     * e riconferma una prenotazione scaduta solo se i posti ci sono
+     * ancora: altrimenti lo dice, e decide chi registra.
      */
     public function confermaPagamento(Request $request, Evento $evento, string $prenotazione): RedirectResponse
     {
@@ -188,13 +190,21 @@ class PrenotazioneEventoController extends Controller
             if ($request->filled('pagamento') && $request->input('pagamento') !== $parziale->id) {
                 return redirect()->route('eventi.prenotazioni.index', $evento)->with('error', 'Questo pagamento risulta già registrato: controlla la prenotazione.');
             }
-            $this->prenotazioni->onPagamentoParzialeCompletato($parziale->id, $evento->associazione_id, 'offline', $transazione);
+            try {
+                $this->prenotazioni->onPagamentoParzialeCompletato($parziale->id, $evento->associazione_id, 'offline', $transazione);
+            } catch (PrenotazioneException $e) {
+                return redirect()->route('eventi.prenotazioni.index', $evento)->with('error', $e->getMessage());
+            }
 
             return redirect()->route('eventi.prenotazioni.index', $evento)
                 ->with('success', ucfirst($parziale->tipo)." registrato per la prenotazione {$record->codice}.");
         }
 
-        $this->prenotazioni->onPagamentoCompletato($record->id, $evento->associazione_id, 'offline', $transazione);
+        try {
+            $this->prenotazioni->onPagamentoCompletato($record->id, $evento->associazione_id, 'offline', $transazione);
+        } catch (PrenotazioneException $e) {
+            return redirect()->route('eventi.prenotazioni.index', $evento)->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route('eventi.prenotazioni.index', $evento)

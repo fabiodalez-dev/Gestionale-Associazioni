@@ -907,7 +907,7 @@ class PaymentService
      * Webhook con tipo=prenotazione: dispatch a
      * PrenotazioneService::onPagamentoCompletato (transizione di stato sotto
      * lock per-evento, idempotente sul replay come per le quote — già pagata
-     * → ack senza effetti — e riconferma di una scaduta anche in overbooking).
+     * → ack senza effetti — e riconferma di una scaduta se c'è ancora posto).
      *
      * Ack SEMPRE al gateway: anche una prenotazione inesistente (null) non
      * va ritentata (parità col flusso quote).

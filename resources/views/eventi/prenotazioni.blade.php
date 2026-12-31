@@ -82,7 +82,7 @@
             <div class="metric-value">
                 {{ $conteggi['capienza'] ?? 'Illimitata' }}
                 @if ($conteggi['capienza'] !== null && ($conteggi['posti_confermati'] + $conteggi['posti_riservati']) > $conteggi['capienza'])
-                    <span class="metric-hint text-danger" title="Overbooking: riconferme dopo scadenza pagamento">overbooking</span>
+                    <span class="metric-hint text-danger" title="Più posti occupati della capienza">overbooking</span>
                 @endif
             </div>
         </div>
@@ -198,6 +198,9 @@
                                         @else
                                             <div class="text-muted small">Non pagata</div>
                                         @endif
+                                        @if ($tardivo = $inRitardo->get($prenotazione->codice))
+                                            <div class="text-danger small"><i class="bi bi-exclamation-triangle me-1"></i>Arrivati online € {{ number_format((float) $tardivo->importo, 2, ',', '.') }} dopo la scadenza: @can('viewAny', \App\Models\Quota::class)<a href="{{ route('quote.da-verificare') }}">da verificare</a>@else da verificare @endcan</div>
+                                        @endif
                                     @else
                                         <span class="text-muted">Gratuita</span>
                                     @endif
@@ -235,7 +238,7 @@
                                         @endif
                                         @if (in_array($prenotazione->stato, [Prenotazione::STATO_IN_ATTESA_PAGAMENTO, Prenotazione::STATO_ACCONTO_PAGATO, Prenotazione::STATO_SCADUTA], true) && $prenotazione->pagata_at === null && (float) $prenotazione->importo_totale > 0)
                                             <form method="POST" action="{{ route('eventi.prenotazioni.conferma-pagamento', [$evento, $prenotazione->id]) }}" class="d-inline"
-                                                  data-conferma="{{ $prenotazione->pagamentoDovuto() ? 'Registrare '.($prenotazione->pagamentoDovuto()->tipo === 'acconto' ? "l'acconto" : 'il saldo').' di € '.number_format($prenotazione->importoDovuto(), 2, ',', '.').' per la prenotazione ' : 'Registrare il pagamento offline e confermare la prenotazione ' }}{{ $prenotazione->codice }}?">
+                                                  data-conferma="{{ $prenotazione->pagamentoDovuto() ? 'Registrare '.($prenotazione->pagamentoDovuto()->tipo === 'acconto' ? "l'acconto" : 'il saldo').' di € '.number_format($prenotazione->importoDovuto(), 2, ',', '.').' per la prenotazione ' : 'Registrare il pagamento offline e confermare la prenotazione ' }}{{ $prenotazione->codice }}?{{ $inRitardo->has($prenotazione->codice) ? ' Attenzione: per questa prenotazione è già arrivato un pagamento online, che è fra i «Pagamenti da verificare». Registra solo un pagamento diverso da quello.' : '' }}">
                                                 @csrf
                                                 @if ($prenotazione->pagamentoDovuto()) <input type="hidden" name="pagamento" value="{{ $prenotazione->pagamentoDovuto()->id }}"> @endif
                                                 <button type="submit" class="btn btn-outline-success" title="Conferma pagamento offline">

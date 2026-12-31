@@ -8,11 +8,14 @@ use App\Models\DistintaSepa;
 use App\Models\MandatoSepa;
 use App\Models\Movimento;
 use App\Models\Quota;
+use App\Models\StoricoAttivitaSocio;
+use App\Models\Tessera;
 use App\Models\Utente;
 use App\Notifications\Quote\PreavvisoAddebitoNotification;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\QuotaGiaPagataException;
+use App\Services\Quote\AttivitaPagate;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\ScorporoIva;
@@ -188,10 +191,12 @@ class AddebitiSepa
     /**
      * Rimborso chiesto dal socio alla sua banca dopo l'esito: l'incasso resta
      * in prima nota con la restituzione accanto, e la quota torna da pagare.
+     *
+     * @return string|null cosa resta valido finché la segreteria non decide
      */
-    public function contesta(AddebitoSepa $addebito, string $data, Utente $utente): void
+    public function contesta(AddebitoSepa $addebito, string $data, Utente $utente): ?string
     {
-        DB::transaction(function () use ($addebito, $data, $utente): void {
+        return DB::transaction(function () use ($addebito, $data, $utente): ?string {
             $bloccato = AddebitoSepa::query()->with(['quota', 'distinta'])->lockForUpdate()->findOrFail($addebito->id);
             if (! $bloccato->isContestabile()) {
                 throw ValidationException::withMessages(['data' => 'Questo addebito non risulta incassato, o è troppo vecchio.']);
@@ -200,8 +205,9 @@ class AddebitiSepa
             $quota = $bloccato->quota;
             // Quota eliminata o pagata in altro modo: in prima nota non c'è questo incasso
             if ($quota === null || $quota->metodo_pagamento !== 'sepa' || $quota->data_pagamento?->isSameDay($bloccato->distinta?->addebito_il) !== true) {
-                return;
+                return null;
             }
+            $attivita = AttivitaPagate::origine($quota);
 
             // L'incasso passa dalla quota all'addebito, così un nuovo pagamento della quota si registra
             $incasso = Movimento::query()->where('origine_type', $quota->getMorphClass())->where('origine_id', $quota->id)->first();
@@ -226,6 +232,18 @@ class AddebitiSepa
             $this->verifiche->annullaPerQuota($quota);
             $quota->ricevuta()->get()->each->delete();
             $quota->update(['data_pagamento' => null, 'metodo_pagamento' => null]);
+            StoricoAttivitaSocio::create([
+                'associazione_id' => $quota->associazione_id, 'socio_id' => $quota->socio_id, 'utente_id' => $utente->id, 'data_attivita' => now(),
+                'tipo_attivita' => StoricoAttivitaSocio::PREFISSO_PAGAMENTI.' restituito',
+                'descrizione' => 'Addebito SEPA restituito dalla banca: '.$bloccato->descrizione.' è di nuovo da pagare.',
+            ]);
+
+            // Niente si toglie da solo: potrebbe già aver frequentato, o pagare domani
+            return match (true) {
+                $attivita !== null => $attivita->nomeAttivita(),
+                $quota->isAssociativa() && Tessera::query()->where('socio_id', $quota->socio_id)->where('anno_validita', $quota->anno)->where('stato', '!=', Tessera::STATO_ANNULLATA)->exists() => 'la tessera '.$quota->annoScritto(),
+                default => null,
+            };
         });
     }
 }

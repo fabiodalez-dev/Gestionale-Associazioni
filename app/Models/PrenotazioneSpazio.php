@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\AttivitaPagata;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * intervallo [dal, al] con rilevazione conflitti di overlap sullo stesso
  * spazio (scopeInConflittoCon).
  */
-class PrenotazioneSpazio extends Model
+class PrenotazioneSpazio extends Model implements AttivitaPagata
 {
     use BelongsToAssociazione;
     use HasDefaultActivityLog;
@@ -104,6 +105,19 @@ class PrenotazioneSpazio extends Model
             ->where('dal', '<', $al)
             ->where('al', '>', $dal)
             ->when($ignoraId !== null, fn (Builder $q) => $q->whereKeyNot($ignoraId));
+    }
+
+    /** L'orario è suo: il termine per pagare non lo libera più. */
+    public function quotaPagata(): void
+    {
+        if ($this->paga_entro !== null) {
+            $this->forceFill(['paga_entro' => null])->save();
+        }
+    }
+
+    public function nomeAttivita(): ?string
+    {
+        return in_array($this->stato, self::CHIUSI, true) ? null : 'la prenotazione di '.($this->spazio()->withoutGlobalScopes()->value('nome') ?? 'uno spazio').' del '.$this->quando();
     }
 
     /**

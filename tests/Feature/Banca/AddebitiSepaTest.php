@@ -7,6 +7,7 @@ use App\Models\MandatoSepa;
 use App\Models\Movimento;
 use App\Models\Quota;
 use App\Models\RigaBanca;
+use App\Models\Tessera;
 use App\Notifications\Quote\PreavvisoAddebitoNotification;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RiepilogoIva;
@@ -180,6 +181,29 @@ class AddebitiSepaTest extends TestCase
         // Pagata di nuovo, il nuovo incasso entra in prima nota
         app(PaymentService::class)->registerOfflinePayment($quote[1], 'bonifico', today()->toDateString());
         $this->assertSame(2, Movimento::query()->where('tipo', 'entrata')->where('importo', 40)->count());
+    }
+
+    public function test_restituita_la_quota_associativa_ricorda_la_tessera(): void
+    {
+        [$distinta, $quote] = $this->distinta(25, 40);
+        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $quote[0]->socio_id, 'anno_validita' => $quote[0]->anno]);
+        $quote[1]->forceFill(['categoria' => Quota::CATEGORIA_ALTRO])->save();
+        $this->travelTo(today()->addDays(16));
+        $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
+        $contesta = fn (Quota $q): string => (string) $this->post(route('sepa.contesta', $distinta->addebiti()->where('quota_id', $q->id)->sole()), ['data' => today()->toDateString()])->assertSessionHasNoErrors()->getSession()->get('success');
+        $this->assertStringContainsString('Resta valida la tessera '.$quote[0]->annoScritto(), $contesta($quote[0]));
+        $this->assertStringNotContainsString('Resta valida', $contesta($quote[1]));
+    }
+
+    public function test_restituita_non_dice_valida_una_tessera_annullata(): void
+    {
+        [$distinta, $quote] = $this->distinta(25);
+        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $quote[0]->socio_id, 'anno_validita' => $quote[0]->anno]);
+        $this->travelTo(today()->addDays(16));
+        $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
+        $tessera->update(['stato' => Tessera::STATO_ANNULLATA]);
+        $risposta = $this->post(route('sepa.contesta', $distinta->addebiti()->sole()), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString('Resta valida', (string) $risposta->getSession()->get('success'));
     }
 
     public function test_restituzione_prima_dell_estratto_conto_e_con_iva(): void

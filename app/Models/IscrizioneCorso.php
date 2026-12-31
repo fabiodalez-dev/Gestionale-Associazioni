@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\AttivitaPagata;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * corso e socio, in lista d'attesa oltre la capienza. La quota generata è
  * di categoria corso o centro estivo, mai associativa.
  */
-class IscrizioneCorso extends Model
+class IscrizioneCorso extends Model implements AttivitaPagata
 {
     use BelongsToAssociazione;
     use HasDefaultActivityLog;
@@ -88,6 +89,19 @@ class IscrizioneCorso extends Model
             'online' => 'boolean',
             'paga_entro' => 'datetime',
         ];
+    }
+
+    /** Il posto è suo: il termine per pagare non lo libera più, nemmeno se la banca restituisce l'addebito. */
+    public function quotaPagata(): void
+    {
+        if ($this->paga_entro !== null) {
+            $this->forceFill(['paga_entro' => null])->save();
+        }
+    }
+
+    public function nomeAttivita(): ?string
+    {
+        return $this->stato === self::STATO_RITIRATA ? null : 'l\'iscrizione a '.($this->corso()->withoutGlobalScopes()->value('nome') ?? 'un corso');
     }
 
     /**

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Backup\Events\BackupWasSuccessful;
+use Spatie\Backup\Notifications\EventHandler;
 use Throwable;
 
 /**
@@ -81,6 +82,8 @@ class RegistroBackup
             $this->chiudi($riga, $e->getMessage());
         } finally {
             $this->richiesta = null;
+            // L'opzione le spegne per tutto il processo, non solo per questo backup
+            EventHandler::enable();
         }
     }
 

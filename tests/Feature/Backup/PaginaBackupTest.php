@@ -25,6 +25,7 @@ use RuntimeException;
 use Spatie\Backup\Config\Config;
 use Spatie\Backup\Events\BackupHasFailed;
 use Spatie\Backup\Events\BackupWasSuccessful;
+use Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -112,6 +113,11 @@ class PaginaBackupTest extends TestCase
         $zip->close();
 
         $this->actingAs($this->super)->get(route('backup.index'))->assertOk()->assertSee($riga->file)->assertSee('Riuscito')->assertDontSee('Backup in coda');
+
+        // Questo non manda email, ma nello stesso processo il prossimo pianificato sì
+        Notification::fake();
+        event(new BackupWasSuccessful('local', 'Prova'));
+        Notification::assertSentTimes(BackupWasSuccessfulNotification::class, 1);
     }
 
     public function test_un_backup_fallito_per_caso_si_riprova_una_volta(): void

@@ -7,6 +7,7 @@ use App\Notifications\Accounts\ResetPasswordAccount;
 use App\Notifications\Accounts\VerificaEmailAccount;
 use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Privacy\ArchivioDatiPersonali;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Spatie\PersonalDataExport\ExportsPersonalData;
 use Spatie\PersonalDataExport\PersonalDataSelection;
@@ -223,6 +225,10 @@ class Account extends Authenticatable implements ExportsPersonalData, HasLocaleP
             PresaVisione::allTenants()->where('account_id', $this->id)->update(['confermata_da' => null]);
             Prenotazione::togliPartecipanti(Prenotazione::allTenants()->where('account_id', $this->id));
             Accesso::cancellaDi($this);
+            // Un link per la password chiesto e non usato è legato all'email: va tolto finché c'è
+            /** @var PasswordBroker $chiavi */
+            $chiavi = Password::broker('accounts');
+            $chiavi->deleteToken($this);
 
             $this->forceFill([
                 'nome' => 'Account',

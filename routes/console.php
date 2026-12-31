@@ -128,6 +128,13 @@ Schedule::command('queue:prune-batches', ['--hours' => 168])
     ->daily()
     ->withoutOverlapping();
 
+// Link per la password scaduti e mai usati: nella tabella c'è l'email in chiaro,
+// anche quella di prima se nel frattempo è cambiata. La tabella è una sola per
+// tutti gli accessi: si usa la scadenza più lunga
+Schedule::command('auth:clear-resets', [config('auth.passwords.utenti.expire') >= config('auth.passwords.accounts.expire') ? 'utenti' : 'accounts'])
+    ->daily()
+    ->withoutOverlapping();
+
 // Chiavi dell'API scadute da più di un giorno
 Schedule::command('token:pulisci')
     ->daily()

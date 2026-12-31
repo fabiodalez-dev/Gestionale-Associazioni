@@ -12,8 +12,12 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Notifications\Accounts\RichiestaSocioRicevuta;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 /**
@@ -153,6 +157,64 @@ class AreaRiservataPrivacySocioTest extends TestCase
             $account->id,
             $prenotazione->fresh()->account_id,
         );
+    }
+
+    public function test_la_cancellazione_toglie_il_link_per_la_password_chiesto_prima(): void
+    {
+        $email = $this->account->email;
+        $altra = Account::factory()->create(['associazione_id' => $this->associazione->id]);
+        $token = Password::broker('accounts')->createToken($this->account);
+        Password::broker('accounts')->createToken($altra);
+
+        $this->account->anonimizza();
+
+        // Resta solo quello di un'altra persona
+        $this->assertSame([$altra->email], DB::table('password_reset_tokens')->pluck('email')->all());
+
+        // Il link già arrivato per email non riapre niente
+        $this->post(route('pubblico.password.aggiorna', $this->associazione->slug), [
+            'token' => $token, 'email' => $email, 'password' => 'NuovapassworD1234', 'password_confirmation' => 'NuovapassworD1234',
+        ])->assertSessionHasErrors('email');
+    }
+
+    public function test_i_link_per_la_password_scaduti_si_cancellano_ogni_giorno(): void
+    {
+        DB::table('password_reset_tokens')->insert([
+            // Chiesto e mai usato, poi l'email è cambiata
+            ['email' => 'indirizzo-di-prima@circolo.example', 'token' => 'x', 'created_at' => now()->subHours(3)],
+            ['email' => 'appena-chiesto@circolo.example', 'token' => 'y', 'created_at' => now()->subMinutes(50)],
+        ]);
+        $eventi = array_values(array_filter(app(Schedule::class)->events(), fn (Event $e): bool => str_contains((string) $e->command, 'auth:clear-resets')));
+        $this->assertCount(1, $eventi);
+        $this->assertSame('0 0 * * *', $eventi[0]->expression);
+        $this->assertStringContainsString('utenti', (string) $eventi[0]->command);
+
+        $this->artisan('auth:clear-resets', ['name' => 'utenti'])->assertSuccessful();
+        $this->assertSame(['appena-chiesto@circolo.example'], DB::table('password_reset_tokens')->pluck('email')->all());
+    }
+
+    public function test_cancellato_o_disattivato_esce_anche_dagli_altri_dispositivi(): void
+    {
+        $entra = function (Account $account): void {
+            $this->post($this->urlTenant('login'), ['email' => $account->email, 'password' => 'passworD1234'])->assertSessionHasNoErrors();
+            auth()->forgetGuards();
+            $this->get($this->urlTenant('account/privacy'))->assertOk();
+            auth()->forgetGuards();
+            // Una richiesta vera riparte sempre dalla guard predefinita
+            auth()->shouldUse('web');
+        };
+
+        // La sessione qui aperta è quella dell'altro dispositivo: la cancellazione arriva da fuori
+        $entra($this->account);
+        $this->account->fresh()->anonimizza();
+        $this->get($this->urlTenant('account/privacy'))->assertRedirect($this->urlTenant('login'));
+        $this->assertGuest('account');
+
+        $disattivato = Account::factory()->create(['associazione_id' => $this->associazione->id, 'password' => 'passworD1234']);
+        $entra($disattivato);
+        $disattivato->fresh()->forceFill(['attivo' => false])->save();
+        $this->get($this->urlTenant('account/privacy/export'))->assertRedirect($this->urlTenant('login'));
+        $this->assertGuest('account');
     }
 
     // ── Diventa socio ────────────────────────────────────────────────

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Eventi;
 
 use App\Http\Requests\Concerns\CoordinateRitrovo;
+use App\Http\Requests\Concerns\SchedaUscita;
 use App\Models\Evento;
 use App\Models\Progetto;
 use App\Models\Spazio;
@@ -22,6 +23,7 @@ use Illuminate\Validation\Validator;
 class EventoRequest extends FormRequest
 {
     use CoordinateRitrovo;
+    use SchedaUscita;
 
     public function authorize(): bool
     {
@@ -38,6 +40,7 @@ class EventoRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->preparaCoordinate();
+        $this->preparaSchedaUscita();
         $evento = $this->route('evento');
         $evento = $evento instanceof Evento ? $evento : null;
 
@@ -83,6 +86,7 @@ class EventoRequest extends FormRequest
             'data_fine' => ['nullable', 'date', 'after_or_equal:data_evento'],
             'luogo' => ['nullable', 'string', 'max:255'],
             ...$this->regoleCoordinate(),
+            ...$this->regoleSchedaUscita(),
             // Sede vuota = evento di tutta l'associazione (non per gli utenti limitati a una sede)
             'sede_id' => SedeNelPerimetro::regole(Evento::currentAssociazioneId()),
             'descrizione' => ['nullable', 'string'],
@@ -205,6 +209,7 @@ class EventoRequest extends FormRequest
             'annullamento_entro_ore' => 'annullamento entro (ore)',
             'solo_soci' => 'riservato ai soci',
             'immagine_url' => 'immagine (URL)',
+            ...$this->nomiSchedaUscita(),
         ];
     }
 }

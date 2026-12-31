@@ -27,6 +27,7 @@
         @if (filled($evento->luogo))<br>Ritrovo: {{ $evento->luogo }}@endif
         @if ($evento->coordinate() !== null)<br>Coordinate: {{ $evento->coordinate() }}@endif
         @if ($foglio['posizioni'] !== null)<br>{{ collect($foglio['posizioni'])->map(fn ($n, $nome) => $nome.': '.$n)->join(' · ') }}@endif
+        @foreach ($evento->vociSchedaUscita() as $etichetta => $testo)<br>{{ $etichetta }}: {!! nl2br(e($testo)) !!}@endforeach
     </div>
     @foreach (['confermati' => 'Confermati', 'da_saldare' => 'Acconto versato, manca il saldo'] as $gruppo => $titolo)
         @continue($foglio[$gruppo] === [] && $gruppo === 'da_saldare')

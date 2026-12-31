@@ -1324,5 +1324,17 @@
     "Scarica (.ics)": "Herunterladen (.ics)",
     "Gli eventi riservati ai soci non ci sono: si vedono in questa pagina.": "Veranstaltungen nur für Mitglieder sind nicht enthalten: Sie sehen sie auf dieser Seite.",
     "Salta al contenuto principale": "Zum Hauptinhalt springen",
-    "Dichiarazione di accessibilità": "Erklärung zur Barrierefreiheit"
+    "Dichiarazione di accessibilità": "Erklärung zur Barrierefreiheit",
+    "Informazioni sull'uscita": "Informationen zum Ausflug",
+    "Difficoltà": "Schwierigkeit",
+    "Distanza": "Strecke",
+    "Salita": "Aufstieg",
+    "Durata": "Dauer",
+    "Equipaggiamento": "Ausrüstung",
+    "Accessibilità motoria": "Zugänglichkeit bei eingeschränkter Mobilität",
+    "Accessibilità sensoriale": "Zugänglichkeit bei Seh- oder Hörbehinderung",
+    "Arrivare con i mezzi pubblici": "Anreise mit öffentlichen Verkehrsmitteln",
+    "1 ora": "1 Std.",
+    ":ore ore": ":ore Std.",
+    "Equipaggiamento: :equipaggiamento": "Ausrüstung: :equipaggiamento"
 }

@@ -52,6 +52,7 @@ class SerieEventiService
         'luogo',
         'latitudine',
         'longitudine',
+        'scheda_uscita',
         'stato_pubblicazione',
         'capienza',
         'prezzo',

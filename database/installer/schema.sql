@@ -1851,6 +1851,7 @@ CREATE TABLE `eventi` (
   `telegram_inviato_at` timestamp NULL DEFAULT NULL,
   `latitudine` decimal(9,6) DEFAULT NULL,
   `longitudine` decimal(9,6) DEFAULT NULL,
+  `scheda_uscita` json DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `eventi_associazione_id_index` (`associazione_id`),
   KEY `eventi_assoc_stato_data_index` (`associazione_id`,`stato_pubblicazione`,`data_evento`),
@@ -6055,6 +6056,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_150001_add_promemoria_to_protocollo_table', 1),
 ('2026_12_31_150002_add_donazione_to_ricevute_table', 1),
 ('2026_12_31_160001_create_registri_archiviati_table', 1),
-('2026_12_31_160002_add_telegram_inviato_at_to_raccolte_and_mansioni_tables', 1);
+('2026_12_31_160002_add_telegram_inviato_at_to_raccolte_and_mansioni_tables', 1),
+('2026_12_31_170001_add_scheda_uscita_to_eventi_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

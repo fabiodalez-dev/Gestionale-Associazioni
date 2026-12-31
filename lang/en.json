@@ -1313,5 +1313,17 @@
     "Scarica (.ics)": "Download (.ics)",
     "Gli eventi riservati ai soci non ci sono: si vedono in questa pagina.": "Members-only events are not included: you can see them on this page.",
     "Salta al contenuto principale": "Skip to main content",
-    "Dichiarazione di accessibilità": "Accessibility statement"
+    "Dichiarazione di accessibilità": "Accessibility statement",
+    "Informazioni sull'uscita": "About this outing",
+    "Difficoltà": "Difficulty",
+    "Distanza": "Distance",
+    "Salita": "Ascent",
+    "Durata": "Duration",
+    "Equipaggiamento": "Equipment",
+    "Accessibilità motoria": "Mobility access",
+    "Accessibilità sensoriale": "Sensory access",
+    "Arrivare con i mezzi pubblici": "Getting there by public transport",
+    "1 ora": "1 hour",
+    ":ore ore": ":ore hours",
+    "Equipaggiamento: :equipaggiamento": "Equipment: :equipaggiamento"
 }

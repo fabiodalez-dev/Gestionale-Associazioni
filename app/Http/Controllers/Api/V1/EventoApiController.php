@@ -101,6 +101,7 @@ class EventoApiController extends Controller
                     'descrizione' => $evento->descrizione,
                     'data_evento' => $evento->data_evento->format('Y-m-d H:i:s'),
                     'luogo' => $evento->luogo,
+                    'scheda_uscita' => $evento->schedaUscita(),
                     'annullato' => $evento->isAnnullato(),
                 ];
 
@@ -152,6 +153,7 @@ class EventoApiController extends Controller
                 'descrizione' => $evento->descrizione,
                 'data_evento' => $evento->data_evento->format('Y-m-d H:i:s'),
                 'luogo' => $evento->luogo,
+                'scheda_uscita' => $evento->schedaUscita(),
                 'annullato' => $evento->isAnnullato(),
             ],
             ...($this->puo($request, 'eventi.partecipanti:read') ? ['partecipanti' => $partecipanti->map(fn (EventoPartecipante $p) => [

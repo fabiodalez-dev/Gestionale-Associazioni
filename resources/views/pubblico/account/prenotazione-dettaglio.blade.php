@@ -61,6 +61,7 @@
                             &middot; <a href="{{ $evento->mappa() }}" target="_blank" rel="noopener noreferrer">{{ __('Apri il ritrovo sulla mappa') }}</a>
                         @endif
                     </div>
+                    @include('pubblico.eventi._scheda-uscita')
 
                     <hr>
 

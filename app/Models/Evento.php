@@ -60,6 +60,33 @@ class Evento extends Model implements HasMedia
 
     public const DOCUMENTI_MAX = 10;
 
+    /** Voci della scheda dell'uscita, nell'ordine in cui si leggono (#424). */
+    public const SCHEDA_USCITA = [
+        'difficolta' => 'Difficoltà',
+        'distanza_km' => 'Distanza',
+        'dislivello_m' => 'Salita',
+        'durata_ore' => 'Durata',
+        'equipaggiamento' => 'Equipaggiamento',
+        'accessibilita_motoria' => 'Accessibilità motoria',
+        'accessibilita_sensoriale' => 'Accessibilità sensoriale',
+        'trasporto_pubblico' => 'Arrivare con i mezzi pubblici',
+    ];
+
+    /**
+     * Suggerimenti: la difficoltà resta un testo libero.
+     *
+     * @api letti dal modulo dell'evento
+     */
+    public const DIFFICOLTA_USCITA = [
+        'T - Turistico',
+        'E - Escursionistico',
+        'EE - Escursionisti esperti',
+        'EEA - Escursionisti esperti con attrezzatura',
+        'EAI - Ambiente innevato',
+        'Attività pratica leggera',
+        'Attività pratica impegnativa',
+    ];
+
     protected $table = 'eventi';
 
     /**
@@ -119,6 +146,8 @@ class Evento extends Model implements HasMedia
         'attestato',
         // Dati di chi partecipa e presa visione, chiesti alla prenotazione
         'dati_partecipanti',
+        // Difficoltà, equipaggiamento e accessibilità delle uscite
+        'scheda_uscita',
     ];
 
     /** Ciò che si vede su un calendario: se cambia, i calendari sostituiscono la voce. */
@@ -184,6 +213,7 @@ class Evento extends Model implements HasMedia
             'revisione' => 'integer',
             'attestato' => 'array',
             'dati_partecipanti' => 'array',
+            'scheda_uscita' => 'array',
             'telegram_inviato_at' => 'datetime',
         ];
     }
@@ -206,6 +236,69 @@ class Evento extends Model implements HasMedia
             'presa_visione' => trim((string) ($scelte['presa_visione'] ?? '')),
             'documento_id' => isset($scelte['documento_id']) ? (int) $scelte['documento_id'] : null,
         ];
+    }
+
+    /**
+     * Le voci scritte nella scheda dell'uscita, con i numeri come numeri; null se non ce n'è nessuna.
+     *
+     * @return non-empty-array<string, string|int|float>|null
+     */
+    public function schedaUscita(): ?array
+    {
+        $scritte = is_array($this->scheda_uscita) ? $this->scheda_uscita : [];
+        $scheda = [];
+        foreach (array_keys(self::SCHEDA_USCITA) as $campo) {
+            $voce = $scritte[$campo] ?? null;
+            if (is_scalar($voce) && filled($voce)) {
+                $scheda[$campo] = match ($campo) {
+                    'distanza_km', 'durata_ore' => (float) $voce,
+                    'dislivello_m' => (int) $voce,
+                    default => (string) $voce,
+                };
+            }
+        }
+
+        return $scheda === [] ? null : $scheda;
+    }
+
+    /**
+     * MySQL riordina le chiavi del JSON: le stesse voci in un altro ordine non
+     * sono una modifica.
+     *
+     * @param  array<string, mixed>|null  $scheda
+     */
+    public function setSchedaUscitaAttribute(?array $scheda): void
+    {
+        $prima = $this->scheda_uscita;
+        $dopo = $scheda;
+        if (is_array($prima) && is_array($dopo)) {
+            ksort($prima);
+            ksort($dopo);
+            if ($prima === $dopo) {
+                return;
+            }
+        }
+        $this->attributes['scheda_uscita'] = $scheda === null ? null : $this->castAttributeAsJson('scheda_uscita', $scheda);
+    }
+
+    /**
+     * La scheda dell'uscita da leggere: etichetta e testo, nella lingua della pagina.
+     *
+     * @return array<string, string>
+     */
+    public function vociSchedaUscita(): array
+    {
+        $voci = [];
+        foreach ($this->schedaUscita() ?? [] as $campo => $voce) {
+            $voci[(string) __(self::SCHEDA_USCITA[$campo])] = match ($campo) {
+                'distanza_km' => str_replace('.', ',', (string) $voce).' km',
+                'dislivello_m' => $voce.' m',
+                'durata_ore' => (float) $voce === 1.0 ? (string) __('1 ora') : (string) __(':ore ore', ['ore' => str_replace('.', ',', (string) $voce)]),
+                default => (string) $voce,
+            };
+        }
+
+        return $voci;
     }
 
     /** Prima di prenotare c'è la pagina dei dati di chi partecipa o delle condizioni da accettare? */

@@ -18,7 +18,10 @@ use App\Models\TurnoAssegnazione;
 use App\Models\VotazioneRiunione;
 use App\Services\Beneficiari\ServiziErogati;
 use App\Services\Economia\CalendarioEsercizi;
+use App\Services\Struttura\LogoAssociazione;
 use App\Services\VolontariTurni\ValoreVolontariato;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as Documento;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
@@ -41,7 +44,20 @@ class BilancioSocialeService
         private readonly StatisticheAnnualiService $statistiche,
         private readonly ServiziErogati $servizi,
         private readonly ValoreVolontariato $volontariato,
+        private readonly LogoAssociazione $logo,
     ) {}
+
+    public function pdf(BilancioSociale $bilancio, Associazione $associazione): Documento
+    {
+        // Stesso brand degli altri PDF: logo e colore dei moduli
+        return Pdf::loadView('relazioni.bilancio-sociale.pdf', [
+            'bilancio' => $bilancio->load('verbale'),
+            'associazione' => $associazione,
+            'logoImg' => $this->logo->imgPdf($associazione, 'height:90px; width:auto;'),
+            'colore' => $associazione->moduli()->colore_primario,
+            'immagini' => $this->immaginiPdf($bilancio),
+        ])->setOption('isRemoteEnabled', false);
+    }
 
     public function genera(Associazione $associazione, int $anno): BilancioSociale
     {

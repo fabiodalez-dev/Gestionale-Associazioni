@@ -6,10 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\Movimento;
 use App\Models\RaccoltaFondi;
-use App\Services\Struttura\LogoAssociazione;
+use App\Services\Economia\PdfContabili;
 use App\Support\Media\NomeFileSicuro;
 use App\Support\Media\RiduciImmagine;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -130,18 +129,11 @@ class RaccoltaFondiController extends Controller
         return redirect()->route('raccolte.show', $raccolta)->with('success', 'Movimento tolto dal rendiconto.');
     }
 
-    public function pdf(RaccoltaFondi $raccolta): Response
+    public function pdf(RaccoltaFondi $raccolta, PdfContabili $pdf): Response
     {
         $this->authorize('view', $raccolta);
 
-        $associazione = Associazione::query()->findOrFail($raccolta->associazione_id);
-
-        return Pdf::loadView('economia.raccolte.pdf', [
-            'raccolta' => $raccolta,
-            'movimenti' => $raccolta->movimenti()->orderBy('data')->get(),
-            'associazione' => $associazione,
-            'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, 'height:60px; width:auto;'),
-        ])->setOption('isRemoteEnabled', false)->download('raccolta-fondi-'.$raccolta->dal->toDateString().'.pdf');
+        return $pdf->raccolta(Associazione::query()->findOrFail($raccolta->associazione_id), $raccolta)->download('raccolta-fondi-'.$raccolta->dal->toDateString().'.pdf');
     }
 
     /**

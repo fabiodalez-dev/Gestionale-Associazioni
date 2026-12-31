@@ -84,6 +84,7 @@ Route::middleware(['auth', 'tenant'])->group(function (): void {
         Route::put('/{pratica}', [PraticaRegistroController::class, 'update'])->name('update');
         Route::delete('/{pratica}', [PraticaRegistroController::class, 'destroy'])->name('destroy');
         Route::get('/{pratica}/export', [PraticaRegistroController::class, 'export'])->name('export');
+        Route::get('/{pratica}/fascicolo', [PraticaRegistroController::class, 'fascicolo'])->name('fascicolo');
     });
 
     Route::prefix('safeguarding')->name('safeguarding.')->middleware('asd')->group(function (): void {

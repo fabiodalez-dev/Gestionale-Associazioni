@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AppuntamentoApiController;
 use App\Http\Controllers\Api\V1\AssociazioneApiController;
 use App\Http\Controllers\Api\V1\AttivitaApiController;
 use App\Http\Controllers\Api\V1\AzioneEsternaApiController;
+use App\Http\Controllers\Api\V1\BancaApiController;
 use App\Http\Controllers\Api\V1\DonazioneApiController;
 use App\Http\Controllers\Api\V1\HealthApiController;
 use App\Http\Controllers\Api\V1\IscrizioneApiController;
@@ -180,6 +181,11 @@ Route::get('/protocollo/{id}/allegati/{allegato}', [ProtocolloApiController::cla
     ->middleware(['throttle:api-v1', AuthenticateApiV1::class.':protocollo.allegati:read'])
     ->name('api.v1.protocollo.allegati.show');
 
+// Estratto conto della banca (#408)
+Route::get('/banca', [BancaApiController::class, 'index'])->middleware(['throttle:api-v1', AuthenticateApiV1::class.':banca:read'])->name('api.v1.banca.index');
+Route::post('/banca/importa', [BancaApiController::class, 'importa'])->middleware(['throttle:api-v1', AuthenticateApiV1::class.':banca:write'])->name('api.v1.banca.importa');
+Route::post('/banca/abbina', [BancaApiController::class, 'abbina'])->middleware(['throttle:api-v1', AuthenticateApiV1::class.':banca.abbinamenti:write'])->name('api.v1.banca.abbina');
+
 // Documenti ufficiali da archiviare altrove (#413)
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':verbali:read'])->group(function () use ($uuidPattern) {
     Route::get('/verbali', [VerbaleApiController::class, 'index'])->name('api.v1.verbali.index');
@@ -241,5 +247,5 @@ Route::any('/{path}', function () {
         'code' => 'method_not_allowed',
     ], 405);
 })
-    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|annunci|moduli|attivita|protocollo|verbali|registri|segreteria|appuntamenti|associazioni|azioni-esterne)(/.*)?')
+    ->where('path', '(tessere|soci|iscrizioni|quote|donazioni|prenotazioni|annunci|moduli|attivita|protocollo|verbali|registri|banca|segreteria|appuntamenti|associazioni|azioni-esterne)(/.*)?')
     ->name('api.v1.method-not-allowed');

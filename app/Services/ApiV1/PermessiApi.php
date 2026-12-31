@@ -25,7 +25,7 @@ final class PermessiApi
     public const ASSOCIAZIONI = 'associazioni:read';
 
     /** Dati di tutta l'associazione: non li legge il token di chi è limitato ad alcune sedi. */
-    private const DI_TUTTE_LE_SEDI = ['donazioni', 'donazioni.ricevute', 'moduli.risposte', 'protocollo', 'protocollo.allegati', 'verbali', 'verbali.pdf', 'registri.protocollo', 'registri.soci'];
+    private const DI_TUTTE_LE_SEDI = ['donazioni', 'donazioni.ricevute', 'moduli.risposte', 'protocollo', 'protocollo.allegati', 'verbali', 'verbali.pdf', 'registri.protocollo', 'registri.soci', 'banca', 'banca.abbinamenti'];
 
     /**
      * @var array<string, array{nome: string, azioni: array<string, array{descrizione: string, proprietario: string|list<string>|null}>}>
@@ -81,6 +81,13 @@ final class PermessiApi
         ]],
         'donazioni.ricevute' => ['nome' => 'Ricevute delle donazioni', 'azioni' => [
             self::LETTURA => ['descrizione' => 'PDF delle ricevute emesse, con nome e codice fiscale di chi ha donato; mai di quelle anonime', 'proprietario' => 'economia.view'],
+        ]],
+        'banca' => ['nome' => 'Estratto conto della banca', 'azioni' => [
+            self::LETTURA => ['descrizione' => 'Conti con il loro IBAN e numero di righe da abbinare, senza le causali', 'proprietario' => 'economia.view'],
+            self::SCRITTURA => ['descrizione' => 'Importazione di un estratto conto o di singole righe', 'proprietario' => 'economia.create'],
+        ]],
+        'banca.abbinamenti' => ['nome' => 'Abbinamento delle righe della banca', 'azioni' => [
+            self::SCRITTURA => ['descrizione' => 'Abbina le righe sicure: registra incassi e pagamenti di quote, fatture e rimborsi', 'proprietario' => 'economia.create'],
         ]],
         'moduli.risposte' => ['nome' => 'Moduli online', 'azioni' => [
             self::LETTURA => ['descrizione' => 'Elenco dei moduli e risposte ricevute, con i dati personali e i file', 'proprietario' => 'comunicazione.update'],

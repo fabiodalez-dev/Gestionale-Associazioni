@@ -42,6 +42,9 @@ class Scadenzario
 {
     public const TIPI = ['quota', 'documento', 'carica', 'scadenza'];
 
+    /** Righe mostrate fra i pagamenti scaduti: il totale li conta tutti. */
+    public const MASSIMO_ARRETRATI = 50;
+
     /**
      * Moduli con scadenze proprie: li vede chi può vedere il modello.
      *
@@ -59,7 +62,7 @@ class Scadenzario
         'iscrizione' => [['person-plus', 'warning', 'Iscrizione'], [RichiestaIscrizione::class]],
         'trasparenza' => [['journal-check', 'info', 'Trasparenza'], [ElencoTrasparenza::class]],
         'rimborsi-sportivi' => [['trophy', 'warning', 'Volontari sportivi'], [RimborsoSpese::class]],
-        'saldo' => [['calendar2-check', 'primary', 'Saldo evento'], [PagamentoPrenotazione::class]],
+        'saldo' => [['calendar2-check', 'primary', 'Pagamento evento'], [PagamentoPrenotazione::class]],
         'abilitazione' => [['patch-check', 'info', 'Abilitazione'], [Abilitazione::class]],
         'infortunio' => [['bandaid', 'danger', 'Infortunio'], [Sinistro::class]],
         'lotteria' => [['ticket-perforated', 'warning', 'Lotteria o pesca'], [ManifestazioneSorte::class]],
@@ -94,6 +97,38 @@ class Scadenzario
         }
 
         return $voci->merge($this->deiModuli($utente, $dal, $al, $tipo))->sortBy('data')->values();
+    }
+
+    /**
+     * Pagamenti scaduti prima di un giorno: restano da incassare qualunque sia
+     * il periodo che si guarda. I primi in elenco, il totale di tutti. Con un
+     * giorno futuro si fermano a ieri: gli altri non sono ancora scaduti.
+     *
+     * @return array{voci: Collection<int, array<string, mixed>>, numero: int, importo: float, prima: Carbon}
+     */
+    public function arretrati(Utente $utente, Carbon $prima, ?string $tipo = null): array
+    {
+        $voci = collect();
+        $numero = 0;
+        $importo = 0.0;
+        $prima = $prima->copy()->startOfDay()->min(today());
+        $ieri = $prima->copy()->subDay()->endOfDay();
+
+        if ($this->includi('quota', $tipo, $utente, 'quote.view')) {
+            $quote = Quota::query()->whereNull('data_pagamento')->whereDate('data_scadenza', '<=', $ieri->toDateString());
+            $numero += (clone $quote)->count();
+            $importo += (float) (clone $quote)->sum('importo');
+            $voci = $voci->concat($quote->with('socio')->orderBy('data_scadenza')->orderBy('id')->limit(self::MASSIMO_ARRETRATI)->get()->map($this->voceQuota(...)));
+        }
+
+        if (($tipo === null || $tipo === 'saldo') && $utente->can('viewAny', PagamentoPrenotazione::class)) {
+            $saldi = PagamentoPrenotazione::scadenze(Carbon::create(2000) ?? $ieri, $ieri);
+            $numero += count($saldi);
+            $importo += array_sum(array_column($saldi, 'importo'));
+            $voci = $voci->concat(array_map(fn (array $voce) => ['tipo' => 'saldo'] + $voce, $saldi));
+        }
+
+        return ['voci' => $voci->sortBy('data')->take(self::MASSIMO_ARRETRATI)->values(), 'numero' => $numero, 'importo' => round($importo, 2), 'prima' => $prima];
     }
 
     /**
@@ -143,14 +178,20 @@ class Scadenzario
             ->whereDate('data_scadenza', '<=', $al->toDateString())
             ->orderBy('data_scadenza')
             ->get()
-            ->map(fn (Quota $quota) => [
-                'tipo' => 'quota',
-                'titolo' => 'Quota '.$quota->annoScritto().' — '.($quota->socio !== null ? trim($quota->socio->cognome.' '.$quota->socio->nome) : 'socio eliminato'),
-                'dettaglio' => '€ '.number_format((float) $quota->importo, 2, ',', '.'),
-                'data' => $quota->data_scadenza,
-                'url' => route('quote.index', ['year' => $quota->anno]),
-            ])
+            ->map($this->voceQuota(...))
             ->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function voceQuota(Quota $quota): array
+    {
+        return [
+            'tipo' => 'quota',
+            'titolo' => ($quota->isAssociativa() ? 'Quota '.$quota->annoScritto() : $quota->tipo).' — '.($quota->socio !== null ? trim($quota->socio->cognome.' '.$quota->socio->nome) : 'socio eliminato'),
+            'dettaglio' => '€ '.number_format((float) $quota->importo, 2, ',', '.'),
+            'data' => $quota->data_scadenza,
+            'url' => route('quote.index', ['year' => $quota->anno] + ($quota->isAssociativa() ? [] : ['categoria' => $quota->categoria])),
+        ];
     }
 
     /**

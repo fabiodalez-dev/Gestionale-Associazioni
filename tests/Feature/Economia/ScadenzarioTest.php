@@ -8,6 +8,7 @@ use App\Models\DocumentoSocio;
 use App\Models\Quota;
 use App\Models\Scadenza;
 use App\Models\Socio;
+use App\Services\Economia\Scadenzario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -159,5 +160,42 @@ class ScadenzarioTest extends TestCase
 
         $response->assertOk();
         $this->assertCount(0, $response->viewData('voci'));
+    }
+
+    public function test_i_pagamenti_scaduti_si_vedono_qualunque_sia_il_periodo(): void
+    {
+        $socio = $this->creaSocio();
+        $this->creaQuota($socio, ['importo' => 30, 'data_scadenza' => now()->subYear()->toDateString()]);
+        $this->creaQuota($socio, ['importo' => 20, 'data_scadenza' => now()->subDay()->toDateString(), 'categoria' => Quota::CATEGORIA_ALTRO, 'tipo' => 'Divisa']);
+        $this->creaQuota($socio, ['importo' => 99, 'data_scadenza' => now()->subDay()->toDateString(), 'data_pagamento' => now()->toDateString()]);
+        $this->actingAs($this->admin);
+
+        $pagina = $this->get(route('scadenzario.index', ['dal' => now()->toDateString(), 'al' => now()->addMonth()->toDateString()]))->assertOk()
+            ->assertSee('data-arretrati="2"', false)->assertSee('2, € 50,00')->assertSee('Divisa — ');
+        $this->assertCount(0, $pagina->viewData('voci'));
+
+        // Guardando anche il passato non compaiono due volte
+        $pagina = $this->get(route('scadenzario.index', ['dal' => now()->subMonth()->toDateString()]));
+        $this->assertSame([1, 1], [$pagina->viewData('voci')->count(), $pagina->viewData('arretrati')['numero']]);
+        // Con un periodo che comincia nel futuro, quello che scade fra una settimana non è scaduto
+        $this->creaQuota($socio, ['importo' => 15, 'data_scadenza' => now()->addWeek()->toDateString()]);
+        $pagina = $this->get(route('scadenzario.index', ['dal' => now()->addMonth()->toDateString(), 'al' => now()->addMonths(2)->toDateString()]))
+            ->assertSee('scaduti prima del '.now()->format('d/m/Y').': 2, € 50,00');
+        $this->assertSame([0, 2], [$pagina->viewData('voci')->count(), $pagina->viewData('arretrati')['numero']]);
+        // Con un filtro che non riguarda i pagamenti non servono
+        $this->get(route('scadenzario.index', ['tipo' => 'documento']))->assertOk()->assertDontSee('data-arretrati', false);
+        $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('scadenzario.index'))->assertOk()->assertDontSee('data-arretrati', false);
+    }
+
+    public function test_dei_pagamenti_scaduti_se_ne_mostrano_cinquanta_ma_si_contano_tutti(): void
+    {
+        $socio = $this->creaSocio();
+        foreach (range(1, Scadenzario::MASSIMO_ARRETRATI + 2) as $n) {
+            $this->creaQuota($socio, ['importo' => 10, 'anno' => 2020, 'data_scadenza' => now()->subDays($n)->toDateString()]);
+        }
+        $arretrati = $this->actingAs($this->admin)->get(route('scadenzario.index'))->assertOk()->assertSee('Vedi tutte le quote da sollecitare')->viewData('arretrati');
+        $this->assertSame([52, 50, 520.0], [$arretrati['numero'], $arretrati['voci']->count(), $arretrati['importo']]);
+        // Prima i più vecchi
+        $this->assertSame(now()->subDays(52)->toDateString(), $arretrati['voci']->first()['data']->toDateString());
     }
 }

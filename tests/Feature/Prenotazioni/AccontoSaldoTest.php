@@ -10,6 +10,7 @@ use App\Models\PagamentoDaVerificare;
 use App\Models\PagamentoPrenotazione;
 use App\Models\Prenotazione;
 use App\Models\Ricevuta;
+use App\Models\RimborsoPrenotazione;
 use App\Models\Tutela;
 use App\Notifications\Prenotazioni\AccontoPagatoNotification;
 use App\Notifications\Prenotazioni\AnnullataNotification;
@@ -69,6 +70,63 @@ class AccontoSaldoTest extends TestCase
         $this->assertNotNull($parte);
 
         return $this->service()->onPagamentoParzialeCompletato($parte->id, $this->associazione->id, 'stripe', $transazione, $this->account->id);
+    }
+
+    public function test_acconto_e_saldo_nello_scadenzario_e_nella_scheda_del_socio(): void
+    {
+        $prenotazione = $this->service()->crea($this->account, $this->evento, 2);
+        $chi = trim($this->account->nome.' '.$this->account->cognome);
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $scheda = route('soci.show', $this->account->socio_id);
+        $this->get(route('scadenzario.index', ['tipo' => 'saldo']))->assertOk()->assertSee('Acconto di '.$chi)->assertSee('€ 30,00, ');
+        $this->get($scheda)->assertOk()->assertSee('In attesa di pagamento')->assertSee('Acconto, € 30,00');
+
+        $this->paga($prenotazione, 'pi_1');
+        $voci = $this->get(route('scadenzario.index', ['tipo' => 'saldo']))->assertOk()->viewData('voci');
+        $this->assertSame(['Saldo di '.$chi], $voci->pluck('titolo')->all());
+        $this->get($scheda)->assertOk()->assertSee('Saldo, € 70,00')->assertSee('entro il '.today()->addDays(20)->format('d/m/Y'));
+
+        // Il saldo scaduto resta in vista con qualunque periodo
+        $this->travel(21)->days();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $arretrati = $this->get(route('scadenzario.index'))->assertOk()->viewData('arretrati');
+        $this->assertSame([1, 70.0], [$arretrati['numero'], $arretrati['importo']]);
+
+        $this->paga($prenotazione, 'pi_2');
+        $this->assertSame(0, $this->get(route('scadenzario.index'))->viewData('arretrati')['numero']);
+        $this->get($scheda)->assertOk()->assertSee('data-eventi-pagati', false)->assertSee('€ 100,00')->assertDontSee('Saldo, €');
+    }
+
+    public function test_il_saldo_di_un_evento_eliminato_non_e_da_incassare(): void
+    {
+        $this->paga($this->service()->crea($this->account, $this->evento, 1), 'pi_1');
+        $this->evento->delete();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $this->assertCount(0, $this->get(route('scadenzario.index', ['tipo' => 'saldo']))->assertOk()->viewData('voci'));
+        $this->travel(25)->days();
+        $this->assertSame(0, $this->get(route('scadenzario.index'))->assertOk()->viewData('arretrati')['numero']);
+    }
+
+    public function test_nella_scheda_del_socio_si_vedono_i_rimborsi(): void
+    {
+        $prenotazione = $this->paga($this->service()->crea($this->account, $this->evento, 2), 'pi_1');
+        $rimborso = RimborsoPrenotazione::create(['associazione_id' => $this->associazione->id, 'evento_id' => $this->evento->id, 'prenotazione_id' => $prenotazione->id, 'versamento_id' => $prenotazione->id, 'importo' => 12, 'motivo' => 'Evento annullato']);
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $scheda = route('soci.show', $this->account->socio_id);
+        $this->get($scheda)->assertOk()->assertSee('da rimborsare € 12,00')->assertDontSee('rimborsati €');
+        $rimborso->update(['stato' => RimborsoPrenotazione::FATTO]);
+        $this->get($scheda)->assertOk()->assertSee('rimborsati € 12,00')->assertDontSee('da rimborsare');
+        $rimborso->update(['stato' => RimborsoPrenotazione::NON_DOVUTO]);
+        $this->get($scheda)->assertOk()->assertDontSee('rimborsati €')->assertDontSee('da rimborsare');
+    }
+
+    public function test_un_pagamento_non_fatto_in_tempo_non_resta_fra_quelli_da_incassare(): void
+    {
+        $this->service()->crea($this->account, $this->evento, 1);
+        $this->travel(2)->hours();
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        $pagina = $this->get(route('scadenzario.index'))->assertOk();
+        $this->assertSame([0, 0], [$pagina->viewData('voci')->count(), $pagina->viewData('arretrati')['numero']]);
     }
 
     public function test_acconto_poi_saldo(): void

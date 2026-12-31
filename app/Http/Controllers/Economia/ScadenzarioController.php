@@ -36,6 +36,7 @@ class ScadenzarioController extends Controller
 
         return view('economia.scadenzario.index', [
             'voci' => $scadenzario->voci($utente, $dal, $al, $tipo),
+            'arretrati' => $scadenzario->arretrati($utente, $dal, $tipo),
             'dal' => $dal,
             'al' => $al,
             'filtroTipo' => $tipo,

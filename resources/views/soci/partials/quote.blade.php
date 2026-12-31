@@ -71,3 +71,4 @@
     @endif
 @endif
 @include('soci.partials.incassa-insieme')
+@include('soci.partials.eventi-pagati')

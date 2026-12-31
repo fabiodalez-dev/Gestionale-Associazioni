@@ -13,7 +13,7 @@ interface HaScadenze
      *
      * @api chiamato da Scadenzario sulle classi di FONTI
      *
-     * @return list<array{titolo: string, dettaglio: string, data: \DateTimeInterface|null, url: string}>
+     * @return list<array{titolo: string, dettaglio: string, data: \DateTimeInterface|null, url: string, importo?: float}>
      */
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array;
 }

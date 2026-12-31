@@ -60,17 +60,31 @@ class PagamentoPrenotazione extends Model implements HaScadenze, Pagabile
 
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array
     {
-        return array_values(self::query()->where('tipo', self::SALDO)->whereNull('pagato_at')
+        $saldi = self::query()->where('tipo', self::SALDO)->whereNull('pagato_at')
             ->whereDate('entro', '>=', $dal)->whereDate('entro', '<=', $al)
-            // Passa dagli scope della prenotazione: ognuno vede gli eventi delle sue sedi
-            ->whereHas('prenotazione', fn ($q) => $q->where('stato', Prenotazione::STATO_ACCONTO_PAGATO))
+            // Passa dagli scope della prenotazione: ognuno vede gli eventi delle sue sedi. Di un evento eliminato non si chiede il saldo
+            ->whereHas('prenotazione', fn ($q) => $q->where('stato', Prenotazione::STATO_ACCONTO_PAGATO)->whereHas('evento'))
             ->with(['prenotazione.evento', 'prenotazione.account'])->orderBy('entro')->get()
             ->map(fn (self $saldo) => [
-                'titolo' => 'Saldo di '.trim($saldo->prenotazione?->account?->nome.' '.$saldo->prenotazione?->account?->cognome),
+                'titolo' => 'Saldo di '.$saldo->prenotazione?->nomePagante(),
                 'dettaglio' => '€ '.number_format((float) $saldo->importo, 2, ',', '.').', '.($saldo->prenotazione->evento->titolo ?? 'evento'),
                 'data' => $saldo->entro,
                 'url' => route('eventi.prenotazioni.index', ['evento' => $saldo->prenotazione?->evento_id, 'stato' => Prenotazione::STATO_ACCONTO_PAGATO]),
-            ])->all());
+                'importo' => (float) $saldo->importo,
+            ]);
+        // Acconti e pagamenti interi: passato il termine il posto si libera, quindi scaduti non ce ne sono
+        $attese = Prenotazione::query()->where('stato', Prenotazione::STATO_IN_ATTESA_PAGAMENTO)->where('scadenza_pagamento_at', '>=', now())
+            ->where('scadenza_pagamento_at', '>=', $dal)->where('scadenza_pagamento_at', '<=', $al)
+            ->whereHas('evento')->with(['evento', 'account', 'socioTutelato', 'pagamenti'])->orderBy('scadenza_pagamento_at')->get()
+            ->map(fn (Prenotazione $p) => [
+                'titolo' => ($p->pagamentoDovuto() === null ? 'Pagamento di ' : 'Acconto di ').$p->nomePagante(),
+                'dettaglio' => '€ '.number_format($p->importoDovuto(), 2, ',', '.').', '.($p->evento->titolo ?? 'evento'),
+                'data' => $p->scadenza_pagamento_at,
+                'url' => route('eventi.prenotazioni.index', ['evento' => $p->evento_id, 'stato' => Prenotazione::STATO_IN_ATTESA_PAGAMENTO]),
+                'importo' => $p->importoDovuto(),
+            ]);
+
+        return array_values($saldi->concat($attese)->all());
     }
 
     public function getPagabileId(): string

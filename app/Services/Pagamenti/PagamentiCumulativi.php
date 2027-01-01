@@ -6,7 +6,6 @@ use App\Models\Account;
 use App\Models\AddebitoSepa;
 use App\Models\PagamentoCumulativo;
 use App\Models\PagamentoCumulativoRiga;
-use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tutela;
@@ -29,7 +28,7 @@ class PagamentiCumulativi
     /** Un pagamento mai completato si toglie dopo questi giorni. */
     private const GIORNI_ABBANDONATO = 180;
 
-    public function __construct(private readonly PaymentService $pagamenti) {}
+    public function __construct(private readonly PaymentService $pagamenti, private readonly CodicePagamento $codici) {}
 
     /**
      * Le stesse quote che questa persona può già pagare online una per una: le
@@ -95,7 +94,7 @@ class PagamentiCumulativi
                 'associazione_id' => $chi->associazione_id,
                 'account_id' => $chi instanceof Account ? $chi->id : null,
                 'socio_id' => $chi instanceof Socio ? $chi->id : null,
-                'codice' => $this->codice($chi->associazione_id),
+                'codice' => $this->codici->libero($chi->associazione_id),
                 'importo' => $quote->sum(fn (Quota $q): int => (int) round((float) $q->importo * 100)) / 100,
             ]);
             foreach ($quote as $posizione => $quota) {
@@ -191,17 +190,5 @@ class PagamentiCumulativi
             }
         }
         $this->pagamenti->riepilogoPagamentoUnico($pagamento);
-    }
-
-    /** Come il codice delle quote, e mai uguale a uno di quelli. */
-    private function codice(string $associazioneId): string
-    {
-        $alfabeto = Prenotazione::ALFABETO_CODICE;
-        do {
-            $codice = implode('', array_map(fn () => $alfabeto[random_int(0, strlen($alfabeto) - 1)], range(1, 8)));
-        } while (PagamentoCumulativo::allTenants()->where('associazione_id', $associazioneId)->where('codice', $codice)->exists()
-            || Quota::allTenants()->where('associazione_id', $associazioneId)->where('codice_pagamento', $codice)->exists());
-
-        return $codice;
     }
 }

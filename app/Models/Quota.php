@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Services\Pagamenti\CodicePagamento;
 use App\Services\Pagamenti\ConPagatore;
 use App\Services\Pagamenti\Pagabile;
 use App\Support\ModalitaAsdAttiva;
@@ -144,7 +145,7 @@ class Quota extends Model implements Pagabile
         // rinnovi, pagamenti): chi la deve mostrare la chiede con conAnnullate()
         static::addGlobalScope('annullate', fn (Builder $query) => $query->whereNull($query->qualifyColumn('annullata_at')));
         static::creating(function (self $quota): void {
-            $quota->codice_pagamento ??= self::nuovoCodicePagamento();
+            $quota->codice_pagamento ??= app(CodicePagamento::class)->libero((string) $quota->associazione_id);
         });
         // La data di pagamento decide: la colonna `stato` la segue sempre,
         // anche per contanti, bonifici, addebiti SEPA e addebiti restituiti
@@ -166,20 +167,12 @@ class Quota extends Model implements Pagabile
         });
     }
 
-    /** 8 caratteri senza quelli che si confondono; l'indice unico rifiuta un doppione. */
-    private static function nuovoCodicePagamento(): string
-    {
-        $alfabeto = Prenotazione::ALFABETO_CODICE;
-
-        return implode('', array_map(fn () => $alfabeto[random_int(0, strlen($alfabeto) - 1)], range(1, 8)));
-    }
-
     /** Codice per la causale del bonifico; le quote nate prima della 0.8.0 lo ricevono qui. */
     public function codicePagamento(): string
     {
         if ($this->codice_pagamento === null) {
             // Solo se è ancora vuoto: due richieste insieme danno lo stesso codice
-            self::query()->withoutGlobalScopes()->whereKey($this->id)->whereNull('codice_pagamento')->update(['codice_pagamento' => self::nuovoCodicePagamento()]);
+            self::query()->withoutGlobalScopes()->whereKey($this->id)->whereNull('codice_pagamento')->update(['codice_pagamento' => app(CodicePagamento::class)->libero((string) $this->associazione_id)]);
             $this->codice_pagamento = self::query()->withoutGlobalScopes()->whereKey($this->id)->value('codice_pagamento');
             $this->syncOriginalAttribute('codice_pagamento');
         }

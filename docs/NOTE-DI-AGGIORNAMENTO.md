@@ -2,6 +2,17 @@
 
 Che cosa controllare dopo l'aggiornamento a ogni versione, dalla più recente. Le note dell'ultima sono nel [README](../README.md#aggiornamenti); le novità complete nel [CHANGELOG](../CHANGELOG.md).
 
+## Aggiornare alla 0.25.0
+
+Nessuna migration e nessuna variabile da cambiare: chi ha già il gestionale su un hosting aggiorna come sempre, e Docker non lo riguarda. Tieni presente solo che:
+
+- **un plugin che si dichiara solo per la 0.24** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.25;
+- **chi vuole passare a Docker** segue [questa procedura](DOCKER.md#passare-da-un-hosting-a-docker-o-ripristinare-un-backup): serve un backup completo, con la stessa `APP_KEY`.
+
+Se arrivi da una versione precedente alla 0.24.1, leggi prima le [note delle versioni in mezzo](#aggiornare-alla-0241).
+
+L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
+
 ## Aggiornare alla 0.24.1
 
 Otto correzioni di sicurezza e privacy, senza migration e senza variabili da cambiare. Dopo l'aggiornamento:

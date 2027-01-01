@@ -146,7 +146,7 @@ class PrevisioneCassa
         $calendario = CalendarioEsercizi::delTenant();
         [$dal, $al] = $calendario->giorni($calendario->corrente() - 1);
         $calcola = function (string $confronto) use ($dal, $al): ?int {
-            $totali = Quota::query()->where('categoria', $confronto, Quota::CATEGORIA_ASSOCIATIVA)
+            $totali = Quota::query()->senzaCestinati()->where('categoria', $confronto, Quota::CATEGORIA_ASSOCIATIVA)
                 ->whereDate('data_scadenza', '>=', $dal)->whereDate('data_scadenza', '<=', $al)
                 ->selectRaw('SUM(importo) as attese, SUM(CASE WHEN data_pagamento IS NULL THEN 0 ELSE importo END) as pagate')->toBase()->first();
             $attese = ScorporoIva::inCentesimi($totali->attese ?? 0);

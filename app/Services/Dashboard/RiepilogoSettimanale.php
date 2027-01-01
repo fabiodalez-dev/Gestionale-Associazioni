@@ -92,7 +92,7 @@ class RiepilogoSettimanale
     /** @return array{titolo: string, testo: string, url: string}|null */
     private function quoteScadute(): ?array
     {
-        return $this->quote('Quote scadute e non pagate', Quota::query()->conStato(Quota::STATO_SCADUTA), Quota::STATO_SCADUTA);
+        return $this->quote('Quote scadute e non pagate', Quota::query()->senzaCestinati()->conStato(Quota::STATO_SCADUTA), Quota::STATO_SCADUTA);
     }
 
     /**

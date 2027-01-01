@@ -58,8 +58,8 @@ class SollecitoQuoteController extends Controller
             'quote' => $quote,
             'solleciti' => $this->solleciti->statoSolleciti($quote->items()),
             'filtroCategoria' => $categoria,
-            'categorie' => Quota::query()->whereNull('data_pagamento')->distinct()->pluck('categoria'),
-            'anni' => Quota::query()->whereNull('data_pagamento')
+            'categorie' => Quota::query()->senzaCestinati()->whereNull('data_pagamento')->distinct()->pluck('categoria'),
+            'anni' => Quota::query()->senzaCestinati()->whereNull('data_pagamento')
                 ->select('anno')->distinct()->orderByDesc('anno')->pluck('anno'),
             'filtroAnno' => $request->query('anno', 'Tutti'),
             'annoSociale' => AnnoSociale::delTenant(),

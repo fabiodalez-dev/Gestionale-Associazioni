@@ -115,7 +115,7 @@ class Scadenzario
         $ieri = $prima->copy()->subDay()->endOfDay();
 
         if ($this->includi('quota', $tipo, $utente, 'quote.view')) {
-            $quote = Quota::query()->whereNull('data_pagamento')->whereDate('data_scadenza', '<=', $ieri->toDateString());
+            $quote = Quota::query()->senzaCestinati()->whereNull('data_pagamento')->whereDate('data_scadenza', '<=', $ieri->toDateString());
             $numero += (clone $quote)->count();
             $importo += (float) (clone $quote)->sum('importo');
             $voci = $voci->concat($quote->with('socio')->orderBy('data_scadenza')->orderBy('id')->limit(self::MASSIMO_ARRETRATI)->get()->map($this->voceQuota(...)));
@@ -171,7 +171,7 @@ class Scadenzario
      */
     private function quote(Carbon $dal, Carbon $al): array
     {
-        return Quota::query()
+        return Quota::query()->senzaCestinati()
             ->with('socio')
             ->whereNull('data_pagamento')
             ->whereDate('data_scadenza', '>=', $dal->toDateString())

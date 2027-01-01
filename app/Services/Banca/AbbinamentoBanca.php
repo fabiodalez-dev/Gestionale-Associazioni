@@ -215,7 +215,7 @@ class AbbinamentoBanca
         // Documenti dei bonifici che la banca cita con il nostro identificativo
         $citati = Bonifico::query()->whereKey($righe->map(fn (RigaBanca $r) => self::bonificoCitato($r))->filter()->values()->all())->pluck('documento_id', 'id');
         $quote = $vede(Quota::class)
-            ? Quota::query()->with('socio')->whereNull('data_pagamento')->whereIn('importo', $importi)->orderBy('data_scadenza')->limit(2000)->get()
+            ? Quota::query()->with(['socio' => fn ($q) => $q->withTrashed()])->whereNull('data_pagamento')->whereIn('importo', $importi)->orderBy('data_scadenza')->limit(2000)->get()
             : collect();
         // Da incassare, o già incassati con un bonifico non ancora abbinato; solo se si vedono tutte le quote
         $cumulativi = $vede(Quota::class)
@@ -313,7 +313,9 @@ class AbbinamentoBanca
             foreach ($entrata ? $quote : [] as $q) {
                 // Il codice nella causale vince sui nomi: può pagare un familiare o chiunque altro
                 $conCodice = $q->id === $citata;
-                if ($uguale((float) $q->importo) && ($conCodice || self::nomina($testo, $q->socio?->cognome))) {
+                // La quota aperta di chi è nel cestino si propone solo con il suo codice
+                $perNome = $q->socio?->deleted_at === null;
+                if ($uguale((float) $q->importo) && ($conCodice || $perNome && self::nomina($testo, $q->socio?->cognome))) {
                     $trovato = $conCodice || ($citata === null && ! $citaAltra && (self::nomina($testo, $q->socio?->nome) || self::nomina($testo, $q->socio?->codice_fiscale)));
                     $voci[] = ['valore' => 'quota:'.$q->id, 'etichetta' => 'Quota '.$q->annoScritto().' di '.$q->socio?->nome_completo, 'sicura' => $trovato, 'dubbia' => $dubbia($q->socio?->cognome), 'peso' => $conCodice ? -1 : ($trovato ? 0 : 5)];
                 }

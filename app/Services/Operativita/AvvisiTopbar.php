@@ -83,7 +83,7 @@ class AvvisiTopbar
             $this->voce(TessereInScadenza::soci($associazione), 'tessera'.$entro, 'tessere'.$entro, 'bi-hourglass-split', 'tone-3', $this->ha($utente, 'soci.view') ? TessereInScadenza::elenco() : route('campagna-rinnovi.index'));
         }
         if ($this->ha($utente, 'quote.view')) {
-            $this->voce(Quota::query()->whereNull('data_pagamento')->whereDate('data_scadenza', '<', now()->startOfDay())->count(), 'quota scaduta non pagata', 'quote scadute non pagate', 'bi-exclamation-triangle', 'tone-danger', route('quote.index', ['status' => Quota::STATO_SCADUTA]));
+            $this->voce(Quota::query()->senzaCestinati()->whereNull('data_pagamento')->whereDate('data_scadenza', '<', now()->startOfDay())->count(), 'quota scaduta non pagata', 'quote scadute non pagate', 'bi-exclamation-triangle', 'tone-danger', route('quote.index', ['status' => Quota::STATO_SCADUTA]));
         }
     }
 

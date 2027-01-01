@@ -64,7 +64,7 @@ class PanoramicaDashboard
                 'etichetta_precedente' => $annoSociale->etichetta($anno - 1),
                 'incassato_anno' => $incassatoAnno,
                 'variazione' => $this->variazione($incassatoAnno, $incassatoPrecedente),
-                'da_incassare' => (float) Quota::query()->whereNull('data_pagamento')->where('anno', $anno)->sum('importo'),
+                'da_incassare' => (float) Quota::query()->senzaCestinati()->whereNull('data_pagamento')->where('anno', $anno)->sum('importo'),
                 // Modalità ASD/SSD: incassato per categoria di quota (null se spenta)
                 'per_categoria' => $this->asd->incassatoPerCategoria($anno),
             ];

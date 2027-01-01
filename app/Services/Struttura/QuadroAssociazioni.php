@@ -63,7 +63,7 @@ class QuadroAssociazioni
         $oggi = OraItaliana::adesso()->startOfDay();
         $anno = $oggi->year;
         $attive = fn (): Builder => Scadenza::allTenants()->where('stato', Scadenza::STATO_ATTIVA);
-        $quote = fn (): Builder => Quota::allTenants()->withoutGlobalScope('sede')->associative()->where('anno', $anno);
+        $quote = fn (): Builder => Quota::allTenants()->withoutGlobalScope('sede')->associative()->senzaCestinati()->where('anno', $anno);
 
         return [
             'soci' => Socio::allTenants()->withoutGlobalScope('sede')->where('stato', Socio::STATO_ATTIVO),

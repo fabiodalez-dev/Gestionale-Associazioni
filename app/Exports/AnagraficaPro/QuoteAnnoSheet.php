@@ -30,10 +30,10 @@ class QuoteAnnoSheet implements FromQuery, ShouldAutoSize, WithHeadings, WithMap
 
     public function query(): Builder
     {
-        return Quota::allTenants()
+        return Quota::allTenants()->senzaCestinati()
             ->where('associazione_id', $this->associazione->id)
             ->where('anno', $this->anno)
-            ->with('socio')
+            ->with(['socio' => fn ($q) => $q->withTrashed()])
             ->orderBy('created_at');
     }
 

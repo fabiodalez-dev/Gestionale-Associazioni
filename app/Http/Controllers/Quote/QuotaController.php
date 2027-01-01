@@ -50,12 +50,12 @@ class QuotaController extends Controller
 
         $oggi = now()->startOfDay();
 
-        $quote = $filtro->applica(Quota::query())
+        $quote = $filtro->applica(Quota::query()->senzaCestinati())
             ->with(['socio' => fn ($q) => $q->withTrashed()])
             ->orderByDesc('data_scadenza')
             ->paginate(25)->withQueryString();
 
-        $anni = Quota::query()->distinct()->orderByDesc('anno')->pluck('anno');
+        $anni = Quota::query()->senzaCestinati()->distinct()->orderByDesc('anno')->pluck('anno');
 
         $config = PaymentGatewaySetting::forTenant(session('associazione_id'));
         // Check forte uniformato (§4.6 spec): bottoni mostrati solo se il gateway è davvero operativo
@@ -66,7 +66,7 @@ class QuotaController extends Controller
         // la stagione sportiva per le ASD a stagione, issue #83)
         $annoSociale = AnnoSociale::delTenant();
         $annoKpi = $filtro->annoScelto() ?? $annoSociale->corrente();
-        $base = fn () => Quota::query()->where('anno', $annoKpi);
+        $base = fn () => Quota::query()->senzaCestinati()->where('anno', $annoKpi);
         $incassato = (float) $base()->whereNotNull('data_pagamento')->sum('importo');
         $incassatoPrecedente = (float) Quota::query()->where('anno', $annoKpi - 1)->whereNotNull('data_pagamento')->sum('importo');
         $kpi = [
@@ -80,7 +80,7 @@ class QuotaController extends Controller
             'pagate' => $base()->whereNotNull('data_pagamento')->count(),
             'online' => $base()->whereNotNull('data_pagamento')->whereIn('metodo_pagamento', ['stripe', 'paypal', 'satispay', 'carta'])->count(),
         ];
-        $perAnno = fn () => $filtro->senzaStato(Quota::query());
+        $perAnno = fn () => $filtro->senzaStato(Quota::query()->senzaCestinati());
         $conteggiStato = [
             'Tutti' => $perAnno()->count(),
             Quota::STATO_PAGATA => $perAnno()->conStato(Quota::STATO_PAGATA)->count(),
@@ -139,7 +139,7 @@ class QuotaController extends Controller
         $this->authorize('viewAny', Quota::class);
 
         $filtro = FiltroQuote::daRichiesta($request);
-        $query = $filtro->applica(Quota::query())->with(['socio' => fn ($q) => $q->withTrashed()])
+        $query = $filtro->applica(Quota::query()->senzaCestinati())->with(['socio' => fn ($q) => $q->withTrashed()])
             ->orderBy('anno')->orderBy('data_scadenza')->orderBy('id');
         $socio = null;
         if ($request->has('socio')) {

@@ -42,7 +42,7 @@ class BonificiController extends Controller
             'pagabili' => $pagabili,
             'altri' => $altri,
             'conti' => $this->conti()->get(),
-            'distinte' => DistintaBonifici::query()->withCount('bonifici')->orderByRaw('eseguita_il is not null')->orderByDesc('esecuzione_il')->orderByDesc('created_at')->paginate(25),
+            'distinte' => DistintaBonifici::query()->with('bonifici')->orderByRaw('eseguita_il is not null')->orderByDesc('esecuzione_il')->orderByDesc('created_at')->paginate(25),
             'associazione' => $this->associazione(),
         ]);
     }

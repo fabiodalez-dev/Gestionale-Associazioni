@@ -302,6 +302,9 @@ class BonificiInUscitaTest extends TestCase
         $this->assertNull($respinta->refresh()->pagata_il);
         $this->assertSame('2027-03-11', $distinta->refresh()->eseguita_il?->toDateString());
         $this->assertEquals(146.5, $distinta->addebitato());
+        foreach ([route('bonifici.index'), route('bonifici.show', $distinta)] as $pagina) {
+            $this->get($pagina)->assertOk()->assertSee('€ 146,50 su € 186,50 (1 respinto)');
+        }
         $movimenti = Movimento::query()->get();
         $this->assertEqualsCanonicalizing([24.5, 122.0], $movimenti->map(fn (Movimento $m) => (float) $m->importo)->all());
         $this->assertSame([[$this->conto->id, 'bonifico', '2027-03-11']], $movimenti->map(fn (Movimento $m) => [$m->conto_id, $m->metodo, $m->data->toDateString()])->unique()->values()->all());
@@ -373,7 +376,8 @@ class BonificiInUscitaTest extends TestCase
         // Il file era già in banca: non si riscarica e la distinta resta
         $this->get(route('bonifici.file', $distinta))->assertForbidden();
         $this->delete(route('bonifici.destroy', $distinta))->assertForbidden();
-        $this->get(route('bonifici.show', $distinta))->assertOk()->assertSee('Annullato')->assertDontSee('Scarica il file');
+        $this->get(route('bonifici.show', $distinta))->assertOk()->assertSee('Annullato')->assertDontSee('Scarica il file')
+            ->assertSee('€ 0,00 su € 146,50 (2 annullati)');
         $this->assertNotSame($distinta->id, $this->distinta($fattura, $rimborso)->id);
     }
 
@@ -388,6 +392,7 @@ class BonificiInUscitaTest extends TestCase
         $this->get(route('bonifici.file', $distinta))->assertForbidden();
         $this->delete(route('bonifici.destroy', $distinta))->assertForbidden();
         $this->assertSame(24.5, $distinta->load('bonifici')->addebitato());
+        $this->get(route('bonifici.index'))->assertOk()->assertSee('€ 24,50 su € 146,50 (1 annullato)');
     }
 
     public function test_se_conto_o_importo_cambiano_dopo_aver_letto_la_pagina_la_scelta_non_vale_piu(): void

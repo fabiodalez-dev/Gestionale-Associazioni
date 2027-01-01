@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Banca;
 
+use App\Models\AddebitoSepa;
 use App\Models\DistintaSepa;
 use App\Models\MandatoSepa;
 use App\Models\Movimento;
@@ -151,6 +152,46 @@ class AddebitiSepaTest extends TestCase
         $this->assertNotNull($quote[0]->refresh()->data_pagamento);
         $this->assertNotNull($quote[1]->refresh()->data_pagamento);
         $this->assertSame(65.0, (float) Movimento::query()->sum('importo'));
+    }
+
+    public function test_il_totale_toglie_gli_insoluti_solo_dopo_l_esito(): void
+    {
+        [$distinta] = $this->distinta(25, 40);
+        $pagine = [route('sepa.index'), route('sepa.show', $distinta)];
+        foreach ($pagine as $pagina) {
+            $this->get($pagina)->assertOk()->assertSee('€ 65,00')->assertDontSee(' su € 65,00');
+        }
+
+        $this->travelTo(today()->addDays(16));
+        $insoluto = $distinta->addebiti()->where('importo', 40)->sole();
+        $this->post(route('sepa.esito', $distinta), ['insoluti' => [$insoluto->id]])->assertSessionHasNoErrors();
+        foreach ($pagine as $pagina) {
+            $this->get($pagina)->assertOk()->assertSee('€ 25,00 su € 65,00 (1 insoluto)');
+        }
+
+        // Restituita dopo: l'accredito della banca resta quello
+        $incassato = $distinta->addebiti()->where('importo', 25)->sole();
+        $this->post(route('sepa.contesta', $incassato), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->get(route('sepa.show', $distinta))->assertOk()->assertSee('€ 25,00 su € 65,00 (1 insoluto)')->assertSee('Restituito');
+
+        // Il socio si elimina per sempre, e con lui il suo addebito: era stato incassato, il totale non scende
+        $incassato->mandato->socio->forceDelete();
+        $this->assertSame(1, $distinta->addebiti()->count());
+        foreach ($pagine as $pagina) {
+            $this->get($pagina)->assertOk()->assertSee('€ 25,00 su € 65,00 (1 insoluto)');
+        }
+    }
+
+    public function test_l_elenco_non_carica_gli_addebiti_di_ogni_distinta(): void
+    {
+        $this->distinta(25, 40);
+        $caricati = 0;
+        AddebitoSepa::retrieved(function () use (&$caricati): void {
+            $caricati++;
+        });
+
+        $this->get(route('sepa.index'))->assertOk()->assertSee('€ 65,00')->assertSee('<td>2</td>', false);
+        $this->assertSame(0, $caricati);
     }
 
     public function test_conta_l_importo_addebitato_e_la_restituzione_riapre_la_quota(): void

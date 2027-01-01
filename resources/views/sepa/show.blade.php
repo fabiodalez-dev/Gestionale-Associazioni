@@ -16,7 +16,7 @@
         @endcan
     </div>
 </div>
-<p>{{ $addebiti->count() }} addebiti, totale {{ $euro($distinta->totale) }}.</p>
+<p>{{ $addebiti->count() }} addebiti, totale {{ $distinta->totaleScritto() }}.</p>
 @if ($superati->isNotEmpty() && $distinta->addebito_il->isFuture())
     <div class="alert alert-warning">
         <p class="mb-1">Questi addebiti non vanno più mandati:</p>

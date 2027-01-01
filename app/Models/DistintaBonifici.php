@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Support\OraItaliana;
 use App\Support\ScorporoIva;
+use App\Support\TotaleDistinta;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -65,6 +66,19 @@ class DistintaBonifici extends Model
     {
         return $this->bonifici->whereNotIn('esito', [Bonifico::ESITO_RESPINTO, Bonifico::ESITO_ANNULLATO])
             ->sum(fn (Bonifico $b) => ScorporoIva::inCentesimi($b->importo)) / 100;
+    }
+
+    /**
+     * Totale senza i bonifici respinti o annullati, per le pagine.
+     *
+     * @api usato dalle viste
+     */
+    public function totaleScritto(): string
+    {
+        return TotaleDistinta::scritto($this->totale, $this->addebitato(), [
+            'respinto' => $this->bonifici->where('esito', Bonifico::ESITO_RESPINTO)->count(),
+            'annullato' => $this->bonifici->where('esito', Bonifico::ESITO_ANNULLATO)->count(),
+        ]);
     }
 
     /** La banca ha già risposto per almeno un bonifico, anche solo respingendolo: il file non si rifà e la distinta non si elimina. */

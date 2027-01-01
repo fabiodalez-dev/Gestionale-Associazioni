@@ -15,6 +15,7 @@ use App\Services\SpaziRisorse\ConflittoSpazioEvento;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
@@ -60,6 +61,11 @@ class EventoController extends Controller
         if ($request->filled('edit')) {
             $editEvento = Evento::query()->find($request->query('edit'));
         }
+        // Il modulo serve a creare e a modificare: si mostra a chi può inviarlo
+        if ($editEvento !== null && Gate::denies('update', $editEvento)) {
+            $editEvento = null;
+        }
+        $conModulo = $editEvento !== null || Gate::allows('create', Evento::class);
 
         // Associazione corrente: serve per il link "anteprima pubblica"
         // /a/{slug}/eventi/{id} (mostrato solo se lo slug esiste)
@@ -70,6 +76,7 @@ class EventoController extends Controller
         return view('eventi.index', [
             'eventi' => $eventi,
             'editEvento' => $editEvento,
+            'conModulo' => $conModulo,
             'search' => $search,
             'conLezioni' => $conLezioni,
             'haLezioni' => $haLezioni,

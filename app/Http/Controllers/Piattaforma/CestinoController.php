@@ -167,7 +167,8 @@ class CestinoController extends Controller
     /**
      * Tipi che l'utente può vedere: abilità viewAny della Policy del modulo
      * (permesso spatie <modulo>.view con fallback per ruolo, come il resto
-     * dell'app quando i permessi non sono seedati).
+     * dell'app quando i permessi non sono seedati). I soci eliminati, con nome
+     * ed email, solo a chi li può ripristinare, come nel cestino dei soci.
      *
      * @return list<string>
      */
@@ -175,7 +176,7 @@ class CestinoController extends Controller
     {
         return array_values(array_filter(
             array_keys(self::TIPI),
-            fn (string $tipo): bool => $utente->can('viewAny', self::TIPI[$tipo]['model'])
+            fn (string $tipo): bool => $tipo === 'soci' ? $utente->can('restore', new Socio) : $utente->can('viewAny', self::TIPI[$tipo]['model'])
         ));
     }
 

@@ -71,9 +71,11 @@
                     </div>
                 </form>
             </div>
+            @can('create', \App\Models\Socio::class)
             <a href="{{ route('soci.import') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-upload"></i>Importa
             </a>
+            @endcan
             <div class="btn-group">
                 <a id="exportXlsx" href="{{ route('soci.export', array_merge($filtri, ['format' => 'xlsx'])) }}" class="btn btn-outline-secondary">
                     <i class="bi bi-download"></i>Excel
@@ -88,15 +90,19 @@
                     <i class="bi bi-house-heart"></i>Per nucleo
                 </a>
             @endif
+            @can('delete', new \App\Models\Socio)
             <a href="{{ route('soci.cestino') }}" class="btn btn-outline-secondary" title="Cestino">
                 <i class="bi bi-trash"></i>Cestino
                 @if ($cestinoCount > 0)
                     <span class="badge-count">{{ $cestinoCount }}</span>
                 @endif
             </a>
+            @endcan
+            @can('create', \App\Models\Socio::class)
             <a href="{{ route('soci.create') }}" class="btn btn-primary">
                 <i class="bi bi-plus-lg"></i>Nuovo Socio
             </a>
+            @endcan
         </div>
     </div>
 

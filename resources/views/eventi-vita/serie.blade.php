@@ -6,7 +6,9 @@
     <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <div>
             <h1 class="h2"><i class="bi bi-arrow-repeat me-2"></i>Serie: {{ $evento->titolo }}</h1>
-            <p class="text-muted mb-0">{{ $occorrenze->count() }} occorrenze — le modifiche qui sotto valgono per TUTTA la serie.</p>
+            <p class="text-muted mb-0">{{ $occorrenze->count() }} occorrenze
+                @can('update', $evento) — le modifiche qui sotto valgono per TUTTA la serie. @endcan
+            </p>
         </div>
         <div class="d-flex gap-2">
             <a href="{{ route('calendario-eventi.index') }}" class="btn btn-outline-secondary"><i class="bi bi-calendar3 me-1"></i>Calendario</a>
@@ -15,7 +17,7 @@
     </div>
 
     <div class="row g-4">
-        <div class="col-lg-7">
+        <div class="{{ auth()->user()?->can('update', $evento) ? 'col-lg-7' : 'col-12' }}">
             <div class="card">
                 <div class="card-header bg-white fw-semibold">Occorrenze della serie</div>
                 <div class="card-body p-0">
@@ -51,15 +53,16 @@
                                         <td class="text-center">{{ $occorrenza->prenotazioni_count }}</td>
                                         <td class="text-end">
                                             <div class="btn-group btn-group-sm" role="group">
-                                                <a href="{{ route('eventi.index', ['edit' => $occorrenza->id]) }}"
-                                                   class="btn btn-outline-secondary" title="Modifica occorrenza">
-                                                    <i class="bi bi-pencil"></i>
-                                                </a>
                                                 @can('update', $occorrenza)
+                                                    <a href="{{ route('eventi.index', ['edit' => $occorrenza->id]) }}"
+                                                       class="btn btn-outline-secondary" title="Modifica occorrenza">
+                                                        <i class="bi bi-pencil"></i>
+                                                    </a>
                                                     <a href="{{ route('eventi.cambio.show', $occorrenza) }}" class="btn btn-outline-secondary" title="Annulla o rinvia questa data">
                                                         <i class="bi bi-calendar-x"></i>
                                                     </a>
                                                 @endcan
+                                                @can('delete', $occorrenza)
                                                 <form method="POST" action="{{ route('eventi.destroy', $occorrenza) }}" class="d-inline"
                                                       data-conferma="Eliminare SOLO questa occorrenza? Sparisce anche dal sito: per lasciarla con l'avviso usa «Annulla o rinvia».">
                                                     @csrf
@@ -69,6 +72,7 @@
                                                         <i class="bi bi-x-lg"></i>
                                                     </button>
                                                 </form>
+                                                @endcan
                                             </div>
                                         </td>
                                     </tr>
@@ -77,8 +81,12 @@
                         </table>
                     </div>
                 </div>
+                @canany(['update', 'delete'], $evento)
                 <div class="card-footer bg-white">
+                    @can('update', $evento)
                     <p class="text-muted">«Annulla o rinvia» <i class="bi bi-calendar-x"></i> vale per una data sola: resta sul sito con l'avviso e le altre non cambiano. La modifica di tutta la serie non tocca annulli e rinvii.</p>
+                    @endcan
+                    @can('delete', $evento)
                     <form method="POST" action="{{ route('eventi.serie.destroy', $evento) }}"
                           data-conferma="Eliminare TUTTA la serie ({{ $occorrenze->count() }} eventi)?">
                         @csrf
@@ -87,10 +95,13 @@
                             <i class="bi bi-trash me-1"></i>Elimina l'intera serie
                         </button>
                     </form>
+                    @endcan
                 </div>
+                @endcanany
             </div>
         </div>
 
+        @can('update', $evento)
         <div class="col-lg-5">
             <form method="POST" action="{{ route('eventi.serie.update', $evento) }}" enctype="multipart/form-data" class="card">
                 @csrf
@@ -174,5 +185,6 @@
                 </div>
             </form>
         </div>
+        @endcan
     </div>
 @endsection

@@ -24,11 +24,13 @@
                     <button type="submit" class="btn btn-sm btn-success">Approva pre-iscrizione</button>
                 </form>
             @endif
+            @can('delete', $socio)
             <form method="POST" action="{{ route('soci.rifiuta', $socio) }}" class="d-inline"
                   data-conferma="Rifiutare ed eliminare definitivamente questa pre-iscrizione?">
                 @csrf
                 <button type="submit" class="btn btn-sm btn-outline-danger">Rifiuta</button>
             </form>
+            @endcan
             @if ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA)
                 <span class="small">Ha presentato la domanda su carta e decide il direttivo? Registrala in <a href="{{ route('richieste-iscrizione.index') }}#cartacee" class="alert-link">Richieste iscrizione</a>.</span>
             @endif

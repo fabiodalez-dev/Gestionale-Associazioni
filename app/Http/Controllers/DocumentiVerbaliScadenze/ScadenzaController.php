@@ -13,6 +13,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -63,6 +64,11 @@ class ScadenzaController extends Controller
         if ($request->filled('edit')) {
             $scadenzaInModifica = Scadenza::query()->find($request->query('edit'));
         }
+        // Il modulo serve a creare e a modificare: si mostra a chi può inviarlo
+        if ($scadenzaInModifica !== null && Gate::denies('update', $scadenzaInModifica)) {
+            $scadenzaInModifica = null;
+        }
+        $conModulo = $scadenzaInModifica !== null || Gate::allows('create', Scadenza::class);
 
         // Dropdown assegnazione: solo utenti admin del tenant (spec §3.2)
         $utenti = Utente::query()
@@ -73,6 +79,7 @@ class ScadenzaController extends Controller
         return view('documenti-verbali-scadenze.scadenze.index', array_merge($filtri, [
             'scadenze' => $scadenze,
             'scadenzaInModifica' => $scadenzaInModifica,
+            'conModulo' => $conModulo,
             'stats' => $stats,
             'utenti' => $utenti,
             'tipi' => Scadenza::TIPI,

@@ -307,7 +307,8 @@ class SocioController extends Controller
      */
     public function cestino(): View
     {
-        $this->authorize('viewAny', Socio::class);
+        // Nomi ed email di chi è stato eliminato: solo a chi può ripristinarli
+        $this->authorize('delete', new Socio);
 
         return view('soci.cestino', [
             'soci' => Socio::onlyTrashed()

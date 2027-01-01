@@ -826,7 +826,9 @@
                         @if ($can('soci.create'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('importazioni.*') ? 'active' : '' }}" href="{{ $nav('importazioni.index') }}"><i class="bi bi-clock-history"></i>Storico importazioni</a></li>
                         @endif
+                        @if ($can('soci.delete') || $can('eventi.view') || $can('documenti.view') || $can('verbali.view'))
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('cestino.*') ? 'active' : '' }}" href="{{ $nav('cestino.index') }}"><i class="bi bi-trash3"></i>Cestino</a></li>
+                        @endif
                         @endif
                     </ul>
                 </div>

@@ -2,12 +2,15 @@
 @if ($socio->domanda_da_decidere)
     <a href="{{ route('richieste-iscrizione.index') }}" class="btn btn-sm btn-outline-primary">Domanda da decidere</a>
 @elseif ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA)
+    @can('update', $socio)
     <form method="POST" action="{{ route('soci.approva', $socio) }}" class="d-inline">
         @csrf
         <button type="submit" class="btn btn-sm btn-success" title="Approva pre-iscrizione">
             <i class="bi bi-check-lg"></i> Approva
         </button>
     </form>
+    @endcan
+    @can('delete', $socio)
     <form method="POST" action="{{ route('soci.rifiuta', $socio) }}" class="d-inline"
           data-conferma="Rifiutare ed eliminare definitivamente questa pre-iscrizione?">
         @csrf
@@ -15,8 +18,10 @@
             <i class="bi bi-x-lg"></i> Rifiuta
         </button>
     </form>
+    @endcan
 @elseif ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA_DI_PAGAMENTO)
-    @can('iscrizioni.incasso')
+    {{-- La conferma attiva anche il socio: servono tutti e due i permessi --}}
+    @if (auth()->user()?->can('iscrizioni.incasso') && auth()->user()->can('update', $socio))
     @php $dovuta = $calcoloQuota->ingresso($socio); @endphp
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal"
             data-bs-target="#confermaPagamentoModal"
@@ -27,7 +32,8 @@
             data-action="{{ route('soci.conferma-pagamento', $socio) }}">
         <i class="bi bi-cash-coin"></i> Conferma pagamento
     </button>
-    @endcan
+    @endif
+    @can('delete', $socio)
     <form method="POST" action="{{ route('soci.rifiuta', $socio) }}" class="d-inline"
           data-conferma="Rifiutare ed eliminare definitivamente questa pre-iscrizione?">
         @csrf
@@ -35,10 +41,14 @@
             <i class="bi bi-x-lg"></i>
         </button>
     </form>
+    @endcan
 @else
+    @can('update', $socio)
     <a href="{{ route('soci.edit', $socio) }}" class="btn btn-sm btn-icon btn-ghost" title="Modifica" aria-label="Modifica">
         <i class="bi bi-pencil"></i>
     </a>
+    @endcan
+    @can('delete', $socio)
     <form method="POST" action="{{ route('soci.destroy', $socio) }}" class="d-inline"
           data-conferma="Spostare il socio nel cestino?">
         @csrf
@@ -47,4 +57,5 @@
             <i class="bi bi-trash"></i>
         </button>
     </form>
+    @endcan
 @endif

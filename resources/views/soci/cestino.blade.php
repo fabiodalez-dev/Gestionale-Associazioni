@@ -26,16 +26,20 @@
                             <td>{{ $socio->numero_socio }}</td>
                             <td>{{ $socio->deleted_at?->format('d/m/Y H:i') }}</td>
                             <td class="text-end text-nowrap">
+                                @can('restore', $socio)
                                 <form method="POST" action="{{ route('soci.restore', $socio->id) }}" class="d-inline">
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-arrow-counterclockwise me-1"></i>Ripristina</button>
                                 </form>
+                                @endcan
+                                @can('forceDelete', $socio)
                                 <form method="POST" action="{{ route('soci.force-destroy', $socio->id) }}" class="d-inline"
                                       data-conferma="Eliminare DEFINITIVAMENTE questo socio? L'operazione non è reversibile.">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-octagon me-1"></i>Elimina definitivamente</button>
                                 </form>
+                                @endcan
                             </td>
                         </tr>
                     @endforeach

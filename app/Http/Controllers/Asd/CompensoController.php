@@ -14,6 +14,7 @@ use App\Services\Asd\RiepilogoCompensi;
 use App\Services\Economia\UscitaNonRegistrata;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -198,7 +199,7 @@ class CompensoController extends Controller
     {
         $anno = $request->query('anno');
 
-        return is_numeric($anno) && (int) $anno >= 2000 && (int) $anno <= 2100 ? (int) $anno : (int) now()->year;
+        return is_numeric($anno) && (int) $anno >= 2000 && (int) $anno <= 2100 ? (int) $anno : (int) OraItaliana::oggi()->year;
     }
 
     /**
@@ -206,7 +207,7 @@ class CompensoController extends Controller
      */
     private function anniDisponibili(int $anno): array
     {
-        $anni = range((int) now()->year + 1, (int) now()->year - 5);
+        $anni = range((int) OraItaliana::oggi()->year + 1, (int) OraItaliana::oggi()->year - 5);
         if (! in_array($anno, $anni, true)) {
             $anni[] = $anno;
             rsort($anni);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { azzeraThrottle, creaSocioConTessera, dataUtc, emailUnica, loginAdmin, loginSocio, SLUG, SOCIO_PASSWORD } from '../helpers';
+import { azzeraThrottle, creaSocioConTessera, giornoItaliano, emailUnica, loginAdmin, loginSocio, SLUG, SOCIO_PASSWORD } from '../helpers';
 
 /** Documento per i soci, richiesta di vedere un libro sociale e risposta. */
 
@@ -57,7 +57,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await page.locator('tbody tr', { hasText: 'Socio E2E' }).filter({ hasText: 'Entro il' }).first().getByRole('link', { name: 'Apri' }).click();
     await expect(page.getByText(/^Richiesta di /)).toBeVisible();
     await expect(page.locator('#esito option')).toHaveText(['Appuntamento', 'Respinta']);
-    await page.locator('#appuntamento_il').fill(`${dataUtc(7)}T17:30`);
+    await page.locator('#appuntamento_il').fill(`${giornoItaliano(7)}T17:30`);
     await page.locator('#risposta').fill('Ti aspettiamo in sede.');
     await senzaScorrimento(page);
     await page.getByRole('button', { name: 'Salva e avvisa' }).click();

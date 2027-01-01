@@ -5,6 +5,7 @@ namespace App\Http\Requests\Fatture;
 use App\Models\FatturaEmessa;
 use App\Services\Fatture\FattureService;
 use App\Settings\AsdFiscoSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -37,7 +38,7 @@ class FatturaEmessaRequest extends FormRequest
             'contatto_esterno_id' => ['required', 'uuid', Rule::exists('contatti_esterni', 'id')->where('associazione_id', $associazione)],
             'fattura_collegata_id' => ['nullable', 'uuid', Rule::requiredIf($this->input('tipo') === FatturaEmessa::TIPO_NOTA_CREDITO), Rule::exists('fatture_emesse', 'id')
                 ->where('associazione_id', $associazione)->where('stato', FatturaEmessa::STATO_EMESSA)->where('tipo', FatturaEmessa::TIPO_FATTURA)],
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'scadenza' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:data'],
             'causale' => ['nullable', 'string', 'max:200'],
             'aliquota_iva' => ['required', 'numeric', Rule::in(AsdFiscoSettings::ALIQUOTE_IVA)],

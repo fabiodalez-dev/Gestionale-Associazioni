@@ -55,8 +55,8 @@
         <form method="POST" action="{{ route('morosita.delibera') }}" id="delibera" class="card-body border-top row g-2 align-items-end" data-conferma="Registrare la decadenza dei soci scelti? Le loro tessere attive saranno annullate.">
             @csrf
             <div class="col-md-3"><label class="form-label" for="delibera_numero">Delibera numero</label><input type="text" class="form-control" id="delibera_numero" name="delibera_numero" maxlength="50" required value="{{ old('delibera_numero') }}"></div>
-            <div class="col-md-3"><label class="form-label" for="delibera_data">Del</label><input type="date" class="form-control" id="delibera_data" name="delibera_data" required max="{{ today()->toDateString() }}" value="{{ old('delibera_data') }}"></div>
-            <div class="col-md-3"><label class="form-label" for="data">Decorrenza</label><input type="date" class="form-control" id="data" name="data" required max="{{ today()->toDateString() }}" value="{{ old('data') }}"></div>
+            <div class="col-md-3"><label class="form-label" for="delibera_data">Del</label><input type="date" class="form-control" id="delibera_data" name="delibera_data" required max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ old('delibera_data') }}"></div>
+            <div class="col-md-3"><label class="form-label" for="data">Decorrenza</label><input type="date" class="form-control" id="data" name="data" required max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ old('data') }}"></div>
             <div class="col-md-3"><button type="submit" class="btn btn-danger w-100">Registra la decadenza</button></div>
         </form>
     @endif

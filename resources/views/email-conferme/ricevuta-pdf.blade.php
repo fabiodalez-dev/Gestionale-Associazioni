@@ -48,7 +48,7 @@
     </div>
 
     <div class="numero">
-        Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} &mdash; emessa il {{ $ricevuta->emessa_at?->format('d/m/Y') ?? now()->format('d/m/Y') }}
+        Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} &mdash; emessa il {{ $ricevuta->emessa_at?->format('d/m/Y') ?? \App\Support\OraItaliana::oggi()->format('d/m/Y') }}
     </div>
 
     @if (! empty($verifica) && $verifica->isAnnullato())
@@ -101,7 +101,7 @@
     @endif
 
     <div class="footer">
-        Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} generata il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}.
+        Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} generata il {{ \App\Support\OraItaliana::adesso()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}.
         {!! $piede !!}
     </div>
 </body>

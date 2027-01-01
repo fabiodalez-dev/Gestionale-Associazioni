@@ -15,7 +15,7 @@
 </div>
 
 <form method="GET" action="{{ route('elenchi-trasparenza.index') }}" class="row g-2 align-items-end mb-3">
-    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2018" max="{{ now()->year }}" value="{{ $anno }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2018" max="{{ \App\Support\OraItaliana::oggi()->year }}" value="{{ $anno }}"></div>
     <div class="col-6 col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary">Aggiorna</button></div>
 </form>
 

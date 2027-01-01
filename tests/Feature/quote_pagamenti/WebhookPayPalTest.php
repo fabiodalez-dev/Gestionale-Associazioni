@@ -7,6 +7,7 @@ use App\Models\Quota;
 use App\Models\Ricevuta;
 use App\Services\Pagamenti\Gateways\PayPalGateway;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -207,7 +208,7 @@ class WebhookPayPalTest extends TestCase
         $quota = $this->creaQuota($socio, ['importo' => '35.00']);
         $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
             'payment_method' => 'bonifico',
-            'payment_date' => now()->toDateString(),
+            'payment_date' => OraItaliana::oggi()->toDateString(),
         ]);
         $ricevute = Ricevuta::allTenants()->count();
         $this->configuraPayPal();

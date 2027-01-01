@@ -8,6 +8,7 @@ use App\Models\Movimento;
 use App\Models\VocePreventivo;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\PrimaNotaService;
+use App\Support\OraItaliana;
 use App\Support\VociRendiconto;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -88,6 +89,6 @@ class PreventivoController extends Controller
 
     private function anno(Request $request): int
     {
-        return min(max((int) $request->input('anno', CalendarioEsercizi::delTenant()->corrente()), 2000), now()->year + 5);
+        return min(max((int) $request->input('anno', CalendarioEsercizi::delTenant()->corrente()), 2000), OraItaliana::oggi()->year + 5);
     }
 }

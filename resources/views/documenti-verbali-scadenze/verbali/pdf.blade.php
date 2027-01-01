@@ -37,7 +37,7 @@
     @include('documenti-verbali-scadenze.verbali._corpo-pdf')
 
     <div class="footer">
-        Documento generato il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome ?? config('app.name') }}
+        Documento generato il {{ \App\Support\OraItaliana::adesso()->format('d/m/Y H:i') }} — {{ $associazione?->nome ?? config('app.name') }}
     </div>
 </body>
 </html>

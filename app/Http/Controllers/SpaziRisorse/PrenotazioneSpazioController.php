@@ -9,6 +9,7 @@ use App\Models\Spazio;
 use App\Notifications\SpaziRisorse\PrenotazioneSpazioNotification;
 use App\Services\SpaziRisorse\DisponibilitaSpazio;
 use App\Services\SpaziRisorse\PrenotazioneSoci;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -118,7 +119,7 @@ class PrenotazioneSpazioController extends Controller
      */
     private function chiusureProssimiMesi(Collection $spazi): array
     {
-        $da = Carbon::today();
+        $da = OraItaliana::giorno();
         $a = $da->copy()->addMonths(12);
         $perSede = [];
         $sedeDiSpazio = [];
@@ -144,7 +145,7 @@ class PrenotazioneSpazioController extends Controller
             return null;
         }
 
-        $dal = Carbon::tomorrow()->setTime(9, 0);
+        $dal = OraItaliana::giorno()->addDay()->setTime(9, 0);
         $prima = $this->disponibilita->primaDataDisponibile($spazio, $dal, $dal->copy()->addHour());
 
         return $prima === null ? null : [
@@ -327,7 +328,7 @@ class PrenotazioneSpazioController extends Controller
             }
         }
 
-        return Carbon::today();
+        return OraItaliana::giorno();
     }
 
     /**

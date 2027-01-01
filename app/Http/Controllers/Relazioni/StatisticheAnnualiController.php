@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Utente;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Relazioni\StatisticheAnnualiService;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -55,7 +56,7 @@ class StatisticheAnnualiController extends Controller
             'associazione' => $associazione,
         ])->setPaper('a4', 'portrait');
 
-        return $pdf->download('statistiche-annuali-'.$anno.'-'.now()->format('Ymd').'.pdf');
+        return $pdf->download('statistiche-annuali-'.$anno.'-'.OraItaliana::adesso()->format('Ymd').'.pdf');
     }
 
     private function annoRichiesto(Request $request): int

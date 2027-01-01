@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Evento;
 use App\Services\EventiVita\IcsService;
 use App\Services\EventiVita\VitaSocialeService;
+use App\Support\OraItaliana;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -67,7 +68,7 @@ class CalendarioEventiController extends Controller
             return Carbon::createFromFormat('Y-m-d', $input.'-01')->startOfMonth();
         }
 
-        return now()->startOfMonth();
+        return OraItaliana::giorno()->startOfMonth();
     }
 
     /**

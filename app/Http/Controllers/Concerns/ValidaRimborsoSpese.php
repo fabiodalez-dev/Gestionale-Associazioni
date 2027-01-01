@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Http\Controllers\AllegatiController;
 use App\Rules\Iban;
+use App\Support\OraItaliana;
 use Illuminate\Http\Request;
 
 /** Spese di un rimborso: stesse regole dall'area soci e dalla segreteria. */
@@ -25,12 +26,12 @@ trait ValidaRimborsoSpese
         $dati = $request->validate($regole + self::regoleConto() + [
             'descrizione' => ['required', 'string', 'max:200'],
             'voci' => ['required_without:viaggi', 'array', 'max:30'],
-            'voci.*.data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'voci.*.data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'voci.*.descrizione' => ['required', 'string', 'max:200'],
             'voci.*.importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999'],
             'voci.*.autocertificata' => ['nullable', 'boolean'],
             'viaggi' => ['array', 'max:30'],
-            'viaggi.*.data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'viaggi.*.data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'viaggi.*.descrizione' => ['required', 'string', 'max:200'],
             'viaggi.*.km' => ['required', 'numeric', 'decimal:0,1', 'gt:0', 'max:9999'],
             'viaggi.*.veicolo' => ['nullable', 'string', 'max:80'],

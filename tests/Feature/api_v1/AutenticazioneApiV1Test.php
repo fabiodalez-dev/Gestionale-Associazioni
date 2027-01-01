@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\ApiV1\ApiClientContext;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
@@ -66,7 +67,7 @@ class AutenticazioneApiV1Test extends TestCase
 
     public function test_chiave_scaduta_restituisce_403_key_expired(): void
     {
-        ApiKey::query()->perChiave($this->chiave)->update(['scadenza' => now()->subDay()->toDateString()]);
+        ApiKey::query()->perChiave($this->chiave)->update(['scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
 
         $this->getJson('/api/v1/soci', ['Authorization' => 'Bearer '.$this->chiave])
             ->assertStatus(403)
@@ -75,7 +76,7 @@ class AutenticazioneApiV1Test extends TestCase
 
     public function test_chiave_valida_il_giorno_stesso_della_scadenza(): void
     {
-        ApiKey::query()->perChiave($this->chiave)->update(['scadenza' => now()->toDateString()]);
+        ApiKey::query()->perChiave($this->chiave)->update(['scadenza' => OraItaliana::oggi()->toDateString()]);
 
         $this->getJson('/api/v1/soci', ['Authorization' => 'Bearer '.$this->chiave])
             ->assertOk()

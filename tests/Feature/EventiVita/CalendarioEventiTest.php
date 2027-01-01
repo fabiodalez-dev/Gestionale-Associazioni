@@ -5,6 +5,7 @@ namespace Tests\Feature\EventiVita;
 use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -51,7 +52,7 @@ class CalendarioEventiTest extends TestCase
         $evento = Evento::factory()->create([
             'associazione_id' => $this->associazione->id,
             'titolo' => 'Cena di primavera',
-            'data_evento' => now()->startOfMonth()->addDays(9)->setTime(20, 30),
+            'data_evento' => OraItaliana::giorno()->startOfMonth()->addDays(9)->setTime(20, 30),
         ]);
 
         $response = $this->actingAs($this->admin)->get('/calendario-eventi');
@@ -72,7 +73,7 @@ class CalendarioEventiTest extends TestCase
         Evento::factory()->create([
             'associazione_id' => $altra->id,
             'titolo' => 'Evento Altrui Segreto',
-            'data_evento' => now()->startOfMonth()->addDays(5),
+            'data_evento' => OraItaliana::giorno()->startOfMonth()->addDays(5),
         ]);
 
         $this->actingAs($this->admin)
@@ -83,7 +84,7 @@ class CalendarioEventiTest extends TestCase
 
     public function test_calendario_admin_naviga_su_un_altro_mese(): void
     {
-        $prossimo = now()->addMonth()->startOfMonth();
+        $prossimo = OraItaliana::giorno()->addMonth()->startOfMonth();
         Evento::factory()->create([
             'associazione_id' => $this->associazione->id,
             'titolo' => 'Evento del mese prossimo',
@@ -107,7 +108,7 @@ class CalendarioEventiTest extends TestCase
 
         $response->assertOk();
         $this->assertSame(
-            now()->startOfMonth()->format('Y-m'),
+            OraItaliana::giorno()->startOfMonth()->format('Y-m'),
             $response->viewData('mese')->format('Y-m')
         );
     }
@@ -157,12 +158,12 @@ class CalendarioEventiTest extends TestCase
         Evento::factory()->pubblicato()->create([
             'associazione_id' => $this->associazione->id,
             'titolo' => 'Concerto Aperto A Tutti',
-            'data_evento' => now()->startOfMonth()->addDays(11)->setTime(21, 0),
+            'data_evento' => OraItaliana::giorno()->startOfMonth()->addDays(11)->setTime(21, 0),
         ]);
         Evento::factory()->create([
             'associazione_id' => $this->associazione->id,
             'titolo' => 'Bozza Riservata Interna',
-            'data_evento' => now()->startOfMonth()->addDays(12)->setTime(21, 0),
+            'data_evento' => OraItaliana::giorno()->startOfMonth()->addDays(12)->setTime(21, 0),
         ]);
 
         $this->get("/a/{$this->associazione->slug}/calendario")

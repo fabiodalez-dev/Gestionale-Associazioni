@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -74,7 +75,7 @@ class Scadenza extends Model
      */
     public function getGiorniResiduiAttribute(): int
     {
-        return (int) Carbon::today()->diffInDays($this->data_scadenza->startOfDay(), false);
+        return (int) OraItaliana::giorno()->diffInDays($this->data_scadenza->startOfDay(), false);
     }
 
     public function isScaduta(): bool

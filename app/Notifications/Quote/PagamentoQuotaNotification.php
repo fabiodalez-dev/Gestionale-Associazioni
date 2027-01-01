@@ -6,6 +6,7 @@ use App\Models\Quota;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Services\Email\TenantNotificationMailer;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -50,7 +51,7 @@ class PagamentoQuotaNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $importo = number_format((float) $this->quota->importo, 2, ',', '.');
-        $dataPagamento = $this->quota->data_pagamento?->format('d/m/Y') ?? now()->format('d/m/Y');
+        $dataPagamento = $this->quota->data_pagamento?->format('d/m/Y') ?? OraItaliana::oggi()->format('d/m/Y');
         $associazione = $this->quota->associazione->nome ?? __('la tua associazione');
 
         $message = (new MailMessage)

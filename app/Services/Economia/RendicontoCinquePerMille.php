@@ -6,6 +6,7 @@ use App\Models\ContributoCinquePerMille;
 use App\Models\Movimento;
 use App\Models\SpesaBando;
 use App\Models\SpesaCinquePerMille;
+use App\Support\OraItaliana;
 use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -82,7 +83,7 @@ class RendicontoCinquePerMille
         }
         if ($this->residuoAccantonamento() < 0) {
             $avvisi[] = "Le spese dell'accantonamento lo superano di ".$euro($this->residuoAccantonamento()).'.';
-        } elseif ($this->residuoAccantonamento() > 0 && $this->contributo->periodo(true)[1]->isBefore(today())) {
+        } elseif ($this->residuoAccantonamento() > 0 && $this->contributo->periodo(true)[1]->isBefore(OraItaliana::giorno())) {
             $avvisi[] = "Dell'accantonamento restano ".$euro($this->residuoAccantonamento()).' non spesi, e il termine è passato il '.$this->contributo->periodo(true)[1]->format('d/m/Y').'.';
         }
         if (blank($this->contributo->relazione)) {

@@ -307,7 +307,7 @@
                                 </select>
                                 @if ($asdTesseramento->attiva)
                                     <div class="form-text">
-                                        Con la stagione sportiva tessere e quote valgono per la stagione (es. {{ $annoSocialeCfg->stagionale() && ! $annoSocialeCfg->sociale() ? $annoSocialeCfg->etichetta($annoSocialeCfg->corrente()) : (now()->year).'/'.substr((string) (now()->year + 1), -2) }})
+                                        Con la stagione sportiva tessere e quote valgono per la stagione (es. {{ $annoSocialeCfg->stagionale() && ! $annoSocialeCfg->sociale() ? $annoSocialeCfg->etichetta($annoSocialeCfg->corrente()) : (\App\Support\OraItaliana::oggi()->year).'/'.substr((string) (\App\Support\OraItaliana::oggi()->year + 1), -2) }})
                                         e scadono l'ultimo giorno prima della stagione successiva. Il mese di inizio si cambia nella sezione Modalità ASD/SSD.
                                     </div>
                                 @elseif ($associazione->tesseramento()->tipo_scadenza_default === 'stagione')

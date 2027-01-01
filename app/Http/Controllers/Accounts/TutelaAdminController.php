@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Socio;
 use App\Models\Tutela;
 use App\Services\Asd\SchedeMinori;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -27,8 +28,8 @@ class TutelaAdminController extends Controller
             'tutele' => Tutela::forAssociazione($account->associazione_id)->where('account_id', $account->id)
                 ->with('socio')->latest()->paginate(25),
             'minori' => Socio::forAssociazione($account->associazione_id)
-                ->whereDate('data_nascita', '>', today()->subYearsNoOverflow(18)->toDateString())
-                ->whereDate('data_nascita', '<=', today()->toDateString())
+                ->whereDate('data_nascita', '>', OraItaliana::giorno()->subYearsNoOverflow(18)->toDateString())
+                ->whereDate('data_nascita', '<=', OraItaliana::oggi()->toDateString())
                 ->where('id', '!=', $account->socio_id ?? '')
                 ->orderBy('cognome')->orderBy('nome')->get(['id', 'nome', 'cognome', 'numero_socio']),
         ]);
@@ -58,7 +59,7 @@ class TutelaAdminController extends Controller
                 throw ValidationException::withMessages(['socio_id' => 'Scegli un account attivo, verificato e distinto dal minore.']);
             }
 
-            if (! $socio->isMinorenne() || $socio->data_nascita?->isFuture()) {
+            if (! $socio->isMinorenne() || $socio->data_nascita?->gt(OraItaliana::oggi())) {
                 throw ValidationException::withMessages(['socio_id' => 'Il socio deve essere minorenne.']);
             }
 

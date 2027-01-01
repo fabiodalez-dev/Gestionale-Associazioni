@@ -12,6 +12,7 @@ use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Settings\ModuliSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -121,7 +122,7 @@ class Percorso06_CampiPersonalizzatiModuliTest extends TestCase
             'cognome' => 'Rossi',
             'email' => 'mario.rossi@example.com',
             'data_nascita' => '1985-12-10',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'telefono' => '3331234567',
             'privacy_consenso' => '1',
@@ -142,7 +143,7 @@ class Percorso06_CampiPersonalizzatiModuliTest extends TestCase
             'email' => $socio->email,
             'numero_socio' => $socio->numero_socio,
             'data_nascita' => '1985-12-10',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'telefono' => '3331234567',
             'privacy_consenso' => '1',

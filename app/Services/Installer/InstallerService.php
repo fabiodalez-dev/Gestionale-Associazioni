@@ -5,6 +5,7 @@ namespace App\Services\Installer;
 use App\Models\Associazione;
 use App\Models\Utente;
 use App\Services\Sistema\EnvEditor;
+use App\Support\OraItaliana;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Encryption\Encrypter;
@@ -26,7 +27,7 @@ class InstallerService
     {
         $lockFile = config('installer.lock_file');
 
-        file_put_contents($lockFile, 'Installata il '.now()->format('Y-m-d H:i:s').PHP_EOL);
+        file_put_contents($lockFile, 'Installata il '.OraItaliana::adesso()->format('Y-m-d H:i:s').PHP_EOL);
         @unlink((string) config('installer.in_progress_file'));
 
         // Hardening permessi: file sensibili leggibili solo dal proprietario

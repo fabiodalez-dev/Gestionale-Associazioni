@@ -17,6 +17,7 @@ use App\Services\Economia\Scadenzario;
 use App\Services\EventiVita\CalendarioPersonaleService;
 use App\Services\Operativita\AvvisiTopbar;
 use App\Services\Struttura\QuadroAssociazioni;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -159,7 +160,7 @@ class QuoteSociNelCestinoTest extends TestCase
 
         // In banca: con il codice si propone e si legge di chi è, con il solo nome no
         $importo = number_format((float) $this->aperta->importo, 2, ',', '');
-        $giorno = now()->format('d/m/Y');
+        $giorno = OraItaliana::oggi()->format('d/m/Y');
         $this->entra($this->admin);
         $this->post(route('banca.importa'), ['file' => UploadedFile::fake()->createWithContent('e.csv', "Data contabile;Descrizione;Dare;Avere\n{$giorno};Bonifico {$this->aperta->codice_pagamento};;{$importo}\n{$giorno};Bonifico {$this->cestinato->nome_completo};;{$importo}")])->assertSessionHasNoErrors();
         $proposte = app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->get());

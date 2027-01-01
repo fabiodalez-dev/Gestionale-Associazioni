@@ -47,7 +47,7 @@ class IstruttoreController extends Controller
         $soci = $this->area->elenco($lezione);
 
         // Nel registro resta chi ha aperto un elenco con dei minori, una volta al giorno
-        if ($soci->contains(fn (Socio $s) => $s->isMinorenne()) && cache()->add("appello:{$istruttore->id}:{$lezione->id}", true, now()->endOfDay())) {
+        if ($soci->contains(fn (Socio $s) => $s->isMinorenne()) && cache()->add("appello:{$istruttore->id}:{$lezione->id}", true, OraItaliana::mezzanotte()->addDay())) {
             activity('accessi')->causedBy($request->user('socio'))->performedOn($lezione)->event('consultato')->log('Elenco della lezione con soci minorenni aperto dall\'area soci');
         }
 
@@ -106,7 +106,7 @@ class IstruttoreController extends Controller
             'scheda' => $scheda,
             'daRinnovare' => $scheda !== null && $this->schede->daRinnovare($scheda),
             'ritiro' => $this->schede->ritiro($minore, $scheda),
-            'dentro' => $ultimo?->tipo === MovimentoIngresso::ENTRATA && $ultimo->registrato_il?->isToday(),
+            'dentro' => $ultimo?->tipo === MovimentoIngresso::ENTRATA && $ultimo->registrato_il?->gte(OraItaliana::mezzanotte()),
         ]);
     }
 
@@ -140,7 +140,7 @@ class IstruttoreController extends Controller
     {
         $istruttore = $this->istruttore($request);
         $dati = $request->validate([
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:-1 year'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after:-1 year'],
             'ore' => ['required', 'numeric', 'decimal:0,2', 'min:0.25', 'max:24'],
             'corso_id' => ['nullable', Rule::in($ore->corsiAssegnati($istruttore))],
             'note' => ['required', 'string', 'max:500'],

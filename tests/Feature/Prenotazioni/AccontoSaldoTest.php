@@ -22,6 +22,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Services\Prenotazioni\CheckinBigliettoService;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Privacy\DatiPersonali;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -84,7 +85,7 @@ class AccontoSaldoTest extends TestCase
         $this->paga($prenotazione, 'pi_1');
         $voci = $this->get(route('scadenzario.index', ['tipo' => 'saldo']))->assertOk()->viewData('voci');
         $this->assertSame(['Saldo di '.$chi], $voci->pluck('titolo')->all());
-        $this->get($scheda)->assertOk()->assertSee('Saldo, € 70,00')->assertSee('entro il '.today()->addDays(20)->format('d/m/Y'));
+        $this->get($scheda)->assertOk()->assertSee('Saldo, € 70,00')->assertSee('entro il '.OraItaliana::giorno()->addDays(20)->format('d/m/Y'));
 
         // Il saldo scaduto resta in vista con qualunque periodo
         $this->travel(21)->days();
@@ -133,7 +134,7 @@ class AccontoSaldoTest extends TestCase
     {
         $prenotazione = $this->service()->crea($this->account, $this->evento, 2);
         $this->assertSame(['acconto' => '30.00', 'saldo' => '70.00'], $prenotazione->pagamenti->pluck('importo', 'tipo')->all());
-        $this->assertSame(today()->addDays(20)->toDateString(), $prenotazione->pagamenti->last()->entro->toDateString());
+        $this->assertSame(OraItaliana::giorno()->addDays(20)->toDateString(), $prenotazione->pagamenti->last()->entro->toDateString());
         $url = "/a/{$this->associazione->slug}/prenotazioni/{$prenotazione->id}";
         $this->actingAs($this->account, 'account')->get("{$url}/paga")->assertOk()->assertSee('30,00')->assertSee('70,00');
 
@@ -215,7 +216,7 @@ class AccontoSaldoTest extends TestCase
         $this->assertSame(Prenotazione::STATO_ACCONTO_PAGATO, $prenotazione->fresh()->stato);
 
         $this->get(route('eventi.prenotazioni.index', $this->evento))->assertOk()->assertSee('Acconto pagato')->assertSee('35,00');
-        $this->get(route('scadenzario.index', ['dal' => today()->toDateString(), 'al' => today()->addDays(40)->toDateString(), 'tipo' => 'saldo']))->assertOk()->assertSee('35,00');
+        $this->get(route('scadenzario.index', ['dal' => OraItaliana::oggi()->toDateString(), 'al' => OraItaliana::giorno()->addDays(40)->toDateString(), 'tipo' => 'saldo']))->assertOk()->assertSee('35,00');
         $this->get(route('prenotazioni.ricevuta', [$prenotazione->id, 'pagamento' => $acconto->id]))->assertOk();
         $this->assertSame('Manca il saldo: il biglietto vale solo dopo averlo pagato.', app(CheckinBigliettoService::class)->registra(['codice' => $prenotazione->codice], null, $this->admin->id, $this->admin)->messaggio);
 
@@ -261,15 +262,15 @@ class AccontoSaldoTest extends TestCase
         $this->paga($prenotazione, 'pi_1');
         $entro = fn (): string => $prenotazione->pagamenti()->where('tipo', PagamentoPrenotazione::SALDO)->sole()->entro->toDateString();
         $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento->copy()->addDays(60)]);
-        $this->assertSame(today()->addDays(80)->toDateString(), $entro());
+        $this->assertSame(OraItaliana::giorno()->addDays(80)->toDateString(), $entro());
         // Anticipato oltre la scadenza: si paga subito, mai in una data passata
         $this->evento->fresh()->update(['data_evento' => now()->addDays(3)]);
-        $this->assertSame(today()->toDateString(), $entro());
+        $this->assertSame(OraItaliana::oggi()->toDateString(), $entro());
         // Data sbagliata rimessa a posto: torna anche la scadenza. La sola ora non cambia nulla
         $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento]);
         $giusta = $this->evento->data_evento->copy()->subDays($this->evento->fresh()->saldo_giorni_prima)->toDateString();
         $this->assertSame($giusta, $entro());
-        $prenotazione->pagamenti()->where('tipo', PagamentoPrenotazione::SALDO)->sole()->forceFill(['sollecitato_il' => today()])->save();
+        $prenotazione->pagamenti()->where('tipo', PagamentoPrenotazione::SALDO)->sole()->forceFill(['sollecitato_il' => OraItaliana::giorno()])->save();
         $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento->copy()->setTime(9, 5)]);
         $this->assertNotNull($prenotazione->pagamenti()->where('tipo', PagamentoPrenotazione::SALDO)->sole()->sollecitato_il);
     }
@@ -277,7 +278,7 @@ class AccontoSaldoTest extends TestCase
     public function test_acconto_versato_in_riparazione_annullo_ricevuta_ed_esportazione(): void
     {
         $minore = $this->creaSocio(['data_nascita' => now()->subYears(9)]);
-        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now()]);
         $this->evento->update(['acconto_rimborsabile' => false]);
         $prenotazione = $this->service()->crea($this->account, $this->evento->fresh(), 1);
         $prenotazione->forceFill(['socio_tutelato_id' => $minore->id])->save();

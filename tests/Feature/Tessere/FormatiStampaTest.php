@@ -8,6 +8,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -58,7 +59,7 @@ class FormatiStampaTest extends TessereTestCase
     {
         $response = $this->actingAs($this->admin)
             ->withSession(['associazione_id' => $this->assoc->id])
-            ->get(route('tessere.stampa-massiva', ['anno' => now()->year, ...$parametri]));
+            ->get(route('tessere.stampa-massiva', ['anno' => OraItaliana::oggi()->year, ...$parametri]));
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');

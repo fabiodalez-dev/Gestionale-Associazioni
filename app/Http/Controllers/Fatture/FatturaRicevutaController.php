@@ -10,6 +10,7 @@ use App\Models\FatturaRicevuta;
 use App\Rules\Iban;
 use App\Services\Fatture\FattureService;
 use App\Services\Fatture\LetturaFattura;
+use App\Support\OraItaliana;
 use Closure;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +35,7 @@ class FatturaRicevutaController extends Controller
     {
         $this->authorize('viewAny', FatturaRicevuta::class);
 
-        $anno = (int) $request->query('anno', (string) now()->year);
+        $anno = (int) $request->query('anno', (string) OraItaliana::oggi()->year);
         $daPagare = $request->boolean('da_pagare');
 
         return view('fatture.ricevute', [
@@ -173,7 +174,7 @@ class FatturaRicevutaController extends Controller
         $this->authorize('update', $fattura);
 
         $dati = $request->validate([
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'metodo' => ['nullable', 'string', 'max:50'],
             'categoria_id' => ['nullable', 'uuid'],
             'conto_confermato' => ['boolean'],
@@ -201,7 +202,7 @@ class FatturaRicevutaController extends Controller
             'fornitore' => ['required', 'string', 'max:200'],
             'contatto_esterno_id' => ['nullable', 'uuid', Rule::exists('contatti_esterni', 'id')->where('associazione_id', (string) session('associazione_id'))],
             'numero' => ['required', 'string', 'max:50'],
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'scadenza' => ['nullable', 'date_format:Y-m-d'],
             'descrizione' => ['nullable', 'string', 'max:255'],
             'imposta' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'lt:totale'],

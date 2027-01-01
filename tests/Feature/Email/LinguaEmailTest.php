@@ -30,6 +30,7 @@ use App\Services\Tessere\InvioTessere;
 use App\Services\Tessere\TesseraIssuer;
 use App\Settings\BonificoSettings;
 use App\Settings\ModuliSettings;
+use App\Support\OraItaliana;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -183,8 +184,8 @@ class LinguaEmailTest extends EmailTestCase
         $this->modelli();
         $this->associazione->impostazioni(BonificoSettings::class)->aggiorna(['attivo' => true, 'iban' => 'IT60X0542811101000000123456']);
         $socio = $this->socio(['lingua' => $lingua]);
-        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'stato' => 'Attiva', 'data_scadenza' => today()->addDays(10)]);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays(5), 'importo' => 25]);
+        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'stato' => 'Attiva', 'data_scadenza' => OraItaliana::giorno()->addDays(10)]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'data_pagamento' => null, 'data_scadenza' => OraItaliana::giorno()->addDays(5), 'importo' => 25]);
 
         $this->assertTrue(app(EmailBenvenutoService::class)->accoda($socio));
         app(TesseraIssuer::class)->accodaEmailRinnovo($tessera);
@@ -282,7 +283,7 @@ class LinguaEmailTest extends EmailTestCase
         $this->modelli();
         $this->associazione->impostazioni(BonificoSettings::class)->aggiorna(['attivo' => true, 'iban' => 'IT60X0542811101000000123456']);
         $this->modello('scadenza_quota')->update(['traduzioni' => ['en' => ['oggetto' => 'Fee', 'corpo_html' => '<p>{BONIFICO}</p>', 'corpo_json' => null]]]);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio(['lingua' => 'en'])->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays(5), 'importo' => 25]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio(['lingua' => 'en'])->id, 'data_pagamento' => null, 'data_scadenza' => OraItaliana::giorno()->addDays(5), 'importo' => 25]);
         $this->artisan('emails:send-reminders')->assertSuccessful();
         $this->assertSame(1, substr_count($this->inCoda('scadenza_quota')->body_html, 'Bank transfer to'));
     }
@@ -290,8 +291,8 @@ class LinguaEmailTest extends EmailTestCase
     public function test_un_avviso_vero_arriva_nella_lingua_del_socio(): void
     {
         $socio = $this->socio(['lingua' => 'en']);
-        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'tipo' => 'Ordinaria', 'data_pagamento' => today(), 'importo' => 25, 'anno' => 2027]);
-        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'data_scadenza' => today()->addDays(15)]);
+        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'tipo' => 'Ordinaria', 'data_pagamento' => OraItaliana::giorno(), 'importo' => 25, 'anno' => 2027]);
+        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'data_scadenza' => OraItaliana::giorno()->addDays(15)]);
         $socio->notify(new PagamentoQuotaNotification($quota));
         $socio->notify(new PromemoriaRinnovoNotification($tessera, 15));
 

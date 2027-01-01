@@ -11,7 +11,7 @@
 <div class="row g-3">
     <div class="col-6 col-md-3">
         <label class="form-label" for="anno_finanziario">Anno finanziario *</label>
-        <input type="number" class="form-control" id="anno_finanziario" name="anno_finanziario" min="2006" max="{{ now()->year }}" value="{{ $testo('anno_finanziario') }}" required>
+        <input type="number" class="form-control" id="anno_finanziario" name="anno_finanziario" min="2006" max="{{ \App\Support\OraItaliana::oggi()->year }}" value="{{ $testo('anno_finanziario') }}" required>
     </div>
     <div class="col-6 col-md-3">
         <label class="form-label" for="importo_contributo">Importo ricevuto *</label>

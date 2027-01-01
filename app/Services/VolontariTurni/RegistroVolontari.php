@@ -7,6 +7,7 @@ use App\Models\PolizzaVolontari;
 use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\VolontarioRegistro;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -48,7 +49,7 @@ class RegistroVolontari
             'cognome' => ['required', 'string', 'max:100'],
             'codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale', 'required_without_all:nato_a,nato_il'],
             'nato_a' => ['nullable', 'string', 'max:150', 'required_without:codice_fiscale'],
-            'nato_il' => ['nullable', 'date_format:Y-m-d', 'before:today', 'required_without:codice_fiscale'],
+            'nato_il' => ['nullable', 'date_format:Y-m-d', 'before:'.OraItaliana::oggi()->toDateString(), 'required_without:codice_fiscale'],
             'residenza' => ['required', 'string', 'max:255'],
             'iniziato_il' => ['required', 'date_format:Y-m-d'],
             'cessato_il' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:iniziato_il'],
@@ -88,7 +89,7 @@ class RegistroVolontari
      */
     public function unaSolaAttiva(?string $socioId, ?string $cessatoIl, ?VolontarioRegistro $volontario = null): void
     {
-        $attiva = fn (?string $fine): bool => $fine === null || $fine > today()->toDateString();
+        $attiva = fn (?string $fine): bool => $fine === null || $fine > OraItaliana::oggi()->toDateString();
         if ($socioId === null || ! $attiva($cessatoIl)
             || ($volontario !== null && $volontario->socio_id === $socioId && $attiva($volontario->cessato_il?->toDateString()))) {
             return;

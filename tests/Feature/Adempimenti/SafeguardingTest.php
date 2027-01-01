@@ -7,6 +7,7 @@ use App\Models\ResponsabileSafeguarding;
 use App\Models\SegnalazioneSafeguarding;
 use App\Models\Utente;
 use App\Notifications\Adempimenti\SegnalazioneRicevutaNotification;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ class SafeguardingTest extends TestCase
         $this->get(route('pubblico.safeguarding.show', $this->associazione->slug))->assertNotFound();
 
         $this->comeStaff($this->admin);
-        $dati = ['nome' => 'Ada Neri', 'email' => 'ada@example.com', 'nominato_il' => today()->subDays(10)->toDateString(), 'casellario_il' => today()->subYear()->toDateString()];
+        $dati = ['nome' => 'Ada Neri', 'email' => 'ada@example.com', 'nominato_il' => OraItaliana::giorno()->subDays(10)->toDateString(), 'casellario_il' => OraItaliana::giorno()->subYear()->toDateString()];
         $estraneo = Utente::factory()->create();
         $this->post(route('safeguarding.responsabile.store'), ['utente_id' => $estraneo->id] + $dati)->assertSessionHasErrors('utente_id');
         $this->post(route('safeguarding.responsabile.store'), $dati)->assertSessionHasNoErrors();
@@ -63,14 +64,14 @@ class SafeguardingTest extends TestCase
 
         // Un errore nella nomina non finisce nel modulo di chi è in carica
         $this->from(route('safeguarding.index'))->followingRedirects()
-            ->post(route('safeguarding.responsabile.store'), ['modulo' => 'nomina', 'nome' => 'Zeno Alt', 'email' => 'no', 'nominato_il' => today()->toDateString()])
+            ->post(route('safeguarding.responsabile.store'), ['modulo' => 'nomina', 'nome' => 'Zeno Alt', 'email' => 'no', 'nominato_il' => OraItaliana::oggi()->toDateString()])
             ->assertSee('id="n-nome" name="nome" value="Zeno Alt"', false)->assertSee('id="r-nome" name="nome" value="Ada Neri"', false);
         // Nello scadenzario solo l'ultima versione
         DocumentoSafeguarding::create(['associazione_id' => $this->associazione->id, 'tipo' => 'codice', 'adottato_il' => '2026-11-01', 'rivedere_entro' => '2030-11-01']);
         $this->assertCount(1, DocumentoSafeguarding::scadenze(Carbon::parse('2030-01-01'), Carbon::parse('2030-12-31')));
 
         // Una nuova nomina chiude la precedente
-        $this->post(route('safeguarding.responsabile.store'), ['nome' => 'Ugo Bo', 'nominato_il' => today()->toDateString()] + $dati)->assertSessionHasNoErrors();
+        $this->post(route('safeguarding.responsabile.store'), ['nome' => 'Ugo Bo', 'nominato_il' => OraItaliana::oggi()->toDateString()] + $dati)->assertSessionHasNoErrors();
         $this->assertSame('Ugo Bo', ResponsabileSafeguarding::inCarica($this->associazione->id)?->nome);
         $this->assertSame(1, ResponsabileSafeguarding::query()->whereNull('cessato_il')->count());
         $this->delete(route('safeguarding.documenti.destroy', $documento))->assertSessionHasNoErrors();
@@ -81,7 +82,7 @@ class SafeguardingTest extends TestCase
         Notification::fake();
         $this->associazione->asd()->aggiorna(['attiva' => true]);
         $responsabile = $this->creaUtenteSenzaPermessi();
-        $incarico = ResponsabileSafeguarding::create(['associazione_id' => $this->associazione->id, 'utente_id' => $responsabile->id, 'nome' => 'Ada', 'email' => 'ada@example.com', 'nominato_il' => today()->subMonth()]);
+        $incarico = ResponsabileSafeguarding::create(['associazione_id' => $this->associazione->id, 'utente_id' => $responsabile->id, 'nome' => 'Ada', 'email' => 'ada@example.com', 'nominato_il' => OraItaliana::giorno()->subMonth()]);
 
         $slug = $this->associazione->slug;
         $codice = $this->post(route('pubblico.safeguarding.store', $slug), ['testo' => 'Ho visto un comportamento grave negli spogliatoi.'])->assertSessionHasNoErrors()->getSession()->get('codice');
@@ -107,9 +108,9 @@ class SafeguardingTest extends TestCase
         $this->post(route('pubblico.safeguarding.segui', $slug), ['codice' => 'AAAA-BBBB'])->assertOk()->assertSee('Nessuna segnalazione con questo codice');
 
         // Chi si nomina dopo non apre le vecchie; le riceve solo se il responsabile gliele passa
-        $this->comeStaff($this->admin)->put(route('safeguarding.responsabile.update', $incarico), ['utente_id' => $this->admin->id, 'nome' => 'Ada', 'email' => 'ada@example.com', 'nominato_il' => today()->subMonth()->toDateString()])->assertSessionHasNoErrors();
+        $this->comeStaff($this->admin)->put(route('safeguarding.responsabile.update', $incarico), ['utente_id' => $this->admin->id, 'nome' => 'Ada', 'email' => 'ada@example.com', 'nominato_il' => OraItaliana::giorno()->subMonth()->toDateString()])->assertSessionHasNoErrors();
         $this->assertSame($responsabile->id, $incarico->fresh()->utente_id);
-        $this->post(route('safeguarding.responsabile.store'), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('safeguarding.responsabile.store'), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $this->get(route('safeguarding.segnalazioni'))->assertOk()->assertDontSee('spogliatoi');
         $this->post(route('safeguarding.segnalazioni.passa', $segnalazione))->assertForbidden();
         $nuovo = ResponsabileSafeguarding::inCarica($this->associazione->id);
@@ -122,11 +123,11 @@ class SafeguardingTest extends TestCase
 
         // Eliminato l'utente, l'incarico con segnalazioni non si riassegna
         $nuovo->update(['utente_id' => null]);
-        $this->put(route('safeguarding.responsabile.update', $nuovo), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->put(route('safeguarding.responsabile.update', $nuovo), ['utente_id' => $this->admin->id, 'nome' => 'Admin', 'email' => 'admin@example.com', 'nominato_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $this->assertNull($nuovo->fresh()->utente_id);
 
         // Fra un incarico e l'altro chi ha segnalato legge ancora la risposta
-        $nuovo->update(['cessato_il' => today()]);
+        $nuovo->update(['cessato_il' => OraItaliana::giorno()]);
         $this->get(route('pubblico.safeguarding.show', $slug))->assertOk()->assertSee('un responsabile in carica. Se hai già inviato')->assertDontSee('Invia una segnalazione');
         $this->post(route('pubblico.safeguarding.segui', $slug), ['codice' => $codice])->assertOk()->assertSee('me ne occupo');
         $this->post(route('pubblico.safeguarding.store', $slug), ['testo' => str_repeat('x', 30)])->assertNotFound();

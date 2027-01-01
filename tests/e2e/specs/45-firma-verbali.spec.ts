@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { azzeraThrottle, creaSocioConTessera, dataUtc, emailUnica, fixture, loginAdmin, nuovaSessione } from '../helpers';
+import { azzeraThrottle, creaSocioConTessera, giornoItaliano, emailUnica, fixture, loginAdmin, nuovaSessione } from '../helpers';
 
 /** Firma dei verbali con codice: invito, firma dal link, blocco del testo, «Riapri» e libro. */
 
@@ -27,7 +27,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await page.getByRole('button', { name: 'Nuovo Verbale' }).click();
     const nuovo = page.locator('#verbaleModal');
     await nuovo.locator('#titolo').fill(titolo);
-    await nuovo.locator('#data_riunione').fill(dataUtc(0));
+    await nuovo.locator('#data_riunione').fill(giornoItaliano(0));
     await nuovo.locator('#tipo_riunione').selectOption('Consiglio Direttivo');
     await nuovo.locator('#deliberazioni').fill('Si approva il programma.');
     await nuovo.getByRole('button', { name: 'Salva' }).click();
@@ -83,7 +83,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     // Il libro si prepara in coda e arriva con una notifica; senza cron, come nel server delle prove, la pagina lo dice subito
     await page.getByRole('button', { name: 'Libro dei verbali' }).click();
     await page.locator('#libro-organo').selectOption('Consiglio Direttivo');
-    await page.locator('#libro-anno').selectOption(dataUtc(0).slice(0, 4));
+    await page.locator('#libro-anno').selectOption(giornoItaliano(0).slice(0, 4));
     await page.getByRole('button', { name: 'Prepara il PDF' }).click();
     await expect(page.getByText(/Il libro dei verbali è in preparazione|Per preparare il libro serve il cron/)).toBeVisible();
 

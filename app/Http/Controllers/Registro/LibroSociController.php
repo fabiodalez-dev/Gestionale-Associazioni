@@ -12,6 +12,7 @@ use App\Services\Registro\CampiLibroSoci;
 use App\Services\Registro\LibroSociService;
 use App\Services\Registro\RegistriArchiviati;
 use App\Services\RegistroAttivita\Annota;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -69,7 +70,7 @@ class LibroSociController extends Controller
             'associazione' => Associazione::query()->find(session('associazione_id')),
             'totaliPerAnno' => $totaliPerAnno,
             'totaleParti' => $totaleParti,
-            'generatoIl' => now()->format('d/m/Y H:i'),
+            'generatoIl' => OraItaliana::adesso()->format('d/m/Y H:i'),
         ];
 
         $blocchi = function () use ($anno, $comuni) {
@@ -121,7 +122,7 @@ class LibroSociController extends Controller
 
     private function nomeFile(bool $estratto, ?int $anno): string
     {
-        return 'libro-soci'.($estratto ? '-estratto' : '').($anno !== null ? '-'.$anno : '').'-'.now()->format('Ymd');
+        return 'libro-soci'.($estratto ? '-estratto' : '').($anno !== null ? '-'.$anno : '').'-'.OraItaliana::adesso()->format('Ymd');
     }
 
     private function annoFiltro(Request $request): ?int

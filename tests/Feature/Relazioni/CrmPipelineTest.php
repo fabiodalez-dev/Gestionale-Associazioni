@@ -5,6 +5,7 @@ namespace Tests\Feature\Relazioni;
 use App\Models\Associazione;
 use App\Models\OpportunitaCrm;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -43,7 +44,7 @@ class CrmPipelineTest extends TestCase
 
     public function test_board_con_colonne_kpi_e_libreria_di_trascinamento(): void
     {
-        $this->nuova(['descrizione' => 'Interessato a pallavolo amatori', 'origine' => 'modulo_web', 'valore' => 45, 'prossima_azione_il' => now()->subDay()->toDateString()]);
+        $this->nuova(['descrizione' => 'Interessato a pallavolo amatori', 'origine' => 'modulo_web', 'valore' => 45, 'prossima_azione_il' => OraItaliana::giorno()->subDay()->toDateString()]);
 
         $this->get(route('crm.index'))->assertOk()
             ->assertSee('Nuove adesioni')

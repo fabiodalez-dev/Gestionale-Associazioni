@@ -14,6 +14,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -339,7 +340,7 @@ class CheckinApiTest extends TestCase
             'socio_id' => $estraneo->id,
             'associazione_id' => $estraneo->associazione_id,
             'numero_tessera' => 'T-100',
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->postJson(

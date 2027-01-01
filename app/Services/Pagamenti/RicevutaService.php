@@ -16,6 +16,7 @@ use App\Services\Asd\NotaFiscaleRicevuta;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -306,7 +307,7 @@ class RicevutaService
         }
 
         return [
-            (int) ($quota->data_pagamento ?? now())->year,
+            (int) ($quota->data_pagamento ?? OraItaliana::oggi())->year,
             $annoSociale->etichetta((int) $quota->anno),
         ];
     }

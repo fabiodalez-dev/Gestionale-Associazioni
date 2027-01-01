@@ -5,6 +5,7 @@ namespace Tests\Concerns;
 use App\Models\Associazione;
 use App\Models\DocumentoSocio;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 
 /**
  * Modalità ASD/SSD nei test (issue #83): attivazione con impostazioni e
@@ -32,8 +33,8 @@ trait ModalitaAsd
             'percorso_file' => 'documenti-soci/test/certificato.pdf',
             'tipo_documento' => DocumentoSocio::TIPO_CERTIFICATO_MEDICO,
             'sottotipo' => 'non_agonistico',
-            'data_rilascio' => now()->subMonths(2)->toDateString(),
-            'data_scadenza' => now()->addMonths(10)->toDateString(),
+            'data_rilascio' => OraItaliana::giorno()->subMonths(2)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addMonths(10)->toDateString(),
         ], $attributi));
     }
 }

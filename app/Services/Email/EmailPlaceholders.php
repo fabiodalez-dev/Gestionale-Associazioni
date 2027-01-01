@@ -4,6 +4,7 @@ namespace App\Services\Email;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 
 /**
  * Sistema di placeholder dei template email.
@@ -76,8 +77,8 @@ class EmailPlaceholders
         $e = fn (?string $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 
         $vars = [
-            'ANNO' => $e(now()->format('Y')),
-            'DATA_CORRENTE' => $e(now()->format('d/m/Y')),
+            'ANNO' => $e(OraItaliana::oggi()->format('Y')),
+            'DATA_CORRENTE' => $e(OraItaliana::oggi()->format('d/m/Y')),
             'NOME_ASSOCIAZIONE' => $e($associazione->nome),
             'EMAIL_ASSOCIAZIONE' => $e($associazione->email),
             'LOGO_ASSOCIAZIONE' => $e($associazione->logoUrl('email') ?? ''),

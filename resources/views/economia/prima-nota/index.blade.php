@@ -281,7 +281,7 @@
                     </div>
                     <div class="col-6 mb-3">
                         <label for="campoData" class="form-label">Data *</label>
-                        <input type="date" name="data" id="campoData" class="form-control" value="{{ old('data', now()->toDateString()) }}" required>
+                        <input type="date" name="data" id="campoData" class="form-control" value="{{ old('data', \App\Support\OraItaliana::oggi()->toDateString()) }}" required>
                     </div>
                 </div>
                 <div class="mb-3">

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -102,6 +103,6 @@ class AddebitoSepa extends Model
     /** Il socio può farsi rimborsare per 8 settimane, 13 mesi se nega il mandato. */
     public function isContestabile(): bool
     {
-        return $this->esito === self::ESITO_INCASSATO && $this->distinta?->addebito_il->copy()->addMonthsNoOverflow(13)->isFuture() === true;
+        return $this->esito === self::ESITO_INCASSATO && $this->distinta?->addebito_il->copy()->addMonthsNoOverflow(13)->gt(OraItaliana::oggi()) === true;
     }
 }

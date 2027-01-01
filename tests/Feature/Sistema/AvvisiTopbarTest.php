@@ -23,6 +23,7 @@ use App\Models\Spazio;
 use App\Models\Utente;
 use App\Models\Verbale;
 use App\Services\Operativita\AvvisiTopbar;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -41,7 +42,7 @@ class AvvisiTopbarTest extends TestCase
         $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $associazione->id]);
         $admin->assignRole(Utente::RUOLO_ADMIN_ASSOCIAZIONE);
         $socio = Socio::factory()->create(['associazione_id' => $associazione->id]);
-        Quota::create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'anno' => now()->year, 'importo' => 25, 'data_scadenza' => now()->subDays(5)->toDateString(), 'stato' => 'Da Pagare', 'tipo' => 'Quota Associativa']);
+        Quota::create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'anno' => OraItaliana::oggi()->year, 'importo' => 25, 'data_scadenza' => OraItaliana::giorno()->subDays(5)->toDateString(), 'stato' => 'Da Pagare', 'tipo' => 'Quota Associativa']);
 
         $this->actingAs($admin)->withSession(['associazione_id' => $associazione->id])
             ->get(route('dashboard'))->assertOk()

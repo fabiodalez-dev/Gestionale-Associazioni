@@ -73,7 +73,7 @@
                                     {{-- Proroga (#37): se la data cade in un giorno chiuso slitta al primo aperto --}}
                                     <form method="POST" action="{{ route('prestiti.proroga', $p) }}" class="d-inline-flex gap-1 align-middle">
                                         @csrf
-                                        @php $minimoProroga = $p->restituzione_prevista->max(today()); @endphp
+                                        @php $minimoProroga = $p->restituzione_prevista->max(\App\Support\OraItaliana::giorno()); @endphp
                                         <input type="date" name="nuova_data" class="form-control form-control-sm" style="width: 9.5rem"
                                                min="{{ $minimoProroga->format('Y-m-d') }}"
                                                value="{{ $minimoProroga->copy()->addWeek()->format('Y-m-d') }}"
@@ -145,7 +145,7 @@
                             <div class="col-md-4 mb-3">
                                 <label for="prestito_dal" class="form-label">Dal <span class="text-danger">*</span></label>
                                 <input type="date" class="form-control @error('dal') is-invalid @enderror"
-                                       id="prestito_dal" name="dal" value="{{ old('dal', now()->format('Y-m-d')) }}" required>
+                                       id="prestito_dal" name="dal" value="{{ old('dal', \App\Support\OraItaliana::oggi()->format('Y-m-d')) }}" required>
                                 @error('dal')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-4 mb-3">

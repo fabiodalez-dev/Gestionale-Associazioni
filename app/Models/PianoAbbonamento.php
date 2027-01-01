@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -144,7 +145,7 @@ class PianoAbbonamento extends Model
     public function rateSceltePerChiSiIscrive(): string
     {
         return implode('; ', array_map(
-            fn (array $r): string => ($r['scadenza']->lt(today()) ? __('subito') : $r['scadenza']->format('d/m/Y')).': € '.number_format($r['importo'], 2, ',', '.'),
+            fn (array $r): string => ($r['scadenza']->lt(OraItaliana::giorno()) ? __('subito') : $r['scadenza']->format('d/m/Y')).': € '.number_format($r['importo'], 2, ',', '.'),
             $this->rateScelte(),
         ));
     }

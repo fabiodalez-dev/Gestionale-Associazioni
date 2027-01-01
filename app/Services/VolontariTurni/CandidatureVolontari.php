@@ -13,6 +13,7 @@ use App\Notifications\VolontariTurni\CandidaturaVolontarioNotification;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\SocioService;
 use App\Settings\PartecipazioneSettings;
+use App\Support\OraItaliana;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -163,7 +164,7 @@ class CandidatureVolontari
                 'tutore_nome' => $candidatura->tutore_nome,
                 'tutore_telefono' => $candidatura->tutore_telefono,
                 'tutore_email' => $candidatura->tutore_email,
-                'data_iscrizione' => today()->toDateString(),
+                'data_iscrizione' => OraItaliana::oggi()->toDateString(),
                 // Fare il volontario non vuol dire essere socio: lo decide l'associazione
                 'stato' => Socio::STATO_IN_ATTESA,
             ], generaTessera: false);

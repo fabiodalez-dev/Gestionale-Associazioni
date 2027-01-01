@@ -16,6 +16,7 @@ use App\Services\Tessere\CodiceCheckin;
 use App\Services\Tessere\RicercaSociCheckinService;
 use App\Support\AccessoCheckin;
 use App\Support\EsitoLettura;
+use App\Support\OraItaliana;
 use App\Support\RiepilogoLettureFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -54,7 +55,7 @@ class CheckinController extends Controller
         $assemblee = Riunione::query()
             ->whereIn('organo', [Riunione::ORGANO_ASSEMBLEA_ORDINARIA, Riunione::ORGANO_ASSEMBLEA_STRAORDINARIA])
             ->where('stato', '!=', Riunione::STATO_ANNULLATA)
-            ->whereBetween('data_ora', [now()->subDays(7)->startOfDay(), now()->addDays(30)->endOfDay()])
+            ->whereBetween('data_ora', [OraItaliana::giorno()->subDays(7)->startOfDay(), OraItaliana::giorno()->addDays(30)->endOfDay()])
             ->orderBy('data_ora')
             ->limit(10)
             ->get()

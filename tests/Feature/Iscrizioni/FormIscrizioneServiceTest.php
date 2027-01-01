@@ -10,6 +10,7 @@ use App\Models\Socio;
 use App\Models\ValoreCampoPersonalizzato;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Iscrizioni\IscrizioneException;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -190,7 +191,7 @@ class FormIscrizioneServiceTest extends TestCase
         $associazione = Associazione::factory()->create();
 
         $validator = $this->valida($associazione, array_merge($this->datiValidi(), [
-            'data_nascita' => now()->addYear()->toDateString(),
+            'data_nascita' => OraItaliana::giorno()->addYear()->toDateString(),
         ]));
 
         $this->assertTrue($validator->fails());

@@ -10,6 +10,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Membri\RegistroPresenzeService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,7 +121,7 @@ class PresenzeSedeTest extends TestCase
     public function test_tessera_scaduta_o_socio_non_attivo_vengono_rifiutati(): void
     {
         [, $scaduta] = $this->socioConTessera([
-            'anno_validita' => now()->year - 1,
+            'anno_validita' => OraItaliana::oggi()->year - 1,
             'data_scadenza' => now()->subYear()->endOfYear()->toDateString(),
             'stato' => Tessera::STATO_SCADUTA,
         ]);

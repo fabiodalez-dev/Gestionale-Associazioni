@@ -12,6 +12,7 @@ use App\Models\InterventoAttrezzatura;
 use App\Models\Movimento;
 use App\Models\Utente;
 use App\Services\SpaziRisorse\ControlliAttrezzatura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,7 +70,7 @@ class ControlloAttrezzaturaController extends Controller
         $this->authorize('create', Movimento::class);
         $dati = $request->validate([
             'metodo' => ['required', Rule::in(RegistraPagamentoRequest::METODI_OFFLINE)],
-            'pagato_il' => ['required', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:today'],
+            'pagato_il' => ['required', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], attributes: ['pagato_il' => 'data del pagamento']);
         /** @var Utente $utente */
         $utente = $request->user();

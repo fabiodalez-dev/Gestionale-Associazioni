@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Notifications\Economia\SollecitoQuotaNotification;
 use App\Services\Economia\SollecitoQuoteService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -43,7 +44,7 @@ class SollecitiQuoteTest extends TestCase
         $socio = $this->creaSocio();
         $this->creaQuota($socio);
         $this->creaQuota($socio, ['anno' => 2025]);
-        $this->creaQuota($socio, ['anno' => 2024, 'data_pagamento' => now()->toDateString()]);
+        $this->creaQuota($socio, ['anno' => 2024, 'data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $altra = Associazione::factory()->create();
         $socioAltrui = Socio::factory()->create(['associazione_id' => $altra->id]);
@@ -112,7 +113,7 @@ class SollecitiQuoteTest extends TestCase
     public function test_sollecito_su_quota_pagata_non_invia_nulla(): void
     {
         $socio = $this->creaSocio(['email' => 'socio@example.com']);
-        $quota = $this->creaQuota($socio, ['data_pagamento' => now()->toDateString()]);
+        $quota = $this->creaQuota($socio, ['data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $response = $this->actingAs($this->admin)
             ->post(route('solleciti-quote.invia', $quota));

@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\Tag;
 use App\Models\TipoSocio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Maatwebsite\Excel\Facades\Excel;
 use Tests\TestCase;
@@ -169,7 +170,7 @@ class AzioniBloccoSociTest extends TestCase
         ]);
 
         Excel::assertDownloaded(
-            'soci-selezione-'.now()->format('Ymd-His').'.xlsx',
+            'soci-selezione-'.OraItaliana::adesso()->format('Ymd-His').'.xlsx',
             function (SociSelezioneExport $export) use ($soci) {
                 return $export->query()->count() === $soci->count();
             }

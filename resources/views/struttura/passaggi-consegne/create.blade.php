@@ -34,7 +34,7 @@
         </div>
         <div class="col-md-6">
             <label class="form-label" for="data">Data del passaggio</label>
-            <input type="date" class="form-control @error('data') is-invalid @enderror" id="data" name="data" value="{{ old('data', ($carica?->fine ?? today())->format('Y-m-d')) }}" required>
+            <input type="date" class="form-control @error('data') is-invalid @enderror" id="data" name="data" value="{{ old('data', ($carica?->fine ?? \App\Support\OraItaliana::giorno())->format('Y-m-d')) }}" required>
             @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
     </div>

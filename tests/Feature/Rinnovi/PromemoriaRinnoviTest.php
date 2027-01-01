@@ -7,6 +7,7 @@ use App\Models\PromemoriaInviato;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Notifications\Rinnovi\PromemoriaRinnovoNotification;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 
@@ -32,7 +33,7 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         return Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'data_scadenza' => now()->addDays($giorniAllaScadenza)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays($giorniAllaScadenza)->toDateString(),
         ]);
     }
 
@@ -84,7 +85,7 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         Notification::assertCount(1);
 
         // La scadenza si avvicina: entra negli step 15 e 3
-        $tessera->forceFill(['data_scadenza' => now()->addDays(2)->toDateString()])->save();
+        $tessera->forceFill(['data_scadenza' => OraItaliana::giorno()->addDays(2)->toDateString()])->save();
 
         $this->artisan('rinnovi:promemoria')->assertSuccessful();
 
@@ -124,7 +125,7 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         Tessera::factory()->create([
             'socio_id' => $scaduto->id,
             'associazione_id' => $this->associazione->id,
-            'data_scadenza' => now()->subDays(5)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subDays(5)->toDateString(),
         ]);
 
         $this->artisan('rinnovi:promemoria')->assertSuccessful();
@@ -143,14 +144,14 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno_validita' => (int) now()->year - 1,
-            'data_scadenza' => now()->addDays(10)->toDateString(),
+            'anno_validita' => (int) OraItaliana::oggi()->year - 1,
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno_validita' => (int) now()->year,
-            'data_scadenza' => now()->endOfYear()->toDateString(),
+            'anno_validita' => (int) OraItaliana::oggi()->year,
+            'data_scadenza' => OraItaliana::giorno()->endOfYear()->toDateString(),
         ]);
 
         $this->artisan('rinnovi:promemoria')->assertSuccessful();
@@ -158,7 +159,7 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         // L'unica notifica possibile sarebbe per la tessera vecchia → soppressa.
         // (La tessera nuova scade a fine anno: se rientra in finestra è legittima.)
         $vecchia = PromemoriaInviato::allTenants()
-            ->whereIn('tessera_id', Tessera::allTenants()->where('anno_validita', (int) now()->year - 1)->pluck('id'))
+            ->whereIn('tessera_id', Tessera::allTenants()->where('anno_validita', (int) OraItaliana::oggi()->year - 1)->pluck('id'))
             ->count();
 
         $this->assertSame(0, $vecchia);
@@ -176,7 +177,7 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         Tessera::factory()->create([
             'socio_id' => $socioB->id,
             'associazione_id' => $altra->id,
-            'data_scadenza' => now()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         $this->artisan('rinnovi:promemoria', ['--associazione' => $altra->id])->assertSuccessful();
@@ -199,7 +200,7 @@ class PromemoriaRinnoviTest extends RinnoviTestCase
         $this->configuraTenant();
         $tessere = collect(range(1, 202))->map(fn () => $this->creaTessera($this->creaSocio(), 10));
         $prima = $tessere->sortBy('id')->first();
-        $prima->forceFill(['data_scadenza' => now()->addDays(25)->toDateString()])->save();
+        $prima->forceFill(['data_scadenza' => OraItaliana::giorno()->addDays(25)->toDateString()])->save();
 
         $this->artisan('rinnovi:promemoria')->assertSuccessful();
 

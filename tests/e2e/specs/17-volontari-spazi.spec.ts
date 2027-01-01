@@ -4,6 +4,7 @@ import {
     creaSocioConTessera,
     emailUnica,
     fixture,
+    giornoItaliano,
     loginAdmin,
     loginSocio,
     SOCIO_PASSWORD,
@@ -167,8 +168,8 @@ test.describe('Volontari, turni e spazi (Organizzazione 3 — A/B)', () => {
                 attrezzatura_id: attrezzatura.attrezzatura_id,
                 socio_id: socio.socio_id,
                 quantita: '1',
-                dal: new Date().toISOString().slice(0, 10),
-                restituzione_prevista: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+                dal: giornoItaliano(0),
+                restituzione_prevista: giornoItaliano(7),
             },
         });
         // Validazione fallita → redirect indietro con errori in sessione

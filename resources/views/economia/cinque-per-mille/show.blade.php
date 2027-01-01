@@ -62,7 +62,7 @@
                     <li class="mb-2">
                         <i @class(['bi me-1', 'bi-check-circle-fill text-success' => $adempimento['fatto'], 'bi-circle' => ! $adempimento['fatto']])></i>
                         {{ $adempimento['titolo'] }}
-                        <span @class(['small d-block ms-4', 'text-danger' => ! $adempimento['fatto'] && $adempimento['entro']->lt(today()), 'text-muted' => $adempimento['fatto'] || $adempimento['entro']->gte(today())])>
+                        <span @class(['small d-block ms-4', 'text-danger' => ! $adempimento['fatto'] && $adempimento['entro']->lt(\App\Support\OraItaliana::giorno()), 'text-muted' => $adempimento['fatto'] || $adempimento['entro']->gte(\App\Support\OraItaliana::giorno())])>
                             {{ $adempimento['fatto'] ? 'fatto il '.$adempimento['fatto']->format('d/m/Y') : 'entro il '.$adempimento['entro']->format('d/m/Y') }}
                         </span>
                     </li>

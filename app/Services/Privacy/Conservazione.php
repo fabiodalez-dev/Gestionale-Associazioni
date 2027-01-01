@@ -22,6 +22,7 @@ use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\ViaggioMezzo;
 use App\Models\VolontarioRegistro;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -118,7 +119,7 @@ class Conservazione
     /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<RichiestaSegreteria>|Builder<RichiestaPrestito>|Builder<Appuntamento>|Builder<PassaggioConsegne>|Builder<Evento>|Builder<RimborsoSpese> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
-        $limite = today()->subMonthsNoOverflow($mesi);
+        $limite = OraItaliana::giorno()->subMonthsNoOverflow($mesi);
 
         return match ($categoria) {
             'soci_cessati' => $this->sociCessati($associazioneId, $limite->toDateString()),
@@ -215,11 +216,11 @@ class Conservazione
             ->where(fn (Builder $q) => $q->whereNull('ultimo_accesso_at')->orWhere('ultimo_accesso_at', '<', $limite))
             ->whereDoesntHave('prenotazioni', fn (Builder $q) => $q->withoutGlobalScopes()
                 ->where(fn (Builder $p) => $p->where('prenotazioni.created_at', '>=', $limite)
-                    ->orWhereHas('evento', fn (Builder $e) => $e->withoutGlobalScopes()->where('data_evento', '>=', today()))))
+                    ->orWhereHas('evento', fn (Builder $e) => $e->withoutGlobalScopes()->where('data_evento', '>=', OraItaliana::giorno()))))
             ->whereNotIn('id', RichiestaIscrizione::query()->withoutGlobalScopes()->select('account_id')->whereNotNull('account_id')->where('stato', RichiestaIscrizione::STATO_IN_ATTESA))
             // Un genitore può entrare di rado: finché segue un minore l'account serve
             ->whereNotIn('id', Tutela::query()->withoutGlobalScopes()->select('account_id')->whereNotNull('account_id')->whereNull('revocata_at')
-                ->where(fn (Builder $q) => $q->whereNull('valida_al')->orWhereDate('valida_al', '>=', today())));
+                ->where(fn (Builder $q) => $q->whereNull('valida_al')->orWhereDate('valida_al', '>=', OraItaliana::giorno())));
     }
 
     /** @return array{id: string, nome: string, dettaglio: string} */

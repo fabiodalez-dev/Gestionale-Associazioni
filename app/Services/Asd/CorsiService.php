@@ -19,6 +19,7 @@ use App\Notifications\Asd\IscrizioneCorsoNotification;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\EventiVita\SerieEventiService;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -155,7 +156,7 @@ class CorsiService
             throw ValidationException::withMessages(['socio_id' => 'Il corso è archiviato: non accetta iscrizioni.']);
         }
 
-        $dataInizio ??= $corso->data_inizio !== null && $corso->data_inizio->gt(today()) ? $corso->data_inizio : today();
+        $dataInizio ??= $corso->data_inizio !== null && $corso->data_inizio->gt(OraItaliana::giorno()) ? $corso->data_inizio : OraItaliana::giorno();
 
         if ($piano !== null && $piano->aCadenza()) {
             $periodi = count($this->scadenzarioOppureErrore($corso, $piano, $dataInizio));
@@ -228,7 +229,7 @@ class CorsiService
                         default => IscrizioneCorso::STATO_ATTIVA,
                     },
                     'online' => $online,
-                    'data_iscrizione' => today()->toDateString(),
+                    'data_iscrizione' => OraItaliana::oggi()->toDateString(),
                     'data_inizio' => $dataInizio->toDateString(),
                     'data_fine' => ($finePeriodi ?? $this->fineCopertura($corso, $piano, $dataInizio, $periodi))?->toDateString(),
                     'periodi' => max(1, $periodi),
@@ -571,7 +572,7 @@ class CorsiService
         if (! $iscrizione->online || $iscrizione->stato !== IscrizioneCorso::STATO_ATTIVA || $quota === null || $quota->isPagata()) {
             return false;
         }
-        $fino = $iscrizione->paga_entro ?? today()->addDays(30)->endOfDay();
+        $fino = $iscrizione->paga_entro ?? OraItaliana::giorno()->addDays(30)->endOfDay();
         if (blank($quota->payment_token)) {
             app(PaymentService::class)->generatePaymentToken($quota, max(1, (int) ceil(now()->diffInHours($fino))));
 
@@ -588,7 +589,7 @@ class CorsiService
     private function termine(IscrizioneCorso $iscrizione, Corso $corso): ?CarbonInterface
     {
         return $iscrizione->online && $corso->iscrizioni_giorni_pagamento !== null
-            ? today()->addDays($corso->iscrizioni_giorni_pagamento)->endOfDay() : null;
+            ? OraItaliana::giorno()->addDays($corso->iscrizioni_giorni_pagamento)->endOfDay() : null;
     }
 
     /** Quote non pagate eliminate dall'ultimo ritiro fatto con cambiaStato. */
@@ -799,7 +800,7 @@ class CorsiService
      */
     private function periodoIniziato(IscrizioneCorso $iscrizione, Corso $corso): callable
     {
-        $oggi = today();
+        $oggi = OraItaliana::giorno();
         $piano = $iscrizione->piano_id !== null
             ? PianoAbbonamento::query()->withoutGlobalScopes()->withTrashed()->find($iscrizione->piano_id)
             : null;
@@ -863,9 +864,9 @@ class CorsiService
                 ->where('riferimento_id', $iscrizione->id)
                 ->pluck('data_scadenza')
                 ->map(fn ($data): Carbon => Carbon::parse($data)->startOfDay());
-            $tutte = $this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today());
+            $tutte = $this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? OraItaliana::giorno());
             $mancanti = [];
-            foreach ($this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today(), today()) as $voce) {
+            foreach ($this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? OraItaliana::giorno(), OraItaliana::giorno()) as $voce) {
                 $prossima = collect($tutte)->first(fn (array $v): bool => $v['inizio']->gt($voce['inizio']));
                 $coperta = $scadenze->contains(fn (Carbon $d): bool => $d->gte($voce['inizio']) && ($prossima === null || $d->lt($prossima['inizio'])));
                 if (! $coperta) {
@@ -890,7 +891,7 @@ class CorsiService
                 $voce['tipo'],
                 $iscrizione,
                 $corso->stagione,
-                $scadenza->gte(today()) && ($piano?->rateScelte() ?? []) !== [] ? $scadenza : $this->slitta($scadenza->lt(today()) ? today() : $scadenza, $socio),
+                $scadenza->gte(OraItaliana::giorno()) && ($piano?->rateScelte() ?? []) !== [] ? $scadenza : $this->slitta($scadenza->lt(OraItaliana::giorno()) ? OraItaliana::giorno() : $scadenza, $socio),
                 natura: $piano->natura ?? $corso->natura,
                 // Rimette quote tolte: l'importo è già quello ridotto
                 riduzioni: false,
@@ -943,7 +944,7 @@ class CorsiService
             return $this->promuoviPerPeriodi($corso, $operatore);
         }
 
-        if ($this->postiEsauriti($corso) || $corso->data_fine?->lt(today())) {
+        if ($this->postiEsauriti($corso) || $corso->data_fine?->lt(OraItaliana::giorno())) {
             return null;
         }
 
@@ -978,7 +979,7 @@ class CorsiService
         foreach ($inAttesa as $candidata) {
             $scelti = $this->periodiCentro->attualiDi($candidata);
             $haPosto = $this->periodiCentro->conPeriodi($candidata)
-                ? $scelti->every(fn (PeriodoCorso $p): bool => $p->data_fine->gte(today())) && $this->periodiCentro->alCompleto($scelti)->isEmpty()
+                ? $scelti->every(fn (PeriodoCorso $p): bool => $p->data_fine->gte(OraItaliana::giorno())) && $this->periodiCentro->alCompleto($scelti)->isEmpty()
                 : ! $this->postiEsauriti($corso);
             if (! $haPosto) {
                 continue;
@@ -1036,9 +1037,9 @@ class CorsiService
         // più avanti), non dal giorno in cui si è entrati in lista d'attesa,
         // e vale per i periodi chiesti all'iscrizione: quelli che si pagano
         $periodi = max(1, (int) $iscrizione->periodi);
-        $inizio = $iscrizione->data_inizio !== null && $iscrizione->data_inizio->gt(today())
+        $inizio = $iscrizione->data_inizio !== null && $iscrizione->data_inizio->gt(OraItaliana::giorno())
             ? $iscrizione->data_inizio
-            : today();
+            : OraItaliana::giorno();
         if ($piano !== null && $piano->aCadenza()) {
             // Le quote partono dal mese (o trimestre) della promozione
             $periodi = max(1, count($this->scadenzario($corso, $piano, $inizio)));
@@ -1124,7 +1125,7 @@ class CorsiService
         $scadenze = match (true) {
             $periodiScelti->isNotEmpty() => [$this->scadenzaPeriodi($periodiScelti->first()->data_inizio, $socio)],
             // La data scelta a mano resta quella, anche in un giorno di chiusura
-            $scelte !== [] => array_map(fn (array $r): Carbon => $r['scadenza']->lt(today()) ? $this->slitta(today(), $socio) : $r['scadenza'], $scelte),
+            $scelte !== [] => array_map(fn (array $r): Carbon => $r['scadenza']->lt(OraItaliana::giorno()) ? $this->slitta(OraItaliana::giorno(), $socio) : $r['scadenza'], $scelte),
             default => $this->scadenzeRate($rate, $piano?->mesiTraRate() ?? 1, $iscrizione->data_inizio, $socio),
         };
         $importi = self::dividiInRate($importo, $rate);
@@ -1216,10 +1217,10 @@ class CorsiService
     private function scadenzeRate(int $rate, int $ogniMesi, ?CarbonInterface $inizio, Socio $socio): array
     {
         if ($rate <= 1) {
-            return [$this->slitta(today()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO), $socio)];
+            return [$this->slitta(OraItaliana::giorno()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO), $socio)];
         }
 
-        $base = $inizio !== null && $inizio->gt(today()) ? Carbon::instance($inizio)->startOfDay() : today();
+        $base = $inizio !== null && $inizio->gt(OraItaliana::giorno()) ? Carbon::instance($inizio)->startOfDay() : OraItaliana::giorno();
         $scadenze = [];
 
         for ($i = 0; $i < $rate; $i++) {
@@ -1240,9 +1241,9 @@ class CorsiService
      */
     private function scadenzaPeriodi(CarbonInterface $primoGiorno, Socio $socio): Carbon
     {
-        $scadenza = today()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO);
+        $scadenza = OraItaliana::giorno()->addDays(QuoteAttivitaSportive::GIORNI_PAGAMENTO);
         if ($primoGiorno->lt($scadenza)) {
-            $scadenza = $primoGiorno->lt(today()) ? today() : Carbon::instance($primoGiorno)->startOfDay();
+            $scadenza = $primoGiorno->lt(OraItaliana::giorno()) ? OraItaliana::giorno() : Carbon::instance($primoGiorno)->startOfDay();
         }
 
         return $this->slitta($scadenza, $socio);
@@ -1293,7 +1294,7 @@ class CorsiService
                 'descrizione' => $mesi === 1 ? self::mese($da, true) : "{$numero}° trimestre, ".self::intervalloMesi($da, $a),
                 'inizio' => $da,
                 'fine' => $a,
-                'scadenza' => $da->lt(today()) ? today() : $da->copy(),
+                'scadenza' => $da->lt(OraItaliana::giorno()) ? OraItaliana::giorno() : $da->copy(),
                 'mesi' => $mesiVoce,
                 'quota' => min(1, $mesiVoce / $mesi),
             ];
@@ -1342,7 +1343,7 @@ class CorsiService
             : 0.0;
 
         $prima = null;
-        foreach ($voci ?? $this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? today()) as $indice => $voce) {
+        foreach ($voci ?? $this->scadenzario($corso, $piano, $iscrizione->data_inizio ?? OraItaliana::giorno()) as $indice => $voce) {
             $importo = round(((float) $piano->prezzo + $aPeriodo) * $voce['quota'] + ($indice === 0 ? $fissi : 0), 2);
             if ($importo <= 0) {
                 continue;

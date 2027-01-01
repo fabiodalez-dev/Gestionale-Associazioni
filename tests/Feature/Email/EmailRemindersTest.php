@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Settings\BonificoSettings;
+use App\Support\OraItaliana;
 
 class EmailRemindersTest extends EmailTestCase
 {
@@ -40,7 +41,7 @@ class EmailRemindersTest extends EmailTestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'stato' => 'Attiva',
-            'data_scadenza' => today()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         $this->artisan('emails:send-reminders')->assertSuccessful();
@@ -53,7 +54,7 @@ class EmailRemindersTest extends EmailTestCase
         $this->assertNotNull($item);
         $this->assertSame('socio@example.com', $item->to_email);
         // Data formattata d/m/Y nel corpo (uniformata rispetto al legacy)
-        $this->assertStringContainsString(today()->addDays(10)->format('d/m/Y'), $item->body_html);
+        $this->assertStringContainsString(OraItaliana::giorno()->addDays(10)->format('d/m/Y'), $item->body_html);
 
         // Token di rinnovo generato con scadenza a 30 giorni
         $socio->refresh();
@@ -69,7 +70,7 @@ class EmailRemindersTest extends EmailTestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'stato' => 'Attiva',
-            'data_scadenza' => today()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         $this->artisan('emails:send-reminders')->assertSuccessful();
@@ -92,7 +93,7 @@ class EmailRemindersTest extends EmailTestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'data_pagamento' => null,
-            'data_scadenza' => today()->addDays(5)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString(),
             'importo' => 25.50,
         ]);
 
@@ -112,7 +113,7 @@ class EmailRemindersTest extends EmailTestCase
     {
         $socio = $this->preparaTenant();
         $this->associazione->impostazioni(BonificoSettings::class)->aggiorna(['attivo' => true, 'iban' => 'IT60X0542811101000000123456']);
-        $quota = Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays(5)->toDateString(), 'importo' => 25]);
+        $quota = Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString(), 'importo' => 25]);
 
         $this->artisan('emails:send-reminders')->assertSuccessful();
         $this->assertStringContainsString($quota->fresh()->codicePagamento(), EmailQueue::allTenants()->where('template_codice', 'scadenza_quota')->sole()->body_html);
@@ -127,7 +128,7 @@ class EmailRemindersTest extends EmailTestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'data_pagamento' => null,
-            'data_scadenza' => today()->addDays(5)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString(),
             'importo' => 80,
             'categoria' => Quota::CATEGORIA_CORSO,
         ]);
@@ -146,7 +147,7 @@ class EmailRemindersTest extends EmailTestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'stato' => 'Attiva',
-            'data_scadenza' => today()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         $this->artisan('emails:send-reminders')->assertSuccessful();
@@ -163,7 +164,7 @@ class EmailRemindersTest extends EmailTestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'stato' => 'Attiva',
-            'data_scadenza' => today()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         $this->artisan('emails:send-reminders')->assertSuccessful();
@@ -174,7 +175,7 @@ class EmailRemindersTest extends EmailTestCase
     public function test_promemoria_delle_quote_spento_o_con_il_modello_disattivato(): void
     {
         $socio = $this->preparaTenant();
-        Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays(5)->toDateString()]);
+        Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString()]);
         $accodate = function (): int {
             $this->artisan('emails:send-reminders')->assertSuccessful();
 

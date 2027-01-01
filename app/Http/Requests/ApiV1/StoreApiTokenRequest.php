@@ -4,6 +4,7 @@ namespace App\Http\Requests\ApiV1;
 
 use App\Models\Utente;
 use App\Services\ApiV1\PermessiApi;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -36,8 +37,8 @@ class StoreApiTokenRequest extends FormRequest
             'scadenza' => [
                 'nullable',
                 'date',
-                'after:today',
-                'before_or_equal:'.now()->addDays(self::SCADENZA_MASSIMA_GIORNI)->toDateString(),
+                'after:'.OraItaliana::oggi()->toDateString(),
+                'before_or_equal:'.OraItaliana::giorno()->addDays(self::SCADENZA_MASSIMA_GIORNI)->toDateString(),
             ],
         ];
     }

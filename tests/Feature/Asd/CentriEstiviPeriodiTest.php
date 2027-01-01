@@ -17,6 +17,7 @@ use App\Models\Utente;
 use App\Services\Asd\CarnetService;
 use App\Services\Asd\CorsiService;
 use App\Services\Asd\EsitoScalo;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -252,7 +253,7 @@ class CentriEstiviPeriodiTest extends TestCase
         $socio = $this->socio('Neri');
         $iscrizione = $this->iscrivi($socio, [$this->s1]);
         $quota = $this->quoteDi($socio)->first();
-        $quota?->forceFill(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()])->save();
+        $quota?->forceFill(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => OraItaliana::oggi()->toDateString()])->save();
 
         try {
             app(CorsiService::class)->modificaPeriodi($iscrizione, [$this->s3->id]);

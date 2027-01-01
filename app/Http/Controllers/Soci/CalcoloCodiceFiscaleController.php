@@ -7,9 +7,9 @@ use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Services\Soci\CalcoloCodiceFiscale;
+use App\Support\OraItaliana;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -99,6 +99,6 @@ class CalcoloCodiceFiscaleController extends Controller
 
     private function minorenne(string $data): bool
     {
-        return preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $data) === 1 && $data > Carbon::today()->subYears(18)->toDateString();
+        return preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $data) === 1 && $data > OraItaliana::giorno()->subYears(18)->toDateString();
     }
 }

@@ -12,6 +12,7 @@ use App\Models\Utente;
 use App\Notifications\Iscrizioni\ConfermaEmailIscrizioneNotification;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Honeypot\ProtectAgainstSpam;
@@ -76,7 +77,7 @@ class QuotaAmmissioneTest extends TestCase
         $quota = Quota::allTenants()->where('socio_id', $richiesta->fresh()->socio_id)->first();
         $this->assertNotNull($quota, 'La quota di ammissione deve essere creata');
         $this->assertSame(30.0, (float) $quota->importo);
-        $this->assertSame((int) now()->format('Y'), (int) $quota->anno);
+        $this->assertSame((int) OraItaliana::oggi()->format('Y'), (int) $quota->anno);
         $this->assertNotSame('Pagata', $quota->stato);
     }
 
@@ -150,7 +151,7 @@ class QuotaAmmissioneTest extends TestCase
         Quota::factory()->create([
             'associazione_id' => $this->associazione->id,
             'socio_id' => $richiesta->socio_id,
-            'anno' => (int) now()->format('Y'),
+            'anno' => (int) OraItaliana::oggi()->format('Y'),
         ]);
 
         app(ApprovazioneIscrizioneService::class)->approva($richiesta, $this->admin);

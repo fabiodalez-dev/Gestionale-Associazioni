@@ -14,6 +14,7 @@ use App\Models\Tessera;
 use App\Models\Turno;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
+use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -103,7 +104,7 @@ class PerimetroSediTest extends TestCase
     {
         $dati = fn (?string $sede) => [
             'nome' => 'Nuovo', 'cognome' => 'Socio', 'email' => 'nuovo'.uniqid().'@example.com',
-            'data_iscrizione' => now()->toDateString(), 'data_nascita' => '1990-01-01', 'stato' => Socio::STATO_ATTIVO, 'sede_id' => $sede,
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(), 'data_nascita' => '1990-01-01', 'stato' => Socio::STATO_ATTIVO, 'sede_id' => $sede,
         ];
 
         $this->comeResponsabile()->post(route('soci.store'), $dati(null))->assertSessionHasErrors('sede_id');
@@ -143,7 +144,7 @@ class PerimetroSediTest extends TestCase
             'socio_id' => $this->socioVicenza->id,
             'stato' => 'pagata',
             'importo' => 25,
-            'data_pagamento' => now()->toDateString(),
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
         ]);
 
         app(PrimaNotaService::class)->registraIncassoQuotaBestEffort($quota->id);
@@ -210,7 +211,7 @@ class PerimetroSediTest extends TestCase
         $this->seed(RolesSeeder::class);
         $this->responsabile->syncRoles(['responsabile_sede']);
         $categoria = CategoriaMovimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata']);
-        $dati = ['tipo' => 'entrata', 'importo' => 10, 'data' => now()->toDateString(), 'categoria_id' => $categoria->id];
+        $dati = ['tipo' => 'entrata', 'importo' => 10, 'data' => OraItaliana::oggi()->toDateString(), 'categoria_id' => $categoria->id];
 
         $this->comeResponsabile()->post(route('prima-nota.store'), $dati)->assertSessionHasErrors('sede_id');
         $this->comeResponsabile()->post(route('prima-nota.store'), $dati + ['sede_id' => $this->vicenza->id])->assertSessionHasErrors('sede_id');

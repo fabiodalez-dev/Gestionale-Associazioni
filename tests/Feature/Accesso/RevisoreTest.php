@@ -16,6 +16,7 @@ use App\Models\Verbale;
 use App\Notifications\Operativita\PromemoriaAttivitaNotification;
 use App\Notifications\Struttura\AccessoInScadenzaNotification;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -113,8 +114,8 @@ class RevisoreTest extends TestCase
         $this->post(route('attivita-admin.store'), ['titolo' => 'Chiamare Lucia', 'assegnatario_id' => $tesoriere->id])->assertSessionHasNoErrors();
 
         // Assegnata quando la carica era un'altra: il promemoria non parte
-        AttivitaAdmin::query()->sole()->update(['scadenza' => today()]);
-        AttivitaAdmin::factory()->create(['associazione_id' => $this->associazione->id, 'scadenza' => today(), 'assegnatario_id' => $this->revisore->id]);
+        AttivitaAdmin::query()->sole()->update(['scadenza' => OraItaliana::giorno()]);
+        AttivitaAdmin::factory()->create(['associazione_id' => $this->associazione->id, 'scadenza' => OraItaliana::giorno(), 'assegnatario_id' => $this->revisore->id]);
         $this->artisan('attivita:promemoria')->assertSuccessful();
         Notification::assertSentTo($tesoriere, PromemoriaAttivitaNotification::class);
         Notification::assertNotSentTo($this->revisore, PromemoriaAttivitaNotification::class);

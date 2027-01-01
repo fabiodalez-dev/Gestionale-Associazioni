@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Tessere\SocioNonAmmessoException;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -106,7 +107,7 @@ class CheckinCertificatoTest extends TestCase
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
         [$socio, $tessera] = $this->socioConTessera();
-        $this->certificato($socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+        $this->certificato($socio, ['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
 
         $this->checkin($this->admin, $tessera)
             ->assertStatus(400)
@@ -130,7 +131,7 @@ class CheckinCertificatoTest extends TestCase
     {
         $this->travelTo('2027-05-10 08:00:00');
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
-        $giorno = now()->startOfDay();
+        $giorno = OraItaliana::giorno();
         $this->evento->update(['data_evento' => $giorno->copy()->setTime(9, 0)]);
         [$regolare, $tessera] = $this->socioConTessera();
         $this->certificato($regolare, ['data_scadenza' => $giorno->toDateString()]);
@@ -175,8 +176,8 @@ class CheckinCertificatoTest extends TestCase
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
         [$adulto, $tesseraAdulto] = $this->socioConTessera();
-        $this->certificato($adulto, ['data_scadenza' => now()->addYear()->toDateString()]);
-        [, $tesseraBambino] = $this->socioConTessera(['data_nascita' => now()->subYears(5)->toDateString()]);
+        $this->certificato($adulto, ['data_scadenza' => OraItaliana::giorno()->addYear()->toDateString()]);
+        [, $tesseraBambino] = $this->socioConTessera(['data_nascita' => OraItaliana::giorno()->subYears(5)->toDateString()]);
 
         $this->checkin($this->admin, $tesseraAdulto)->assertOk()->assertJson(['success' => true])->assertJsonMissingPath('avvisi');
         $this->checkin($this->addetto, $tesseraBambino)->assertOk()->assertJson(['success' => true]);
@@ -187,7 +188,7 @@ class CheckinCertificatoTest extends TestCase
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'avviso']);
         [$socio, $tessera] = $this->socioConTessera();
-        $this->certificato($socio, ['data_scadenza' => now()->subDays(3)->toDateString()]);
+        $this->certificato($socio, ['data_scadenza' => OraItaliana::giorno()->subDays(3)->toDateString()]);
 
         $this->checkin($this->admin, $tessera)
             ->assertOk()
@@ -211,7 +212,7 @@ class CheckinCertificatoTest extends TestCase
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
         [$socio, $tessera] = $this->socioConTessera();
-        $this->certificato($socio, ['data_scadenza' => now()->addDays(5)->toDateString()]);
+        $this->certificato($socio, ['data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString()]);
 
         $this->checkin($this->admin, $tessera)
             ->assertOk()
@@ -235,7 +236,7 @@ class CheckinCertificatoTest extends TestCase
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco', 'certificato_blocco_ambito' => 'solo_lezioni']);
         [$socio, $tessera] = $this->socioConTessera();
-        $this->certificato($socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+        $this->certificato($socio, ['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
 
         // Evento normale, presenze in sede e API: nessun controllo né avviso sanitario
         $this->checkin($this->admin, $tessera)->assertOk()->assertJsonPath('success', true)->assertJsonMissingPath('avvisi');
@@ -264,7 +265,7 @@ class CheckinCertificatoTest extends TestCase
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'avviso']);
         [$socio, $tessera] = $this->socioConTessera();
-        $this->certificato($socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+        $this->certificato($socio, ['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
 
         // Evento normale e presenze: avviso come prima della fase 3
         $this->checkin($this->admin, $tessera)->assertOk()->assertJsonPath('avvisi.0', fn (string $a) => str_contains($a, 'Certificato medico scaduto'));

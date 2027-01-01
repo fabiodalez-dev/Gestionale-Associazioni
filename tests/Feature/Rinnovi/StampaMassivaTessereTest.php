@@ -5,6 +5,7 @@ namespace Tests\Feature\Rinnovi;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -45,7 +46,7 @@ class StampaMassivaTessereTest extends RinnoviTestCase
         $this->creaTessera();
 
         $response = $this->actingAs($this->admin)
-            ->get(route('tessere.stampa-massiva', ['anno' => now()->year]));
+            ->get(route('tessere.stampa-massiva', ['anno' => OraItaliana::oggi()->year]));
 
         $response->assertOk();
         $response->assertHeader('content-type', 'application/pdf');
@@ -69,9 +70,9 @@ class StampaMassivaTessereTest extends RinnoviTestCase
         $this->configuraTenant();
 
         $response = $this->actingAs($this->admin)
-            ->get(route('tessere.stampa-massiva', ['anno' => now()->year]));
+            ->get(route('tessere.stampa-massiva', ['anno' => OraItaliana::oggi()->year]));
 
-        $response->assertRedirect(route('tessere.index', ['anno' => now()->year]));
+        $response->assertRedirect(route('tessere.index', ['anno' => OraItaliana::oggi()->year]));
         $response->assertSessionHas('warning');
     }
 

@@ -8,6 +8,7 @@ use App\Models\Socio;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -75,7 +76,7 @@ class PaginaPagamentoTest extends TestCase
 
     public function test_quota_gia_pagata_mostra_pagamento_gia_effettuato(): void
     {
-        $quota = $this->quotaConToken(['data_pagamento' => now()->toDateString()]);
+        $quota = $this->quotaConToken(['data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $response = $this->get(route('pagamento.show', ['token' => $quota->payment_token]));
 
@@ -164,7 +165,7 @@ class PaginaPagamentoTest extends TestCase
     public function test_checkout_bloccato_se_quota_gia_pagata(): void
     {
         $this->configuraStripe();
-        $quota = $this->quotaConToken(['data_pagamento' => now()->toDateString()]);
+        $quota = $this->quotaConToken(['data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $this->mock(StripeGatewayInterface::class, function ($mock) {
             $mock->shouldReceive('createCheckoutSession')->never();
@@ -199,7 +200,7 @@ class PaginaPagamentoTest extends TestCase
         $quotaPagata = $this->creaQuota($socio, [
             'payment_token' => str_repeat('cd34', 16),
             'payment_token_expires' => now()->addDay(),
-            'data_pagamento' => now()->toDateString(),
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
             'metodo_pagamento' => 'stripe',
         ]);
 
@@ -219,7 +220,7 @@ class PaginaPagamentoTest extends TestCase
     {
         $quota = $this->quotaConToken([
             'payment_token_expires' => now()->subHour(),
-            'data_pagamento' => now()->toDateString(),
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
             'metodo_pagamento' => 'bonifico',
         ]);
 
@@ -283,7 +284,7 @@ class PaginaPagamentoTest extends TestCase
         Quota::retrieved(function (Quota $letta) use ($quota, &$fatto): void {
             if (! $fatto && $letta->id === $quota->id) {
                 $fatto = true;
-                DB::table('quote')->where('id', $quota->id)->update(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()]);
+                DB::table('quote')->where('id', $quota->id)->update(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => OraItaliana::oggi()->toDateString()]);
             }
         });
         $this->post(route('pagamento.checkout', $token), ['gateway' => 'stripe'])->assertRedirect(route('pagamento.show', $token))->assertSessionMissing('checkout_error');

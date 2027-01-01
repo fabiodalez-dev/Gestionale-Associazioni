@@ -17,6 +17,7 @@ use App\Services\ApiV1\EsempiWebhook;
 use App\Services\ApiV1\PermessiApi;
 use App\Settings\ProtocolloSettings;
 use App\Support\Media\CaricaAllegato;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -135,7 +136,7 @@ class ProtocolloAvvisiTest extends TestCase
     public function test_esempi_dei_webhook(): void
     {
         foreach (['protocollo.registrato', 'protocollo.annullato'] as $evento) {
-            $this->assertSame('0012/'.now()->year, EsempiWebhook::modello($evento)->getAttribute('numero_completo'));
+            $this->assertSame('0012/'.OraItaliana::oggi()->year, EsempiWebhook::modello($evento)->getAttribute('numero_completo'));
         }
         $this->assertSame(1, EsempiWebhook::modello('protocollo.allegato_aggiunto')->getKey());
     }

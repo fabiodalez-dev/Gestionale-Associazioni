@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -50,7 +51,7 @@ class RinnovoAccountTest extends RinnoviTestCase
         /** @var Quota $quota */
         $quota = Quota::allTenants()
             ->where('socio_id', $socio->id)
-            ->where('anno', now()->year)
+            ->where('anno', OraItaliana::oggi()->year)
             ->firstOrFail();
 
         $this->assertTrue($quota->hasValidPaymentToken());
@@ -73,14 +74,14 @@ class RinnovoAccountTest extends RinnoviTestCase
     {
         // A dicembre si apre il rinnovo anticipato dell'anno dopo e la quota
         // dell'anno risulta "In scadenza": il test vale per il resto dell'anno
-        $this->travelTo(now()->setDate((int) now()->year, 6, 15));
+        $this->travelTo(now()->setDate((int) OraItaliana::oggi()->year, 6, 15));
 
         $this->configuraFrontend();
         $socio = $this->creaSocio();
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ]);
         $account = $this->creaAccountCollegato($socio);
 
@@ -100,24 +101,24 @@ class RinnovoAccountTest extends RinnoviTestCase
         Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
-            'data_pagamento' => now()->toDateString(),
+            'anno' => (int) OraItaliana::oggi()->year,
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
         ]);
         $account = $this->creaAccountCollegato($socio);
 
         $this->actingAs($account, 'account')
             ->get(route('pubblico.account.tessera', $this->associazione))
             ->assertOk()
-            ->assertSee('Emetti la tessera '.now()->year)
-            ->assertDontSee('Paghi online la quota '.now()->year);
+            ->assertSee('Emetti la tessera '.OraItaliana::oggi()->year)
+            ->assertDontSee('Paghi online la quota '.OraItaliana::oggi()->year);
 
         $this->actingAs($account, 'account')
             ->post(route('pubblico.account.rinnova', $this->associazione))
             ->assertRedirect(route('pubblico.account.tessera', $this->associazione))
             ->assertSessionMissing('warning')
-            ->assertSessionHas('success', fn (string $esito) => str_contains($esito, 'la tessera per il '.now()->year.' è stata emessa'));
+            ->assertSessionHas('success', fn (string $esito) => str_contains($esito, 'la tessera per il '.OraItaliana::oggi()->year.' è stata emessa'));
 
-        $this->assertTrue(Tessera::allTenants()->where('socio_id', $socio->id)->where('anno_validita', (int) now()->year)->exists());
+        $this->assertTrue(Tessera::allTenants()->where('socio_id', $socio->id)->where('anno_validita', (int) OraItaliana::oggi()->year)->exists());
         $this->assertSame(1, Quota::allTenants()->where('socio_id', $socio->id)->count());
     }
 
@@ -148,6 +149,6 @@ class RinnovoAccountTest extends RinnoviTestCase
         $this->actingAs($account, 'account')
             ->get(route('pubblico.account.tessera', $this->associazione))
             ->assertOk()
-            ->assertSee('Rinnova per il '.now()->year);
+            ->assertSee('Rinnova per il '.OraItaliana::oggi()->year);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Asd;
 
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -21,7 +22,7 @@ class LiquidaCompensoRequest extends FormRequest
     {
         return [
             'periodo_dal' => ['required', 'date'],
-            'periodo_al' => ['required', 'date', 'after_or_equal:periodo_dal', 'before_or_equal:'.today()->addYear()->toDateString()],
+            'periodo_al' => ['required', 'date', 'after_or_equal:periodo_dal', 'before_or_equal:'.OraItaliana::giorno()->addYear()->toDateString()],
             'note' => ['nullable', 'string', 'max:1000'],
         ];
     }

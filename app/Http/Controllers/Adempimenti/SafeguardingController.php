@@ -8,6 +8,7 @@ use App\Models\DocumentoSafeguarding;
 use App\Models\ResponsabileSafeguarding;
 use App\Models\SegnalazioneSafeguarding;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,8 +97,8 @@ class SafeguardingController extends Controller
 
         $dati = $request->validate([
             'tipo' => ['required', Rule::in(array_keys(DocumentoSafeguarding::TIPI))],
-            'adottato_il' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'pubblicato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'adottato_il' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
+            'pubblicato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], [], ['adottato_il' => 'data di adozione', 'pubblicato_il' => 'data di pubblicazione']);
         $documento = DocumentoSafeguarding::create($dati + ['rivedere_entro' => Carbon::parse($dati['adottato_il'])->addYears(self::ANNI_REVISIONE)]);
 
@@ -108,7 +109,7 @@ class SafeguardingController extends Controller
     {
         $this->authorize('update', $documento);
 
-        $documento->update(['pubblicato_il' => $documento->pubblicato_il === null ? today() : null]);
+        $documento->update(['pubblicato_il' => $documento->pubblicato_il === null ? OraItaliana::giorno() : null]);
 
         return redirect()->route('safeguarding.index')->with('success', $documento->pubblicato_il === null ? 'Documento tolto dal sito.' : 'Documento pubblicato sul sito.');
     }
@@ -180,10 +181,10 @@ class SafeguardingController extends Controller
             'nome' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:255'],
             'telefono' => ['nullable', 'string', 'max:30'],
-            'nominato_il' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'nominato_il' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'cessato_il' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:nominato_il'],
-            'casellario_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'comunicato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'casellario_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
+            'comunicato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], [], ['utente_id' => 'utente', 'nominato_il' => 'data di nomina', 'cessato_il' => 'fine incarico', 'casellario_il' => 'data del certificato', 'comunicato_il' => 'data della comunicazione']);
     }
 

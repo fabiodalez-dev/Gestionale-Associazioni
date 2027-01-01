@@ -11,6 +11,7 @@ use App\Models\VocePassaggioConsegne;
 use App\Services\Accesso\CambioCariche;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Struttura\PassaggioDiConsegne;
+use App\Support\OraItaliana;
 use App\Support\RuoliAssociazione;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -247,7 +248,7 @@ class PassaggioConsegneController extends Controller
     private function cariche(): Collection
     {
         return Carica::query()->whereHas('socio')->with('socio')
-            ->where(fn (Builder $q) => $q->whereNull('fine')->orWhereDate('fine', '>=', today()->subYear()->toDateString()))
+            ->where(fn (Builder $q) => $q->whereNull('fine')->orWhereDate('fine', '>=', OraItaliana::giorno()->subYear()->toDateString()))
             ->orderBy('ruolo')->orderBy('inizio')->get();
     }
 

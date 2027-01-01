@@ -19,6 +19,7 @@ use App\Notifications\Accounts\VerificaEmailAccount;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Privacy\DatiPersonali;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -428,7 +429,7 @@ class Flussi01_AdesioneAccountFlussiTest extends TestCase
         ]);
 
         $account = $this->accountVerificato(['nome' => 'Luca', 'cognome' => 'Giovane', 'email' => 'luca.giovane@example.com']);
-        $nascita = now()->subYears(16)->toDateString();
+        $nascita = OraItaliana::giorno()->subYears(16)->toDateString();
 
         $this->actingAs($account, 'account')
             ->from($this->url('iscriviti'))

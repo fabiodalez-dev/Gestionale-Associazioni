@@ -14,6 +14,7 @@ use App\Services\Asd\CompensiService;
 use App\Services\Asd\OreIstruttoriService;
 use App\Services\Asd\SchedeMinori;
 use App\Services\VolontariTurni\Abilitazioni;
+use App\Support\OraItaliana;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -265,8 +266,8 @@ class IstruttoreController extends Controller
         };
 
         return [
-            $leggi('dal', now()->subMonthNoOverflow()->startOfMonth()),
-            $leggi('al', now()->subMonthNoOverflow()->endOfMonth()->startOfDay()),
+            $leggi('dal', OraItaliana::giorno()->subMonthNoOverflow()->startOfMonth()),
+            $leggi('al', OraItaliana::giorno()->subMonthNoOverflow()->endOfMonth()->startOfDay()),
         ];
     }
 

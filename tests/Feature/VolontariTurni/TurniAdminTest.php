@@ -8,6 +8,7 @@ use App\Models\Socio;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -52,7 +53,7 @@ class TurniAdminTest extends TestCase
         $this->actingAs($this->admin)
             ->post('/turni', [
                 'titolo' => 'Banchetto fiera',
-                'data' => now()->addDays(5)->toDateString(),
+                'data' => OraItaliana::giorno()->addDays(5)->toDateString(),
                 'ora_inizio' => '09:00',
                 'ora_fine' => '13:00',
                 'posti' => 3,
@@ -72,7 +73,7 @@ class TurniAdminTest extends TestCase
         $this->actingAs($this->admin)
             ->post('/turni', [
                 'titolo' => 'Turno errato',
-                'data' => now()->addDay()->toDateString(),
+                'data' => OraItaliana::giorno()->addDay()->toDateString(),
                 'ora_inizio' => '14:00',
                 'ora_fine' => '12:00',
                 'posti' => 1,

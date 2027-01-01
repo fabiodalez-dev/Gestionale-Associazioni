@@ -26,7 +26,7 @@
         <div class="row g-2">
             <div class="col-md-6"><label class="form-label" for="titolo">Titolo *</label><input type="text" class="form-control" id="titolo" name="titolo" value="{{ old('titolo') }}" required maxlength="200"></div>
             <div class="col-md-3"><label class="form-label" for="file">PDF *</label><input type="file" class="form-control" id="file" name="file" accept=".pdf" required></div>
-            <div class="col-md-3"><label class="form-label" for="scade_il">Da firmare entro *</label><input type="date" class="form-control" id="scade_il" name="scade_il" value="{{ old('scade_il', today()->addDays(30)->toDateString()) }}" required></div>
+            <div class="col-md-3"><label class="form-label" for="scade_il">Da firmare entro *</label><input type="date" class="form-control" id="scade_il" name="scade_il" value="{{ old('scade_il', \App\Support\OraItaliana::giorno()->addDays(30)->toDateString()) }}" required></div>
             <div class="col-12"><label class="form-label" for="testo">Messaggio</label><textarea class="form-control" id="testo" name="testo" rows="3" maxlength="5000">{{ old('testo') }}</textarea></div>
             @include('soci._destinatari')
             <div class="col-12"><button type="submit" class="btn btn-primary">Invia</button></div>

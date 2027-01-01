@@ -16,6 +16,7 @@ use App\Services\EventiVita\IcsService;
 use App\Services\EventiVita\SerieEventiService;
 use App\Services\Prenotazioni\FoglioAccompagnatore;
 use App\Support\Media\TracciaGpx;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -217,7 +218,7 @@ class UsciteTest extends TestCase
 
     public function test_scheda_dell_uscita_in_tutte_le_date_della_serie(): void
     {
-        $this->post(route('eventi-ricorrenti.store'), $this->modulo(['titolo' => 'Giro', 'frequenza' => 'settimanale', 'fino_al' => now()->addDays(15)->toDateString(), 'scheda_uscita' => $this->scheda(durata_ore: '2,5')]))->assertSessionHasNoErrors();
+        $this->post(route('eventi-ricorrenti.store'), $this->modulo(['titolo' => 'Giro', 'frequenza' => 'settimanale', 'fino_al' => OraItaliana::giorno()->addDays(15)->toDateString(), 'scheda_uscita' => $this->scheda(durata_ore: '2,5')]))->assertSessionHasNoErrors();
         $date = Evento::query()->where('titolo', 'Giro')->get();
         $this->assertCount(2, $date);
         $this->assertSame([['durata_ore' => 2.5]], $date->map->schedaUscita()->unique()->values()->all());

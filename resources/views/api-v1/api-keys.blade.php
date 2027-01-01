@@ -108,7 +108,7 @@
                                 <td>{{ $chiave->ultimo_utilizzo?->format('d/m/Y H:i') ?? 'Mai' }}</td>
                                 <td>
                                     @if ($chiave->scadenza)
-                                        <span class="{{ $chiave->scadenza->lt(now()->startOfDay()) ? 'text-danger fw-semibold' : '' }}">
+                                        <span class="{{ $chiave->scadenza->lt(\App\Support\OraItaliana::giorno()) ? 'text-danger fw-semibold' : '' }}">
                                             {{ $chiave->scadenza->format('d/m/Y') }}
                                         </span>
                                     @else

@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Associazione;
 use App\Models\Movimento;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,7 +20,7 @@ class MovimentoFactory extends Factory
             'associazione_id' => Associazione::factory(),
             'tipo' => fake()->randomElement(Movimento::TIPI),
             'importo' => fake()->randomFloat(2, 5, 500),
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
             'categoria_id' => null,
             'descrizione' => fake()->sentence(4),
             'metodo' => null,

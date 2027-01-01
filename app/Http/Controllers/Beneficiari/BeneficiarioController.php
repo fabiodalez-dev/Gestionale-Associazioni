@@ -8,6 +8,7 @@ use App\Models\Beneficiario;
 use App\Models\Utente;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\BeneficiariSettings;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use chillerlan\QRCode\Output\QRGdImagePNG;
 use chillerlan\QRCode\QRCode;
@@ -134,8 +135,8 @@ class BeneficiarioController extends Controller
             'nome' => ['nullable', 'string', 'max:200'],
             'recapito' => ['nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:1000'],
-            'informativa_il' => ['nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:today'],
-            'chiuso_il' => ['nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:today'],
+            'informativa_il' => ['nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
+            'chiuso_il' => ['nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], [], ['informativa_il' => 'data dell\'informativa', 'chiuso_il' => 'data di chiusura']);
         $riga = ['tipo' => $dati['tipo'], 'componenti' => $dati['tipo'] === 'persona' ? 1 : (int) $dati['componenti'], 'chiuso_il' => $dati['chiuso_il'] ?? null];
         if ($this->soloCodice()) {
@@ -160,7 +161,7 @@ class BeneficiarioController extends Controller
     {
         /** @var Utente|null $chi */
         $chi = auth()->user();
-        if ($unaAlGiorno && ! cache()->add('beneficiari:'.session('associazione_id').":{$chiave}:letto:{$chi?->id}", true, now()->endOfDay())) {
+        if ($unaAlGiorno && ! cache()->add('beneficiari:'.session('associazione_id').":{$chiave}:letto:{$chi?->id}", true, OraItaliana::mezzanotte()->addDay())) {
             return;
         }
         $registro = activity('accessi')->causedBy($chi)->event($evento);

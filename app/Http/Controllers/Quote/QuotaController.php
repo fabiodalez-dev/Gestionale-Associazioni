@@ -150,7 +150,7 @@ class QuotaController extends Controller
         }
 
         $nome = 'quote-'.($socio !== null ? Str::slug($socio->cognome.'-'.$socio->nome).'-' : '')
-            .($filtro->annoScelto() !== null ? $filtro->annoScelto().'-' : '').now()->format('Ymd').'.csv';
+            .($filtro->annoScelto() !== null ? $filtro->annoScelto().'-' : '').OraItaliana::adesso()->format('Ymd').'.csv';
 
         Annota::esportazione(Quota::class, 'Elenco delle quote', $query, ['anno' => $filtro->annoScelto(), 'stato' => $filtro->stato !== FiltroQuote::TUTTI, 'categoria' => $filtro->categoria, 'un solo socio' => $socio]);
 

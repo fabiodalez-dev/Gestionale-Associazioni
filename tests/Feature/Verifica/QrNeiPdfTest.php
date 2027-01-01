@@ -16,6 +16,7 @@ use App\Services\Pagamenti\RicevutaService;
 use App\Services\Prenotazioni\BigliettoService;
 use App\Services\Tessere\TesseraPdfRenderer;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use chillerlan\QRCode\QRCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -73,9 +74,9 @@ class QrNeiPdfTest extends TestCase
 
         TurnoAssegnazione::factory()->confermata()->create([
             'associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'ore_effettive' => 4,
-            'turno_id' => Turno::factory()->create(['associazione_id' => $this->associazione->id, 'data' => now()->toDateString()])->id,
+            'turno_id' => Turno::factory()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::oggi()->toDateString()])->id,
         ]);
-        $this->assertQr($this->scarica(route('registro-ore.attestato', [$this->socio, 'anno' => now()->year])), 'attestato di volontariato');
+        $this->assertQr($this->scarica(route('registro-ore.attestato', [$this->socio, 'anno' => OraItaliana::oggi()->year])), 'attestato di volontariato');
     }
 
     public function test_attestato_di_partecipazione_su_una_pagina_anche_con_un_testo_lungo(): void

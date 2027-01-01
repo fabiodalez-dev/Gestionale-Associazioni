@@ -3,6 +3,7 @@
 namespace App\Services\Adempimenti;
 
 use App\Models\RegistrazioneProtocollo;
+use App\Support\OraItaliana;
 use DOMDocument;
 use DOMXPath;
 use Illuminate\Support\Carbon;
@@ -180,7 +181,7 @@ class LetturaEmail
     /** Il protocollo non accetta documenti di domani. */
     private function giorno(?Carbon $data): ?string
     {
-        return $data === null || $data->toDateString() > today()->toDateString() ? null : $data->toDateString();
+        return $data === null || $data->toDateString() > OraItaliana::oggi()->toDateString() ? null : $data->toDateString();
     }
 
     private function limita(string $valore, int $massimo): ?string

@@ -68,6 +68,7 @@ use App\Services\Economia\SollecitoQuoteService;
 use App\Services\Email\TenantMailer;
 use App\Services\EventiVita\VitaSocialeService;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -478,7 +479,7 @@ class VitaSociTest extends TestCase
         $this->comeAdmin()
             ->post(route('quote.pagamento', $quota), [
                 'payment_method' => $metodo,
-                'payment_date' => $data ?? now()->toDateString(),
+                'payment_date' => $data ?? OraItaliana::oggi()->toDateString(),
             ])
             ->assertRedirect(route('quote.index'))
             ->assertSessionHas('success', 'Pagamento registrato con successo.');
@@ -522,7 +523,7 @@ class VitaSociTest extends TestCase
     {
         $this->comeUtente($chi ?? $this->admin)
             ->post(route('soci.store'), array_merge([
-                'data_iscrizione' => now()->toDateString(),
+                'data_iscrizione' => OraItaliana::oggi()->toDateString(),
                 'stato' => Socio::STATO_IN_ATTESA,
                 'privacy_consenso' => '1',
                 'genera_tessera' => '0',
@@ -547,7 +548,7 @@ class VitaSociTest extends TestCase
                 'importo' => number_format($importo, 2, '.', ''),
                 'metodo' => 'contanti',
                 'tipo' => 'Quota Associativa',
-                'data_pagamento' => now()->toDateString(),
+                'data_pagamento' => OraItaliana::oggi()->toDateString(),
             ])
             ->assertSessionHas('success');
 

@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use App\Services\Email\TenantNotificationMailer;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -41,8 +42,8 @@ class CertificatoMedicoInScadenzaNotification extends Notification implements Sh
         $nomeAssociazione = $associazione->nome ?? 'la tua associazione';
         $scadenza = $this->documento->data_scadenza;
         $data = $scadenza?->format('d/m/Y') ?? '';
-        $scaduto = $scadenza !== null && $scadenza->copy()->startOfDay()->lt(now()->startOfDay());
-        $giorni = $scadenza !== null ? (int) now()->startOfDay()->diffInDays($scadenza->copy()->startOfDay(), false) : 0;
+        $scaduto = $scadenza !== null && $scadenza->copy()->startOfDay()->lt(OraItaliana::giorno());
+        $giorni = $scadenza !== null ? (int) OraItaliana::giorno()->diffInDays($scadenza->copy()->startOfDay(), false) : 0;
 
         $soggetto = $this->perTutore ? "Il certificato medico di {$this->socio->nome_completo}" : 'Il tuo certificato medico';
         $frase = $scaduto

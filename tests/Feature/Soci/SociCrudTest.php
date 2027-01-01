@@ -11,6 +11,7 @@ use App\Models\Tag;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Soci\EmailBenvenutoService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -40,7 +41,7 @@ class SociCrudTest extends TestCase
             'cognome' => 'Rossi',
             'email' => 'mario.rossi@example.com',
             'data_nascita' => '1985-12-10',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'telefono' => '3331234567',
             'privacy_consenso' => '1',
@@ -78,8 +79,8 @@ class SociCrudTest extends TestCase
         // unificata di TesseraIssuer: {anno}{progressivo 4 cifre}
         $tessera = $socio->tessere()->first();
         $this->assertNotNull($tessera);
-        $this->assertSame(now()->year.'0001', $tessera->numero_tessera);
-        $this->assertSame((int) now()->year, $tessera->anno_validita);
+        $this->assertSame(OraItaliana::oggi()->year.'0001', $tessera->numero_tessera);
+        $this->assertSame((int) OraItaliana::oggi()->year, $tessera->anno_validita);
         $this->assertSame(Tessera::STATO_ATTIVA, $tessera->stato);
         $this->assertNotEmpty($tessera->qr_code_url);
 

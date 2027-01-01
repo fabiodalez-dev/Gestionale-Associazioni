@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\PromemoriaInviato;
 use App\Models\Utente;
 use App\Notifications\Struttura\PromemoriaAdempimentoNotification;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -99,7 +100,7 @@ class AdempimentiTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'mese_scadenza' => 4,
         ]);
-        $anno = (int) now()->format('Y');
+        $anno = (int) OraItaliana::oggi()->format('Y');
 
         // Prima spunta: crea la riga completata
         $this->actAsAdmin()
@@ -128,7 +129,7 @@ class AdempimentiTest extends TestCase
         $adempimento = Adempimento::factory()->create([
             'associazione_id' => $this->associazione->id,
         ]);
-        $anno = (int) now()->format('Y');
+        $anno = (int) OraItaliana::oggi()->format('Y');
 
         $this->actingAs($operatore)
             ->withSession(['associazione_id' => $this->associazione->id])
@@ -162,7 +163,7 @@ class AdempimentiTest extends TestCase
 
         // Il global scope nasconde l'adempimento altrui → 404 sul route model binding
         $this->actAsAdmin()
-            ->post(route('adempimenti.toggle-anno', $adempimentoAltrui), ['anno' => (int) now()->format('Y')])
+            ->post(route('adempimenti.toggle-anno', $adempimentoAltrui), ['anno' => (int) OraItaliana::oggi()->format('Y')])
             ->assertNotFound();
     }
 
@@ -170,8 +171,8 @@ class AdempimentiTest extends TestCase
     {
         Notification::fake();
 
-        $mese = (int) now()->format('n');
-        $anno = (int) now()->format('Y');
+        $mese = (int) OraItaliana::oggi()->format('n');
+        $anno = (int) OraItaliana::oggi()->format('Y');
 
         // In scadenza questo mese, non completato → notifica
         $daFare = Adempimento::factory()->create([
@@ -218,7 +219,7 @@ class AdempimentiTest extends TestCase
     {
         Notification::fake();
 
-        $mese = (int) now()->format('n');
+        $mese = (int) OraItaliana::oggi()->format('n');
 
         $adempimento = Adempimento::factory()->create([
             'associazione_id' => $this->associazione->id,

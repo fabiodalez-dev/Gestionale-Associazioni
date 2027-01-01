@@ -67,6 +67,6 @@
         </tbody>
     </table>
 
-    <div class="footer">Generato il {{ now()->format('d/m/Y H:i') }}</div>
+    <div class="footer">Generato il {{ \App\Support\OraItaliana::adesso()->format('d/m/Y H:i') }}</div>
 </body>
 </html>

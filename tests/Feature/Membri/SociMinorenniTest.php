@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Soci\SociFilter;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Honeypot\ProtectAgainstSpam;
 use Tests\Concerns\ConfermaIscrizioneOspite;
@@ -51,7 +52,7 @@ class SociMinorenniTest extends TestCase
             'nome' => 'Luca',
             'cognome' => 'Giovane',
             'email' => 'luca.giovane@example.com',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'telefono' => '3331234567',
             'privacy_consenso' => '1',
@@ -61,7 +62,7 @@ class SociMinorenniTest extends TestCase
 
     private function dataNascitaMinorenne(): string
     {
-        return now()->subYears(15)->toDateString();
+        return OraItaliana::giorno()->subYears(15)->toDateString();
     }
 
     // ------------------------------------------------------------------
@@ -102,7 +103,7 @@ class SociMinorenniTest extends TestCase
     {
         $this->actingAs($this->admin)
             ->post('/soci', $this->payloadAdmin([
-                'data_nascita' => now()->subYears(30)->toDateString(),
+                'data_nascita' => OraItaliana::giorno()->subYears(30)->toDateString(),
             ]))
             ->assertSessionDoesntHaveErrors();
 
@@ -113,7 +114,7 @@ class SociMinorenniTest extends TestCase
     {
         $socio = Socio::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data_nascita' => now()->subYears(30)->toDateString(),
+            'data_nascita' => OraItaliana::giorno()->subYears(30)->toDateString(),
         ]);
 
         $this->actingAs($this->admin)

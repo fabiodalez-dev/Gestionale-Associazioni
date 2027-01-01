@@ -79,7 +79,7 @@
             @csrf
             <div class="col-md-4">
                 <label class="form-label" for="pagamento-data">Data di pagamento</label>
-                <input type="date" class="form-control @error('data_pagamento') is-invalid @enderror" id="pagamento-data" name="data_pagamento" required value="{{ old('data_pagamento', today()->toDateString()) }}">
+                <input type="date" class="form-control @error('data_pagamento') is-invalid @enderror" id="pagamento-data" name="data_pagamento" required value="{{ old('data_pagamento', \App\Support\OraItaliana::oggi()->toDateString()) }}">
                 @error('data_pagamento')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-4">

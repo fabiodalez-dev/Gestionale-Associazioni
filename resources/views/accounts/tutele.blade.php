@@ -26,7 +26,7 @@
                 <div class="row g-3 mb-3">
                     <div class="col-sm-6">
                         <label class="form-label" for="tutela-dal">Valida dal</label>
-                        <input class="form-control" type="date" id="tutela-dal" name="valida_dal" required value="{{ old('valida_dal', today()->toDateString()) }}">
+                        <input class="form-control" type="date" id="tutela-dal" name="valida_dal" required value="{{ old('valida_dal', \App\Support\OraItaliana::oggi()->toDateString()) }}">
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="tutela-al">Valida fino al (facoltativo)</label>

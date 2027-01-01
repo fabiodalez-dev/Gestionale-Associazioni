@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\ManifestazioneSorte;
 use App\Models\RaccoltaFondi;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -42,7 +43,7 @@ class ManifestazioneSorteController extends Controller
             if ($request->boolean('crea_raccolta')) {
                 $this->authorize('create', RaccoltaFondi::class);
                 $giorno = substr($dati['estrazione_il'], 0, 10);
-                $raccolta = RaccoltaFondi::query()->create(['nome' => $dati['nome'], 'dal' => min($giorno, today()->toDateString()), 'al' => $giorno, 'luogo' => mb_substr($dati['luogo'], 0, 150)]);
+                $raccolta = RaccoltaFondi::query()->create(['nome' => $dati['nome'], 'dal' => min($giorno, OraItaliana::oggi()->toDateString()), 'al' => $giorno, 'luogo' => mb_substr($dati['luogo'], 0, 150)]);
             }
             unset($dati['crea_raccolta']);
 
@@ -122,11 +123,11 @@ class ManifestazioneSorteController extends Controller
             'premi.*.valore' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:1000000'],
             'premi.*.vincente' => ['nullable', 'string', 'max:50'],
             'cauzione_scade_il' => ['nullable', 'date_format:Y-m-d'],
-            'monopoli_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'comunicata_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'monopoli_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
+            'comunicata_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'invenduti' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'incaricato' => ['nullable', 'string', 'max:200'],
-            'premi_consegnati_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'premi_consegnati_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], [], $this->nomi());
         // Il registro già scritto deve stare nel nuovo numero di biglietti
         $this->blocchetti($manifestazione->blocchetti ?? [], isset($dati['biglietti']) ? (int) $dati['biglietti'] : null);

@@ -4,6 +4,7 @@ namespace App\Services\Email;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Support\Traits\Localizable;
 use Throwable;
 
@@ -33,7 +34,7 @@ class EmailLayout
                 'associazioneNome' => $associazione->nome,
                 'logoUrl' => $associazione->logoUrl('email'),
                 'unsubscribeUrl' => $unsubscribeUrl,
-                'anno' => now()->format('Y'),
+                'anno' => OraItaliana::oggi()->format('Y'),
             ])->render());
         } catch (Throwable $e) {
             report($e);

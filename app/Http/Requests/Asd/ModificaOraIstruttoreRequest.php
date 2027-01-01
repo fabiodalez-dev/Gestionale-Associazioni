@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Asd;
 
 use App\Models\OraIstruttore;
+use App\Support\OraItaliana;
 
 /**
  * Correzione di una riga di ore non ancora liquidata (modalità ASD/SSD,
@@ -25,7 +26,7 @@ class ModificaOraIstruttoreRequest extends OraIstruttoreRequest
     public function rules(): array
     {
         $regole = parent::rules();
-        $regole['data'] = ['nullable', 'date', 'before_or_equal:'.today()->addYear()->toDateString()];
+        $regole['data'] = ['nullable', 'date', 'before_or_equal:'.OraItaliana::giorno()->addYear()->toDateString()];
         $regole['_riga'] = ['nullable', 'string'];
 
         $ora = $this->route('ora');

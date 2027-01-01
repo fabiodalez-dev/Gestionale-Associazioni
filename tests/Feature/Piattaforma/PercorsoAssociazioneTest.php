@@ -14,6 +14,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Accesso\InvitoStaff;
 use App\Services\Piattaforma\RegistrazioneAssociazioni;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -248,7 +249,7 @@ class PercorsoAssociazioneTest extends TestCase
         $this->post(route('soci.conferma-pagamento', $elena), [
             'importo' => '25.00',
             'metodo' => 'contanti',
-            'data_pagamento' => now()->toDateString(),
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
             'tipo' => 'Quota Associativa',
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(Socio::STATO_ATTIVO, $elena->refresh()->stato);

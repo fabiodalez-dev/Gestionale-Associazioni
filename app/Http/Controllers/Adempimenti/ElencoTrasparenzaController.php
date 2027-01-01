@@ -8,6 +8,7 @@ use App\Models\ElencoTrasparenza;
 use App\Models\Movimento;
 use App\Models\VoceTrasparenza;
 use App\Services\Economia\RendicontoPerCassa;
+use App\Support\OraItaliana;
 use App\Support\SoglieDiLegge;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ class ElencoTrasparenzaController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', ElencoTrasparenza::class);
-        $anno = (int) ($request->validate(['anno' => ['nullable', 'integer', 'min:2018', 'max:'.now()->year]])['anno'] ?? now()->year - 1);
+        $anno = (int) ($request->validate(['anno' => ['nullable', 'integer', 'min:2018', 'max:'.OraItaliana::oggi()->year]])['anno'] ?? OraItaliana::oggi()->year - 1);
         $elenchi = ElencoTrasparenza::query()->with('voci.movimento')->where('anno', $anno)->get()->keyBy('tipo');
         $elenco = $elenchi->get(ElencoTrasparenza::CONTRIBUTI);
         $fuori = ElencoTrasparenza::contributiFuoriElenco($anno, $elenco);
@@ -53,7 +54,7 @@ class ElencoTrasparenzaController extends Controller
         }
         $dati = $request->validate([
             'tipo' => ['required', Rule::in(array_keys(ElencoTrasparenza::TIPI))],
-            'anno' => ['required', 'integer', 'min:2018', 'max:'.now()->year],
+            'anno' => ['required', 'integer', 'min:2018', 'max:'.OraItaliana::oggi()->year],
             'soggetto' => ['required', 'string', 'max:200'],
             'codice_fiscale' => ['nullable', Rule::prohibitedIf(! $contributi), 'string', 'max:16', 'regex:/^[A-Za-z0-9]+$/'],
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999'],

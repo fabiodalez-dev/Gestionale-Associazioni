@@ -9,6 +9,7 @@ use App\Models\Prenotazione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\EventiVita\VitaSocialeService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -105,7 +106,7 @@ class VitaSocialeSocioTest extends TestCase
         $this->assertSame(100, $stats['tasso_partecipazione']);
         $this->assertNotNull($stats['ultima_presenza']);
         $this->assertSame(
-            now()->subWeek()->format('Y-m-d'),
+            OraItaliana::giorno()->subWeek()->format('Y-m-d'),
             $stats['ultima_presenza']->format('Y-m-d')
         );
     }

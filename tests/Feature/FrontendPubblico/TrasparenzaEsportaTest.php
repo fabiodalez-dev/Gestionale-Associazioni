@@ -4,6 +4,7 @@ namespace Tests\Feature\FrontendPubblico;
 
 use App\Models\Associazione;
 use App\Models\Documento;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -106,7 +107,7 @@ class TrasparenzaEsportaTest extends TestCase
 
         $this->assertSame('bilancio', $documento['categoria']);
         $this->assertSame(120, $documento['dimensione_kb']);
-        $this->assertSame(now()->toDateString(), $documento['pubblicato_il']);
+        $this->assertSame(OraItaliana::oggi()->toDateString(), $documento['pubblicato_il']);
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $documento['pubblicato_il']);
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T/', (string) $risposta->json('generato_il'));
         $this->assertNotEmpty($risposta->json('campi.pubblicato_il'));

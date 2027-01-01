@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -58,8 +59,9 @@ class Carica extends Model
 
     public function isAttiva(): bool
     {
-        return ! $this->inizio->isFuture()
-            && ($this->fine === null || ! $this->fine->isPast());
+        $oggi = OraItaliana::oggi();
+
+        return $this->inizio->lte($oggi) && ($this->fine === null || $this->fine->gte($oggi));
     }
 
     /**
@@ -70,7 +72,7 @@ class Carica extends Model
      */
     public function scopeAttive(Builder $query): Builder
     {
-        $oggi = now()->toDateString();
+        $oggi = OraItaliana::oggi()->toDateString();
 
         return $query->whereDate('inizio', '<=', $oggi)
             ->where(function (Builder $q) use ($oggi) {
@@ -88,7 +90,7 @@ class Carica extends Model
     {
         return $query->attive()
             ->whereNotNull('fine')
-            ->whereDate('fine', '<=', now()->addDays($giorni)->toDateString());
+            ->whereDate('fine', '<=', OraItaliana::giorno()->addDays($giorni)->toDateString());
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\TipoSocio;
 use App\Models\Utente;
 use App\Services\Pdf\PdfABlocchi;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Response;
@@ -98,7 +99,7 @@ class CampiLibroSociTest extends TestCase
     public function test_senza_scelte_i_file_sono_quelli_di_prima(): void
     {
         $excel = $this->excel();
-        $this->assertStringContainsString('libro-soci-'.now()->format('Ymd').'.xlsx', $excel['nome']);
+        $this->assertStringContainsString('libro-soci-'.OraItaliana::adesso()->format('Ymd').'.xlsx', $excel['nome']);
         $this->assertSame([
             ['N. progressivo', 'Anno', 'Numero Socio', 'Cognome', 'Nome', 'Codice Fiscale', 'Data di Nascita', 'Indirizzo', 'Tipo Socio',
                 'Data Ammissione', 'Delibera N.', 'Delibera Data', 'Stato', 'Data Cessazione', 'Tipo Cessazione', 'Motivo Cessazione'],
@@ -107,7 +108,7 @@ class CampiLibroSociTest extends TestCase
         ], array_map(fn (array $riga) => array_map(strval(...), $riga), $excel['righe']));
 
         $pdf = $this->pdf();
-        $this->assertSame('libro-soci-'.now()->format('Ymd'), $pdf['nome']);
+        $this->assertSame('libro-soci-'.OraItaliana::adesso()->format('Ymd'), $pdf['nome']);
         preg_match_all('/<th style="(.+?)">(.+?)<\/th>/', $pdf['html'], $trovate);
         $this->assertSame([
             'N.' => 'width: 5%;', 'Socio' => 'width: 17%;', 'Codice fiscale' => 'width: 13%;', 'Nascita' => 'width: 8%;',

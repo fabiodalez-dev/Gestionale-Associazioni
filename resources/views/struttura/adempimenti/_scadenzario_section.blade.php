@@ -17,7 +17,7 @@
 
 @if ($puoVedereAdempimenti)
     @php
-        $annoChecklist = (int) ($adempimentiAnno ?? request('adempimenti_anno', now()->format('Y')));
+        $annoChecklist = (int) ($adempimentiAnno ?? request('adempimenti_anno', \App\Support\OraItaliana::oggi()->format('Y')));
         $adempimentiSezione = \App\Models\Adempimento::query()
             ->where('attivo', true)
             ->with(['anni' => fn ($q) => $q->where('anno', $annoChecklist)])

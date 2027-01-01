@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Carica;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -203,8 +204,8 @@ class OrganiSocialiTest extends TestCase
             'socio_id' => $this->socio->id,
             'associazione_id' => $this->associazione->id,
             'ruolo' => 'Presidente',
-            'inizio' => now()->subYears(3)->toDateString(),
-            'fine' => now()->addDays(30)->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYears(3)->toDateString(),
+            'fine' => OraItaliana::giorno()->addDays(30)->toDateString(),
         ]);
 
         $this->actingAs($this->admin)
@@ -220,8 +221,8 @@ class OrganiSocialiTest extends TestCase
             'socio_id' => $this->socio->id,
             'associazione_id' => $this->associazione->id,
             'ruolo' => 'Presidente',
-            'inizio' => now()->subYears(3)->toDateString(),
-            'fine' => now()->addDays(45)->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYears(3)->toDateString(),
+            'fine' => OraItaliana::giorno()->addDays(45)->toDateString(),
         ]);
 
         $this->actingAs($this->admin)
@@ -238,7 +239,7 @@ class OrganiSocialiTest extends TestCase
         Carica::factory()->create([
             'socio_id' => $this->socio->id,
             'associazione_id' => $this->associazione->id,
-            'fine' => now()->addYears(2)->toDateString(),
+            'fine' => OraItaliana::giorno()->addYears(2)->toDateString(),
         ]);
 
         $this->actingAs($this->admin)

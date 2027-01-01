@@ -6,6 +6,7 @@ use App\Models\PromemoriaInviato;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Notifications\VolontariTurni\PromemoriaTurnoNotification;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
 
 /**
@@ -33,7 +34,7 @@ class TurniPromemoria extends Command
     public function handle(): int
     {
         $inviati = 0;
-        $domani = today()->addDay();
+        $domani = OraItaliana::giorno()->addDay();
 
         $turni = Turno::allTenants()
             ->where('stato', Turno::STATO_APERTO)

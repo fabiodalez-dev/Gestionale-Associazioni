@@ -23,6 +23,7 @@ use App\Services\Tessere\TesseraQrService;
 use App\Services\Tessere\VincoloTessereAnnoService;
 use App\Settings\TesseramentoSettings;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -100,7 +101,7 @@ class TesseraController extends Controller
                 ]), ';');
             }
             fclose($out);
-        }, 'tessere-'.$anno.'-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'tessere-'.$anno.'-'.OraItaliana::adesso()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function index(Request $request): View|JsonResponse

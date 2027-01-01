@@ -12,7 +12,7 @@
     <!-- widget:compleanni -->
     <div class="card mb-4">
         <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
-            <span><i class="bi bi-cake2 me-1 text-primary"></i>Compleanni di {{ now()->translatedFormat('F') }}</span>
+            <span><i class="bi bi-cake2 me-1 text-primary"></i>Compleanni di {{ \App\Support\OraItaliana::oggi()->translatedFormat('F') }}</span>
             <span class="badge bg-secondary">{{ $compleanniDelMese->count() }}</span>
         </div>
         <div class="card-body p-0">
@@ -21,7 +21,7 @@
             @else
                 <ul class="list-group list-group-flush">
                     @foreach ($compleanniDelMese->take(10) as $socio)
-                        @php $oggi = (int) $socio->data_nascita?->format('d') === (int) now()->format('d'); @endphp
+                        @php $oggi = (int) $socio->data_nascita?->format('d') === (int) \App\Support\OraItaliana::oggi()->format('d'); @endphp
                         <li class="list-group-item d-flex justify-content-between align-items-center {{ $oggi ? 'bg-warning-subtle' : '' }}">
                             <div>
                                 <a href="{{ route('soci.show', $socio) }}" class="fw-semibold text-decoration-none">

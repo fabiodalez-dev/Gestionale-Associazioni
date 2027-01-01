@@ -8,6 +8,7 @@ use App\Models\ContributoCinquePerMille;
 use App\Models\SpesaCinquePerMille;
 use App\Services\Economia\RendicontoCinquePerMille;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -125,14 +126,14 @@ class CinquePerMilleController extends Controller
      */
     private function valida(Request $request, ?ContributoCinquePerMille $contributo = null): array
     {
-        $fatto = ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:data_percezione'];
+        $fatto = ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after_or_equal:data_percezione'];
 
         $dati = $request->validate([
-            'anno_finanziario' => ['required', 'integer', 'min:2006', 'max:'.now()->year, Rule::unique('contributi_cinque_per_mille')
+            'anno_finanziario' => ['required', 'integer', 'min:2006', 'max:'.OraItaliana::oggi()->year, Rule::unique('contributi_cinque_per_mille')
                 ->where('associazione_id', $contributo->associazione_id ?? (string) session('associazione_id'))
                 ->ignore($contributo?->id)],
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999'],
-            'data_percezione' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data_percezione' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'spese_dal' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:data_percezione'],
             'accantonamento' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'lte:importo'],
             'delibera' => ['nullable', 'string', 'max:255'],

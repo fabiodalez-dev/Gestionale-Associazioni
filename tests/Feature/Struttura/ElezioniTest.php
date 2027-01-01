@@ -18,6 +18,7 @@ use App\Notifications\Struttura\ElezioneCandidatureAperteNotification;
 use App\Notifications\Struttura\ElezioneRisultatoNotification;
 use App\Services\Struttura\ElezioneNonValidaException;
 use App\Services\Struttura\ElezioniService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -68,7 +69,7 @@ class ElezioniTest extends TestCase
     private function socio(array $attributi = [], bool $presente = false): Socio
     {
         $socio = Socio::factory()->conAccessoAreaSoci()->create(array_merge(
-            ['associazione_id' => $this->associazione->id, 'data_iscrizione' => now()->subYears(2)->toDateString()],
+            ['associazione_id' => $this->associazione->id, 'data_iscrizione' => OraItaliana::giorno()->subYears(2)->toDateString()],
             $attributi,
         ));
 
@@ -92,8 +93,8 @@ class ElezioniTest extends TestCase
             'posti' => 2,
             'max_preferenze' => 2,
             'durata_mandato_mesi' => 36,
-            'candidature_dal' => now()->subDay()->toDateString(),
-            'candidature_al' => now()->addDays(3)->toDateString(),
+            'candidature_dal' => OraItaliana::giorno()->subDay()->toDateString(),
+            'candidature_al' => OraItaliana::giorno()->addDays(3)->toDateString(),
             'regola_parita' => 'anzianita_iscrizione',
         ], $attributi));
     }
@@ -127,8 +128,8 @@ class ElezioniTest extends TestCase
             'posti' => 5,
             'max_preferenze' => 3,
             'durata_mandato_mesi' => 36,
-            'candidature_dal' => now()->toDateString(),
-            'candidature_al' => now()->addDays(5)->toDateString(),
+            'candidature_dal' => OraItaliana::oggi()->toDateString(),
+            'candidature_al' => OraItaliana::giorno()->addDays(5)->toDateString(),
             'anzianita_minima_mesi' => 6,
             'regola_parita' => 'eta',
         ])->assertSessionHasNoErrors();
@@ -148,8 +149,8 @@ class ElezioniTest extends TestCase
             'posti' => 2,
             'max_preferenze' => 3,
             'durata_mandato_mesi' => 36,
-            'candidature_dal' => now()->toDateString(),
-            'candidature_al' => now()->addMonth()->toDateString(),
+            'candidature_dal' => OraItaliana::oggi()->toDateString(),
+            'candidature_al' => OraItaliana::giorno()->addMonth()->toDateString(),
             'regola_parita' => 'eta',
         ])->assertSessionHasErrors(['max_preferenze', 'candidature_al']);
     }
@@ -204,8 +205,8 @@ class ElezioniTest extends TestCase
 
         $requisiti = [
             'non è un socio attivo' => Socio::factory()->sospeso()->create(['associazione_id' => $this->associazione->id]),
-            'minorenne' => $this->socio(['data_nascita' => now()->subYears(16)->toDateString()]),
-            'mesi di iscrizione' => $this->socio(['data_iscrizione' => now()->subMonths(3)->toDateString()]),
+            'minorenne' => $this->socio(['data_nascita' => OraItaliana::giorno()->subYears(16)->toDateString()]),
+            'mesi di iscrizione' => $this->socio(['data_iscrizione' => OraItaliana::giorno()->subMonths(3)->toDateString()]),
         ];
 
         foreach ($requisiti as $messaggio => $socio) {
@@ -219,7 +220,7 @@ class ElezioniTest extends TestCase
 
         // Con l'elenco calcolato serve essere tra gli aventi diritto
         $this->riunione->forceFill(['aventi_diritto_at' => now()])->save();
-        $fuoriElenco = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_iscrizione' => now()->subYears(3)->toDateString()]);
+        $fuoriElenco = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_iscrizione' => OraItaliana::giorno()->subYears(3)->toDateString()]);
         $this->expectException(ElezioneNonValidaException::class);
         $this->candidato($elezione->fresh(), $fuoriElenco);
     }
@@ -227,8 +228,8 @@ class ElezioniTest extends TestCase
     public function test_area_soci_non_si_candida_fuori_periodo(): void
     {
         $elezione = $this->elezione([
-            'candidature_dal' => now()->addDay()->toDateString(),
-            'candidature_al' => now()->addDays(3)->toDateString(),
+            'candidature_dal' => OraItaliana::giorno()->addDay()->toDateString(),
+            'candidature_al' => OraItaliana::giorno()->addDays(3)->toDateString(),
         ]);
 
         $this->actingAs($this->socio(), 'socio')
@@ -308,8 +309,8 @@ class ElezioniTest extends TestCase
     {
         [$elezione, $candidature] = $this->elezioneAlVoto();
         // A e B a pari preferenze: prevale chi è iscritto da più tempo
-        $candidature[0]->socio->update(['data_iscrizione' => now()->subYears(1)->toDateString()]);
-        $candidature[1]->socio->update(['data_iscrizione' => now()->subYears(5)->toDateString()]);
+        $candidature[0]->socio->update(['data_iscrizione' => OraItaliana::giorno()->subYears(1)->toDateString()]);
+        $candidature[1]->socio->update(['data_iscrizione' => OraItaliana::giorno()->subYears(5)->toDateString()]);
 
         $elettore = $this->socio(presente: true);
         $this->service->vota($elezione, $elettore, [$elettore->id => [$candidature[0]->id, $candidature[2]->id]]);
@@ -355,13 +356,13 @@ class ElezioniTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'socio_id' => $uscente->id,
             'ruolo' => 'Presidente',
-            'inizio' => now()->subYears(3)->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYears(3)->toDateString(),
         ]);
         $revisore = Carica::factory()->create([
             'associazione_id' => $this->associazione->id,
             'socio_id' => $uscente->id,
             'ruolo' => 'Revisore dei Conti',
-            'inizio' => now()->subYears(3)->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYears(3)->toDateString(),
         ]);
 
         [$elezione, $candidature] = $this->elezioneAlVoto();
@@ -408,8 +409,8 @@ class ElezioniTest extends TestCase
             'organo' => 'direttivo',
             'posti' => 1,
             'max_preferenze' => 1,
-            'candidature_dal' => now()->toDateString(),
-            'candidature_al' => now()->toDateString(),
+            'candidature_dal' => OraItaliana::oggi()->toDateString(),
+            'candidature_al' => OraItaliana::oggi()->toDateString(),
         ]);
 
         $this->actAsAdmin()->get(route('elezioni.show', $elezione))->assertNotFound();
@@ -449,7 +450,7 @@ class ElezioniTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'socio_id' => $uscente->id,
             'ruolo' => 'Presidente',
-            'inizio' => now()->subYears(3)->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYears(3)->toDateString(),
         ]);
         [$elezione, $candidature] = $this->elezioneScrutinata();
         $segretario = $this->gestoreRiunioni();
@@ -568,8 +569,8 @@ class ElezioniTest extends TestCase
             'posti' => 3,
             'max_preferenze' => 2,
             'durata_mandato_mesi' => 36,
-            'candidature_dal' => now()->toDateString(),
-            'candidature_al' => now()->addDays(5)->toDateString(),
+            'candidature_dal' => OraItaliana::oggi()->toDateString(),
+            'candidature_al' => OraItaliana::giorno()->addDays(5)->toDateString(),
             'regola_parita' => 'anzianita_iscrizione',
         ])->assertSessionHas('success', fn (string $m) => str_contains($m, 'Avviso dell\'apertura inviato'));
 
@@ -606,8 +607,8 @@ class ElezioniTest extends TestCase
     {
         $elettore = $this->socio();
         $elezione = $this->elezione([
-            'candidature_dal' => now()->addDay()->toDateString(),
-            'candidature_al' => now()->addDays(3)->toDateString(),
+            'candidature_dal' => OraItaliana::giorno()->addDay()->toDateString(),
+            'candidature_al' => OraItaliana::giorno()->addDays(3)->toDateString(),
         ]);
 
         $this->artisan('elezioni:avvisa-candidature')->assertSuccessful();
@@ -796,8 +797,8 @@ class ElezioniTest extends TestCase
     public function test_parita_anche_al_ballottaggio_prevale_l_anzianita_di_iscrizione(): void
     {
         [$elezione, $candidature, $primo, $secondo] = $this->elezioneInBallottaggio();
-        $candidature[1]->socio->update(['data_iscrizione' => now()->subYears(1)->toDateString()]);
-        $candidature[2]->socio->update(['data_iscrizione' => now()->subYears(6)->toDateString()]);
+        $candidature[1]->socio->update(['data_iscrizione' => OraItaliana::giorno()->subYears(1)->toDateString()]);
+        $candidature[2]->socio->update(['data_iscrizione' => OraItaliana::giorno()->subYears(6)->toDateString()]);
 
         $this->service->apriBallottaggio($elezione);
         $this->service->vota($elezione, $primo, [$primo->id => [$candidature[1]->id]]);
@@ -812,8 +813,8 @@ class ElezioniTest extends TestCase
     public function test_ballottaggio_senza_voti_assegna_il_posto_per_anzianita(): void
     {
         [$elezione, $candidature] = $this->elezioneInBallottaggio();
-        $candidature[1]->socio->update(['data_iscrizione' => now()->subYears(6)->toDateString()]);
-        $candidature[2]->socio->update(['data_iscrizione' => now()->subYears(1)->toDateString()]);
+        $candidature[1]->socio->update(['data_iscrizione' => OraItaliana::giorno()->subYears(6)->toDateString()]);
+        $candidature[2]->socio->update(['data_iscrizione' => OraItaliana::giorno()->subYears(1)->toDateString()]);
 
         $this->service->apriBallottaggio($elezione);
         // Nessuna scheda online, solo schede bianche in sala: 0 a 0

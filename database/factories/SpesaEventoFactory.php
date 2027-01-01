@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Evento;
 use App\Models\SpesaEvento;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -23,7 +24,7 @@ class SpesaEventoFactory extends Factory
             },
             'descrizione' => fake()->sentence(3),
             'importo' => fake()->randomFloat(2, 10, 300),
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
         ];
     }
 }

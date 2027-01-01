@@ -4,6 +4,7 @@ namespace Tests\Feature\AreaSoci;
 
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -21,7 +22,7 @@ class TessereSocioTest extends TestCase
             'socio_id' => $socio->id,
             'numero_tessera' => 'TES-ATTIVA',
             'stato' => Tessera::STATO_ATTIVA,
-            'data_scadenza' => now()->addMonths(6)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addMonths(6)->toDateString(),
         ]);
 
         // Stato DB "Attiva" ma scadenza superata: il portale mostra "Scaduta"
@@ -30,7 +31,7 @@ class TessereSocioTest extends TestCase
             'numero_tessera' => 'TES-VECCHIA',
             'anno_validita' => (int) now()->subYear()->year,
             'stato' => Tessera::STATO_ATTIVA,
-            'data_scadenza' => now()->subDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subDays(10)->toDateString(),
         ]);
 
         // Sospesa: lo stato DB diverso da Attiva vince sempre
@@ -39,7 +40,7 @@ class TessereSocioTest extends TestCase
             'numero_tessera' => 'TES-SOSPESA',
             'anno_validita' => (int) now()->subYears(2)->year,
             'stato' => Tessera::STATO_SOSPESA,
-            'data_scadenza' => now()->addMonths(6)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addMonths(6)->toDateString(),
         ]);
 
         $response = $this->actingAs($socio, 'socio')->get(route('area-soci.tessere'));

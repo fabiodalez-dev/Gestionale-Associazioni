@@ -90,7 +90,7 @@
                         <form method="POST" action="{{ route('fatture.incassa', $fattura) }}" class="mb-3">
                             @csrf
                             <label class="form-label" for="data">Saldata il</label>
-                            <input type="date" class="form-control mb-2" id="data" name="data" value="{{ now()->toDateString() }}" required>
+                            <input type="date" class="form-control mb-2" id="data" name="data" value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" required>
                             <label class="form-label" for="metodo">Metodo</label>
                             <input type="text" class="form-control mb-2" id="metodo" name="metodo" maxlength="50" value="bonifico">
                             <button type="submit" class="btn btn-success w-100">Registra in prima nota</button>

@@ -1,7 +1,7 @@
 {{-- Una scadenza. $voce, $tipoBadge --}}
 @php
     [$icona, $colore, $etichetta] = $tipoBadge[$voce['tipo']] ?? ['dot', 'secondary', $voce['tipo']];
-    $scaduta = $voce['data'] !== null && $voce['data']->isPast();
+    $scaduta = $voce['data'] !== null && $voce['data']->lt(\App\Support\OraItaliana::oggi());
 @endphp
 <tr>
     <td class="{{ $scaduta ? 'text-danger fw-semibold' : '' }}">

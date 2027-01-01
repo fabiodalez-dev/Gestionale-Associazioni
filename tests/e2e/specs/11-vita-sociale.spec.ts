@@ -4,7 +4,7 @@ import {
     azzeraThrottle,
     creaEvento,
     creaSocioConTessera,
-    dataUtc,
+    giornoItaliano,
     emailUnica,
     fixture,
     idPrenotazioneDaEsito,
@@ -17,7 +17,7 @@ import {
 } from '../helpers';
 
 /** Mese (YYYY-MM) dell'evento creato dalla fixture: data_evento = now+10 giorni. */
-const MESE_EVENTO = dataUtc(10).slice(0, 7);
+const MESE_EVENTO = giornoItaliano(10).slice(0, 7);
 
 /**
  * Modulo eventi-vita (f.7–f.12): calendari admin e pubblico con export
@@ -69,11 +69,11 @@ test.describe('Vita sociale: calendari, serie, solo-soci e feedback', () => {
         await expect(page.getByRole('heading', { name: 'Nuovo evento ricorrente' })).toBeVisible();
 
         await page.locator('#titolo').fill(titolo);
-        await page.locator('#data_evento').fill(`${dataUtc(2)}T18:00`);
+        await page.locator('#data_evento').fill(`${giornoItaliano(2)}T18:00`);
         await page.locator('#luogo').fill('Sala corsi E2E');
         await page.locator('#frequenza').selectOption('settimanale');
         // Primo evento a +2 giorni, fino a +23: occorrenze a +2, +9, +16, +23 → 4
-        await page.locator('#fino_al').fill(dataUtc(23));
+        await page.locator('#fino_al').fill(giornoItaliano(23));
         await page.locator('#stato_pubblicazione').selectOption('pubblicato');
         await page.getByRole('button', { name: /crea la serie|salva/i }).click();
 

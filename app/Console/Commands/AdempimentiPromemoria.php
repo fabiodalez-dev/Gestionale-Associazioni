@@ -6,6 +6,7 @@ use App\Models\Adempimento;
 use App\Models\PromemoriaInviato;
 use App\Models\Utente;
 use App\Notifications\Struttura\PromemoriaAdempimentoNotification;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Notification;
 
@@ -31,7 +32,7 @@ class AdempimentiPromemoria extends Command
 
     public function handle(): int
     {
-        $mese = $this->option('mese') !== null ? (int) $this->option('mese') : (int) now()->format('n');
+        $mese = $this->option('mese') !== null ? (int) $this->option('mese') : (int) OraItaliana::oggi()->format('n');
 
         if ($mese < 1 || $mese > 12) {
             $this->error('Il mese deve essere compreso tra 1 e 12.');
@@ -39,7 +40,7 @@ class AdempimentiPromemoria extends Command
             return self::FAILURE;
         }
 
-        $anno = (int) now()->format('Y');
+        $anno = (int) OraItaliana::oggi()->format('Y');
         // Chiave di periodo (anno+mese) per la deduplica: es. 202606.
         $step = $anno * 100 + $mese;
         $inviati = 0;

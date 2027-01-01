@@ -13,6 +13,7 @@ use App\Models\Utente;
 use App\Models\VolontarioRegistro;
 use App\Services\Beneficiari\ServiziErogati;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -202,7 +203,7 @@ class InterventoController extends Controller
     private function progetti(bool $tutti = false): Collection
     {
         return Progetto::query()
-            ->when(! $tutti, fn ($q) => $q->where(fn ($p) => $p->whereNull('al')->orWhereDate('al', '>=', today()->subDays(60))))
+            ->when(! $tutti, fn ($q) => $q->where(fn ($p) => $p->whereNull('al')->orWhereDate('al', '>=', OraItaliana::giorno()->subDays(60))))
             ->orderBy('nome')->get(['id', 'nome'])->toBase();
     }
 

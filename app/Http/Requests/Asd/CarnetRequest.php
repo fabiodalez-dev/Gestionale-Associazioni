@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Asd;
 
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,7 @@ class CarnetRequest extends FormRequest
                 ->where('tipo', 'carnet')
                 ->where('attivo', true)
                 ->whereNull('deleted_at')],
-            'data_acquisto' => ['nullable', 'date', 'before_or_equal:today'],
+            'data_acquisto' => ['nullable', 'date', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'genera_quota' => ['nullable', 'boolean'],
         ];
     }

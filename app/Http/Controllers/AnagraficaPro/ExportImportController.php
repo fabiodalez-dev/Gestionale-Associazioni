@@ -13,6 +13,7 @@ use App\Services\AnagraficaPro\ImportAggiornamentoService;
 use App\Services\Importazioni\RegistroImportazioni;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -70,7 +71,7 @@ class ExportImportController extends Controller
 
         return Excel::download(
             new AnagraficaProExport($associazione, $anno, $request->user()->can('viewAny', Quota::class)),
-            'anagrafica_'.Str::slug($associazione->nome).'_'.$anno.'_'.now()->format('Ymd_His').'.xlsx'
+            'anagrafica_'.Str::slug($associazione->nome).'_'.$anno.'_'.OraItaliana::adesso()->format('Ymd_His').'.xlsx'
         );
     }
 

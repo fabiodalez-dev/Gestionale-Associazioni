@@ -122,7 +122,7 @@
                                 @endif
                                 @if ($a->prossimo_controllo !== null && $a->stato !== \App\Models\Attrezzatura::STATO_PERSO)
                                     @php $prossimo = \Illuminate\Support\Carbon::parse($a->prossimo_controllo); @endphp
-                                    @if ($prossimo->lt(today()))
+                                    @if ($prossimo->lt(\App\Support\OraItaliana::giorno()))
                                         <div><span class="badge bg-danger">Controllo scaduto il {{ $prossimo->format('d/m/Y') }}</span></div>
                                     @else
                                         <div class="text-muted small">Prossimo controllo: {{ $prossimo->format('d/m/Y') }}</div>

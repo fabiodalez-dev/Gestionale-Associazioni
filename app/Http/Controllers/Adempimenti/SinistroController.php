@@ -10,6 +10,7 @@ use App\Models\Sinistro;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -60,7 +61,7 @@ class SinistroController extends Controller
     {
         $this->authorize('view', $sinistro);
         // Dati sulla salute: resta traccia di chi li apre, una volta al giorno
-        if (cache()->add("infortunio:{$sinistro->id}:letto:{$request->user()?->getAuthIdentifier()}", true, now()->endOfDay())) {
+        if (cache()->add("infortunio:{$sinistro->id}:letto:{$request->user()?->getAuthIdentifier()}", true, OraItaliana::mezzanotte()->addDay())) {
             $this->annota($sinistro, 'consultato', 'Scheda di un infortunio aperta');
         }
 
@@ -147,7 +148,7 @@ class SinistroController extends Controller
             'numero_socio' => ['nullable', 'string', 'max:50'],
             'persona' => ['required_without:numero_socio', 'nullable', 'string', 'max:200'],
             'ruolo' => ['required', Rule::in(array_keys(Sinistro::RUOLI))],
-            'nato_il' => ['nullable', 'date_format:Y-m-d', 'before:today'],
+            'nato_il' => ['nullable', 'date_format:Y-m-d', 'before:'.OraItaliana::oggi()->toDateString()],
             'recapito' => ['nullable', 'string', 'max:255'],
             'luogo' => ['required', 'string', 'max:255'],
             'attivita' => ['nullable', 'string', 'max:255'],
@@ -158,9 +159,9 @@ class SinistroController extends Controller
             'polizza_id' => ['nullable', 'uuid'],
             'copertura' => ['nullable', 'string', 'max:200'],
             'denuncia_entro' => ['nullable', 'date_format:Y-m-d'],
-            'denunciato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'denunciato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'pratica' => ['nullable', 'string', 'max:100'],
-            'chiuso_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'chiuso_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'esito' => ['nullable', 'string', 'max:2000'],
         ], ['persona.required_without' => 'Scrivi il nome della persona o il suo numero socio.'], [
             'accaduto_il' => 'data del fatto', 'nato_il' => 'data di nascita', 'denuncia_entro' => 'termine per la denuncia', 'denunciato_il' => 'data della denuncia', 'chiuso_il' => 'data di chiusura', 'attivita' => 'attività',
@@ -232,12 +233,12 @@ class SinistroController extends Controller
     /** @return Collection<int, PolizzaVolontari> */
     private function polizze(?string $scelta = null): Collection
     {
-        return PolizzaVolontari::query()->whereDate('al', '>=', today()->subYears(2))->orWhere('id', $scelta)->orderByDesc('al')->get();
+        return PolizzaVolontari::query()->whereDate('al', '>=', OraItaliana::giorno()->subYears(2))->orWhere('id', $scelta)->orderByDesc('al')->get();
     }
 
     private function anno(Request $request): int
     {
-        return min(max((int) $request->query('anno', (string) now()->year), 2000), now()->year);
+        return min(max((int) $request->query('anno', (string) OraItaliana::oggi()->year), 2000), OraItaliana::oggi()->year);
     }
 
     private function annota(Sinistro $sinistro, string $evento, string $testo): void

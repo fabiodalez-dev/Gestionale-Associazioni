@@ -9,6 +9,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
 use App\Settings\AsdFiscoSettings;
+use App\Support\OraItaliana;
 use App\Support\ScorporoIva;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class NotaFiscaleRicevuta
         $fisco = $associazione->asdFisco();
         $natura = $quota->natura ?? AsdFiscoSettings::NATURA_ISTITUZIONALE;
         $importo = round((float) $quota->importo, 2);
-        $dataPagamento = $quota->data_pagamento ?? today();
+        $dataPagamento = $quota->data_pagamento ?? OraItaliana::giorno();
 
         [$nomePagante, $cfPagante] = $this->pagante($socio, $pagante, $dataPagamento);
 

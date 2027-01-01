@@ -52,7 +52,7 @@
         @if ($rimborso->stato === 'approvato' && ! $distinta)
             <form method="POST" action="{{ route('rimborsi.paga', $rimborso) }}" class="row g-2 align-items-end">
                 @csrf
-                <div class="col-6 col-md-3"><label class="form-label" for="data">Pagato il</label><input type="date" class="form-control" id="data" name="data" required value="{{ today()->toDateString() }}"></div>
+                <div class="col-6 col-md-3"><label class="form-label" for="data">Pagato il</label><input type="date" class="form-control" id="data" name="data" required value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}"></div>
                 <div class="col-6 col-md-3"><label class="form-label" for="metodo">Metodo</label><select class="form-select" id="metodo" name="metodo">@foreach (\App\Http\Controllers\Economia\RimborsoSpeseController::METODI as $codice => $nome)<option value="{{ $codice }}">{{ $nome }}</option>@endforeach</select></div>
                 <div class="col-auto"><button type="submit" class="btn btn-primary">Registra pagamento</button></div>
             </form>

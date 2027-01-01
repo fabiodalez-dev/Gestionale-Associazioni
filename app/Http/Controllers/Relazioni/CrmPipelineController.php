@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Relazioni;
 use App\Http\Controllers\Controller;
 use App\Models\OpportunitaCrm;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -55,7 +56,7 @@ class CrmPipelineController extends Controller
                 'valore' => (float) (clone $aperte)->sum('valore'),
                 'aperte' => (clone $aperte)->count(),
                 'conversione' => $totaleChiuse > 0 ? (int) round($vinte * 100 / $totaleChiuse) : null,
-                'ritardo' => (clone $aperte)->whereNotNull('prossima_azione_il')->whereDate('prossima_azione_il', '<', now()->startOfDay())->count(),
+                'ritardo' => (clone $aperte)->whereNotNull('prossima_azione_il')->whereDate('prossima_azione_il', '<', OraItaliana::giorno())->count(),
             ],
             'perse' => OpportunitaCrm::query()->where('pipeline', $pipeline)->where('esito', 'persa')->latest('chiusa_at')->limit(20)->get(),
             // Utente non ha lo scope di tenant: filtro esplicito sull'associazione corrente

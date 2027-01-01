@@ -5,6 +5,7 @@ namespace Tests\Feature\api_v1;
 use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -263,7 +264,7 @@ class ApiKeysUiTest extends TestCase
         $token = $this->admin->tokens()->first();
         $this->assertNotNull($token->expires_at);
         $this->assertSame(
-            now()->addDays(365)->endOfDay()->format('Y-m-d H:i:s'),
+            OraItaliana::giorno()->addDays(365)->endOfDay()->format('Y-m-d H:i:s'),
             $token->expires_at->format('Y-m-d H:i:s')
         );
     }
@@ -275,7 +276,7 @@ class ApiKeysUiTest extends TestCase
             ->post('/api-tokens', [
                 'nome' => 'Token troppo lungo',
                 'abilities' => ['soci:read'],
-                'scadenza' => now()->addDays(366)->toDateString(),
+                'scadenza' => OraItaliana::giorno()->addDays(366)->toDateString(),
             ])
             ->assertRedirect('/api-keys')
             ->assertSessionHasErrors('scadenza');
@@ -285,7 +286,7 @@ class ApiKeysUiTest extends TestCase
         $this->actingAs($this->admin)->post('/api-tokens', [
             'nome' => 'Token un anno',
             'abilities' => ['soci:read'],
-            'scadenza' => now()->addDays(365)->toDateString(),
+            'scadenza' => OraItaliana::giorno()->addDays(365)->toDateString(),
         ])->assertSessionHasNoErrors();
 
         $this->assertSame(1, $this->admin->tokens()->count());

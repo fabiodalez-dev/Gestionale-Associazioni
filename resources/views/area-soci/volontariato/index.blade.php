@@ -6,7 +6,7 @@
     <div class="d-flex justify-content-between flex-wrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <h1 class="h2"><i class="bi bi-person-raised-hand me-2"></i>Volontariato</h1>
         <div>
-            <span class="badge bg-success fs-6">Ore {{ now()->year }}: {{ rtrim(rtrim(number_format($oreAnno, 2, ',', '.'), '0'), ',') }}</span>
+            <span class="badge bg-success fs-6">Ore {{ \App\Support\OraItaliana::oggi()->year }}: {{ rtrim(rtrim(number_format($oreAnno, 2, ',', '.'), '0'), ',') }}</span>
             <span class="badge bg-secondary fs-6">Totale: {{ rtrim(rtrim(number_format($oreTotali, 2, ',', '.'), '0'), ',') }} h</span>
         </div>
     </div>

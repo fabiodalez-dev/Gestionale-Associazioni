@@ -7,6 +7,7 @@ use App\Http\Requests\Struttura\ChiusuraRequest;
 use App\Models\Chiusura;
 use App\Models\Sede;
 use App\Support\FestivitaItaliane;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,9 +29,9 @@ class ChiusuraController extends Controller
     {
         $this->authorize('viewAny', Chiusura::class);
 
-        $anno = (int) $request->query('anno', (string) now()->year);
+        $anno = (int) $request->query('anno', (string) OraItaliana::oggi()->year);
         if ($anno < 1900 || $anno > 2200) {
-            $anno = now()->year;
+            $anno = OraItaliana::oggi()->year;
         }
 
         $editChiusura = $request->filled('edit')

@@ -117,7 +117,7 @@
                         <div class="col-md-3 mb-3">
                             <label for="data" class="form-label">Data <span class="text-danger">*</span></label>
                             <input type="date" class="form-control @error('data') is-invalid @enderror" id="data" name="data"
-                                   value="{{ old('data', now()->toDateString()) }}" required>
+                                   value="{{ old('data', \App\Support\OraItaliana::oggi()->toDateString()) }}" required>
                             @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             @if ($recesso && $recessoOnline->regola_data)<div class="form-text text-break">La regola che hai scritto: {!! nl2br(e($recessoOnline->regola_data)) !!}</div>@endif
                             @if ($recesso)<div class="form-text">Se vale da un giorno futuro, registrala quel giorno: fino ad allora il socio può ritirare la richiesta.</div>@endif

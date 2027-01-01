@@ -16,6 +16,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Models\Verbale;
+use App\Support\OraItaliana;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -184,14 +185,14 @@ class VitaSocialeFoundationTest extends TestCase
             'nome_file' => 'certificato.pdf',
             'percorso_file' => 'documenti/certificato.pdf',
             'tipo_documento' => 'certificato_medico',
-            'data_scadenza' => now()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         $this->assertSame('certificato_medico', $documento->fresh()->tipo_documento);
         $this->assertFalse($documento->isScaduto());
         $this->assertTrue($documento->isInScadenza());
 
-        $documento->update(['data_scadenza' => now()->subDay()->toDateString()]);
+        $documento->update(['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
         $this->assertTrue($documento->fresh()->isScaduto());
     }
 
@@ -203,7 +204,7 @@ class VitaSocialeFoundationTest extends TestCase
         ]);
         $inScadenza = Carica::factory()->create([
             'associazione_id' => $attiva->associazione_id,
-            'fine' => now()->addDays(30)->toDateString(),
+            'fine' => OraItaliana::giorno()->addDays(30)->toDateString(),
         ]);
 
         $this->assertTrue($attiva->isAttiva());

@@ -14,6 +14,7 @@ use App\Services\Email\EmailService;
 use App\Services\Email\TenantMailer;
 use App\Services\Tessere\InvioTessere;
 use App\Services\Tessere\TesseraPdfRenderer;
+use App\Support\OraItaliana;
 use Illuminate\Support\Str;
 use Tests\Feature\Email\EmailTestCase;
 
@@ -30,7 +31,7 @@ class InvioTessereTest extends EmailTestCase
         return Tessera::factory()->create([
             'associazione_id' => $id,
             'socio_id' => Socio::factory()->create(['associazione_id' => $id, ...$socio])->id,
-            'data_scadenza' => today()->addMonths(3),
+            'data_scadenza' => OraItaliana::giorno()->addMonths(3),
             ...$tessera,
         ]);
     }
@@ -118,13 +119,13 @@ class InvioTessereTest extends EmailTestCase
     {
         $this->configuraSmtp();
         $normale = $this->tessera(['email' => 'uno@example.com']);
-        $minore = $this->tessera(['email' => 'figlio@example.com', 'data_nascita' => today()->subYears(10), 'tutore_nome' => 'Mamma Rossi', 'tutore_email' => 'mamma@example.com']);
+        $minore = $this->tessera(['email' => 'figlio@example.com', 'data_nascita' => OraItaliana::giorno()->subYears(10), 'tutore_nome' => 'Mamma Rossi', 'tutore_email' => 'mamma@example.com']);
         $senza = $this->tessera(['email' => null, 'cognome' => 'Senzamail']);
         $rotta = $this->tessera(['email' => 'rotta@example.com']);
         $rotta->socio->forceFill(['email_errori' => Socio::EMAIL_ERRORI_MASSIMI])->save();
         $annullata = $this->tessera([], ['stato' => Tessera::STATO_ANNULLATA]);
         $sospesa = $this->tessera([], ['stato' => Tessera::STATO_SOSPESA]);
-        $scaduta = $this->tessera([], ['data_scadenza' => today()->subDay()]);
+        $scaduta = $this->tessera([], ['data_scadenza' => OraItaliana::giorno()->subDay()]);
         $cessato = $this->tessera(['stato' => Socio::STATO_RADIATO]);
         $estranea = $this->tessera([], [], Associazione::factory()->create());
         $tutte = [$normale, $minore, $senza, $rotta, $annullata, $sospesa, $scaduta, $cessato, $estranea];
@@ -247,7 +248,7 @@ class InvioTessereTest extends EmailTestCase
         $vecchia = $this->tessera();
         Socio::factory()->count(2)->create(['associazione_id' => $this->associazione->id]);
 
-        $this->actingAs($this->admin)->from('/tessere')->post('/tessere/genera-massivo', ['anno_validita' => (int) now()->year]);
+        $this->actingAs($this->admin)->from('/tessere')->post('/tessere/genera-massivo', ['anno_validita' => (int) OraItaliana::oggi()->year]);
         $emesse = session('tessere_emesse');
         $this->assertSame([0, 2], [$emesse['da'], $emesse['quante']]);
         $this->assertSame(0, EmailQueue::query()->count());
@@ -270,7 +271,7 @@ class InvioTessereTest extends EmailTestCase
     {
         $this->configuraSmtp();
         $con = $this->tessera();
-        $prossima = $this->tessera(['cognome' => 'Futuro'], ['anno_validita' => (int) now()->year + 1, 'data_scadenza' => today()->addYear()]);
+        $prossima = $this->tessera(['cognome' => 'Futuro'], ['anno_validita' => (int) OraItaliana::oggi()->year + 1, 'data_scadenza' => OraItaliana::giorno()->addYear()]);
         $senza = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'cognome' => 'Senzatessera']);
         $estranea = $this->tessera([], [], Associazione::factory()->create());
 

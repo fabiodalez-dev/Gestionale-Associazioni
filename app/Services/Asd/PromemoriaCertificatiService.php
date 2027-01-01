@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Notifications\Asd\CertificatiDigestNotification;
 use App\Notifications\Asd\CertificatoMedicoInScadenzaNotification;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -62,7 +63,7 @@ class PromemoriaCertificatiService
             return 0;
         }
 
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::giorno();
         $dal = $oggi->copy()->subDays(($dopo !== [] ? max($dopo) : 0) + self::GIORNI_RECUPERO);
         $al = $oggi->copy()->addDays($prima !== [] ? max($prima) : 0);
 

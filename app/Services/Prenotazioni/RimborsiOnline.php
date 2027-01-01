@@ -10,6 +10,7 @@ use App\Services\Pagamenti\Gateways\PayPalGateway;
 use App\Services\Pagamenti\Gateways\RimborsaOnline;
 use App\Services\Pagamenti\Gateways\SatispayGateway;
 use App\Services\Pagamenti\Gateways\StripeGateway;
+use App\Support\OraItaliana;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -167,7 +168,7 @@ class RimborsiOnline
                 'online_id' => $esito->id ?? $bloccato->online_id,
                 'online_illeggibile_dal' => $muto,
                 'rimborsato_il' => $esito->stato === EsitoRimborso::FATTO
-                    ? $esito->data ?? $bloccato->online_avviato_at?->copy()->setTimezone('Europe/Rome')->toDateString() ?? today()->toDateString()
+                    ? $esito->data ?? $bloccato->online_avviato_at?->copy()->setTimezone('Europe/Rome')->toDateString() ?? OraItaliana::oggi()->toDateString()
                     : $bloccato->rimborsato_il,
                 // Dopo un rifiuto certo la prossima richiesta è nuova
                 'online_chiave' => $esito->stato === EsitoRimborso::RIFIUTATO ? null : $bloccato->online_chiave,
@@ -197,7 +198,7 @@ class RimborsiOnline
                     return $bloccato;
                 }
                 $bloccato->update(['online_stato' => null, 'online_messaggio' => null]);
-                $this->rimborsi->segnaFatto($bloccato, ($bloccato->rimborsato_il ?? today())->toDateString(), (string) $bloccato->metodo, null, $bloccato->chiusoDa()->withoutGlobalScopes()->first());
+                $this->rimborsi->segnaFatto($bloccato, ($bloccato->rimborsato_il ?? OraItaliana::giorno())->toDateString(), (string) $bloccato->metodo, null, $bloccato->chiusoDa()->withoutGlobalScopes()->first());
 
                 return $bloccato->refresh();
             }, 3);

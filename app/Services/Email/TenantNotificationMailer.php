@@ -5,6 +5,7 @@ namespace App\Services\Email;
 use App\Models\Associazione;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Log;
@@ -140,7 +141,7 @@ class TenantNotificationMailer
                     'brandLogo' => $associazione->logoUrl('email'),
                     'brandColore' => static::colore($associazione),
                     'unsubscribeUrl' => $unsubscribeUrl,
-                    'annoCorrente' => now()->format('Y'),
+                    'annoCorrente' => OraItaliana::oggi()->format('Y'),
                 ]
             );
         } catch (Throwable $e) {

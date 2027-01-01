@@ -14,6 +14,7 @@ use App\Services\Email\EmailService;
 use App\Services\Email\MancatiRecapiti;
 use App\Services\Email\RecipientSelector;
 use App\Services\Email\TenantMailer;
+use App\Support\OraItaliana;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Notification;
@@ -144,7 +145,7 @@ class EmailRecapitiTest extends EmailTestCase
         Notifiche::fake();
         [$anna, $bruno] = [$this->socio('anna@example.com'), $this->socio('bruno@example.com')];
         $anna->forceFill(['email_errori' => Socio::EMAIL_ERRORI_MASSIMI])->saveQuietly();
-        $turno = Turno::factory()->create(['associazione_id' => $this->associazione->id, 'data' => today()->addDay(), 'stato' => Turno::STATO_APERTO]);
+        $turno = Turno::factory()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno()->addDay(), 'stato' => Turno::STATO_APERTO]);
         foreach ([$anna, $bruno] as $socio) {
             TurnoAssegnazione::query()->create(['associazione_id' => $this->associazione->id, 'turno_id' => $turno->id, 'socio_id' => $socio->id, 'stato' => TurnoAssegnazione::STATO_CONFERMATO]);
         }

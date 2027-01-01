@@ -8,11 +8,11 @@ use App\Http\Requests\DocumentiVerbaliScadenze\SalvaScadenzaRequest;
 use App\Models\Scadenza;
 use App\Models\Utente;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -44,7 +44,7 @@ class ScadenzaController extends Controller
         $stats = [
             'critiche' => (clone $query)->where('priorita', 'Critica')->where('stato', Scadenza::STATO_ATTIVA)->count(),
             'in_scadenza' => (clone $query)->where('stato', Scadenza::STATO_ATTIVA)
-                ->whereDate('data_scadenza', '<=', Carbon::today()->addDays(7))
+                ->whereDate('data_scadenza', '<=', OraItaliana::giorno()->addDays(7))
                 ->count(),
             'attive' => (clone $query)->where('stato', Scadenza::STATO_ATTIVA)->count(),
             'completate' => (clone $query)->where('stato', Scadenza::STATO_COMPLETATA)->count(),
@@ -183,7 +183,7 @@ class ScadenzaController extends Controller
             }
 
             fclose($out);
-        }, 'scadenze-'.now()->format('Y-m-d').'.csv', [
+        }, 'scadenze-'.OraItaliana::oggi()->format('Y-m-d').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }

@@ -38,6 +38,7 @@ use App\Services\Soci\SociFilter;
 use App\Services\Soci\SocioService;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -364,7 +365,7 @@ class SocioController extends Controller
 
         $csv = $request->query('format', 'xlsx') === 'csv';
         Annota::esportazione(Socio::class, 'Elenco dei soci ('.($csv ? 'CSV' : 'Excel').')', $filter->build(), $filter->usati());
-        $nomeFile = 'soci_'.now()->format('Ymd_His');
+        $nomeFile = 'soci_'.OraItaliana::adesso()->format('Ymd_His');
 
         if ($csv) {
             return $this->exportCsv($filter, $nomeFile.'.csv');

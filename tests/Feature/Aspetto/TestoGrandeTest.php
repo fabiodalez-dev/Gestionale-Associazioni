@@ -13,6 +13,7 @@ use App\Services\Privacy\DatiPersonali;
 use App\Settings\AreaSociSettings;
 use App\Settings\CorsiSettings;
 use App\Settings\ModuliSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
@@ -152,7 +153,7 @@ class TestoGrandeTest extends TestCase
             Corso::query()->create(['nome' => 'Inglese', 'associazione_id' => $this->associazione->id, 'stato' => Corso::STATO_ATTIVO, 'sul_sito' => true]);
         }
         $socio = $this->socio();
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'importo' => 35, 'data_pagamento' => null, 'data_scadenza' => now()->addMonth()->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'importo' => 35, 'data_pagamento' => null, 'data_scadenza' => OraItaliana::giorno()->addMonth()->toDateString()]);
 
         $html = (string) $this->actingAs($socio, 'socio')->get(route('area-soci.dashboard'))->assertOk()
             ->assertSeeInOrder(['class="semplice-pulsante"', 'La mia tessera', 'Da pagare', '35,00', 'Eventi', 'Chiedi aiuto', 'id="aiuto"', 'tel:0461123456', '<summary>Altro</summary>', 'socio-hero'], false)

@@ -7,6 +7,7 @@ use App\Models\Movimento;
 use App\Models\RigaBanca;
 use App\Notifications\Economia\RicevutaDonazioneNotification;
 use App\Services\Banca\AbbinamentoBanca;
+use App\Support\OraItaliana;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -33,7 +34,7 @@ class DonazioniInBancaTest extends TestCase
 
     private function riga(string $descrizione, float $importo = 50): RigaBanca
     {
-        return RigaBanca::create(['associazione_id' => $this->associazione->id, 'data' => today()->subDays(3), 'importo' => $importo, 'descrizione' => $descrizione, 'impronta' => fake()->sha256()]);
+        return RigaBanca::create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno()->subDays(3), 'importo' => $importo, 'descrizione' => $descrizione, 'impronta' => fake()->sha256()]);
     }
 
     /** @param  array<string, mixed>  $dati */
@@ -54,9 +55,9 @@ class DonazioniInBancaTest extends TestCase
     {
         $riga = $this->riga('Erogazione liberale');
         // Importo e data mandati dal browser non contano
-        $this->registra($riga, ['importo' => 999, 'pagata_at' => today()->toDateString(), 'no_precompilata' => 1])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->registra($riga, ['importo' => 999, 'pagata_at' => OraItaliana::oggi()->toDateString(), 'no_precompilata' => 1])->assertSessionHasNoErrors()->assertSessionHas('success');
         $donazione = Donazione::query()->sole();
-        $this->assertSame(['50.00', today()->subDays(3)->toDateString(), 'bonifico', Donazione::STATO_PAGATA, self::CODICE, true, false],
+        $this->assertSame(['50.00', OraItaliana::giorno()->subDays(3)->toDateString(), 'bonifico', Donazione::STATO_PAGATA, self::CODICE, true, false],
             [$donazione->importo, $donazione->pagata_at->toDateString(), $donazione->gateway, $donazione->stato, $donazione->donatore_codice_fiscale, $donazione->no_precompilata, (bool) $donazione->anonimo]);
         $movimento = Movimento::query()->sole();
         $this->assertSame([RigaBanca::STATO_ABBINATA, $movimento->id], [$riga->refresh()->stato, $riga->movimento_id]);

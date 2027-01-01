@@ -79,7 +79,7 @@ class CambioEventoController extends Controller
         $dati = $request->validate([
             'nuova_data' => ['required', 'date', 'after:'.OraItaliana::adesso()->toDateTimeString()],
             'nuova_fine' => ['nullable', 'date', 'after:nuova_data'],
-            'entro' => ['required', 'date', 'after_or_equal:today', 'before:nuova_data'],
+            'entro' => ['required', 'date', 'after_or_equal:'.OraItaliana::oggi()->toDateString(), 'before:nuova_data'],
             'messaggio' => ['nullable', 'string', 'max:500'],
             'avvisa' => ['boolean'],
         ], ['nuova_data.after' => 'La nuova data deve essere nel futuro.', 'entro.before' => 'Il termine per rispondere deve essere prima della nuova data.'], ['nuova_fine' => 'nuova fine', 'entro' => 'termine per rispondere']);

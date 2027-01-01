@@ -12,6 +12,7 @@ use App\Models\Utente;
 use App\Services\ApiV1\ApiClientContext;
 use App\Services\ApiV1\ConversionePermessiApi;
 use App\Services\ApiV1\PermessiApi;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Route as Rotta;
 use Illuminate\Support\Facades\DB;
@@ -250,11 +251,11 @@ class PermessiApiTest extends TestCase
         $prima = $chiave->only(['api_key_hash', 'api_key_prefix', 'associazione_id', 'attiva']);
 
         $this->actingAs($this->admin)->get(route('api-keys.edit', $chiave))->assertOk()->assertSee('value="soci:read"', false);
-        $this->actingAs($this->admin)->put(route('api-keys.update', $chiave), ['nome' => 'n8n', 'permessi' => ['quote:read', 'soci:read'], 'scadenza' => now()->addMonth()->toDateString(), 'globale' => 1, 'associazione_id' => 'altro', 'api_key' => 'altro'])
+        $this->actingAs($this->admin)->put(route('api-keys.update', $chiave), ['nome' => 'n8n', 'permessi' => ['quote:read', 'soci:read'], 'scadenza' => OraItaliana::giorno()->addMonth()->toDateString(), 'globale' => 1, 'associazione_id' => 'altro', 'api_key' => 'altro'])
             ->assertRedirect(route('api-keys.index'))->assertSessionHasNoErrors();
 
         $chiave->refresh();
-        $this->assertSame(['n8n', ['soci:read', 'quote:read'], now()->addMonth()->toDateString()], [$chiave->nome, $chiave->permessi, $chiave->scadenza?->toDateString()]);
+        $this->assertSame(['n8n', ['soci:read', 'quote:read'], OraItaliana::giorno()->addMonth()->toDateString()], [$chiave->nome, $chiave->permessi, $chiave->scadenza?->toDateString()]);
         $this->assertSame($prima, $chiave->only(array_keys($prima)));
         $this->assertFalse($chiave->isGlobale());
         $this->getJson('/api/v1/quote', ['X-API-Key' => 'prova'])->assertOk();
@@ -295,11 +296,11 @@ class PermessiApiTest extends TestCase
         $hash = $token->token;
 
         $this->actingAs($this->admin)->get(route('api-tokens.edit', $token->id))->assertOk()->assertSee('Vecchio');
-        $this->actingAs($this->admin)->put(route('api-tokens.update', $token->id), ['nome' => 'Nuovo', 'abilities' => ['quote:read'], 'scadenza' => now()->addDays(60)->toDateString()])
+        $this->actingAs($this->admin)->put(route('api-tokens.update', $token->id), ['nome' => 'Nuovo', 'abilities' => ['quote:read'], 'scadenza' => OraItaliana::giorno()->addDays(60)->toDateString()])
             ->assertRedirect(route('api-keys.index'))->assertSessionHasNoErrors();
 
         $token->refresh();
-        $this->assertSame(['Nuovo', ['quote:read'], $hash, now()->addDays(60)->toDateString()], [$token->name, $token->abilities, $token->token, $token->expires_at?->toDateString()]);
+        $this->assertSame(['Nuovo', ['quote:read'], $hash, OraItaliana::giorno()->addDays(60)->toDateString()], [$token->name, $token->abilities, $token->token, $token->expires_at?->toDateString()]);
         $voce = Activity::query()->where('log_name', 'sicurezza')->sole();
         $this->assertSame([['soci:read'], ['quote:read']], [$voce->properties['prima']['permessi'], $voce->properties['dopo']['permessi']]);
         $this->assertStringNotContainsString($hash, (string) $voce->toJson());
@@ -313,14 +314,14 @@ class PermessiApiTest extends TestCase
 
     public function test_un_token_non_dura_mai_piu_di_un_anno_dalla_creazione(): void
     {
-        $this->travelTo(now()->startOfDay()->addHours(10));
+        $this->travelTo(OraItaliana::giorno()->addHours(10));
         $token = $this->admin->createToken('Lungo', ['soci:read'], now()->addDays(30))->accessToken;
         $limite = now()->addDays(365);
         $this->travel(20)->days();
         $salva = fn (?string $scadenza) => $this->actingAs($this->admin)->put(route('api-tokens.update', $token->id), ['nome' => 'Lungo', 'abilities' => ['soci:read'], 'scadenza' => $scadenza]);
 
         $salva($limite->copy()->addDay()->toDateString())->assertSessionHasErrors('scadenza');
-        $salva(now()->toDateString())->assertSessionHasErrors('scadenza');
+        $salva(OraItaliana::oggi()->toDateString())->assertSessionHasErrors('scadenza');
         $salva($limite->toDateString())->assertSessionHasNoErrors();
         $this->assertSame($limite->toDateString(), $token->refresh()->expires_at?->toDateString());
         // Vuota: il massimo possibile, mai un anno da oggi

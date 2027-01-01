@@ -20,6 +20,7 @@ use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Services\Accesso\ClienteOidc;
 use App\Services\ApiV1\WebhookInUscita;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -109,7 +110,7 @@ class WebhookInUscitaTest extends TestCase
         $webhook = $this->webhook(['quota.pagata']);
         $quota = $this->creaQuota($this->creaSocio());
         $this->assertSame(0, WebhookConsegna::query()->count());
-        $quota->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
+        $quota->update(['data_pagamento' => OraItaliana::giorno(), 'metodo_pagamento' => 'contanti']);
 
         $consegna = WebhookConsegna::query()->sole();
         $this->assertSame(['consegnata', 200, 1], [$consegna->stato, $consegna->codice_http, $consegna->tentativi]);
@@ -118,10 +119,10 @@ class WebhookInUscitaTest extends TestCase
             $dati = json_decode($r->body(), true);
 
             return hash_equals(hash_hmac('sha256', $m[1].'.'.$r->body(), 'prova'), $m[2]) && $r->header('X-Webhook-Id')[0] === $consegna->id
-                && $dati['evento'] === 'quota.pagata' && $dati['dati']['id'] === $quota->id && $dati['dati']['data_pagamento'] === today()->toDateString();
+                && $dati['evento'] === 'quota.pagata' && $dati['dati']['id'] === $quota->id && $dati['dati']['data_pagamento'] === OraItaliana::oggi()->toDateString();
         });
         // Correggere la data di una quota già pagata non è un nuovo pagamento
-        $quota->update(['data_pagamento' => today()->subDay()]);
+        $quota->update(['data_pagamento' => OraItaliana::giorno()->subDay()]);
         $this->assertSame(1, WebhookConsegna::query()->count());
 
         // Errore e reindirizzamento: non consegnata, si può riprovare a mano

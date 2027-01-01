@@ -21,6 +21,7 @@ use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\ConflittoNonValidoException;
 use App\Services\Struttura\VotoAssembleaService;
 use App\Services\Struttura\VotoNonValidoException;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Testing\Fakes\NotificationFake;
@@ -85,7 +86,7 @@ class ConflittiInteresseTest extends TestCase
         $this->actingAs($socio, 'socio')->post(route('area-soci.dichiarazione-interessi.store'), ['nessun_conflitto' => '1'])->assertSessionHas('success');
         $dichiarazione = DichiarazioneInteressi::query()->firstOrFail();
         $this->assertTrue($dichiarazione->nessun_conflitto);
-        $this->assertSame((int) now()->year, $dichiarazione->anno);
+        $this->assertSame((int) OraItaliana::oggi()->year, $dichiarazione->anno);
         $this->assertNull($dichiarazione->registrata_da);
 
         $this->actingAs($socio, 'socio')->post(route('area-soci.dichiarazione-interessi.store'), [
@@ -114,12 +115,12 @@ class ConflittiInteresseTest extends TestCase
     {
         $daAvvisare = $this->titolare('Presidente');
         $giaDichiarato = $this->titolare('Tesoriere');
-        app(ConflittiService::class)->dichiara($giaDichiarato, (int) now()->year, true, null);
+        app(ConflittiService::class)->dichiara($giaDichiarato, (int) OraItaliana::oggi()->year, true, null);
         // Carica di un'altra associazione: mai coinvolta
         $estraneo = Socio::factory()->create();
         Carica::factory()->create(['associazione_id' => $estraneo->associazione_id, 'socio_id' => $estraneo->id]);
 
-        $this->actAsAdmin()->post(route('conflitti.raccolta'), ['anno' => now()->year])->assertSessionHas('success');
+        $this->actAsAdmin()->post(route('conflitti.raccolta'), ['anno' => OraItaliana::oggi()->year])->assertSessionHas('success');
 
         Notification::assertSentToTimes($daAvvisare, DichiarazioneInteressiNotification::class, 1);
         Notification::assertNotSentTo($giaDichiarato, DichiarazioneInteressiNotification::class);
@@ -144,7 +145,7 @@ class ConflittiInteresseTest extends TestCase
     public function test_registro_e_pdf_per_la_segreteria(): void
     {
         $socio = $this->titolare('Presidente');
-        app(ConflittiService::class)->dichiara($socio, (int) now()->year, false, 'Consigliere di altra associazione.');
+        app(ConflittiService::class)->dichiara($socio, (int) OraItaliana::oggi()->year, false, 'Consigliere di altra associazione.');
 
         $this->actAsAdmin()->get(route('conflitti.index'))
             ->assertOk()
@@ -164,7 +165,7 @@ class ConflittiInteresseTest extends TestCase
 
         $this->actAsAdmin()->post(route('conflitti.dichiarazioni.store'), [
             'socio_id' => $socio->id,
-            'anno' => now()->year,
+            'anno' => OraItaliana::oggi()->year,
             'nessun_conflitto' => '1',
         ])->assertSessionHas('success');
 
@@ -290,7 +291,7 @@ class ConflittiInteresseTest extends TestCase
         $cancellato = $this->titolare('Tesoriere');
         $cancellato->delete();
 
-        $titolari = app(ConflittiService::class)->titolari($this->associazione, (int) now()->year);
+        $titolari = app(ConflittiService::class)->titolari($this->associazione, (int) OraItaliana::oggi()->year);
 
         $this->assertSame([$attivo->id], $titolari->pluck('id')->all());
     }
@@ -330,14 +331,14 @@ class ConflittiInteresseTest extends TestCase
     {
         $dichiarato = $this->titolare('Presidente');
         $this->titolare('Tesoriere');
-        app(ConflittiService::class)->dichiara($dichiarato, (int) now()->year, true, null);
+        app(ConflittiService::class)->dichiara($dichiarato, (int) OraItaliana::oggi()->year, true, null);
 
         $this->actAsAdmin()->get(route('organi-sociali.index'))
             ->assertOk()
-            ->assertSee('Dichiarazione '.now()->year)
+            ->assertSee('Dichiarazione '.OraItaliana::oggi()->year)
             ->assertSee('Dichiarato')
             ->assertSee('Mancante')
-            ->assertSee(route('conflitti.index', ['anno' => now()->year]), false);
+            ->assertSee(route('conflitti.index', ['anno' => OraItaliana::oggi()->year]), false);
 
         // Chi vede le cariche ma non le riunioni non vede lo stato delle dichiarazioni
         $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
@@ -352,9 +353,9 @@ class ConflittiInteresseTest extends TestCase
     public function test_la_colonna_segue_l_anno_della_raccolta_in_corso(): void
     {
         $this->titolare();
-        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year + 1);
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) OraItaliana::oggi()->year + 1);
 
-        $this->actAsAdmin()->get(route('organi-sociali.index'))->assertOk()->assertSee('Dichiarazione '.(now()->year + 1));
+        $this->actAsAdmin()->get(route('organi-sociali.index'))->assertOk()->assertSee('Dichiarazione '.(OraItaliana::oggi()->year + 1));
     }
 
     private function nuovaCarica(Socio $socio, string $ruolo = 'Consigliere'): TestResponse
@@ -362,13 +363,13 @@ class ConflittiInteresseTest extends TestCase
         return $this->actAsAdmin()->post(route('organi-sociali.store'), [
             'socio_id' => $socio->id,
             'ruolo' => $ruolo,
-            'inizio' => now()->toDateString(),
+            'inizio' => OraItaliana::oggi()->toDateString(),
         ]);
     }
 
     public function test_nuova_nomina_con_la_raccolta_attiva_chiede_la_dichiarazione_una_volta(): void
     {
-        $this->actAsAdmin()->post(route('conflitti.raccolta'), ['anno' => now()->year])->assertSessionHas('success');
+        $this->actAsAdmin()->post(route('conflitti.raccolta'), ['anno' => OraItaliana::oggi()->year])->assertSessionHas('success');
         $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
 
         $this->nuovaCarica($nuovo)->assertSessionHas('success', fn (string $m) => str_contains($m, 'mancante, richiesta inviata'));
@@ -381,14 +382,14 @@ class ConflittiInteresseTest extends TestCase
 
         // Chi ha già dichiarato non riceve la richiesta
         $dichiarato = $this->titolare();
-        app(ConflittiService::class)->dichiara($dichiarato, (int) now()->year, true, null);
+        app(ConflittiService::class)->dichiara($dichiarato, (int) OraItaliana::oggi()->year, true, null);
         $this->nuovaCarica($dichiarato, 'Vicepresidente')->assertSessionHas('success', fn (string $m) => str_contains($m, 'già presentata'));
         Notification::assertNotSentTo($dichiarato, DichiarazioneInteressiNotification::class);
     }
 
     public function test_nuova_nomina_con_l_invio_che_fallisce_registra_la_carica_e_ritenta_col_promemoria(): void
     {
-        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year);
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) OraItaliana::oggi()->year);
         $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
 
         $fake = Notification::getFacadeRoot();
@@ -410,7 +411,7 @@ class ConflittiInteresseTest extends TestCase
 
     public function test_cambio_di_titolare_della_carica_chiede_la_dichiarazione_al_nuovo(): void
     {
-        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year);
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) OraItaliana::oggi()->year);
         $uscente = $this->titolare();
         $carica = Carica::query()->where('socio_id', $uscente->id)->firstOrFail();
         $nuovo = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);
@@ -439,7 +440,7 @@ class ConflittiInteresseTest extends TestCase
 
     public function test_cariche_create_dall_elezione_chiedono_la_dichiarazione_agli_eletti(): void
     {
-        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) now()->year);
+        app(ConflittiService::class)->avviaRaccolta($this->associazione, (int) OraItaliana::oggi()->year);
         $riunione = Riunione::factory()->assemblea()->create([
             'associazione_id' => $this->associazione->id,
             'data_ora' => now()->setTime(18, 0),
@@ -450,8 +451,8 @@ class ConflittiInteresseTest extends TestCase
             'organo' => 'direttivo',
             'posti' => 1,
             'max_preferenze' => 1,
-            'candidature_dal' => now()->subWeek()->toDateString(),
-            'candidature_al' => now()->toDateString(),
+            'candidature_dal' => OraItaliana::giorno()->subWeek()->toDateString(),
+            'candidature_al' => OraItaliana::oggi()->toDateString(),
             'stato' => Elezione::STATO_SCRUTINIO,
         ]);
         $eletto = Socio::factory()->conAccessoAreaSoci()->create(['associazione_id' => $this->associazione->id]);

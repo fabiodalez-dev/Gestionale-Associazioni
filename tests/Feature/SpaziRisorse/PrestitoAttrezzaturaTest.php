@@ -10,6 +10,7 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Spazio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -73,8 +74,8 @@ class PrestitoAttrezzaturaTest extends TestCase
             'attrezzatura_id' => $this->attrezzatura->id,
             'socio_id' => $this->socio->id,
             'quantita' => 2,
-            'dal' => now()->toDateString(),
-            'restituzione_prevista' => now()->addWeek()->toDateString(),
+            'dal' => OraItaliana::oggi()->toDateString(),
+            'restituzione_prevista' => OraItaliana::giorno()->addWeek()->toDateString(),
         ]);
 
         $response->assertRedirect(route('prestiti.index'));
@@ -103,8 +104,8 @@ class PrestitoAttrezzaturaTest extends TestCase
                 'attrezzatura_id' => $this->attrezzatura->id,
                 'socio_id' => $this->socio->id,
                 'quantita' => 2, // richiesti 2 ma 1 disponibile
-                'dal' => now()->toDateString(),
-                'restituzione_prevista' => now()->addWeek()->toDateString(),
+                'dal' => OraItaliana::oggi()->toDateString(),
+                'restituzione_prevista' => OraItaliana::giorno()->addWeek()->toDateString(),
             ]);
 
         $response->assertSessionHasErrors('quantita');
@@ -126,8 +127,8 @@ class PrestitoAttrezzaturaTest extends TestCase
             'attrezzatura_id' => $this->attrezzatura->id,
             'socio_id' => $this->socio->id,
             'quantita' => 1,
-            'dal' => now()->toDateString(),
-            'restituzione_prevista' => now()->addWeek()->toDateString(),
+            'dal' => OraItaliana::oggi()->toDateString(),
+            'restituzione_prevista' => OraItaliana::giorno()->addWeek()->toDateString(),
         ])->assertSessionHasErrors('attrezzatura_id');
 
         $this->assertDatabaseMissing('prestiti_attrezzature', ['attrezzatura_id' => $this->attrezzatura->id]);
@@ -172,8 +173,8 @@ class PrestitoAttrezzaturaTest extends TestCase
                 'attrezzatura_id' => $this->attrezzatura->id,
                 'socio_id' => $socioAltrui->id,
                 'quantita' => 1,
-                'dal' => now()->toDateString(),
-                'restituzione_prevista' => now()->addWeek()->toDateString(),
+                'dal' => OraItaliana::oggi()->toDateString(),
+                'restituzione_prevista' => OraItaliana::giorno()->addWeek()->toDateString(),
             ]);
 
         $response->assertSessionHasErrors('socio_id');
@@ -247,8 +248,8 @@ class PrestitoAttrezzaturaTest extends TestCase
                 'attrezzatura_id' => $attrezzaturaId,
                 'socio_id' => $socioId,
                 'quantita' => 4,
-                'dal' => now()->toDateString(),
-                'restituzione_prevista' => now()->addWeek()->toDateString(),
+                'dal' => OraItaliana::oggi()->toDateString(),
+                'restituzione_prevista' => OraItaliana::giorno()->addWeek()->toDateString(),
             ]);
 
         $response->assertSessionHasErrors('quantita');

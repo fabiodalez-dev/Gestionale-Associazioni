@@ -9,6 +9,7 @@ use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\ApiV1\ApiClientContext;
 use App\Services\ApiV1\CredenzialeApi;
 use App\Services\ApiV1\PermessiApi;
+use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -130,7 +131,7 @@ class AuthenticateApiV1
         }
 
         // La chiave è valida per tutto il giorno della data di scadenza
-        if ($apiKey->scadenza !== null && $apiKey->scadenza->lt(now()->startOfDay())) {
+        if ($apiKey->scadenza !== null && $apiKey->scadenza->lt(OraItaliana::giorno())) {
             return $this->error(403, 'key_expired', 'API key scaduta.');
         }
 

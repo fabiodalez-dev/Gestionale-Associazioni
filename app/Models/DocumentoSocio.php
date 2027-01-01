@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -123,14 +124,14 @@ class DocumentoSocio extends Model implements HasMedia
     public function isScaduto(): bool
     {
         return $this->data_scadenza !== null
-            && $this->data_scadenza->lt(now()->startOfDay());
+            && $this->data_scadenza->lt(OraItaliana::giorno());
     }
 
     public function isInScadenza(int $giorni = self::GIORNI_PREAVVISO_SCADENZA): bool
     {
         return $this->data_scadenza !== null
             && ! $this->isScaduto()
-            && $this->data_scadenza->lte(now()->startOfDay()->addDays($giorni));
+            && $this->data_scadenza->lte(OraItaliana::giorno()->addDays($giorni));
     }
 
     public function registerMediaCollections(): void

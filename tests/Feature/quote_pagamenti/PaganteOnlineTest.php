@@ -16,6 +16,7 @@ use App\Services\Pagamenti\Gateways\StripeGateway;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Pagamenti\Pagabile;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -50,12 +51,12 @@ class PaganteOnlineTest extends TestCase
             'associazione_id' => $this->associazione->id, 'nome' => 'Anna', 'cognome' => 'Verdi',
         ]);
         $this->minore = $this->creaSocio([
-            'data_nascita' => today()->subYears(12), 'stato' => Socio::STATO_ATTIVO,
+            'data_nascita' => OraItaliana::giorno()->subYears(12), 'stato' => Socio::STATO_ATTIVO,
             'tutore_nome' => 'Paolo Neri', 'tutore_codice_fiscale' => 'NREPLA80A01H501X',
         ]);
         $this->tutela = Tutela::create([
             'associazione_id' => $this->associazione->id, 'account_id' => $this->tutore->id,
-            'socio_id' => $this->minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now(),
+            'socio_id' => $this->minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now(),
         ]);
     }
 
@@ -211,7 +212,7 @@ class PaganteOnlineTest extends TestCase
         $quota = $this->quota();
         $quota->forceFill(['pagata_da_account_id' => $this->tutore->id])->save();
 
-        app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->toDateString(), $this->admin);
+        app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', OraItaliana::oggi()->toDateString(), $this->admin);
 
         $this->assertNull($quota->fresh()->pagata_da_account_id);
     }

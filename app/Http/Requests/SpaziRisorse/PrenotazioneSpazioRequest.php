@@ -5,6 +5,7 @@ namespace App\Http\Requests\SpaziRisorse;
 use App\Models\PrenotazioneSpazio;
 use App\Models\Spazio;
 use App\Services\SpaziRisorse\DisponibilitaSpazio;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Validator;
@@ -43,7 +44,7 @@ class PrenotazioneSpazioRequest extends FormRequest
             'titolo' => ['required', 'string', 'max:200'],
             // Intervallo limitato: dal entro due anni da oggi, al entro
             // DURATA_MASSIMA_GIORNI da dal (il controllo chiusure scorre i giorni)
-            'dal' => ['required', 'date', 'after_or_equal:'.now()->subYears(2)->toDateString(), 'before_or_equal:'.now()->addYears(2)->toDateString()],
+            'dal' => ['required', 'date', 'after_or_equal:'.OraItaliana::giorno()->subYears(2)->toDateString(), 'before_or_equal:'.OraItaliana::giorno()->addYears(2)->toDateString()],
             'al' => ['required', 'date', 'after:dal', $this->alEntroDurataMassima(...)],
             'note' => ['nullable', 'string', 'max:5000'],
         ];

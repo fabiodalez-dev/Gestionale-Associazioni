@@ -9,6 +9,7 @@ use App\Services\Asd\CertificatiMedici;
 use App\Services\Asd\CertificatoSocio;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,7 +94,7 @@ class CertificatiMediciController extends Controller
             }
 
             fclose($out);
-        }, 'certificati-medici-'.now()->format('Y-m-d').'.csv', [
+        }, 'certificati-medici-'.OraItaliana::oggi()->format('Y-m-d').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
@@ -120,7 +121,7 @@ class CertificatiMediciController extends Controller
 
         // Verificato ma già scaduto (pagina rimasta aperta): la verifica resta
         // registrata, ma al check-in il certificato non vale
-        if ($documento->data_scadenza !== null && $documento->data_scadenza->lt(today())) {
+        if ($documento->data_scadenza !== null && $documento->data_scadenza->lt(OraItaliana::giorno())) {
             return back()->with('warning', 'Certificato verificato, ma è scaduto il '.$documento->data_scadenza->format('d/m/Y').': al check-in non vale.');
         }
 

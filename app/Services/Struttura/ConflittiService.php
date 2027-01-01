@@ -14,6 +14,7 @@ use App\Models\Utente;
 use App\Models\VotazioneRiunione;
 use App\Notifications\Struttura\DichiarazioneInteressiNotification;
 use App\Settings\PartecipazioneSettings;
+use App\Support\OraItaliana;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -200,7 +201,7 @@ class ConflittiService
             return self::NOMINA_SENZA_EMAIL;
         }
 
-        $mese = (int) now()->format('Ym');
+        $mese = (int) OraItaliana::oggi()->format('Ym');
 
         $giaRichiesta = PromemoriaInviato::query()
             ->withoutGlobalScopes()
@@ -277,7 +278,7 @@ class ConflittiService
      */
     public function invia(Associazione $associazione, int $anno): int
     {
-        $mese = (int) now()->format('Ym');
+        $mese = (int) OraItaliana::oggi()->format('Ym');
         $inviati = 0;
 
         foreach ($this->mancanti($associazione, $anno) as $socio) {

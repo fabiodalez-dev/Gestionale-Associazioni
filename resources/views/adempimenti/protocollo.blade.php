@@ -30,7 +30,7 @@
             <div class="col-md-3"><label class="form-label" for="riferimento">Loro protocollo</label><input type="text" class="form-control" id="riferimento" name="riferimento" value="{{ old('riferimento') }}" maxlength="100"></div>
             <div class="col-md-5"><label class="form-label" for="corrispondente">Mittente o destinatario *</label><input type="text" class="form-control" id="corrispondente" name="corrispondente" value="{{ old('corrispondente', $predefiniti['corrispondente'] ?? '') }}" required maxlength="200"></div>
             <div class="col-md-7"><label class="form-label" for="oggetto">Oggetto *</label><input type="text" class="form-control" id="oggetto" name="oggetto" value="{{ old('oggetto', $predefiniti['oggetto'] ?? '') }}" required maxlength="255"></div>
-            <div class="col-6 col-md-3"><label class="form-label" for="precedente">Risponde al n.</label><input type="text" class="form-control @error('precedente') is-invalid @enderror" id="precedente" name="precedente" value="{{ old('precedente', $predefiniti['precedente'] ?? '') }}" maxlength="20" placeholder="0012/{{ now()->year }}">@error('precedente')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+            <div class="col-6 col-md-3"><label class="form-label" for="precedente">Risponde al n.</label><input type="text" class="form-control @error('precedente') is-invalid @enderror" id="precedente" name="precedente" value="{{ old('precedente', $predefiniti['precedente'] ?? '') }}" maxlength="20" placeholder="0012/{{ \App\Support\OraItaliana::oggi()->year }}">@error('precedente')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
             <div class="col-6 col-md-3"><label class="form-label" for="scadenza_il">Risposta entro il</label><input type="date" class="form-control" id="scadenza_il" name="scadenza_il" value="{{ old('scadenza_il') }}"><button type="button" class="btn btn-link btn-sm p-0" id="trentaGiorni" hidden>30 giorni dalla data</button></div>
             @if ($progetti->isNotEmpty())
                 <div class="col-md-3"><label class="form-label" for="progetto_id">Progetto</label><select class="form-select" id="progetto_id" name="progetto_id"><option value="">Nessuno</option>@foreach ($progetti as $p)<option value="{{ $p->id }}" @selected(old('progetto_id', $predefiniti['progetto_id'] ?? '') === $p->id)>{{ $p->nome }}</option>@endforeach</select></div>
@@ -42,7 +42,7 @@
 </div></div>
 @endcan
 <form method="GET" class="row g-2 mb-3">
-    <div class="col-auto"><label class="visually-hidden" for="anno">Anno</label><select class="form-select" id="anno" name="anno" data-invio-automatico>@foreach (range(now()->year, now()->year - 10) as $a)<option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>@endforeach</select></div>
+    <div class="col-auto"><label class="visually-hidden" for="anno">Anno</label><select class="form-select" id="anno" name="anno" data-invio-automatico>@foreach (range(\App\Support\OraItaliana::oggi()->year, \App\Support\OraItaliana::oggi()->year - 10) as $a)<option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>@endforeach</select></div>
     <div class="col-auto"><label class="visually-hidden" for="cerca">Cerca</label><input type="search" class="form-control" id="cerca" name="cerca" value="{{ $cerca }}" placeholder="Numero, oggetto o corrispondente"></div>
     @if ($progetti->isNotEmpty())
         <div class="col-auto"><label class="visually-hidden" for="progetto">Progetto</label><select class="form-select" id="progetto" name="progetto" data-invio-automatico><option value="">Tutti i progetti</option>@foreach ($progetti as $p)<option value="{{ $p->id }}" @selected($progetto?->id === $p->id)>{{ $p->nome }}</option>@endforeach</select></div>
@@ -62,7 +62,7 @@
                 @if ($r->precedente)<div class="small">Risponde a <a href="{{ route('protocollo.index', ['cerca' => $r->precedente->numero_completo]) }}">{{ $r->precedente->numero_completo }}</a></div>@endif
                 @if ($r->seguiti->isNotEmpty())<div class="small">Seguito da @foreach ($r->seguiti as $s)<a href="{{ route('protocollo.index', ['cerca' => $s->numero_completo]) }}" @class(['text-decoration-line-through' => $s->annullata_il])>{{ $s->numero_completo }}</a>{{ $loop->last ? '' : ', ' }}@endforeach</div>@endif
                 @if ($r->progetto)<div class="small text-muted">{{ $r->progetto->nome }}</div>@endif
-                @if ($r->isDaRiscontrare())<span @class(['badge', 'bg-danger' => $r->scadenza_il->lt(today()), 'bg-warning text-dark' => ! $r->scadenza_il->lt(today())])>{{ $r->scadenza_il->lt(today()) ? 'In ritardo: risposta entro il' : 'Risposta entro il' }} {{ $r->scadenza_il->format('d/m/Y') }}</span>@endif</td>
+                @if ($r->isDaRiscontrare())<span @class(['badge', 'bg-danger' => $r->scadenza_il->lt(\App\Support\OraItaliana::giorno()), 'bg-warning text-dark' => ! $r->scadenza_il->lt(\App\Support\OraItaliana::giorno())])>{{ $r->scadenza_il->lt(\App\Support\OraItaliana::giorno()) ? 'In ritardo: risposta entro il' : 'Risposta entro il' }} {{ $r->scadenza_il->format('d/m/Y') }}</span>@endif</td>
                 <td class="text-end"><a href="{{ route('allegati.index', ['protocollo', $r]) }}" class="btn btn-sm btn-outline-secondary mb-1">Documenti ({{ $r->media_count }})</a>
                     @if (! $r->annullata_il)@can('update', $r)<a href="{{ route('protocollo.index', ['rispondi' => $r->id]) }}#nuova" class="btn btn-sm btn-outline-secondary mb-1">Rispondi</a>
                     <details><summary class="small">Termine e collegamenti</summary><form method="POST" action="{{ route('protocollo.collega', $r) }}" class="text-start">@csrf @method('PUT')
@@ -130,7 +130,7 @@
 
     trenta.hidden = false;
     trenta.addEventListener('click', function () {
-        var giorno = new Date((form.elements.data.value || new Date().toISOString().slice(0, 10)) + 'T12:00:00Z');
+        var giorno = new Date((form.elements.data.value || new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' })) + 'T12:00:00Z');
         giorno.setUTCDate(giorno.getUTCDate() + 30);
         form.elements.scadenza_il.value = giorno.toISOString().slice(0, 10);
     });

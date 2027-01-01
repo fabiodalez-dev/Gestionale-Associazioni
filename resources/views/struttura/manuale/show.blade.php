@@ -45,7 +45,7 @@
                     <span><i class="bi bi-list-check me-2"></i>Passi</span>
                     <form method="POST" action="{{ route('manuale.avvia', $pagina) }}" class="d-flex gap-2">
                         @csrf
-                        <input type="text" name="titolo" class="form-control form-control-sm" maxlength="200" placeholder="{{ $pagina->titolo }} — {{ now()->format('d/m/Y') }}" aria-label="Titolo della checklist">
+                        <input type="text" name="titolo" class="form-control form-control-sm" maxlength="200" placeholder="{{ $pagina->titolo }} — {{ \App\Support\OraItaliana::oggi()->format('d/m/Y') }}" aria-label="Titolo della checklist">
                         <button type="submit" class="btn btn-sm btn-primary text-nowrap">Avvia checklist</button>
                     </form>
                 </div>

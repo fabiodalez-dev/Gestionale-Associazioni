@@ -9,6 +9,7 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Economia\EstrattoContoService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
@@ -55,7 +56,7 @@ class EstrattoContoTest extends TestCase
         $this->quota(['importo' => 50, 'anno' => 2025]);
         $this->quota(['importo' => 30, 'anno' => 2026]);
         $pagata = $this->quota(['importo' => 20, 'anno' => 2024]);
-        $pagata->forceFill(['data_pagamento' => now()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $pagata->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
 
         $this->assertSame(80.0, $this->servizio->saldo($this->socio));
         $this->assertSame(
@@ -87,7 +88,7 @@ class EstrattoContoTest extends TestCase
     public function test_pagamento_e_annullamento_del_pagamento(): void
     {
         $quota = $this->quota(['importo' => 25]);
-        $quota->forceFill(['data_pagamento' => now()->toDateString(), 'metodo_pagamento' => 'bonifico'])->save();
+        $quota->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString(), 'metodo_pagamento' => 'bonifico'])->save();
         $this->assertSame(0.0, $this->servizio->saldo($this->socio));
         $this->assertSame('bonifico', EstrattoContoRiga::query()->where('tipo', 'pagamento')->value('metodo'));
 
@@ -129,7 +130,7 @@ class EstrattoContoTest extends TestCase
     public function test_la_sincronizzazione_non_annulla_uno_storno_manuale(): void
     {
         $quota = $this->quota(['importo' => 50]);
-        $quota->forceFill(['data_pagamento' => now()->subDays(3)->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $quota->forceFill(['data_pagamento' => OraItaliana::giorno()->subDays(3)->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
         $this->assertSame(0.0, $this->servizio->saldo($this->socio));
 
         // Pagamento stornato a mano: il socio torna a dovere 50
@@ -138,7 +139,7 @@ class EstrattoContoTest extends TestCase
         $this->assertSame(50.0, $this->servizio->saldo($this->socio));
 
         // Cambia la data del pagamento: la sincronizzazione non lo registra di nuovo
-        $quota->forceFill(['data_pagamento' => now()->toDateString()])->save();
+        $quota->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString()])->save();
         $this->assertSame(50.0, $this->servizio->saldo($this->socio));
         $this->servizio->sincronizzaQuota($quota->fresh());
         $this->assertSame(50.0, $this->servizio->saldo($this->socio));
@@ -160,10 +161,10 @@ class EstrattoContoTest extends TestCase
         // Gli storni automatici invece non chiudono l'origine: annullato e
         // poi registrato di nuovo, il pagamento torna
         $altra = $this->quota(['importo' => 30, 'anno' => 2020]);
-        $altra->forceFill(['data_pagamento' => now()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $altra->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
         $altra->forceFill(['data_pagamento' => null])->save();
         $this->assertSame(30.0, $this->servizio->saldo($this->socio));
-        $altra->forceFill(['data_pagamento' => now()->toDateString()])->save();
+        $altra->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString()])->save();
         $this->assertSame(0.0, $this->servizio->saldo($this->socio));
     }
 
@@ -171,7 +172,7 @@ class EstrattoContoTest extends TestCase
     {
         $this->travelTo(now()->subDays(20));
         $quota = $this->quota(['importo' => 50]);
-        $creata = now()->toDateString();
+        $creata = OraItaliana::oggi()->toDateString();
         $this->travelBack();
 
         $quota->update(['importo' => 40]);
@@ -179,7 +180,7 @@ class EstrattoContoTest extends TestCase
         $addebiti = EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_ADDEBITO)->orderBy('progressivo')->get();
         $this->assertCount(2, $addebiti);
         $this->assertSame($creata, $addebiti[1]->data->toDateString());
-        $this->assertSame(now()->toDateString(), EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_STORNO)->sole()->data->toDateString());
+        $this->assertSame(OraItaliana::oggi()->toDateString(), EstrattoContoRiga::query()->where('tipo', EstrattoContoRiga::TIPO_STORNO)->sole()->data->toDateString());
     }
 
     public function test_le_righe_non_si_modificano_ne_si_cancellano(): void

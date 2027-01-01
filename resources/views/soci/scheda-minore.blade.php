@@ -38,7 +38,7 @@
 
     @if ($socio->isMinorenne())
         <div class="card"><div class="card-header">Entrate e uscite</div><div class="card-body">
-            @if ($attiva)@include('_minore-movimento', ['azione' => route('soci.scheda-minore.movimento', $socio), 'dentro' => $movimenti->first()?->tipo === 'entrata' && $movimenti->first()->registrato_il->isToday()])@endif
+            @if ($attiva)@include('_minore-movimento', ['azione' => route('soci.scheda-minore.movimento', $socio), 'dentro' => $movimenti->first()?->tipo === 'entrata' && $movimenti->first()->registrato_il->gte(\App\Support\OraItaliana::mezzanotte())])@endif
             @if ($movimenti->isNotEmpty())
                 <ul class="list-unstyled small mt-3 mb-0">
                     @foreach ($movimenti as $movimento)

@@ -7,6 +7,7 @@ use App\Models\IndicatoreProgetto;
 use App\Models\Progetto;
 use App\Models\RilevazioneIndicatore;
 use App\Services\Relazioni\BilancioSocialeService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
@@ -58,7 +59,7 @@ class IndicatoriProgettoTest extends TestCase
         $this->assertFalse($indicatore->pubblico);
 
         foreach (['2,5', '2.5'] as $valore) {
-            $this->post(route('progetti.rilevazioni.store', [$progetto, $indicatore]), ['data' => now()->subDay()->toDateString(), 'valore' => $valore, 'nota' => 'pesati da Ada Neri'])->assertSessionHasNoErrors();
+            $this->post(route('progetti.rilevazioni.store', [$progetto, $indicatore]), ['data' => OraItaliana::giorno()->subDay()->toDateString(), 'valore' => $valore, 'nota' => 'pesati da Ada Neri'])->assertSessionHasNoErrors();
         }
         $this->assertSame(5.0, $indicatore->fresh()->raggiunto());
         $this->assertSame(40, $indicatore->fresh()->percentuale());

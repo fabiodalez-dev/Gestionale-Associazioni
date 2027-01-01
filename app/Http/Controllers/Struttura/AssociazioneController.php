@@ -23,6 +23,7 @@ use App\Services\Struttura\CloneAssociazioneConfigService;
 use App\Services\Struttura\FileAssociazione;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\OraItaliana;
 use App\Support\RuoliAssociazione;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,7 +77,7 @@ class AssociazioneController extends Controller
             : collect();
 
         // Panoramica della piattaforma (super admin): conteggi senza scope di tenant
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $adminPerAssociazione = Utente::query()->where('ruolo', Utente::RUOLO_ADMIN_ASSOCIAZIONE)
             ->selectRaw('associazione_id, count(*) as n')->groupBy('associazione_id')->pluck('n', 'associazione_id');
         $incassiPerAssociazione = Quota::ovunque()->whereNotNull('data_pagamento')->where('anno', $anno)

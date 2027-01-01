@@ -5,7 +5,7 @@
     $vtFasce = \App\Services\VolontariTurni\Disponibilita::FASCE;
     $vtRegistro = app(\App\Services\VolontariTurni\RegistroOreService::class);
     $vtOreTotali = $vtRegistro->totaleOreSocio($socio);
-    $vtOreAnno = $vtRegistro->totaleOreSocio($socio, (int) now()->year);
+    $vtOreAnno = $vtRegistro->totaleOreSocio($socio, (int) \App\Support\OraItaliana::oggi()->year);
     $vtMansioniTutte = \App\Models\Mansione::query()->orderBy('nome')->get(['id', 'nome']);
     $vtMansioniSocio = $socio->mansioni->pluck('id')->all();
     $vtDisp = (array) $socio->disponibilita;
@@ -14,7 +14,7 @@
 <div class="row g-3 mb-3">
     <div class="col-md-6"><div class="card text-center"><div class="card-body py-2">
         <div class="h4 mb-0">{{ rtrim(rtrim(number_format($vtOreAnno, 2, ',', '.'), '0'), ',') }} h</div>
-        <small class="text-muted">Ore volontariato {{ now()->year }}</small>
+        <small class="text-muted">Ore volontariato {{ \App\Support\OraItaliana::oggi()->year }}</small>
     </div></div></div>
     <div class="col-md-6"><div class="card text-center"><div class="card-body py-2">
         <div class="h4 mb-0">{{ rtrim(rtrim(number_format($vtOreTotali, 2, ',', '.'), '0'), ',') }} h</div>
@@ -26,8 +26,8 @@
     @can('viewAny', \App\Models\Abilitazione::class)
         <a href="{{ route('abilitazioni.socio', $socio) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-patch-check me-1"></i>Abilitazioni</a>
     @endcan
-    <a href="{{ route('registro-ore.attestato', [$socio, 'anno' => now()->year]) }}" class="btn btn-sm btn-outline-primary">
-        <i class="bi bi-file-earmark-pdf me-1"></i>Attestato {{ now()->year }} (PDF)
+    <a href="{{ route('registro-ore.attestato', [$socio, 'anno' => \App\Support\OraItaliana::oggi()->year]) }}" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-file-earmark-pdf me-1"></i>Attestato {{ \App\Support\OraItaliana::oggi()->year }} (PDF)
     </a>
 </div>
 

@@ -6,6 +6,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 
@@ -38,7 +39,7 @@ class RinnovoSelfServiceTest extends RinnoviTestCase
         /** @var Quota $quota */
         $quota = Quota::allTenants()
             ->where('socio_id', $socio->id)
-            ->where('anno', now()->year)
+            ->where('anno', OraItaliana::oggi()->year)
             ->firstOrFail();
 
         $this->assertSame('35.00', (string) $quota->importo);
@@ -67,7 +68,7 @@ class RinnovoSelfServiceTest extends RinnoviTestCase
         $esistente = Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
             'importo' => 42.00,
         ]);
 
@@ -84,14 +85,14 @@ class RinnovoSelfServiceTest extends RinnoviTestCase
     {
         // A dicembre si apre il rinnovo anticipato dell'anno dopo e la quota
         // dell'anno risulta "In scadenza": il test vale per il resto dell'anno
-        $this->travelTo(now()->setDate((int) now()->year, 6, 15));
+        $this->travelTo(now()->setDate((int) OraItaliana::oggi()->year, 6, 15));
 
         $this->configuraTenant();
         $socio = $this->creaSocio(['password_hash' => 'password']);
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ]);
 
         $response = $this->actingAs($socio, 'socio')->post('/area-soci/rinnova');
@@ -216,7 +217,7 @@ class RinnovoSelfServiceTest extends RinnoviTestCase
 
         $this->actingAs($socio, 'socio')->get(route('area-soci.dashboard'))
             ->assertOk()
-            ->assertSee('Rinnova per il '.now()->year);
+            ->assertSee('Rinnova per il '.OraItaliana::oggi()->year);
     }
 
     public function test_pulsante_rinnova_nascosto_se_tessera_anno_presente(): void
@@ -226,11 +227,11 @@ class RinnovoSelfServiceTest extends RinnoviTestCase
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->actingAs($socio, 'socio')->get(route('area-soci.dashboard'))
             ->assertOk()
-            ->assertDontSee('Rinnova per il '.now()->year);
+            ->assertDontSee('Rinnova per il '.OraItaliana::oggi()->year);
     }
 }

@@ -9,6 +9,7 @@ use App\Models\Utente;
 use App\Services\AnagraficaPro\ImportAggiornamentoService;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Soci\CodiceFiscaleDecoder;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -200,7 +201,7 @@ class CodiceFiscaleDecoderTest extends TestCase
             'email' => 'mario.rossi@test.it',
             'codice_fiscale' => self::CF_MASCHIO_ROMA,
             'luogo_nascita' => 'Roma (Ostia)',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
         ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -222,7 +223,7 @@ class CodiceFiscaleDecoderTest extends TestCase
             'sesso' => 'M',
             'luogo_nascita' => 'Roma (Ostia)',
             'provincia_nascita' => 'RM',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
         ])->assertRedirect()->assertSessionHasNoErrors()
             ->assertSessionHas('warning', fn (string $avviso) => str_contains($avviso, 'data di nascita'));
@@ -251,7 +252,7 @@ class CodiceFiscaleDecoderTest extends TestCase
             'email' => $socio->email,
             'codice_fiscale' => self::CF_FEMMINA_MILANO,
             'codice_catastale_nascita' => 'H501',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
         ])->assertRedirect()->assertSessionHasNoErrors()
             ->assertSessionMissing('warning');

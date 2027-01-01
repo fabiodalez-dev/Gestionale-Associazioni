@@ -3,6 +3,7 @@
 namespace App\Services\Soci;
 
 use App\Services\Iscrizioni\FormIscrizioneService;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use robertogallea\LaravelCodiceFiscale\CityCodeDecoders\CityDecoderInterface;
@@ -141,7 +142,7 @@ class CalcoloCodiceFiscale
 
         $data = Carbon::createStrict((int) $m[1], (int) $m[2], (int) $m[3]);
 
-        return $data->year < 1900 || $data->isFuture() ? null : $data;
+        return $data->year < 1900 || $data->gt(OraItaliana::oggi()) ? null : $data;
     }
 
     /** @param  array<string>  $campi */

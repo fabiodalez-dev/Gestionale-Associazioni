@@ -24,7 +24,7 @@
                                             <select name="metodo" class="form-select w-auto" aria-label="Metodo di pagamento">
                                                 @foreach ($metodi as $metodo)<option value="{{ $metodo }}">{{ ucfirst($metodo) }}</option>@endforeach
                                             </select>
-                                            <input type="date" name="pagato_il" class="form-control w-auto" aria-label="Pagato il" max="{{ today()->toDateString() }}" value="{{ $i->data->toDateString() }}" required>
+                                            <input type="date" name="pagato_il" class="form-control w-auto" aria-label="Pagato il" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ $i->data->toDateString() }}" required>
                                             <button type="submit" class="btn btn-outline-primary">Registra uscita</button>
                                         </form>
                                     </details>

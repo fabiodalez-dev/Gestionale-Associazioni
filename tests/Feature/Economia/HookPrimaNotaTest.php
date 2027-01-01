@@ -8,6 +8,7 @@ use App\Models\Prenotazione;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -74,7 +75,7 @@ class HookPrimaNotaTest extends TestCase
         $quota = $this->creaQuota($socio, ['importo' => 25]);
 
         app(PaymentService::class)
-            ->registerOfflinePayment($quota, 'contanti', now()->toDateString(), $this->admin);
+            ->registerOfflinePayment($quota, 'contanti', OraItaliana::oggi()->toDateString(), $this->admin);
 
         $movimento = Movimento::allTenants()
             ->where('origine_type', $quota->getMorphClass())

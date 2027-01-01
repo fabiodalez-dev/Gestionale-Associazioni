@@ -24,6 +24,7 @@ use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
 use App\Models\VotazioneRiunione;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -318,7 +319,7 @@ class Organizzazione3FoundationTest extends TestCase
 
     public function test_adempimento_checklist_annuale_unica_per_anno(): void
     {
-        $anno = (int) now()->format('Y');
+        $anno = (int) OraItaliana::oggi()->format('Y');
         $riga = AdempimentoAnno::factory()->completato()->create(['anno' => $anno]);
         $adempimento = $riga->adempimento;
 

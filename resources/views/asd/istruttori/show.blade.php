@@ -223,7 +223,7 @@
             @csrf
             <div class="col-md-3">
                 <label class="form-label" for="ore-data">Data</label>
-                <input type="date" class="form-control @error('data') is-invalid @enderror" id="ore-data" name="data" required value="{{ old('data', today()->toDateString()) }}">
+                <input type="date" class="form-control @error('data') is-invalid @enderror" id="ore-data" name="data" required value="{{ old('data', \App\Support\OraItaliana::oggi()->toDateString()) }}">
                 @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
             <div class="col-md-2">

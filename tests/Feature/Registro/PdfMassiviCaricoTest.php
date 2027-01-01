@@ -8,6 +8,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Notifications\Rinnovi\StampaMassivaTesserePronta;
 use App\Services\Rinnovi\StampaMassivaInCoda;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -121,7 +122,7 @@ class PdfMassiviCaricoTest extends TestCase
     public function test_stampa_di_2000_tessere_in_coda(): void
     {
         Notification::fake();
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $adesso = now()->toDateTimeString();
         $righe = [];
         foreach ($this->popolaSoci(2000) as $i => $socioId) {

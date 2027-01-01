@@ -14,6 +14,7 @@ use App\Models\VotazioneRiunione;
 use App\Notifications\Struttura\ConvocazioneRiunioneNotification;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Struttura\AssembleaService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -157,7 +158,7 @@ class AssembleaSociTest extends TestCase
         $inRegola = $this->socio();
         Quota::factory()->pagata()->create(['socio_id' => $inRegola->id, 'anno' => $anno]);
 
-        $minorenne = $this->socio(['data_nascita' => now()->subYears(15)->toDateString()]);
+        $minorenne = $this->socio(['data_nascita' => OraItaliana::giorno()->subYears(15)->toDateString()]);
         Quota::factory()->pagata()->create(['socio_id' => $minorenne->id, 'anno' => $anno]);
 
         $moroso = $this->socio();
@@ -202,10 +203,10 @@ class AssembleaSociTest extends TestCase
         // Registrata prima della correzione: data presente, colonna ferma
         $storico = $this->socio();
         $vecchia = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $storico->id, 'anno' => $anno]);
-        Quota::query()->withoutGlobalScopes()->whereKey($vecchia->id)->toBase()->update(['data_pagamento' => now()->toDateString()]);
+        Quota::query()->withoutGlobalScopes()->whereKey($vecchia->id)->toBase()->update(['data_pagamento' => OraItaliana::oggi()->toDateString()]);
         $this->assertSame(Quota::STATO_DA_PAGARE, $vecchia->fresh()->stato);
 
-        app(PaymentService::class)->registerOfflinePayment($quota, 'contanti', now()->toDateString());
+        app(PaymentService::class)->registerOfflinePayment($quota, 'contanti', OraItaliana::oggi()->toDateString());
         $this->assertSame(Quota::STATO_PAGATA, $quota->fresh()->stato);
 
         app(AssembleaService::class)->generaAventiDiritto($riunione);

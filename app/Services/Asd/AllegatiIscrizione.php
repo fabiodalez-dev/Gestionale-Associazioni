@@ -10,6 +10,7 @@ use App\Services\Iscrizioni\IscrizioneException;
 use App\Settings\AsdSettings;
 use App\Support\Media\NomeFileSicuro;
 use App\Support\Media\RiduciImmagine;
+use App\Support\OraItaliana;
 use Closure;
 use GdImage;
 use Illuminate\Http\UploadedFile;
@@ -189,8 +190,8 @@ class AllegatiIscrizione
                 },
             ];
             $regole[self::CAMPO_SOTTOTIPO] = ['required_with:'.self::CAMPO_CERTIFICATO, 'nullable', Rule::in(array_keys(DocumentoSocio::SOTTOTIPI_CERTIFICATO))];
-            $regole[self::CAMPO_RILASCIO] = ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'];
-            $regole[self::CAMPO_SCADENZA] = ['required_with:'.self::CAMPO_CERTIFICATO, 'nullable', 'date_format:Y-m-d', 'after_or_equal:today'];
+            $regole[self::CAMPO_RILASCIO] = ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()];
+            $regole[self::CAMPO_SCADENZA] = ['required_with:'.self::CAMPO_CERTIFICATO, 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.OraItaliana::oggi()->toDateString()];
         }
 
         return $regole;

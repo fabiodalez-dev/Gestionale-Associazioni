@@ -35,7 +35,7 @@
     </table>
     @if ($testo !== '')<p>{!! nl2br(e($testo)) !!}</p>@endif
     <p>Da conservare con la prova del pagamento (estratto conto, ricevuta della carta o del bonifico).</p>
-    <p>Data: {{ now()->format('d/m/Y') }}</p>
+    <p>Data: {{ \App\Support\OraItaliana::oggi()->format('d/m/Y') }}</p>
     <p style="margin-top: 30px;">Il legale rappresentante<br><br>______________________________</p>
 </body>
 </html>

@@ -12,6 +12,7 @@ use App\Services\Soci\IntestazioniImportSoci;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Services\Soci\SocioActivityLogger;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Support\Collection;
@@ -515,7 +516,7 @@ class SociImport implements ToCollection, WithLimit, WithMultipleSheets, WithRea
      */
     private function valutaCreazione(array $dati): array
     {
-        $dati['data_iscrizione'] ??= now()->toDateString();
+        $dati['data_iscrizione'] ??= OraItaliana::oggi()->toDateString();
         $dati['stato'] ??= Socio::STATO_ATTIVO;
         $dati['privacy_consenso'] = false;
 

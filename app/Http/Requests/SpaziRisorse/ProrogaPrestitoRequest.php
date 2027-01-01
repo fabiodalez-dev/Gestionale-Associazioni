@@ -3,6 +3,7 @@
 namespace App\Http\Requests\SpaziRisorse;
 
 use App\Models\PrestitoAttrezzatura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -34,7 +35,7 @@ class ProrogaPrestitoRequest extends FormRequest
                 // resterebbe in ritardo con una "proroga" nel registro
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $data = strtotime((string) $value);
-                    if ($data !== false && $data < now()->startOfDay()->getTimestamp()) {
+                    if ($data !== false && $data < OraItaliana::giorno()->getTimestamp()) {
                         $fail('La proroga non può fissare la restituzione in una data già passata.');
                     }
                 },

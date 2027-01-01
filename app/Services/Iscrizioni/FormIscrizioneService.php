@@ -437,7 +437,7 @@ class FormIscrizioneService
             'familiari.*.nome' => ['required', 'string', 'max:100'],
             'familiari.*.cognome' => ['required', 'string', 'max:100'],
             'familiari.*.email' => ['required', 'email', 'max:255', 'distinct:ignore_case'],
-            'familiari.*.data_nascita' => ['required', 'date', 'before:today', 'after:1900-01-01'],
+            'familiari.*.data_nascita' => ['required', 'date', 'before:'.OraItaliana::oggi()->toDateString(), 'after:1900-01-01'],
             'familiari.*.codice_fiscale' => ['nullable', 'string', 'max:16', 'codice_fiscale', 'distinct:ignore_case'],
             // Obbligatoria con un familiare minorenne: erroriFamiliari()
             'privacy_familiari' => ['nullable', 'boolean'],
@@ -978,7 +978,7 @@ class FormIscrizioneService
         return match ($campo) {
             'telefono' => ['string', 'max:20', 'phone:INTERNATIONAL,IT'],
             'codice_fiscale' => ['string', 'max:16', 'codice_fiscale'],
-            'data_nascita' => ['date', 'before:today'],
+            'data_nascita' => ['date', 'before:'.OraItaliana::oggi()->toDateString()],
             'indirizzo' => ['string', 'max:255'],
             'citta' => ['string', 'max:100'],
             'provincia' => ['string', 'size:2', 'alpha'],
@@ -1016,7 +1016,7 @@ class FormIscrizioneService
         }
 
         try {
-            return Carbon::parse($dataNascita)->diffInYears(now()) < 18;
+            return Carbon::parse($dataNascita)->diffInYears(OraItaliana::oggi()) < 18;
         } catch (\Throwable) {
             return false;
         }

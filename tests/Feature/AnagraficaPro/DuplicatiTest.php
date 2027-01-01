@@ -23,6 +23,7 @@ use App\Models\Utente;
 use App\Models\VolontarioRegistro;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Economia\EstrattoContoService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -161,7 +162,7 @@ class DuplicatiTest extends TestCase
         $duplicato = $this->socio(['email' => 'conto2@example.com']);
         Quota::factory()->create(['socio_id' => $duplicato->id, 'associazione_id' => $this->associazione->id, 'importo' => 50, 'anno' => 2025]);
         $pagata = Quota::factory()->create(['socio_id' => $duplicato->id, 'associazione_id' => $this->associazione->id, 'importo' => 30, 'anno' => 2024]);
-        $pagata->forceFill(['data_pagamento' => now()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $pagata->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
         $estrattoConto = app(EstrattoContoService::class);
         $this->assertSame(50.0, $estrattoConto->saldo($duplicato));
 
@@ -225,8 +226,8 @@ class DuplicatiTest extends TestCase
         [$principale, $duplicato] = [$this->socio(), $this->socio()];
         foreach ([$principale, $duplicato] as $n => $socio) {
             $base = ['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id];
-            VolontarioRegistro::create($base + ['numero' => $n + 1, 'sezione' => 'stabile', 'nome' => 'A', 'cognome' => 'B', 'residenza' => 'C', 'iniziato_il' => today()]);
-            MandatoSepa::create($base + ['intestatario' => 'A', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M'.$n, 'firmato_il' => today()]);
+            VolontarioRegistro::create($base + ['numero' => $n + 1, 'sezione' => 'stabile', 'nome' => 'A', 'cognome' => 'B', 'residenza' => 'C', 'iniziato_il' => OraItaliana::giorno()]);
+            MandatoSepa::create($base + ['intestatario' => 'A', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M'.$n, 'firmato_il' => OraItaliana::giorno()]);
             RimborsoSpese::create($base + ['descrizione' => 'Viaggio', 'voci' => [], 'totale' => 10]);
         }
 
@@ -244,7 +245,7 @@ class DuplicatiTest extends TestCase
         [$principale, $duplicato] = [$this->socio(), $this->socio()];
         $assoc = ['associazione_id' => $this->associazione->id];
         $firma = fn (string $titolo, Socio $socio, bool $firmata) => FirmaDocumento::create($assoc + [
-            'richiesta_id' => RichiestaFirma::query()->withoutGlobalScopes()->firstOrCreate(['titolo' => $titolo], $assoc + ['impronta' => str_repeat('0', 64), 'scade_il' => today()->addDay()])->id,
+            'richiesta_id' => RichiestaFirma::query()->withoutGlobalScopes()->firstOrCreate(['titolo' => $titolo], $assoc + ['impronta' => str_repeat('0', 64), 'scade_il' => OraItaliana::giorno()->addDay()])->id,
             'socio_id' => $socio->id, 'firmato_il' => $firmata ? now() : null,
         ]);
         $firma('Statuto', $principale, false);
@@ -329,7 +330,7 @@ class DuplicatiTest extends TestCase
     {
         $principale = $this->socio(['email' => 'p@example.com']);
         $duplicato = $this->socio(['email' => 'd@example.com']);
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $base = ['associazione_id' => $this->associazione->id, 'stato' => Tessera::STATO_ATTIVA];
 
         Tessera::factory()->create($base + ['socio_id' => $principale->id, 'anno_validita' => $anno]);

@@ -12,6 +12,7 @@ use App\Services\Economia\EstrattoContoService;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,7 +95,7 @@ class EstrattoContoController extends Controller
      */
     public static function csv(iterable $righe, Socio $socio): StreamedResponse
     {
-        $nome = 'estratto-conto-'.($socio->numero_socio ?: $socio->id).'-'.now()->format('Ymd').'.csv';
+        $nome = 'estratto-conto-'.($socio->numero_socio ?: $socio->id).'-'.OraItaliana::adesso()->format('Ymd').'.csv';
 
         return response()->streamDownload(function () use ($righe): void {
             $out = fopen('php://output', 'w');

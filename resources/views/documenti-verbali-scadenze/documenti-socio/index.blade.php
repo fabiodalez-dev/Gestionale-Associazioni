@@ -89,7 +89,7 @@
                         <td>
                             @if ($documento->data_scadenza)
                                 {{ $documento->data_scadenza->format('d/m/Y') }}
-                                @if ($documento->data_scadenza->isPast())
+                                @if ($documento->data_scadenza->lt(\App\Support\OraItaliana::oggi()))
                                     <span class="badge bg-danger ms-1">Scaduto</span>
                                 @endif
                             @else

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\FrontendPubblico;
 
 use App\Services\Iscrizioni\FormIscrizioneService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** Candidatura a una posizione da volontario: pochi dati e, per i minorenni, un genitore o tutore. */
@@ -28,7 +29,7 @@ class CandidaturaVolontarioRequest extends FormRequest
             'cognome' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255'],
             'telefono' => ['nullable', 'string', 'max:20', 'phone:INTERNATIONAL,IT'],
-            'data_nascita' => ['required', 'date_format:Y-m-d', 'before:today', 'after:1900-01-01'],
+            'data_nascita' => ['required', 'date_format:Y-m-d', 'before:'.OraItaliana::oggi()->toDateString(), 'after:1900-01-01'],
             'tutore_nome' => [$tutore, 'string', 'max:150'],
             'tutore_telefono' => [$tutore, 'string', 'max:30', 'phone:INTERNATIONAL,IT'],
             'tutore_email' => [$tutore, 'email', 'max:255'],

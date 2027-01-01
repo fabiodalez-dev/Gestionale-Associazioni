@@ -6,6 +6,7 @@ use App\Models\PresenzaSede;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -80,7 +81,7 @@ class RegistroPresenzeService
     {
         return PresenzaSede::query()
             ->when($sede !== null, fn ($q) => $q->where('sede_id', $sede?->id))
-            ->where('entrata_at', '>=', now()->startOfDay())
+            ->where('entrata_at', '>=', OraItaliana::mezzanotte())
             ->count();
     }
 

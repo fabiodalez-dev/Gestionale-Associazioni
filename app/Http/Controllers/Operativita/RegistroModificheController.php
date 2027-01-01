@@ -11,6 +11,7 @@ use App\Services\RegistroAttivita\PulisceRegistro;
 use App\Services\RegistroAttivita\RegistroAttivita;
 use App\Settings\RegistroSettings;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -101,7 +102,7 @@ class RegistroModificheController extends Controller
                 }
             });
             fclose($out);
-        }, 'registro-modifiche-'.now()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'registro-modifiche-'.OraItaliana::adesso()->format('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     private function registro(Request $request): RegistroAttivita

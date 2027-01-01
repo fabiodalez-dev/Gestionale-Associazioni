@@ -7,6 +7,7 @@ use App\Http\Requests\ApiV1\StoreApiTokenRequest;
 use App\Models\Utente;
 use App\Policies\PersonalAccessTokenPolicy;
 use App\Services\ApiV1\PermessiApi;
+use App\Support\OraItaliana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -63,7 +64,7 @@ class ApiTokenController extends Controller
         // (la FormRequest rifiuta già date oltre il limite).
         $scadenzaEffettiva = $scadenza
             ? Carbon::parse($scadenza)->endOfDay()
-            : now()->addDays(StoreApiTokenRequest::SCADENZA_MASSIMA_GIORNI)->endOfDay();
+            : OraItaliana::giorno()->addDays(StoreApiTokenRequest::SCADENZA_MASSIMA_GIORNI)->endOfDay();
 
         $token = $utente->createToken(
             $request->validated('nome'),
@@ -101,7 +102,7 @@ class ApiTokenController extends Controller
             'nome' => ['required', 'string', 'max:255'],
             'abilities' => ['required', 'array', 'min:1'],
             'abilities.*' => ['string', Rule::in(PermessiApi::assegnabili(StoreApiTokenRequest::globale($request->user())))],
-            'scadenza' => ['nullable', 'date', 'after:today', 'before_or_equal:'.$massima->toDateString()],
+            'scadenza' => ['nullable', 'date', 'after:'.OraItaliana::oggi()->toDateString(), 'before_or_equal:'.$massima->toDateString()],
         ], ['scadenza.before_or_equal' => 'Un token dura al massimo '.StoreApiTokenRequest::SCADENZA_MASSIMA_GIORNI.' giorni dalla creazione: fino al '.$massima->format('d/m/Y').'.'] + (new StoreApiTokenRequest)->messages());
 
         $prima = ['nome' => $token->name, 'permessi' => $token->abilities, 'scadenza' => $token->expires_at?->toDateString()];

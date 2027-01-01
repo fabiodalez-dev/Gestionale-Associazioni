@@ -53,7 +53,7 @@
                     </div>
                     <div class="col-md-6">
                         <label for="familiare-{{ $i }}-nascita" class="form-label">{{ __('Data di nascita') }}</label>
-                        <input type="date" name="familiari[{{ $i }}][data_nascita]" id="familiare-{{ $i }}-nascita" max="{{ today()->subDay()->toDateString() }}" value="{{ old($chiave.'.data_nascita') }}"
+                        <input type="date" name="familiari[{{ $i }}][data_nascita]" id="familiare-{{ $i }}-nascita" max="{{ \App\Support\OraItaliana::giorno()->subDay()->toDateString() }}" value="{{ old($chiave.'.data_nascita') }}"
                                class="form-control @error($chiave.'.data_nascita') is-invalid @enderror">
                         @error($chiave.'.data_nascita')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>

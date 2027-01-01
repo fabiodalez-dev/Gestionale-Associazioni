@@ -66,7 +66,7 @@
     <div>
         <h1 class="titolo"><i class="bi bi-door-open me-2"></i>Presenze in sede</h1>
         <div class="sotto">
-            {{ $sede?->nome ?? ($sedi->isEmpty() ? 'Sede unica' : 'Scegli la sede') }} · {{ now()->format('d/m/Y') }}
+            {{ $sede?->nome ?? ($sedi->isEmpty() ? 'Sede unica' : 'Scegli la sede') }} · {{ \App\Support\OraItaliana::oggi()->format('d/m/Y') }}
         </div>
     </div>
     <div class="kiosk-counter">

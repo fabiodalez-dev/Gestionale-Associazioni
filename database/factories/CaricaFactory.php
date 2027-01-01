@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Carica;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,7 +23,7 @@ class CaricaFactory extends Factory
                 return Socio::withoutGlobalScopes()->find($attributes['socio_id'])->associazione_id;
             },
             'ruolo' => fake()->randomElement(Carica::RUOLI),
-            'inizio' => now()->subYear()->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYear()->toDateString(),
             'fine' => null,
             'note' => null,
         ];
@@ -31,8 +32,8 @@ class CaricaFactory extends Factory
     public function conclusa(): static
     {
         return $this->state(fn (array $attributes) => [
-            'inizio' => now()->subYears(4)->toDateString(),
-            'fine' => now()->subYear()->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYears(4)->toDateString(),
+            'fine' => OraItaliana::giorno()->subYear()->toDateString(),
         ]);
     }
 }

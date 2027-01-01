@@ -14,6 +14,7 @@ use App\Services\Beneficiari\ServiziErogati;
 use App\Services\Privacy\Conservazione;
 use App\Services\Relazioni\BilancioSocialeService;
 use App\Settings\BeneficiariSettings;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -69,7 +70,7 @@ class BeneficiariTest extends TestCase
     {
         $dati = ['tipo' => 'nucleo', 'componenti' => 4, 'nome' => 'Rosmunda Bianchi', 'recapito' => '3331112222'];
         $this->post(route('beneficiari.store'), $dati)->assertSessionHasErrors('informativa_il');
-        $this->post(route('beneficiari.store'), $dati + ['informativa_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('beneficiari.store'), $dati + ['informativa_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
 
         $scheda = Beneficiario::query()->sole();
         $this->assertSame(['B-0001', 4, 'Rosmunda Bianchi'], [$scheda->codice, $scheda->componenti, $scheda->dati['nome']]);
@@ -89,7 +90,7 @@ class BeneficiariTest extends TestCase
         $regole = $this->associazione->impostazioni(BeneficiariSettings::class);
         $regole->aggiorna(['solo_codice' => true]);
         $this->get(route('beneficiari.create'))->assertOk()->assertDontSee('name="nome"', false);
-        $this->post(route('beneficiari.store'), ['tipo' => 'persona', 'componenti' => 3, 'nome' => 'Rosmunda Bianchi', 'informativa_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('beneficiari.store'), ['tipo' => 'persona', 'componenti' => 3, 'nome' => 'Rosmunda Bianchi', 'informativa_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $scheda = Beneficiario::query()->sole();
         $this->assertSame([null, 1], [$scheda->dati, $scheda->componenti]);
 
@@ -100,7 +101,7 @@ class BeneficiariTest extends TestCase
 
     public function test_permessi_e_isolamento(): void
     {
-        $scheda = $this->scheda(['dati' => ['nome' => 'Rosmunda Bianchi'], 'informativa_il' => today()]);
+        $scheda = $this->scheda(['dati' => ['nome' => 'Rosmunda Bianchi'], 'informativa_il' => OraItaliana::giorno()]);
 
         $this->come($this->operatore());
         $this->get(route('beneficiari.index'))->assertForbidden();
@@ -137,7 +138,7 @@ class BeneficiariTest extends TestCase
         $this->come($estraneo);
         $this->get(route('beneficiari.edit', $scheda))->assertNotFound();
         $this->get(route('beneficiari.ritiro', $scheda->token))->assertRedirect(route('beneficiari.consegna'));
-        $this->post(route('beneficiari.interventi.store', $scheda), ['tipo_servizio_id' => $this->pacco->id, 'data' => today()->toDateString(), 'quantita' => 1])->assertNotFound();
+        $this->post(route('beneficiari.interventi.store', $scheda), ['tipo_servizio_id' => $this->pacco->id, 'data' => OraItaliana::oggi()->toDateString(), 'quantita' => 1])->assertNotFound();
         $this->assertSame(0, Intervento::query()->withoutGlobalScopes()->count());
     }
 
@@ -161,7 +162,7 @@ class BeneficiariTest extends TestCase
         $this->assertSame(2, $scheda->interventi()->count());
         $this->delete(route('beneficiari.interventi.destroy', $scheda->interventi()->firstOrFail()))->assertForbidden();
 
-        $scheda->update(['chiuso_il' => today()]);
+        $scheda->update(['chiuso_il' => OraItaliana::giorno()]);
         $this->get(route('beneficiari.ritiro', $scheda->token))->assertRedirect(route('beneficiari.consegna'));
         $this->post(route('beneficiari.interventi.store', $scheda), ['ripeti' => 1] + $dati)->assertSessionHasErrors('data');
     }
@@ -169,27 +170,27 @@ class BeneficiariTest extends TestCase
     public function test_numeri_per_progetto_e_bando_senza_persone(): void
     {
         $progetto = Progetto::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Dispensa']);
-        $bando = Bando::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bando aiuti', 'ente' => 'Comune', 'progetto_id' => $progetto->id, 'spese_dal' => today()->subYears(3), 'spese_al' => today()->subYear()]);
+        $bando = Bando::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bando aiuti', 'ente' => 'Comune', 'progetto_id' => $progetto->id, 'spese_dal' => OraItaliana::giorno()->subYears(3), 'spese_al' => OraItaliana::giorno()->subYear()]);
         $trasporto = TipoServizio::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Trasporto', 'unita' => 'viaggi']);
         foreach ([4, 2, 1] as $i => $componenti) {
-            $scheda = $this->scheda(['tipo' => 'nucleo', 'componenti' => $componenti, 'dati' => ['nome' => 'Famiglia '.$i], 'informativa_il' => today()]);
+            $scheda = $this->scheda(['tipo' => 'nucleo', 'componenti' => $componenti, 'dati' => ['nome' => 'Famiglia '.$i], 'informativa_il' => OraItaliana::giorno()]);
             foreach ([$progetto->id, null] as $p) {
-                Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $this->pacco->id, 'progetto_id' => $p, 'data' => today(), 'quantita' => 1.5]);
+                Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $this->pacco->id, 'progetto_id' => $p, 'data' => OraItaliana::giorno(), 'quantita' => 1.5]);
             }
         }
-        Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $trasporto->id, 'data' => today(), 'quantita' => 1]);
-        Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $trasporto->id, 'data' => today()->subYears(2), 'quantita' => 1]);
+        Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $trasporto->id, 'data' => OraItaliana::giorno(), 'quantita' => 1]);
+        Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $trasporto->id, 'data' => OraItaliana::giorno()->subYears(2), 'quantita' => 1]);
 
         $servizi = app(ServiziErogati::class);
-        $oggi = today()->toDateString();
+        $oggi = OraItaliana::oggi()->toDateString();
         $tutto = $servizi->riepilogo($oggi, $oggi);
         $this->assertSame([7, 3, 7], [$tutto['interventi'], $tutto['beneficiari'], $tutto['persone']]);
         $this->assertSame(['nome' => 'Pacco alimentare', 'unita' => 'pacchi', 'interventi' => 6, 'quantita' => 9.0, 'beneficiari' => 3, 'persone' => 7], $tutto['servizi'][0]);
         $this->get(route('beneficiari.numeri', ['progetto' => $progetto->id]))->assertOk()->assertSee('3 interventi per 3 beneficiari')->assertDontSee('Famiglia');
         // Il modulo manda sempre le date: scelto un bando valgono le sue, poi si possono cambiare
-        Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $trasporto->id, 'progetto_id' => $progetto->id, 'data' => today()->subYears(2), 'quantita' => 1]);
+        Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $trasporto->id, 'progetto_id' => $progetto->id, 'data' => OraItaliana::giorno()->subYears(2), 'quantita' => 1]);
         $modulo = ['dal' => $oggi, 'al' => $oggi, 'progetto' => '', 'bando' => $bando->id];
-        $this->get(route('beneficiari.numeri', $modulo + ['bando_prima' => '']))->assertOk()->assertSee('1 interventi per 1 beneficiari')->assertSee('value="'.today()->subYears(3)->toDateString().'"', false);
+        $this->get(route('beneficiari.numeri', $modulo + ['bando_prima' => '']))->assertOk()->assertSee('1 interventi per 1 beneficiari')->assertSee('value="'.OraItaliana::giorno()->subYears(3)->toDateString().'"', false);
         $this->get(route('beneficiari.numeri', $modulo + ['bando_prima' => $bando->id]))->assertOk()->assertSee('3 interventi per 3 beneficiari');
         $this->assertStringContainsString('Trasporto', $this->get(route('beneficiari.export', ['bando' => $bando->id]))->assertOk()->streamedContent());
 
@@ -198,7 +199,7 @@ class BeneficiariTest extends TestCase
         $this->assertStringNotContainsString('Famiglia', $csv);
 
         // Nel bilancio sociale il servizio con una sola persona non compare
-        $dati = app(BilancioSocialeService::class)->calcola($this->associazione, today()->year);
+        $dati = app(BilancioSocialeService::class)->calcola($this->associazione, OraItaliana::giorno()->year);
         $this->assertSame(['Pacco alimentare'], array_column($dati['attivita']['servizi']['servizi'], 'nome'));
         // né si ricava per differenza dai totali
         $this->assertSame(6, $dati['attivita']['servizi']['interventi']);
@@ -206,10 +207,10 @@ class BeneficiariTest extends TestCase
 
     public function test_cancellare_i_dati_lascia_i_conteggi(): void
     {
-        $vecchia = $this->scheda(['dati' => ['nome' => 'Rosmunda Bianchi'], 'informativa_il' => today()]);
-        $recente = $this->scheda(['dati' => ['nome' => 'Lia Neri'], 'informativa_il' => today()]);
+        $vecchia = $this->scheda(['dati' => ['nome' => 'Rosmunda Bianchi'], 'informativa_il' => OraItaliana::giorno()]);
+        $recente = $this->scheda(['dati' => ['nome' => 'Lia Neri'], 'informativa_il' => OraItaliana::giorno()]);
         Beneficiario::query()->toBase()->update(['created_at' => now()->subYears(5)]);
-        foreach ([[$vecchia, today()->subYears(3)], [$recente, today()]] as [$scheda, $giorno]) {
+        foreach ([[$vecchia, OraItaliana::giorno()->subYears(3)], [$recente, OraItaliana::giorno()]] as [$scheda, $giorno]) {
             Intervento::query()->create(['associazione_id' => $this->associazione->id, 'beneficiario_id' => $scheda->id, 'tipo_servizio_id' => $this->pacco->id, 'data' => $giorno]);
         }
         DB::table('regole_conservazione')->insert(['id' => (string) str()->uuid(), 'associazione_id' => $this->associazione->id, 'categoria' => 'beneficiari', 'mesi' => 24]);
@@ -228,7 +229,7 @@ class BeneficiariTest extends TestCase
         $this->assertNull($recente->refresh()->dati);
         $this->put(route('beneficiari.update', $recente), ['tipo' => 'persona', 'componenti' => 1])->assertStatus(409);
         // Il codice di una scheda cancellata non torna libero
-        $mai = $this->scheda(['codice' => 'B-0900', 'dati' => ['nome' => 'Ada Verdi'], 'informativa_il' => today()]);
+        $mai = $this->scheda(['codice' => 'B-0900', 'dati' => ['nome' => 'Ada Verdi'], 'informativa_il' => OraItaliana::giorno()]);
         $this->delete(route('beneficiari.destroy', $mai))->assertRedirect();
         $this->assertNull($mai->refresh()->dati);
         $this->assertSame('B-0901', Beneficiario::prossimoCodice($this->associazione->id));

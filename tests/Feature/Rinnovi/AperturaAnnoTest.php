@@ -5,6 +5,7 @@ namespace Tests\Feature\Rinnovi;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -31,7 +32,7 @@ class AperturaAnnoTest extends RinnoviTestCase
     public function test_anteprima_mostra_conteggi_e_importi(): void
     {
         $this->configuraTenant(); // costo_tessera 20.00
-        $anno = (int) now()->year + 1;
+        $anno = (int) OraItaliana::oggi()->year + 1;
 
         $tipo = $this->creaTipoSocio(50.00);
         $this->creaSocio(['tipo_socio_id' => $tipo->id]);
@@ -63,7 +64,7 @@ class AperturaAnnoTest extends RinnoviTestCase
     public function test_genera_quote_bulk_solo_per_soci_attivi_senza_quota(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year + 1;
+        $anno = (int) OraItaliana::oggi()->year + 1;
 
         $tipo = $this->creaTipoSocio(50.00);
         $socio1 = $this->creaSocio(['tipo_socio_id' => $tipo->id]);
@@ -95,7 +96,7 @@ class AperturaAnnoTest extends RinnoviTestCase
     public function test_generazione_idempotente(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year + 1;
+        $anno = (int) OraItaliana::oggi()->year + 1;
         $this->creaSocio();
 
         $this->actingAs($this->admin)->post(route('apertura-anno.genera'), ['anno' => $anno]);
@@ -110,14 +111,14 @@ class AperturaAnnoTest extends RinnoviTestCase
         $utente = $this->creaUtenteSenzaPermessi();
 
         $this->actingAs($utente)
-            ->post(route('apertura-anno.genera'), ['anno' => (int) now()->year + 1])
+            ->post(route('apertura-anno.genera'), ['anno' => (int) OraItaliana::oggi()->year + 1])
             ->assertForbidden();
     }
 
     public function test_isolamento_tenant_l_apertura_non_tocca_altri_tenant(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year + 1;
+        $anno = (int) OraItaliana::oggi()->year + 1;
         $this->creaSocio();
 
         $altra = Associazione::factory()->create();
@@ -131,7 +132,7 @@ class AperturaAnnoTest extends RinnoviTestCase
     public function test_comando_apri_anno_genera_le_quote(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year + 1;
+        $anno = (int) OraItaliana::oggi()->year + 1;
         $this->creaSocio();
         $this->creaSocio();
 
@@ -143,7 +144,7 @@ class AperturaAnnoTest extends RinnoviTestCase
     public function test_comando_dry_run_non_scrive_nulla(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year + 1;
+        $anno = (int) OraItaliana::oggi()->year + 1;
         $this->creaSocio();
 
         $this->artisan('rinnovi:apri-anno', ['anno' => $anno, '--dry-run' => true])->assertSuccessful();

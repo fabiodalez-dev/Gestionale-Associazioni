@@ -18,6 +18,7 @@ use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\Conservazione;
 use App\Services\Privacy\DatiPersonali;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -140,7 +141,7 @@ class DatiPartecipantiTest extends TestCase
         $this->post($this->sito('/prenota'), array_diff_key($modulo, ['presa_visione' => 1]))->assertSessionHasErrors('presa_visione');
         $this->post($this->sito('/prenota'), ['telefono' => 'chiamami'] + $modulo)->assertSessionHasErrors('telefono');
         $sbagliato = $modulo;
-        $sbagliato['partecipanti'][1] = ['nome' => '', 'codice_fiscale' => 'ABC', 'data_nascita' => now()->addDay()->toDateString()] + $sbagliato['partecipanti'][1];
+        $sbagliato['partecipanti'][1] = ['nome' => '', 'codice_fiscale' => 'ABC', 'data_nascita' => OraItaliana::giorno()->addDay()->toDateString()] + $sbagliato['partecipanti'][1];
         $this->post($this->sito('/prenota'), $sbagliato)->assertSessionHasErrors(['partecipanti.1.nome', 'partecipanti.1.codice_fiscale', 'partecipanti.1.data_nascita']);
         // Una persona sola per due posti
         $this->post($this->sito('/prenota'), ['partecipanti' => [$modulo['partecipanti'][0]]] + $modulo)->assertSessionHasErrors('posti');
@@ -261,8 +262,8 @@ class DatiPartecipantiTest extends TestCase
     public function test_il_tutore_scrive_i_dati_del_minore(): void
     {
         $this->chiedi();
-        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Gaia', 'cognome' => 'Rossi', 'data_nascita' => today()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
-        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Gaia', 'cognome' => 'Rossi', 'data_nascita' => OraItaliana::giorno()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now()]);
         $base = "/a/{$this->associazione->slug}/account/tutele/{$tutela->id}/eventi/{$this->evento->id}";
         $this->actingAs($this->account, 'account')->post($base.'/prenota')->assertRedirect($base.'/partecipanti?posti=1');
         $this->get($base.'/partecipanti?posti=1')->assertOk()->assertSee('value="Gaia"', false)->assertDontSee('value="Mario"', false);
@@ -438,8 +439,8 @@ class DatiPartecipantiTest extends TestCase
 
     public function test_il_tutore_torna_alla_scelta_se_i_dati_non_servono_o_i_posti_non_vanno(): void
     {
-        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_nascita' => today()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
-        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_nascita' => OraItaliana::giorno()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now()]);
         $elenco = route('pubblico.account.tutele.prenotazioni', [$this->associazione->slug, $tutela]);
         $pagina = "/a/{$this->associazione->slug}/account/tutele/{$tutela->id}/eventi/{$this->evento->id}/partecipanti";
         $this->actingAs($this->account, 'account')->get($pagina)->assertRedirect($elenco);
@@ -452,8 +453,8 @@ class DatiPartecipantiTest extends TestCase
 
     public function test_per_un_minore_si_prenota_un_posto_solo_e_finche_la_tutela_vale(): void
     {
-        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_nascita' => today()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
-        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_nascita' => OraItaliana::giorno()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now()]);
         $rifiutata = function (int $posti) use ($tutela): void {
             try {
                 app(PrenotazioneService::class)->crea($this->account, $this->evento, $posti, $tutela);

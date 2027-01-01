@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Support\Carbon;
 
 /**
  * Le date con l'ora scritte a mano (eventi, riunioni, turni, spazi…) si
@@ -29,6 +30,21 @@ final class OraItaliana
     public static function oggi(): CarbonImmutable
     {
         return self::adesso()->startOfDay();
+    }
+
+    /** Come oggi(), ma del tipo di today(): per i conti sulle date dove serve Carbon. */
+    public static function giorno(): Carbon
+    {
+        return Carbon::instance(self::oggi());
+    }
+
+    /**
+     * L'istante in cui oggi è cominciato in Italia: con created_at e gli altri
+     * istanti veri «di oggi» vuol dire da qui in poi.
+     */
+    public static function mezzanotte(): Carbon
+    {
+        return Carbon::instance(self::istante(self::oggi())->utc());
     }
 
     /** L'istante vero di una data scritta a mano, con il fuso: serve quando esce dal gestionale. */

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { azzeraThrottle, dataUtc, loginAdmin } from '../helpers';
+import { azzeraThrottle, giornoItaliano, loginAdmin } from '../helpers';
 
 /** Un movimento ricorrente si scrive una volta e si registra con un clic quando arriva la data. */
 
@@ -17,7 +17,7 @@ test.describe('Movimenti ricorrenti', () => {
             await page.locator('#descrizione').fill(descrizione);
             await page.locator('#importo').fill('120');
             await page.locator('#categoria_id').selectOption({ label: 'Utenze e affitti' });
-            await page.locator('#prossima').fill(dataUtc(0));
+            await page.locator('#prossima').fill(giornoItaliano(0));
             await page.locator('#metodo').fill('bonifico');
             await page.getByRole('button', { name: 'Aggiungi', exact: true }).click();
             await expect(page.getByText('Movimento ricorrente aggiunto.')).toBeVisible();

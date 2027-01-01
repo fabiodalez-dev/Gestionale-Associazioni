@@ -103,7 +103,7 @@
             <div class="col-4"><label class="form-label" for="numero_socio">N. socio *</label><input type="text" class="form-control" id="numero_socio" name="numero_socio" maxlength="50" required value="{{ old('numero_socio') }}"></div>
             <div class="col-8"><label class="form-label" for="intestatario">Intestatario del conto *</label><input type="text" class="form-control" id="intestatario" name="intestatario" maxlength="70" required value="{{ old('intestatario') }}"></div>
             <div class="col-8"><label class="form-label" for="iban">IBAN *</label><input type="text" class="form-control" id="iban" name="iban" maxlength="42" required autocomplete="off"></div>
-            <div class="col-4"><label class="form-label" for="firmato_il">Firmato il *</label><input type="date" class="form-control" id="firmato_il" name="firmato_il" required value="{{ old('firmato_il', today()->toDateString()) }}"></div>
+            <div class="col-4"><label class="form-label" for="firmato_il">Firmato il *</label><input type="date" class="form-control" id="firmato_il" name="firmato_il" required value="{{ old('firmato_il', \App\Support\OraItaliana::oggi()->toDateString()) }}"></div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Registra</button></div>
         </form></div></div>
     @endcan

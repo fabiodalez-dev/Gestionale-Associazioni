@@ -10,6 +10,7 @@ use App\Services\Economia\RimborsiSportivi;
 use App\Services\RegistroAttivita\Annota;
 use App\Settings\RimborsiSportiviSettings;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,7 +52,7 @@ class RimborsiSportiviController extends Controller
         $dati = $request->validate([
             'socio_id' => ['required', 'uuid'],
             'manifestazione' => ['required', 'string', 'max:180'],
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:'.RimborsiSportivi::LIMITE_MESE],
         ], ['importo.max' => 'Al massimo '.RimborsiSportivi::LIMITE_MESE.' € al mese per persona.'], ['socio_id' => 'volontario']);
         $socio = Socio::query()->whereNotIn('stato', Socio::STATI_FUORI)->findOrFail($dati['socio_id']);
@@ -119,7 +120,7 @@ class RimborsiSportiviController extends Controller
      */
     private function periodo(Request $request): array
     {
-        $dati = $request->validate(['anno' => ['nullable', 'integer', 'min:2023', 'max:'.(now()->year + 1)], 'trimestre' => ['nullable', 'integer', 'between:1,4']]);
+        $dati = $request->validate(['anno' => ['nullable', 'integer', 'min:2023', 'max:'.(OraItaliana::oggi()->year + 1)], 'trimestre' => ['nullable', 'integer', 'between:1,4']]);
         $scorso = now('Europe/Rome')->startOfMonth()->subMonths(3);
 
         return [(int) ($dati['anno'] ?? $scorso->year), (int) ($dati['trimestre'] ?? $scorso->quarter)];

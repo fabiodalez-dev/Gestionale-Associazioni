@@ -69,7 +69,7 @@
                 <div class="col-md-4"><label class="form-label" for="codice_fiscale">Codice fiscale</label><input type="text" class="form-control" id="codice_fiscale" name="codice_fiscale" value="{{ old('codice_fiscale') }}" maxlength="16"></div>
                 <div class="col-md-4"><label class="form-label" for="nato_a">Nato a (se manca il codice fiscale)</label><input type="text" class="form-control" id="nato_a" name="nato_a" value="{{ old('nato_a') }}" maxlength="150"></div>
                 <div class="col-md-8"><label class="form-label" for="residenza">Residenza o domicilio</label><input type="text" class="form-control" id="residenza" name="residenza" value="{{ old('residenza') }}" maxlength="255"></div>
-                <div class="col-md-4"><label class="form-label" for="iniziato_il">Inizio attività</label><input type="date" class="form-control" id="iniziato_il" name="iniziato_il" value="{{ old('iniziato_il', today()->toDateString()) }}"></div>
+                <div class="col-md-4"><label class="form-label" for="iniziato_il">Inizio attività</label><input type="date" class="form-control" id="iniziato_il" name="iniziato_il" value="{{ old('iniziato_il', \App\Support\OraItaliana::oggi()->toDateString()) }}"></div>
             </div>
         @endif
         <button type="submit" class="btn btn-success">Accogli la candidatura</button>

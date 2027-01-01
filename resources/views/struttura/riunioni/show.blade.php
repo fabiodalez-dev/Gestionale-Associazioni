@@ -290,7 +290,7 @@
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label small" for="elDal">Candidature dal</label>
-                            <input type="date" name="candidature_dal" id="elDal" class="form-control form-control-sm" value="{{ old('candidature_dal', now()->toDateString()) }}" required>
+                            <input type="date" name="candidature_dal" id="elDal" class="form-control form-control-sm" value="{{ old('candidature_dal', \App\Support\OraItaliana::oggi()->toDateString()) }}" required>
                         </div>
                         <div class="col-6 col-md-3">
                             <label class="form-label small" for="elAl">al</label>

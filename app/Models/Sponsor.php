@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -65,7 +66,7 @@ class Sponsor extends Model
      */
     public function isNelPeriodo(): bool
     {
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::giorno();
 
         return ($this->dal === null || ! $this->dal->gt($oggi))
             && ($this->al === null || ! $this->al->lt($oggi));
@@ -79,7 +80,7 @@ class Sponsor extends Model
      */
     public function scopeVisibiliSulSito(Builder $query): Builder
     {
-        $oggi = now()->toDateString();
+        $oggi = OraItaliana::oggi()->toDateString();
 
         return $query->where('visibile_sul_sito', true)
             ->where(function (Builder $q) use ($oggi) {

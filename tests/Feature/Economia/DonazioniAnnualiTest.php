@@ -12,6 +12,7 @@ use App\Services\Economia\TracciatoErogazioni;
 use App\Services\Pagamenti\EsitoWebhook;
 use App\Services\Pagamenti\Gateways\PayPalGatewayInterface;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -169,8 +170,8 @@ class DonazioniAnnualiTest extends TestCase
 
     public function test_registra_una_donazione_a_mano(): void
     {
-        $this->post(route('donazioni.store'), ['donatore_nome' => 'A', 'donatore_codice_fiscale' => 'SBAGLIATO', 'importo' => 10, 'pagata_at' => today()->toDateString(), 'gateway' => 'bonifico'])->assertSessionHasErrors('donatore_codice_fiscale');
-        $this->post(route('donazioni.store'), ['donatore_nome' => 'A', 'importo' => 10, 'pagata_at' => today()->toDateString(), 'gateway' => 'bonifico'])->assertSessionHasNoErrors();
+        $this->post(route('donazioni.store'), ['donatore_nome' => 'A', 'donatore_codice_fiscale' => 'SBAGLIATO', 'importo' => 10, 'pagata_at' => OraItaliana::oggi()->toDateString(), 'gateway' => 'bonifico'])->assertSessionHasErrors('donatore_codice_fiscale');
+        $this->post(route('donazioni.store'), ['donatore_nome' => 'A', 'importo' => 10, 'pagata_at' => OraItaliana::oggi()->toDateString(), 'gateway' => 'bonifico'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('movimenti', ['importo' => 10, 'tipo' => 'entrata', 'metodo' => 'bonifico']);
         $this->get(route('donazioni.index'))->assertOk()->assertSee('Registra una donazione');
         $this->actingAs($this->creaUtenteSenzaPermessi())->get(route('donazioni.riepilogo'))->assertForbidden();

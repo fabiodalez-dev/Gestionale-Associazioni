@@ -10,6 +10,7 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -127,7 +128,7 @@ class RicercaSociCheckinTest extends TessereTestCase
         $scaduto = $this->socio([], false);
         Tessera::factory()->create([
             'socio_id' => $scaduto->id, 'associazione_id' => $this->assoc->id,
-            'anno_validita' => now()->year - 1, 'data_scadenza' => now()->subYear()->endOfYear()->toDateString(),
+            'anno_validita' => OraItaliana::oggi()->year - 1, 'data_scadenza' => now()->subYear()->endOfYear()->toDateString(),
             'stato' => Tessera::STATO_SCADUTA,
         ]);
         $this->comeAdmin()->postJson(route('tessere.checkin.store'), ['evento_id' => $evento->id, 'socio_id' => $scaduto->id])

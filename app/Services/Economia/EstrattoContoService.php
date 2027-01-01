@@ -11,6 +11,7 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -56,7 +57,7 @@ class EstrattoContoService
             $dovuta ? ['importo' => $importo, 'data' => $this->dataAddebito($quota), 'descrizione' => "Quota {$quota->annoScritto()}".($quota->tipo ? " ({$quota->tipo})" : ''), 'metodo' => null] : null,
             $dovuta && $quota->isPagata() ? [
                 'importo' => $importo,
-                'data' => ($quota->data_pagamento ?? now())->toDateString(),
+                'data' => ($quota->data_pagamento ?? OraItaliana::oggi())->toDateString(),
                 'descrizione' => "Pagamento quota {$quota->annoScritto()}",
                 'metodo' => $quota->metodo_pagamento,
             ] : null,
@@ -386,7 +387,7 @@ class EstrattoContoService
             'sede_id' => $riga->sede_id,
             'tipo' => EstrattoContoRiga::TIPO_STORNO,
             'importo' => -1 * (float) $riga->importo,
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
             'descrizione' => 'Storno: '.$motivo,
             'metodo' => null,
             'origine_type' => $riga->origine_type,

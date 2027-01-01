@@ -277,7 +277,7 @@ class SociFiltriTesseramentoTest extends TestCase
         $this->post(route('soci.azioni-blocco.export'), ['soci_ids' => [$rossi->id]])->assertSessionHasNoErrors();
 
         // Ora ferma (setUp): il nome del file non dipende dal secondo in cui gira il test
-        Excel::assertDownloaded('soci-selezione-20261015-100000.xlsx', function (SociSelezioneExport $export): bool {
+        Excel::assertDownloaded('soci-selezione-20261015-120000.xlsx', function (SociSelezioneExport $export): bool {
             $riga = $export->map($export->query()->sole());
 
             return $export->headings() === SociExport::intestazioni(true)
@@ -288,7 +288,7 @@ class SociFiltriTesseramentoTest extends TestCase
         $this->associazione->asd()->aggiorna(['attiva' => false]);
         Excel::fake();
         $this->post(route('soci.azioni-blocco.export'), ['soci_ids' => [$rossi->id]])->assertSessionHasNoErrors();
-        Excel::assertDownloaded('soci-selezione-20261015-100000.xlsx', fn (SociSelezioneExport $export): bool => $export->headings() === SociExport::intestazioni());
+        Excel::assertDownloaded('soci-selezione-20261015-120000.xlsx', fn (SociSelezioneExport $export): bool => $export->headings() === SociExport::intestazioni());
     }
 
     public function test_affiliazione_eliminata_nel_link_o_nel_preset_mostra_l_avviso(): void

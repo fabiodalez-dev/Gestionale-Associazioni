@@ -71,7 +71,7 @@
         </table>
 
         <div class="footer">
-            Documento generato il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}
+            Documento generato il {{ \App\Support\OraItaliana::adesso()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}
         </div>
     </div>
 </body>

@@ -8,6 +8,7 @@ use App\Models\RichiestaIscrizione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\Registro\LibroSociService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -200,7 +201,7 @@ class LibroSociTest extends TestCase
         $response = $this->actingAs($this->admin)->get(route('libro-soci.excel'));
 
         $response->assertOk();
-        $response->assertDownload('libro-soci-'.now()->format('Ymd').'.xlsx');
+        $response->assertDownload('libro-soci-'.OraItaliana::adesso()->format('Ymd').'.xlsx');
     }
 
     public function test_export_pdf_scarica_il_file(): void

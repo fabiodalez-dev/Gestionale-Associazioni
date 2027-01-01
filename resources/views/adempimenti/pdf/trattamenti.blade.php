@@ -18,7 +18,7 @@
 <body>
     {!! $logoImg !!}
     <h1>Registro delle attività di trattamento</h1>
-    <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ now()->format('d/m/Y') }}.</p>
+    <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ \App\Support\OraItaliana::oggi()->format('d/m/Y') }}.</p>
     <p>Titolare: {{ $associazione->nome }}{{ $associazione->email ? ', '.$associazione->email : '' }}.</p>
     <table>
         <tr><th>Trattamento e finalità</th><th>Base giuridica</th><th>Interessati</th><th>Dati</th><th>Destinatari</th><th>Trasferimenti</th><th>Conservazione</th><th>Misure</th></tr>

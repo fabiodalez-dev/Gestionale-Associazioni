@@ -13,6 +13,7 @@ use App\Notifications\Moduli\DocumentoDaFirmareNotification;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Comunicazione\NotifichePush;
 use App\Services\Email\TenantNotificationMailer;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Tests\TestCase;
@@ -123,7 +124,7 @@ class RevocaNotifichePushTest extends TestCase
         Bus::assertNotDispatched(InviaNotificaPush::class);
 
         // Un avviso normale invece sì: la prova qui sopra non passa a vuoto
-        $richiesta = RichiestaFirma::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Statuto', 'impronta' => str_repeat('0', 64), 'scade_il' => today()->addDays(3)]);
+        $richiesta = RichiestaFirma::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Statuto', 'impronta' => str_repeat('0', 64), 'scade_il' => OraItaliana::giorno()->addDays(3)]);
         $firma = FirmaDocumento::create(['associazione_id' => $this->associazione->id, 'richiesta_id' => $richiesta->id, 'socio_id' => $socio->id]);
         $socio->notify(new DocumentoDaFirmareNotification($firma));
         Bus::assertDispatchedTimes(InviaNotificaPush::class, 1);

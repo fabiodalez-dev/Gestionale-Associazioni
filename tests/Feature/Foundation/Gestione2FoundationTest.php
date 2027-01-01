@@ -20,6 +20,7 @@ use App\Models\Socio;
 use App\Models\Sondaggio;
 use App\Models\SpesaEvento;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -137,7 +138,7 @@ class Gestione2FoundationTest extends TestCase
         $socio = Socio::factory()->create([
             'associazione_id' => $nucleo->associazione_id,
             'nucleo_id' => $nucleo->id,
-            'data_nascita' => now()->subYears(10)->toDateString(),
+            'data_nascita' => OraItaliana::giorno()->subYears(10)->toDateString(),
             'tutore_nome' => 'Mario Rossi',
             'tutore_telefono' => '+39 333 1234567',
             'tutore_email' => 'tutore@example.com',
@@ -152,7 +153,7 @@ class Gestione2FoundationTest extends TestCase
 
         $adulto = Socio::factory()->create([
             'associazione_id' => $nucleo->associazione_id,
-            'data_nascita' => now()->subYears(30)->toDateString(),
+            'data_nascita' => OraItaliana::giorno()->subYears(30)->toDateString(),
         ]);
         $this->assertFalse($adulto->isMinorenne());
         $this->assertFalse($adulto->hasTutore());
@@ -238,14 +239,14 @@ class Gestione2FoundationTest extends TestCase
 
     public function test_attivita_admin_aperte_e_in_scadenza(): void
     {
-        $oggi = AttivitaAdmin::factory()->create(['scadenza' => now()->toDateString()]);
+        $oggi = AttivitaAdmin::factory()->create(['scadenza' => OraItaliana::oggi()->toDateString()]);
         AttivitaAdmin::factory()->create([
             'associazione_id' => $oggi->associazione_id,
-            'scadenza' => now()->addDays(3)->toDateString(),
+            'scadenza' => OraItaliana::giorno()->addDays(3)->toDateString(),
         ]);
         AttivitaAdmin::factory()->completata()->create([
             'associazione_id' => $oggi->associazione_id,
-            'scadenza' => now()->toDateString(),
+            'scadenza' => OraItaliana::oggi()->toDateString(),
         ]);
 
         $this->assertFalse($oggi->isCompletata());

@@ -31,7 +31,7 @@
         $associazioneSocio = $socio->associazione;
         $inizialiSocio = mb_strtoupper(mb_substr((string) $socio->nome, 0, 1).mb_substr((string) $socio->cognome, 0, 1));
         $versatoTotale = $vedeQuote ? $riepilogoQuote['versato'] : null;
-        $anniSocio = $socio->data_iscrizione ? (int) $socio->data_iscrizione->diffInYears(now()) : null;
+        $anniSocio = $socio->data_iscrizione ? (int) $socio->data_iscrizione->diffInYears(\App\Support\OraItaliana::oggi()) : null;
         $numeroTessere = $socio->tessere()->count();
     @endphp
 
@@ -508,7 +508,7 @@
             @include('eventi-vita._vita-sociale-socio', ['socio' => $socio])
             @if ($attestati->isNotEmpty())
                 <h6 class="mt-4 mb-2"><i class="bi bi-award me-1"></i>Attestati di partecipazione</h6>
-                <p class="mb-2">Ore dagli attestati nel {{ now()->year }}: <strong>{{ rtrim(rtrim(number_format((float) $attestati->filter(fn ($a) => $a->data_al->year === now()->year)->sum('ore'), 2, ',', '.'), '0'), ',') }}</strong></p>
+                <p class="mb-2">Ore dagli attestati nel {{ \App\Support\OraItaliana::oggi()->year }}: <strong>{{ rtrim(rtrim(number_format((float) $attestati->filter(fn ($a) => $a->data_al->year === \App\Support\OraItaliana::oggi()->year)->sum('ore'), 2, ',', '.'), '0'), ',') }}</strong></p>
                 <ul class="list-group">
                     @foreach ($attestati as $attestato)
                         <li class="list-group-item">{{ $attestato->titolo }}<div class="text-muted small">{{ $attestato->periodo() }}@if ($attestato->ore !== null), {{ rtrim(rtrim(number_format((float) $attestato->ore, 2, ',', '.'), '0'), ',') }} ore @endif</div></li>

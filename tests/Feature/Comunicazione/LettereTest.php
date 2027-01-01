@@ -14,6 +14,7 @@ use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Lettere\LettereService;
 use App\Services\Stampa\FoglioEtichette;
 use App\Settings\BonificoSettings;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -92,7 +93,7 @@ class LettereTest extends TestCase
 
     public function test_ai_minorenni_scrive_a_chi_ne_ha_la_tutela(): void
     {
-        $this->senza->update(['data_nascita' => now()->subYears(10)->toDateString()]);
+        $this->senza->update(['data_nascita' => OraItaliana::giorno()->subYears(10)->toDateString()]);
         $this->assertSame('Ai genitori di Rosa Bianchi', LettereService::indirizzo($this->senza->fresh())[0]);
         $this->senza->update(['tutore_nome' => 'Anna Bianchi']);
         $this->assertSame('Anna Bianchi', LettereService::indirizzo($this->senza->fresh())[0]);

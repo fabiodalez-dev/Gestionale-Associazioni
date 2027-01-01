@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -31,7 +32,7 @@ class SocioFactory extends Factory
             'citta' => fake()->city(),
             'provincia' => strtoupper(fake()->lexify('??')),
             'cap' => fake()->numerify('#####'),
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'privacy_consenso' => true,
             'email_opt_out' => false,

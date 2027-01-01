@@ -5,6 +5,7 @@ namespace App\Services\Asd;
 use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -100,7 +101,7 @@ class CertificatiMedici
      */
     private function scegli(Collection $documenti, ?Carbon $oggi = null): ?DocumentoSocio
     {
-        $oggi = ($oggi ?? now())->copy()->startOfDay();
+        $oggi = ($oggi ?? OraItaliana::giorno())->copy()->startOfDay();
 
         $verificato = $documenti->first(fn (DocumentoSocio $d) => $d->verificato_at !== null);
         if ($verificato !== null && $verificato->data_scadenza?->copy()->startOfDay()->gte($oggi)) {
@@ -116,7 +117,7 @@ class CertificatiMedici
     /** Stato dato il certificato corrente già caricato. */
     public function valuta(Socio $socio, ?DocumentoSocio $documento, AsdSettings $asd, ?Carbon $oggi = null): string
     {
-        $oggi = ($oggi ?? now())->copy()->startOfDay();
+        $oggi = ($oggi ?? OraItaliana::giorno())->copy()->startOfDay();
 
         if ($this->esentePerEta($socio, $asd, $oggi, $documento)) {
             return self::STATO_ESENTE;
@@ -132,7 +133,7 @@ class CertificatiMedici
      */
     public function statoDocumento(?DocumentoSocio $documento, AsdSettings $asd, ?Carbon $oggi = null): string
     {
-        $oggi = ($oggi ?? now())->copy()->startOfDay();
+        $oggi = ($oggi ?? OraItaliana::giorno())->copy()->startOfDay();
 
         if ($documento === null || $documento->data_scadenza === null) {
             return self::STATO_MANCANTE;
@@ -166,7 +167,7 @@ class CertificatiMedici
      */
     public function esentePerEta(Socio $socio, AsdSettings $asd, ?Carbon $oggi = null, ?DocumentoSocio $documento = null): bool
     {
-        $oggi = ($oggi ?? now())->copy()->startOfDay();
+        $oggi = ($oggi ?? OraItaliana::giorno())->copy()->startOfDay();
 
         if ($asd->certificato_eta_esenzione <= 0 || $socio->data_nascita === null
             || $this->agonisticoValido($documento, $oggi)) {
@@ -306,7 +307,7 @@ class CertificatiMedici
      */
     private function queryStati(AsdSettings $asd, ?Carbon $oggi = null): QueryBuilder
     {
-        $oggi = ($oggi ?? now())->copy()->startOfDay();
+        $oggi = ($oggi ?? OraItaliana::giorno())->copy()->startOfDay();
         $giorno = $oggi->toDateString();
 
         // Certificato con scadenza del socio, ordinato come documentoCorrente()

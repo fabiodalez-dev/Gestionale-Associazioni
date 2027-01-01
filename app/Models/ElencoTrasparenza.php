@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -110,7 +111,7 @@ class ElencoTrasparenza extends Model implements HaScadenze
     {
         $voci = [];
         $elenchi = self::query()->with('voci.movimento')->where('tipo', self::CONTRIBUTI)->get()->keyBy('anno');
-        for ($anno = max(2018, (int) $dal->format('Y') - 1); $anno <= min(now()->year, (int) $al->format('Y') - 1); $anno++) {
+        for ($anno = max(2018, (int) $dal->format('Y') - 1); $anno <= min(OraItaliana::oggi()->year, (int) $al->format('Y') - 1); $anno++) {
             $elenco = $elenchi->get($anno);
             $fuori = self::contributiFuoriElenco($anno, $elenco);
             $totale = ($elenco?->totaleAttuale() ?? 0.0) + (float) $fuori->sum(fn (Movimento $m) => (float) $m->importo);

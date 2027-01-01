@@ -18,6 +18,7 @@ use App\Services\Asd\CorsiService;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\AnnulloQuota;
 use App\Services\Quote\CalcoloQuota;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -114,7 +115,7 @@ class RitiroQuoteCorsiTest extends TestCase
      */
     private function paga(Quota $quota, array $extra = []): void
     {
-        $quota->forceFill($extra + ['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()])->save();
+        $quota->forceFill($extra + ['stato' => Quota::STATO_PAGATA, 'data_pagamento' => OraItaliana::oggi()->toDateString()])->save();
     }
 
     public function test_una_rata_annullata_non_si_genera_di_nuovo_alla_riattivazione(): void

@@ -20,7 +20,7 @@
                     <td>{{ $contributo->data_percezione->format('d/m/Y') }}</td>
                     <td>
                         @if ($prossimo)
-                            <span @class(['text-danger' => $prossimo['entro']->lt(today())])>{{ $prossimo['titolo'] }} entro il {{ $prossimo['entro']->format('d/m/Y') }}</span>
+                            <span @class(['text-danger' => $prossimo['entro']->lt(\App\Support\OraItaliana::giorno())])>{{ $prossimo['titolo'] }} entro il {{ $prossimo['entro']->format('d/m/Y') }}</span>
                         @else
                             <span class="text-success">Tutto fatto</span>
                         @endif

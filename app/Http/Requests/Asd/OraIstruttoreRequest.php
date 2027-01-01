@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Asd;
 
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -22,7 +23,7 @@ class OraIstruttoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'data' => ['required', 'date', 'before_or_equal:'.today()->addYear()->toDateString()],
+            'data' => ['required', 'date', 'before_or_equal:'.OraItaliana::giorno()->addYear()->toDateString()],
             'ore' => ['required', 'numeric', 'min:0.25', 'max:24'],
             'corso_id' => ['nullable', 'uuid', Rule::exists('corsi', 'id')->where('associazione_id', session('associazione_id'))],
             'importo' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],

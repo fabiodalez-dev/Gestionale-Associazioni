@@ -9,6 +9,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Rinnovi\StoricoTesseramentoService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -21,7 +22,7 @@ class StoricoTesseramentoTest extends RinnoviTestCase
 
     private function popolaStorico(Socio $socio): void
     {
-        $annoCorrente = (int) now()->year;
+        $annoCorrente = (int) OraItaliana::oggi()->year;
 
         Tessera::factory()->create([
             'socio_id' => $socio->id,
@@ -66,7 +67,7 @@ class StoricoTesseramentoTest extends RinnoviTestCase
         $this->popolaStorico($socio);
 
         $timeline = app(StoricoTesseramentoService::class)->timeline($socio);
-        $annoCorrente = (int) now()->year;
+        $annoCorrente = (int) OraItaliana::oggi()->year;
 
         $this->assertSame([$annoCorrente, $annoCorrente - 1], $timeline->pluck('anno')->all());
 
@@ -92,7 +93,7 @@ class StoricoTesseramentoTest extends RinnoviTestCase
         $response->assertOk();
         $response->assertSee('Tesseramento');
         $response->assertSee('Storico tesseramento');
-        $response->assertSee(now()->year.'0042');
+        $response->assertSee(OraItaliana::oggi()->year.'0042');
         $response->assertSee('Esporta Excel');
     }
 

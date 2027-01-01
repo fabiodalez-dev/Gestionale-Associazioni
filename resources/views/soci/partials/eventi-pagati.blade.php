@@ -28,7 +28,7 @@
                         <td>
                             @if ($aperto)
                                 {{ $dovuto === null ? '' : ucfirst($dovuto->tipo).', ' }}€ {{ number_format($prenotazione->importoDovuto(), 2, ',', '.') }}
-                                @if ($entro)<div class="small {{ $entro->copy()->endOfDay()->isPast() ? 'text-danger' : 'text-muted' }}">entro il {{ $entro->format('d/m/Y') }}</div>@endif
+                                @if ($entro)<div class="small {{ $entro->toDateString() < \App\Support\OraItaliana::oggi()->toDateString() ? 'text-danger' : 'text-muted' }}">entro il {{ $entro->format('d/m/Y') }}</div>@endif
                             @else
                                 —
                             @endif

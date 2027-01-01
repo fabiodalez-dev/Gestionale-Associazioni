@@ -9,6 +9,7 @@ use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
 use App\Notifications\VolontariTurni\CandidaturaTurnoNotification;
 use App\Notifications\VolontariTurni\RinunciaTurnoNotification;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -47,7 +48,7 @@ class AutoCandidaturaTest extends TestCase
         Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
             'titolo' => 'Turno aperto futuro',
-            'data' => now()->addDays(3)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(3)->toDateString(),
         ]);
 
         $this->actingAs($this->socio, 'socio')
@@ -60,7 +61,7 @@ class AutoCandidaturaTest extends TestCase
     {
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id, 'posti' => 2,
-            'data' => now()->addDays(2)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(2)->toDateString(),
         ]);
 
         $this->actingAs($this->socio, 'socio')
@@ -98,7 +99,7 @@ class AutoCandidaturaTest extends TestCase
 
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id, 'posti' => 2,
-            'data' => now()->addDays(2)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(2)->toDateString(),
         ]);
 
         $this->actingAs($this->socio, 'socio')
@@ -118,7 +119,7 @@ class AutoCandidaturaTest extends TestCase
     {
         $turno = Turno::factory()->autoConferma()->create([
             'associazione_id' => $this->associazione->id, 'posti' => 2,
-            'data' => now()->addDays(2)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(2)->toDateString(),
         ]);
 
         $this->actingAs($this->socio, 'socio')
@@ -140,7 +141,7 @@ class AutoCandidaturaTest extends TestCase
     {
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id, 'posti' => 1,
-            'data' => now()->addDays(2)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(2)->toDateString(),
         ]);
         TurnoAssegnazione::factory()->confermata()->create([
             'associazione_id' => $this->associazione->id, 'turno_id' => $turno->id,
@@ -159,7 +160,7 @@ class AutoCandidaturaTest extends TestCase
     {
         $turno = Turno::factory()->chiuso()->create([
             'associazione_id' => $this->associazione->id,
-            'data' => now()->addDays(2)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(2)->toDateString(),
         ]);
 
         $this->actingAs($this->socio, 'socio')
@@ -171,7 +172,7 @@ class AutoCandidaturaTest extends TestCase
     {
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id, 'posti' => 1,
-            'data' => now()->addDays(2)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(2)->toDateString(),
         ]);
         $assegnazione = TurnoAssegnazione::factory()->confermata()->create([
             'associazione_id' => $this->associazione->id,
@@ -217,7 +218,7 @@ class AutoCandidaturaTest extends TestCase
     {
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data' => now()->addDays(2)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(2)->toDateString(),
         ]);
 
         $this->post(route('area-soci.volontariato.candidati', $turno))->assertRedirect();

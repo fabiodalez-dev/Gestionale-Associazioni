@@ -11,7 +11,7 @@
     <thead><tr><th>Convenzione</th><th>Vantaggio</th><th>Periodo</th><th></th></tr></thead>
     <tbody>
         @forelse ($convenzioni as $c)
-            <tr><td>{{ $c->nome }}@if ($c->sul_sito)<div class="small text-muted">Sul sito</div>@endif</td><td>{{ $c->vantaggio }}</td><td @class(['text-danger' => $c->al?->lt(today())])>{{ $c->dal?->format('d/m/Y') }}{{ $c->al ? ' – '.$c->al->format('d/m/Y') : '' }}</td><td class="text-end text-nowrap">@can('update', $c)<a href="{{ route('convenzioni.edit', $c) }}" class="btn btn-sm btn-outline-secondary">Modifica</a>@endcan @can('delete', $c)<form method="POST" action="{{ route('convenzioni.destroy', $c) }}" class="d-inline" data-conferma="Eliminare la convenzione?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger">Elimina</button></form>@endcan</td></tr>
+            <tr><td>{{ $c->nome }}@if ($c->sul_sito)<div class="small text-muted">Sul sito</div>@endif</td><td>{{ $c->vantaggio }}</td><td @class(['text-danger' => $c->al?->lt(\App\Support\OraItaliana::giorno())])>{{ $c->dal?->format('d/m/Y') }}{{ $c->al ? ' – '.$c->al->format('d/m/Y') : '' }}</td><td class="text-end text-nowrap">@can('update', $c)<a href="{{ route('convenzioni.edit', $c) }}" class="btn btn-sm btn-outline-secondary">Modifica</a>@endcan @can('delete', $c)<form method="POST" action="{{ route('convenzioni.destroy', $c) }}" class="d-inline" data-conferma="Eliminare la convenzione?">@csrf @method('DELETE')<button type="submit" class="btn btn-sm btn-outline-danger">Elimina</button></form>@endcan</td></tr>
         @empty
             <tr><td colspan="4" class="text-center text-muted py-4">Nessuna convenzione.</td></tr>
         @endforelse

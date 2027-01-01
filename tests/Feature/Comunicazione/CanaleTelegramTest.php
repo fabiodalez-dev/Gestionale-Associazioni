@@ -13,6 +13,7 @@ use App\Models\Utente;
 use App\Services\Comunicazione\CanaleTelegram;
 use App\Services\Eventi\ImmagineSocialEvento;
 use App\Settings\TelegramSettings;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -302,7 +303,7 @@ class CanaleTelegramTest extends ComunicazioneTestCase
     /** @param  array<string, mixed>  $dati */
     private function raccolta(array $dati = []): RaccoltaFondi
     {
-        return RaccoltaFondi::create($dati + ['associazione_id' => $this->associazione->id, 'nome' => 'Un pulmino nuovo', 'dal' => today()->subDay(), 'al' => today()->addMonth(), 'pubblica' => true, 'testo' => 'Quello di oggi ha vent\'anni.', 'obiettivo' => 5000]);
+        return RaccoltaFondi::create($dati + ['associazione_id' => $this->associazione->id, 'nome' => 'Un pulmino nuovo', 'dal' => OraItaliana::giorno()->subDay(), 'al' => OraItaliana::giorno()->addMonth(), 'pubblica' => true, 'testo' => 'Quello di oggi ha vent\'anni.', 'obiettivo' => 5000]);
     }
 
     /** @return array{didascalia: string, foto: string, canale: string} l'ultimo invio con la foto */
@@ -389,8 +390,8 @@ class CanaleTelegramTest extends ComunicazioneTestCase
         $this->assertTrue($modificata->equalTo($raccolta->fresh()->updated_at));
         $this->assertDatabaseHas('activity_log', ['event' => 'inviato', 'subject_id' => $raccolta->id]);
 
-        $futura = $this->raccolta(['nome' => 'Domani', 'dal' => today()->addDays(3), 'obiettivo' => null]);
-        $this->assertStringContainsString("Domani\n\nSi può donare dal ".today()->addDays(3)->format('d/m/Y').' al ', CanaleTelegram::testo($futura, $this->associazione));
+        $futura = $this->raccolta(['nome' => 'Domani', 'dal' => OraItaliana::giorno()->addDays(3), 'obiettivo' => null]);
+        $this->assertStringContainsString("Domani\n\nSi può donare dal ".OraItaliana::giorno()->addDays(3)->format('d/m/Y').' al ', CanaleTelegram::testo($futura, $this->associazione));
         $this->assertStringNotContainsString('Obiettivo', CanaleTelegram::testo($futura, $this->associazione));
     }
 
@@ -421,7 +422,7 @@ class CanaleTelegramTest extends ComunicazioneTestCase
     {
         $this->attiva();
         $mansione = Mansione::create(['associazione_id' => $this->associazione->id, 'nome' => 'Cuoco', 'pubblica' => false]);
-        $chiuse = [[$this->raccolta(['pubblica' => false]), 'raccolte-fondi', null], [$this->raccolta(['al' => today()->subDay(), 'dal' => today()->subWeek()]), 'raccolte-fondi', null], [$mansione, 'mansioni', '/mansioni']];
+        $chiuse = [[$this->raccolta(['pubblica' => false]), 'raccolte-fondi', null], [$this->raccolta(['al' => OraItaliana::giorno()->subDay(), 'dal' => OraItaliana::giorno()->subWeek()]), 'raccolte-fondi', null], [$mansione, 'mansioni', '/mansioni']];
         $prova = function (Model $elemento, string $pagina, ?string $ritorno): void {
             $ritorno ??= "/{$pagina}/{$elemento->getKey()}";
             $this->get($ritorno)->assertOk()->assertDontSee("/{$pagina}/{$elemento->getKey()}/telegram");

@@ -56,6 +56,7 @@ use App\Models\VotanteRiunione;
 use App\Models\VotazioneRiunione;
 use App\Models\VotoRiunione;
 use App\Services\AnagraficaPro\MergeSociService;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -230,7 +231,7 @@ class UnioneVitaAssociativaTest extends TestCase
         $carica($this->principale, 'Tesoriere');
         $doppia = $carica($this->doppia, 'Tesoriere');
         $carica($this->principale, 'Segretario');
-        $finita = $carica($this->doppia, 'Segretario', now()->subMonth()->toDateString());
+        $finita = $carica($this->doppia, 'Segretario', OraItaliana::giorno()->subMonth()->toDateString());
 
         $esito = $this->unisci();
 
@@ -528,11 +529,11 @@ class UnioneVitaAssociativaTest extends TestCase
     {
         [$revocato, $scaduto, $ancoraAttivo] = Account::factory()->count(3)->create(['associazione_id' => $this->associazione->id, 'attivo' => true, 'email_verified_at' => now()])->all();
         foreach ([$this->principale, $this->doppia] as $socio) {
-            $socio->update(['data_nascita' => now()->subYears(10)->toDateString()]);
+            $socio->update(['data_nascita' => OraItaliana::giorno()->subYears(10)->toDateString()]);
         }
         $tutela = fn (Socio $socio, Account $account, array $dati = []): Tutela => $this->crea(Tutela::class, $dati + ['socio_id' => $socio->id, 'account_id' => $account->id, 'valida_dal' => '2025-01-01', 'verificata_at' => now()]);
         $tutela($this->principale, $revocato, ['revocata_at' => now()->subMonth()]);
-        $tutela($this->principale, $scaduto, ['valida_al' => now()->subMonth()->toDateString()]);
+        $tutela($this->principale, $scaduto, ['valida_al' => OraItaliana::giorno()->subMonth()->toDateString()]);
         $tutela($this->principale, $ancoraAttivo);
         $ferme = [$tutela($this->doppia, $revocato), $tutela($this->doppia, $scaduto)];
         $storica = $tutela($this->doppia, $ancoraAttivo, ['revocata_at' => now()->subMonth()]);
@@ -693,7 +694,7 @@ class UnioneVitaAssociativaTest extends TestCase
 
     public function test_una_domanda_di_carta_chiusa_dall_unione_non_ha_un_esito_da_comunicare(): void
     {
-        $domanda = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->doppia->id, 'account_id' => null, 'presentata_il' => now()->subWeek()->toDateString(), 'dati_form' => ['nome' => 'Anna']]);
+        $domanda = RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->doppia->id, 'account_id' => null, 'presentata_il' => OraItaliana::giorno()->subWeek()->toDateString(), 'dati_form' => ['nome' => 'Anna']]);
         $this->assertTrue($domanda->esitoDaComunicare());
 
         $esito = $this->unisci();

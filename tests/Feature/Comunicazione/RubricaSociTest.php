@@ -12,6 +12,7 @@ use App\Notifications\Comunicazione\ContattoRubricaNotification;
 use App\Services\Comunicazione\RubricaService;
 use App\Services\Privacy\DatiPersonali;
 use App\Settings\PartecipazioneSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -100,7 +101,7 @@ class RubricaSociTest extends TestCase
         $fuori = $this->socio();
         $this->actingAs($fuori, 'socio')->get(route('area-soci.rubrica'))->assertOk()->assertSee('devi comparirci anche tu');
 
-        $minorenne = $this->socio(['data_nascita' => now()->subYears(15)->toDateString()]);
+        $minorenne = $this->socio(['data_nascita' => OraItaliana::giorno()->subYears(15)->toDateString()]);
         $this->actingAs($minorenne, 'socio')->get(route('area-soci.rubrica'))->assertSee('maggiorenni');
         $this->actingAs($minorenne, 'socio')->put(route('area-soci.rubrica.salva'), ['consenso' => '1'])->assertSessionHas('error');
 

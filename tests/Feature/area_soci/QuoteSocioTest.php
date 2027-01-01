@@ -4,6 +4,7 @@ namespace Tests\Feature\AreaSoci;
 
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,8 +22,8 @@ class QuoteSocioTest extends TestCase
             'tipo' => 'Quota Ordinaria Pagata',
             'importo' => 25.50,
             'stato' => Quota::STATO_DA_PAGARE,
-            'data_pagamento' => now()->subMonth()->toDateString(),
-            'data_scadenza' => now()->subMonths(2)->toDateString(),
+            'data_pagamento' => OraItaliana::giorno()->subMonth()->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subMonths(2)->toDateString(),
         ]);
 
         // Scaduta
@@ -30,7 +31,7 @@ class QuoteSocioTest extends TestCase
             'socio_id' => $socio->id,
             'tipo' => 'Quota Ordinaria Scaduta',
             'data_pagamento' => null,
-            'data_scadenza' => now()->subDays(5)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subDays(5)->toDateString(),
         ]);
 
         // In scadenza (entro 30 giorni)
@@ -38,7 +39,7 @@ class QuoteSocioTest extends TestCase
             'socio_id' => $socio->id,
             'tipo' => 'Quota In Scadenza Presto',
             'data_pagamento' => null,
-            'data_scadenza' => now()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         // Da pagare (oltre la finestra)
@@ -46,7 +47,7 @@ class QuoteSocioTest extends TestCase
             'socio_id' => $socio->id,
             'tipo' => 'Quota Futura Lontana',
             'data_pagamento' => null,
-            'data_scadenza' => now()->addDays(90)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(90)->toDateString(),
         ]);
 
         $response = $this->actingAs($socio, 'socio')->get(route('area-soci.quote'));
@@ -68,7 +69,7 @@ class QuoteSocioTest extends TestCase
         Quota::factory()->create([
             'socio_id' => $socio->id,
             'data_pagamento' => null,
-            'data_scadenza' => now()->addDays(15)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(15)->toDateString(),
             'payment_token' => $token,
             'payment_token_expires' => now()->addDays(7),
         ]);

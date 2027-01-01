@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Installer\InstallerService;
+use App\Support\OraItaliana;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PDO;
@@ -112,7 +113,7 @@ class CarnetConcorrenteMysqlTest extends TestCase
     {
         return Carnet::query()->withoutGlobalScopes()->create([
             'associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'nome' => 'Carnet',
-            'ingressi_totali' => 10, 'ingressi_residui' => $residui, 'data_acquisto' => now()->toDateString(),
+            'ingressi_totali' => 10, 'ingressi_residui' => $residui, 'data_acquisto' => OraItaliana::oggi()->toDateString(),
         ]);
     }
 

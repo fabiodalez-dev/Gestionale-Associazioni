@@ -188,9 +188,9 @@ class WebhookStripeTest extends TestCase
         $tessera = Tessera::allTenants()->where('socio_id', $socio->id)->first();
         $this->assertNotNull($tessera);
         // Numerazione unificata di TesseraIssuer: {anno}{progressivo 4 cifre}
-        $this->assertSame(now()->year.'0001', $tessera->numero_tessera);
+        $this->assertSame(OraItaliana::oggi()->year.'0001', $tessera->numero_tessera);
         $this->assertSame(Tessera::STATO_ATTIVA, $tessera->stato);
-        $this->assertSame((int) now()->year, $tessera->anno_validita);
+        $this->assertSame((int) OraItaliana::oggi()->year, $tessera->anno_validita);
 
         $this->assertDatabaseHas('storico_attivita_socio', [
             'socio_id' => $socio->id,
@@ -349,7 +349,7 @@ class WebhookStripeTest extends TestCase
     {
         $socio = $this->creaSocio();
         $quotaA = $this->creaQuota($socio);
-        $quotaB = $this->creaQuota($socio, ['anno' => (int) now()->year + 1]);
+        $quotaB = $this->creaQuota($socio, ['anno' => (int) OraItaliana::oggi()->year + 1]);
         $this->configuraStripe();
         $this->mockFirmaValida();
 
@@ -441,7 +441,7 @@ class WebhookStripeTest extends TestCase
     {
         $socio = $this->creaSocio();
         $quota = $this->creaQuota($socio, [
-            'data_pagamento' => now()->subDay()->toDateString(),
+            'data_pagamento' => OraItaliana::giorno()->subDay()->toDateString(),
             'metodo_pagamento' => 'bonifico',
         ]);
         $this->configuraStripe();
@@ -468,7 +468,7 @@ class WebhookStripeTest extends TestCase
         $quota = $this->creaQuota($socio, ['importo' => '30.00']);
         $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
             'payment_method' => 'contanti',
-            'payment_date' => now()->toDateString(),
+            'payment_date' => OraItaliana::oggi()->toDateString(),
         ]);
         $ricevute = Ricevuta::allTenants()->count();
         $movimenti = Movimento::allTenants()->count();

@@ -84,7 +84,7 @@
                         <summary class="btn btn-outline-success">Segna come fatto</summary>
                         <form method="POST" action="{{ route('rimborsi-eventi.fatto', $rimborso) }}" class="row g-2 mt-1" data-conferma="Confermi di aver già restituito € {{ $importo }}? Si scrive l'uscita in prima nota.">
                             @csrf
-                            <div class="col-sm-4"><label class="form-label" for="data-{{ $rimborso->id }}">Data *</label><input type="date" class="form-control" id="data-{{ $rimborso->id }}" name="rimborsato_il" required value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}"></div>
+                            <div class="col-sm-4"><label class="form-label" for="data-{{ $rimborso->id }}">Data *</label><input type="date" class="form-control" id="data-{{ $rimborso->id }}" name="rimborsato_il" required value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}"></div>
                             <div class="col-sm-4"><label class="form-label" for="metodo-{{ $rimborso->id }}">Come *</label><select class="form-select" id="metodo-{{ $rimborso->id }}" name="metodo" required>@foreach (RimborsoPrenotazione::METODI as $codice => $nome)<option value="{{ $codice }}" @selected($pagatoCon === $codice)>{{ $nome }}</option>@endforeach</select></div>
                             <div class="col-sm-4"><label class="form-label" for="nota-{{ $rimborso->id }}">Nota</label><input type="text" class="form-control" id="nota-{{ $rimborso->id }}" name="nota" maxlength="255"></div>
                             <div class="col-12"><button type="submit" class="btn btn-success">Registra il rimborso</button></div>

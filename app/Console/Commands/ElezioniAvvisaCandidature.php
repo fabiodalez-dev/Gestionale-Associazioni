@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Elezione;
 use App\Services\Struttura\ElezioniService;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
 
 /**
@@ -23,7 +24,7 @@ class ElezioniAvvisaCandidature extends Command
 
     public function handle(ElezioniService $elezioni): int
     {
-        $oggi = now()->toDateString();
+        $oggi = OraItaliana::oggi()->toDateString();
         $avvisati = 0;
 
         Elezione::query()

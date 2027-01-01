@@ -7,6 +7,7 @@ use App\Models\EmailQueue;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /**
@@ -33,7 +34,7 @@ class CampagnaRinnoviTest extends RinnoviTestCase
     public function test_lista_soci_attivi_senza_tessera_dell_anno_con_isolamento_tenant(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
 
         $daRinnovare = $this->creaSocio(['cognome' => 'Darinnovare', 'nome' => 'Mario']);
 
@@ -65,7 +66,7 @@ class CampagnaRinnoviTest extends RinnoviTestCase
     public function test_invio_massivo_crea_quote_token_e_accoda_email_personali(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $tipo = $this->creaTipoSocio(30.00);
         $socio1 = $this->creaSocio(['tipo_socio_id' => $tipo->id]);
         $socio2 = $this->creaSocio();
@@ -102,7 +103,7 @@ class CampagnaRinnoviTest extends RinnoviTestCase
     public function test_invio_salta_soci_con_opt_out_senza_email_o_gia_rinnovati(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
 
         $optOut = $this->creaSocio(['email_opt_out' => true]);
         $senzaEmail = $this->creaSocio(['email' => '']);
@@ -160,7 +161,7 @@ class CampagnaRinnoviTest extends RinnoviTestCase
     public function test_contatori_riflettono_inviate_e_pagate(): void
     {
         $this->configuraTenant();
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $socio = $this->creaSocio();
 
         // Invio campagna → "inviata"
@@ -173,7 +174,7 @@ class CampagnaRinnoviTest extends RinnoviTestCase
             ->where('socio_id', $socio->id)
             ->where('anno', $anno)
             ->firstOrFail()
-            ->forceFill(['data_pagamento' => now()->toDateString()])
+            ->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString()])
             ->save();
 
         $response = $this->actingAs($this->admin)->get(route('campagna-rinnovi.index'));

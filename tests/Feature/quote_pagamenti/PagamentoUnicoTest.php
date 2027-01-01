@@ -31,6 +31,7 @@ use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\CalcoloQuota;
 use App\Settings\BonificoSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -65,8 +66,8 @@ class PagamentoUnicoTest extends TestCase
 
     private function minore(?Account $tutore = null): Socio
     {
-        $minore = $this->creaSocio(['data_nascita' => today()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
-        Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => ($tutore ?? $this->tutore)->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $minore = $this->creaSocio(['data_nascita' => OraItaliana::giorno()->subYears(10), 'stato' => Socio::STATO_ATTIVO]);
+        Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => ($tutore ?? $this->tutore)->id, 'socio_id' => $minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now()]);
 
         return $minore;
     }
@@ -152,7 +153,7 @@ class PagamentoUnicoTest extends TestCase
     {
         $quote = $this->tre();
         $pagamento = $this->prepara($quote);
-        $quote[1]->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
+        $quote[1]->update(['data_pagamento' => OraItaliana::giorno(), 'metodo_pagamento' => 'contanti']);
         $this->incassa($pagamento);
 
         $html = (string) (new RiepilogoPagamentoUnicoNotification($pagamento->fresh()))->toMail($this->tutore)->render();
@@ -165,7 +166,7 @@ class PagamentoUnicoTest extends TestCase
     {
         $quote = [...$this->tre(), $this->pagabile($this->minore(), '40.00')];
         $pagamento = $this->prepara($quote);
-        app(PaymentService::class)->registerOfflinePayment($quote[0], 'contanti', today()->toDateString(), $this->admin);
+        app(PaymentService::class)->registerOfflinePayment($quote[0], 'contanti', OraItaliana::oggi()->toDateString(), $this->admin);
         $quote[1]->delete();
         $quote[2]->update(['importo' => '12.00']);
 
@@ -244,8 +245,8 @@ class PagamentoUnicoTest extends TestCase
     {
         [$una, $due, $tre] = $this->tre();
         $base = ['associazione_id' => $this->associazione->id];
-        $mandato = MandatoSepa::query()->create($base + ['socio_id' => $una->socio_id, 'riferimento' => 'M1', 'iban' => 'IT60X0542811101000000123456', 'intestatario' => 'X', 'firmato_il' => today()]);
-        $distinta = DistintaSepa::query()->create($base + ['addebito_il' => today()->addWeek(), 'messaggio' => 'D1', 'totale' => 10.01]);
+        $mandato = MandatoSepa::query()->create($base + ['socio_id' => $una->socio_id, 'riferimento' => 'M1', 'iban' => 'IT60X0542811101000000123456', 'intestatario' => 'X', 'firmato_il' => OraItaliana::giorno()]);
+        $distinta = DistintaSepa::query()->create($base + ['addebito_il' => OraItaliana::giorno()->addWeek(), 'messaggio' => 'D1', 'totale' => 10.01]);
         $addebito = AddebitoSepa::query()->create($base + ['distinta_id' => $distinta->id, 'mandato_id' => $mandato->id, 'quota_id' => $una->id, 'importo' => 10.01, 'descrizione' => 'Quota'])->refresh();
         $pagabili = fn (): array => app(PagamentiCumulativi::class)->pagabili($this->tutore)->pluck('id')->sort()->values()->all();
         $altre = collect([$due->id, $tre->id])->sort()->values()->all();
@@ -297,7 +298,7 @@ class PagamentoUnicoTest extends TestCase
     public function test_il_socio_paga_le_sue_quote_dalla_sua_area(): void
     {
         $socio = $this->creaSocio(['stato' => Socio::STATO_ATTIVO, 'password_hash' => 'Socio!2026']);
-        $quote = [$this->pagabile($socio, '15.00'), $this->pagabile($socio, '25.00', ['anno' => now()->year - 1])];
+        $quote = [$this->pagabile($socio, '15.00'), $this->pagabile($socio, '25.00', ['anno' => OraItaliana::oggi()->year - 1])];
         $estranea = $this->pagabile($this->creaSocio(), '81.00');
         $this->actingAs($socio, 'socio');
         $this->get(route('area-soci.quote'))->assertOk()->assertSee('Paga più quote insieme');
@@ -317,7 +318,7 @@ class PagamentoUnicoTest extends TestCase
         $this->actingAs($this->tutore, 'account')->get($this->sito('/'.$pagamento->id))->assertOk()->assertSee($pagamento->codice.' 3 quote');
 
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
-        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => today(), 'importo' => '63.33', 'descrizione' => 'Bonifico '.strtolower($pagamento->codice).' 3 quote', 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
+        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno(), 'importo' => '63.33', 'descrizione' => 'Bonifico '.strtolower($pagamento->codice).' 3 quote', 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
         $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
 
         $this->assertSame([$pagamento->id, RigaBanca::STATO_ABBINATA], [$riga->refresh()->pagamento_cumulativo_id, $riga->stato]);
@@ -325,7 +326,7 @@ class PagamentoUnicoTest extends TestCase
         $this->assertSame([3, 3], [Movimento::query()->count(), Ricevuta::query()->count()]);
         $this->get(route('banca.index'))->assertOk();
         // Lo stesso pagamento non si incassa con una seconda riga
-        $altra = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => today(), 'importo' => '63.33', 'descrizione' => 'Bonifico '.$pagamento->codice, 'impronta' => hash('sha256', 'y'), 'nome_file' => 'x.csv']);
+        $altra = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno(), 'importo' => '63.33', 'descrizione' => 'Bonifico '.$pagamento->codice, 'impronta' => hash('sha256', 'y'), 'nome_file' => 'x.csv']);
         $this->post(route('banca.abbina', $altra), ['proposta' => 'cumulativo:'.$pagamento->id])->assertSessionHasErrors('riga');
         // Riaperta, si propone di nuovo senza pagare due volte
         $this->post(route('banca.riapri', $riga));
@@ -338,10 +339,10 @@ class PagamentoUnicoTest extends TestCase
     {
         $pagamento = $this->prepara($this->tre());
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
-        $riga = fn (string $testo, string $importo): RigaBanca => RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => today(), 'importo' => $importo, 'descrizione' => $testo, 'impronta' => hash('sha256', $testo), 'nome_file' => 'x.csv']);
+        $riga = fn (string $testo, string $importo): RigaBanca => RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno(), 'importo' => $importo, 'descrizione' => $testo, 'impronta' => hash('sha256', $testo), 'nome_file' => 'x.csv']);
         $this->post(route('banca.abbina', $riga('Bonifico '.$pagamento->codice, '63.33')), ['proposta' => 'cumulativo:'.$pagamento->id])->assertSessionHasNoErrors();
 
-        $aMano = Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => '10.01', 'data' => today(), 'descrizione' => 'Mercatino di Natale', 'metodo' => 'bonifico', 'categoria_id' => null]);
+        $aMano = Movimento::factory()->create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => '10.01', 'data' => OraItaliana::giorno(), 'descrizione' => 'Mercatino di Natale', 'metodo' => 'bonifico', 'categoria_id' => null]);
         $mercatino = $riga('MERCATINO DI NATALE', '10.01');
         $proposte = app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->whereKey($mercatino->id)->get())[$mercatino->id];
         // Solo quello: la quota da 10,01 del pagamento unico è già abbinata con le altre
@@ -355,8 +356,8 @@ class PagamentoUnicoTest extends TestCase
         $quote = $this->tre();
         $pagamento = $this->prepara($quote);
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
-        app(PaymentService::class)->registerOfflinePayment($quote[0], 'contanti', today()->toDateString(), $this->admin);
-        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => today(), 'importo' => '63.33', 'descrizione' => $pagamento->codice, 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
+        app(PaymentService::class)->registerOfflinePayment($quote[0], 'contanti', OraItaliana::oggi()->toDateString(), $this->admin);
+        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno(), 'importo' => '63.33', 'descrizione' => $pagamento->codice, 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
         $this->post(route('banca.abbina-sicure'));
         $this->assertSame(RigaBanca::STATO_NUOVA, $riga->refresh()->stato);
 
@@ -371,8 +372,8 @@ class PagamentoUnicoTest extends TestCase
         $this->associazione->refresh();
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
         PaymentGatewaySetting::query()->updateOrCreate(['associazione_id' => $this->associazione->id], ['valuta' => 'eur']);
-        Conto::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Gateway', 'tipo' => 'online', 'metodi' => 'stripe, paypal, satispay', 'saldo_iniziale' => 0, 'saldo_dal' => today()->startOfYear()]);
-        $this->put(route('conti.accrediti.regole'), ['attive' => 1, 'dal' => today()->subDay()->toDateString()])->assertSessionHasNoErrors();
+        Conto::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Gateway', 'tipo' => 'online', 'metodi' => 'stripe, paypal, satispay', 'saldo_iniziale' => 0, 'saldo_dal' => OraItaliana::giorno()->startOfYear()]);
+        $this->put(route('conti.accrediti.regole'), ['attive' => 1, 'dal' => OraItaliana::giorno()->subDay()->toDateString()])->assertSessionHasNoErrors();
         $this->mock(StripeGatewayInterface::class)->shouldReceive('commissione')->with(Mockery::any(), 'pi_1')->once()->andReturn(1.19);
         $this->incassa($this->prepara($this->tre()));
 
@@ -432,7 +433,7 @@ class PagamentoUnicoTest extends TestCase
         $capo = $this->creaSocio(['nucleo_id' => $nucleo->id]);
         $quote = [$this->creaQuota($capo, ['importo' => '10.10', 'data_pagamento' => null]), $this->creaQuota($this->creaSocio(['nucleo_id' => $nucleo->id]), ['importo' => '20.20', 'data_pagamento' => null])];
         $estranea = $this->creaQuota($this->creaSocio(), ['importo' => '5.00', 'data_pagamento' => null]);
-        $dati = fn (array $scelte): array => ['quote' => array_map(fn (Quota $q) => $q->id, $scelte), 'payment_method' => 'contanti', 'payment_date' => today()->toDateString()];
+        $dati = fn (array $scelte): array => ['quote' => array_map(fn (Quota $q) => $q->id, $scelte), 'payment_method' => 'contanti', 'payment_date' => OraItaliana::oggi()->toDateString()];
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
 
         $this->get(route('soci.show', ['socio' => $capo, 'tab' => 'quote-tessere']))->assertOk()->assertSee('data-incassa-insieme', false)->assertSee('20,20');

@@ -14,6 +14,7 @@ use App\Services\Economia\AccreditiOnline;
 use App\Services\Economia\ChiusuraEsercizio;
 use App\Services\Economia\Giroconti;
 use App\Services\Economia\SaldiConti;
+use App\Support\OraItaliana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -43,7 +44,7 @@ class ContoController extends Controller
     public function show(Request $request, Conto $conto): View
     {
         Gate::authorize('view', $conto);
-        $anno = (int) ($request->validate(['anno' => ['nullable', 'integer', 'min:2000', 'max:'.(now()->year + 1)]])['anno'] ?? now()->year);
+        $anno = (int) ($request->validate(['anno' => ['nullable', 'integer', 'min:2000', 'max:'.(OraItaliana::oggi()->year + 1)]])['anno'] ?? OraItaliana::oggi()->year);
 
         return view('economia.conti.show', [
             'conto' => $conto,

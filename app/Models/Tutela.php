@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -75,7 +76,7 @@ class Tutela extends Model
     public static function indirizzoAffidabile(Socio $socio, string $email): bool
     {
         $sue = fn (): Builder => self::forAssociazione($socio->associazione_id)->where('socio_id', $socio->id);
-        if (! $sue()->where(fn (Builder $q) => $q->whereNotNull('revocata_at')->orWhereDate('valida_al', '<', today()->toDateString()))->exists()) {
+        if (! $sue()->where(fn (Builder $q) => $q->whereNotNull('revocata_at')->orWhereDate('valida_al', '<', OraItaliana::oggi()->toDateString()))->exists()) {
             return true;
         }
 
@@ -93,7 +94,7 @@ class Tutela extends Model
     /** @return Builder<self> tutele con il minorenne già caricato, qualunque sede segua chi è entrato nel gestionale */
     private static function attive(string $associazioneId): Builder
     {
-        $oggi = today();
+        $oggi = OraItaliana::giorno();
 
         return self::forAssociazione($associazioneId)
             ->with(['socio' => fn (Relation $query) => $query->withoutGlobalScopes(['associazione', 'sede'])])

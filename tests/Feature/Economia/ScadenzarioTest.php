@@ -9,6 +9,7 @@ use App\Models\Quota;
 use App\Models\Scadenza;
 use App\Models\Socio;
 use App\Services\Economia\Scadenzario;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -33,7 +34,7 @@ class ScadenzarioTest extends TestCase
         $socio = $this->creaSocio();
 
         // Quota non pagata in scadenza tra 10 giorni
-        $this->creaQuota($socio, ['data_scadenza' => now()->addDays(10)->toDateString()]);
+        $this->creaQuota($socio, ['data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString()]);
 
         // Documento socio in scadenza tra 20 giorni
         DocumentoSocio::create([
@@ -42,7 +43,7 @@ class ScadenzarioTest extends TestCase
             'nome_file' => 'certificato.pdf',
             'percorso_file' => 'documenti/certificato.pdf',
             'tipo_documento' => 'Certificato medico',
-            'data_scadenza' => now()->addDays(20)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(20)->toDateString(),
         ]);
 
         // Mandato carica in scadenza tra 30 giorni
@@ -50,15 +51,15 @@ class ScadenzarioTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'socio_id' => $socio->id,
             'ruolo' => 'Presidente',
-            'inizio' => now()->subYear()->toDateString(),
-            'fine' => now()->addDays(30)->toDateString(),
+            'inizio' => OraItaliana::giorno()->subYear()->toDateString(),
+            'fine' => OraItaliana::giorno()->addDays(30)->toDateString(),
         ]);
 
         // Scadenza custom attiva tra 5 giorni
         Scadenza::create([
             'associazione_id' => $this->associazione->id,
             'titolo' => 'Rinnovo assicurazione',
-            'data_scadenza' => now()->addDays(5)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString(),
             'tipo_scadenza' => 'Generale',
             'stato' => Scadenza::STATO_ATTIVA,
         ]);
@@ -109,8 +110,8 @@ class ScadenzarioTest extends TestCase
 
         // Solo le voci entro 15 giorni: scadenza custom (+5) e quota (+10)
         $response = $this->actingAs($this->admin)->get(route('scadenzario.index', [
-            'dal' => now()->toDateString(),
-            'al' => now()->addDays(15)->toDateString(),
+            'dal' => OraItaliana::oggi()->toDateString(),
+            'al' => OraItaliana::giorno()->addDays(15)->toDateString(),
         ]));
 
         $response->assertOk();
@@ -124,8 +125,8 @@ class ScadenzarioTest extends TestCase
     {
         $socio = $this->creaSocio();
         $this->creaQuota($socio, [
-            'data_scadenza' => now()->addDays(10)->toDateString(),
-            'data_pagamento' => now()->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
         ]);
 
         $response = $this->actingAs($this->admin)->get(route('scadenzario.index'));
@@ -153,7 +154,7 @@ class ScadenzarioTest extends TestCase
             'associazione_id' => $altra->id,
             'socio_id' => $socioAltrui->id,
             'data_pagamento' => null,
-            'data_scadenza' => now()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
         ]);
 
         $response = $this->actingAs($this->admin)->get(route('scadenzario.index'));
@@ -165,22 +166,22 @@ class ScadenzarioTest extends TestCase
     public function test_i_pagamenti_scaduti_si_vedono_qualunque_sia_il_periodo(): void
     {
         $socio = $this->creaSocio();
-        $this->creaQuota($socio, ['importo' => 30, 'data_scadenza' => now()->subYear()->toDateString()]);
-        $this->creaQuota($socio, ['importo' => 20, 'data_scadenza' => now()->subDay()->toDateString(), 'categoria' => Quota::CATEGORIA_ALTRO, 'tipo' => 'Divisa']);
-        $this->creaQuota($socio, ['importo' => 99, 'data_scadenza' => now()->subDay()->toDateString(), 'data_pagamento' => now()->toDateString()]);
+        $this->creaQuota($socio, ['importo' => 30, 'data_scadenza' => OraItaliana::giorno()->subYear()->toDateString()]);
+        $this->creaQuota($socio, ['importo' => 20, 'data_scadenza' => OraItaliana::giorno()->subDay()->toDateString(), 'categoria' => Quota::CATEGORIA_ALTRO, 'tipo' => 'Divisa']);
+        $this->creaQuota($socio, ['importo' => 99, 'data_scadenza' => OraItaliana::giorno()->subDay()->toDateString(), 'data_pagamento' => OraItaliana::oggi()->toDateString()]);
         $this->actingAs($this->admin);
 
-        $pagina = $this->get(route('scadenzario.index', ['dal' => now()->toDateString(), 'al' => now()->addMonth()->toDateString()]))->assertOk()
+        $pagina = $this->get(route('scadenzario.index', ['dal' => OraItaliana::oggi()->toDateString(), 'al' => OraItaliana::giorno()->addMonth()->toDateString()]))->assertOk()
             ->assertSee('data-arretrati="2"', false)->assertSee('2, € 50,00')->assertSee('Divisa — ');
         $this->assertCount(0, $pagina->viewData('voci'));
 
         // Guardando anche il passato non compaiono due volte
-        $pagina = $this->get(route('scadenzario.index', ['dal' => now()->subMonth()->toDateString()]));
+        $pagina = $this->get(route('scadenzario.index', ['dal' => OraItaliana::giorno()->subMonth()->toDateString()]));
         $this->assertSame([1, 1], [$pagina->viewData('voci')->count(), $pagina->viewData('arretrati')['numero']]);
         // Con un periodo che comincia nel futuro, quello che scade fra una settimana non è scaduto
-        $this->creaQuota($socio, ['importo' => 15, 'data_scadenza' => now()->addWeek()->toDateString()]);
-        $pagina = $this->get(route('scadenzario.index', ['dal' => now()->addMonth()->toDateString(), 'al' => now()->addMonths(2)->toDateString()]))
-            ->assertSee('scaduti prima del '.now()->format('d/m/Y').': 2, € 50,00');
+        $this->creaQuota($socio, ['importo' => 15, 'data_scadenza' => OraItaliana::giorno()->addWeek()->toDateString()]);
+        $pagina = $this->get(route('scadenzario.index', ['dal' => OraItaliana::giorno()->addMonth()->toDateString(), 'al' => OraItaliana::giorno()->addMonths(2)->toDateString()]))
+            ->assertSee('scaduti prima del '.OraItaliana::oggi()->format('d/m/Y').': 2, € 50,00');
         $this->assertSame([0, 2], [$pagina->viewData('voci')->count(), $pagina->viewData('arretrati')['numero']]);
         // Con un filtro che non riguarda i pagamenti non servono
         $this->get(route('scadenzario.index', ['tipo' => 'documento']))->assertOk()->assertDontSee('data-arretrati', false);
@@ -191,11 +192,11 @@ class ScadenzarioTest extends TestCase
     {
         $socio = $this->creaSocio();
         foreach (range(1, Scadenzario::MASSIMO_ARRETRATI + 2) as $n) {
-            $this->creaQuota($socio, ['importo' => 10, 'anno' => 2020, 'data_scadenza' => now()->subDays($n)->toDateString()]);
+            $this->creaQuota($socio, ['importo' => 10, 'anno' => 2020, 'data_scadenza' => OraItaliana::giorno()->subDays($n)->toDateString()]);
         }
         $arretrati = $this->actingAs($this->admin)->get(route('scadenzario.index'))->assertOk()->assertSee('Vedi tutte le quote da sollecitare')->viewData('arretrati');
         $this->assertSame([52, 50, 520.0], [$arretrati['numero'], $arretrati['voci']->count(), $arretrati['importo']]);
         // Prima i più vecchi
-        $this->assertSame(now()->subDays(52)->toDateString(), $arretrati['voci']->first()['data']->toDateString());
+        $this->assertSame(OraItaliana::giorno()->subDays(52)->toDateString(), $arretrati['voci']->first()['data']->toDateString());
     }
 }

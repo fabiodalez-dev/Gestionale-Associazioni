@@ -8,6 +8,7 @@ use App\Models\Progetto;
 use App\Models\RegistrazioneProtocollo;
 use App\Models\Utente;
 use App\Services\Economia\Scadenzario;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -48,7 +49,7 @@ class ProtocolloTest extends TestCase
     /** @return list<string> */
     private function scadenze(?Utente $utente = null): array
     {
-        return app(Scadenzario::class)->voci($utente ?? $this->admin, today(), today()->addYear(), 'protocollo')->pluck('titolo')->all();
+        return app(Scadenzario::class)->voci($utente ?? $this->admin, OraItaliana::giorno(), OraItaliana::giorno()->addYear(), 'protocollo')->pluck('titolo')->all();
     }
 
     private function eml(string $contenuto, string $nome = 'busta.eml'): UploadedFile

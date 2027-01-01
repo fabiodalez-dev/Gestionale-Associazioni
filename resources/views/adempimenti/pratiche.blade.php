@@ -12,7 +12,7 @@
     <tbody>
         @forelse ($pratiche as $pratica)
             @php($entro = $pratica->entro())
-            <tr><td><a href="{{ route('pratiche.show', $pratica) }}">{{ $pratica->nome() }}</a></td><td>{{ $pratica->evento_il->format('d/m/Y') }}</td><td @class(['text-danger' => ! $pratica->inviata_il && $entro?->lt(today())])>{{ $entro?->format('d/m/Y') ?? 'Nessun termine' }}</td>
+            <tr><td><a href="{{ route('pratiche.show', $pratica) }}">{{ $pratica->nome() }}</a></td><td>{{ $pratica->evento_il->format('d/m/Y') }}</td><td @class(['text-danger' => ! $pratica->inviata_il && $entro?->lt(\App\Support\OraItaliana::giorno())])>{{ $entro?->format('d/m/Y') ?? 'Nessun termine' }}</td>
                 <td>{{ $pratica->conclusa_il ? 'Conclusa' : ($pratica->inviata_il ? 'Inviata il '.$pratica->inviata_il->format('d/m/Y') : 'Da inviare') }}</td></tr>
         @empty
             <tr><td colspan="4" class="text-center text-muted py-4">Nessuna pratica.</td></tr>

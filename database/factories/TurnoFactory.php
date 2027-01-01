@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Associazione;
 use App\Models\Turno;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -18,7 +19,7 @@ class TurnoFactory extends Factory
         return [
             'associazione_id' => Associazione::factory(),
             'titolo' => 'Turno '.fake()->words(2, true),
-            'data' => now()->addDays(7)->toDateString(),
+            'data' => OraItaliana::giorno()->addDays(7)->toDateString(),
             'ora_inizio' => '09:00:00',
             'ora_fine' => '12:00:00',
             'posti' => 2,

@@ -15,6 +15,7 @@ use App\Services\Banca\AbbinamentoBanca;
 use App\Services\Banca\LetturaEstrattoConto;
 use App\Services\Pagamenti\PagamentiCumulativi;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -49,7 +50,7 @@ class ContiInBancaTest extends TestCase
     /** @param  array<string, mixed>  $dati */
     private function conto(array $dati): Conto
     {
-        return Conto::create($dati + ['associazione_id' => $this->associazione->id, 'tipo' => 'banca', 'saldo_iniziale' => 0, 'saldo_dal' => today()->startOfYear()]);
+        return Conto::create($dati + ['associazione_id' => $this->associazione->id, 'tipo' => 'banca', 'saldo_iniziale' => 0, 'saldo_dal' => OraItaliana::giorno()->startOfYear()]);
     }
 
     private function importa(string $contenuto, ?Conto $conto, string $nome = 'estratto.csv'): TestResponse
@@ -59,12 +60,12 @@ class ContiInBancaTest extends TestCase
 
     private function csv(string ...$righe): string
     {
-        return "Data;Descrizione;Importo\n".implode("\n", array_map(fn (string $r) => today()->subDay()->format('d/m/Y').';'.$r, $righe));
+        return "Data;Descrizione;Importo\n".implode("\n", array_map(fn (string $r) => OraItaliana::giorno()->subDay()->format('d/m/Y').';'.$r, $righe));
     }
 
     private function riga(float $importo, string $descrizione = 'Bonifico', ?Conto $conto = null): RigaBanca
     {
-        return RigaBanca::create(['associazione_id' => $this->associazione->id, 'data' => today()->subDay(), 'importo' => $importo, 'descrizione' => $descrizione, 'impronta' => fake()->sha256(), 'conto_id' => ($conto ?? $this->b)->id]);
+        return RigaBanca::create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno()->subDay(), 'importo' => $importo, 'descrizione' => $descrizione, 'impronta' => fake()->sha256(), 'conto_id' => ($conto ?? $this->b)->id]);
     }
 
     public function test_lo_stesso_canone_su_due_conti_sono_due_righe(): void
@@ -144,7 +145,7 @@ class ContiInBancaTest extends TestCase
     public function test_conti_di_altri_e_cassa_non_si_scelgono(): void
     {
         $altra = Associazione::factory()->create();
-        $estraneo = Conto::withoutGlobalScopes()->create(['associazione_id' => $altra->id, 'nome' => 'Estraneo', 'tipo' => 'banca', 'saldo_dal' => today()]);
+        $estraneo = Conto::withoutGlobalScopes()->create(['associazione_id' => $altra->id, 'nome' => 'Estraneo', 'tipo' => 'banca', 'saldo_dal' => OraItaliana::giorno()]);
         foreach ([$estraneo, $this->conto(['nome' => 'Cassa', 'tipo' => Conto::CASSA])] as $conto) {
             $this->importa($this->csv('Canone;-4,50'), $conto)->assertNotFound();
         }
@@ -154,7 +155,7 @@ class ContiInBancaTest extends TestCase
     public function test_un_movimento_su_un_altro_conto_si_propone_ma_non_e_sicuro_e_poi_si_sposta(): void
     {
         $quota = $this->creaQuota($this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']), ['importo' => 30]);
-        app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->subDay()->toDateString(), $this->admin);
+        app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', OraItaliana::giorno()->subDay()->toDateString(), $this->admin);
         $movimento = Movimento::query()->sole();
         $this->assertSame($this->a->id, $movimento->conto_id);
 
@@ -172,7 +173,7 @@ class ContiInBancaTest extends TestCase
     public function test_chi_non_puo_modificare_la_prima_nota_non_sposta_movimenti(): void
     {
         $quota = $this->creaQuota($this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']), ['importo' => 30]);
-        app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->subDay()->toDateString(), $this->admin);
+        app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', OraItaliana::giorno()->subDay()->toDateString(), $this->admin);
         $movimento = Movimento::query()->sole();
         $riga = $this->riga(30, 'BIANCHI LUCIA');
         // Senza permesso di modifica anche se chiama direttamente il servizio, come fa «Abbina le righe sicure»
@@ -195,14 +196,14 @@ class ContiInBancaTest extends TestCase
 
     public function test_la_distinta_sepa_porta_sul_conto_solo_le_quote_incassate(): void
     {
-        $distinta = DistintaSepa::create(['associazione_id' => $this->associazione->id, 'addebito_il' => today()->subDay(), 'messaggio' => 'GA1', 'totale' => 60, 'esito_il' => today()]);
+        $distinta = DistintaSepa::create(['associazione_id' => $this->associazione->id, 'addebito_il' => OraItaliana::giorno()->subDay(), 'messaggio' => 'GA1', 'totale' => 60, 'esito_il' => OraItaliana::giorno()]);
         $quote = [];
         foreach ([AddebitoSepa::ESITO_INCASSATO, AddebitoSepa::ESITO_INSOLUTO] as $i => $esito) {
             $socio = $this->creaSocio();
             $quote[] = $quota = $this->creaQuota($socio, ['importo' => 30]);
-            $mandato = MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'Socio', 'iban' => self::IBAN_A, 'riferimento' => 'M'.$i, 'firmato_il' => today()->subMonth()]);
+            $mandato = MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'Socio', 'iban' => self::IBAN_A, 'riferimento' => 'M'.$i, 'firmato_il' => OraItaliana::giorno()->subMonth()]);
             AddebitoSepa::create(['associazione_id' => $this->associazione->id, 'distinta_id' => $distinta->id, 'mandato_id' => $mandato->id, 'quota_id' => $quota->id, 'importo' => 30, 'descrizione' => 'Quota', 'esito' => $esito]);
-            app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->subDay()->toDateString(), $this->admin);
+            app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', OraItaliana::giorno()->subDay()->toDateString(), $this->admin);
         }
         $conto = fn (Quota $q) => $q->movimento()->value('conto_id');
         $proposta = fn (RigaBanca $r) => collect(app(AbbinamentoBanca::class)->proposte(collect([$r]))[$r->id])->firstWhere('valore', 'distinta:'.$distinta->id);
@@ -224,9 +225,9 @@ class ContiInBancaTest extends TestCase
     {
         $socio = $this->creaSocio();
         $pagabile = fn (int $importo, int $anno): Quota => $this->creaQuota($socio, ['importo' => $importo, 'anno' => $anno, 'data_pagamento' => null, 'payment_token' => bin2hex(random_bytes(32)), 'payment_token_expires' => now()->addDays(3)]);
-        $quote = [$pagabile(30, today()->year), $pagabile(20, today()->year + 1)];
+        $quote = [$pagabile(30, OraItaliana::giorno()->year), $pagabile(20, OraItaliana::giorno()->year + 1)];
         $unico = app(PagamentiCumulativi::class)->prepara($socio, array_map(fn (Quota $q): string => $q->id, $quote));
-        app(PagamentiCumulativi::class)->registraBonifico($unico, today()->subDay()->toDateString(), $this->admin);
+        app(PagamentiCumulativi::class)->registraBonifico($unico, OraItaliana::giorno()->subDay()->toDateString(), $this->admin);
         $this->assertSame([$this->a->id], Movimento::query()->pluck('conto_id')->unique()->values()->all());
 
         $proposta = fn (RigaBanca $r) => collect(app(AbbinamentoBanca::class)->proposte(collect([$r]))[$r->id])->firstWhere('valore', 'cumulativo:'.$unico->id);

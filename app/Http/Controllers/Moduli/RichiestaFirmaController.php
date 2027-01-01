@@ -9,6 +9,7 @@ use App\Services\Moduli\FirmaConCodice;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\DestinatariSoci;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -43,7 +44,7 @@ class RichiestaFirmaController extends Controller
         $dati = $request->validate([
             'titolo' => ['required', 'string', 'max:200'],
             'testo' => ['nullable', 'string', 'max:5000'],
-            'scade_il' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before:+1 year'],
+            'scade_il' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.OraItaliana::oggi()->toDateString(), 'before:+1 year'],
             'file' => ['required', 'file', 'mimes:pdf', 'max:10240'],
         ], [], ['scade_il' => 'scadenza']);
         $soci = $destinatari->scelti($request);

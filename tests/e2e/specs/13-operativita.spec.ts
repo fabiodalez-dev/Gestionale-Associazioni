@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
     azzeraThrottle,
     creaSocioConTessera,
-    dataUtc,
+    giornoItaliano,
     emailUnica,
     fixture,
     loginAdmin,
@@ -111,7 +111,7 @@ test.describe('Operatività quotidiana (Gestione 2, sezione A)', () => {
 
         await page.getByRole('button', { name: 'Nuova attività' }).click();
         await page.locator('#titolo-new').fill(titolo);
-        await page.locator('#scadenza-new').fill(dataUtc(0));
+        await page.locator('#scadenza-new').fill(giornoItaliano(0));
         await page.getByRole('button', { name: 'Crea attività' }).click();
 
         await expect(page.getByText('Attività creata.')).toBeVisible();

@@ -7,6 +7,7 @@ use App\Models\AttivitaAdmin;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Operativita\PromemoriaAttivitaNotification;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -71,7 +72,7 @@ class AttivitaAdminTest extends TestCase
             ->post('/attivita-admin', [
                 'titolo' => 'Richiamare il socio',
                 'descrizione' => 'Per il rinnovo tessera',
-                'scadenza' => now()->addDays(3)->toDateString(),
+                'scadenza' => OraItaliana::giorno()->addDays(3)->toDateString(),
                 'assegnatario_id' => $this->admin->id,
                 'collegamento' => 'socio',
                 'socio_id' => $socio->id,
@@ -197,23 +198,23 @@ class AttivitaAdminTest extends TestCase
 
         $oggi = AttivitaAdmin::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'scadenza' => today()->toDateString(),
+            'scadenza' => OraItaliana::oggi()->toDateString(),
             'assegnatario_id' => $this->admin->id,
         ]);
         // Non in scadenza oggi / senza assegnatario / già completata: ignorate
         AttivitaAdmin::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'scadenza' => today()->addDay()->toDateString(),
+            'scadenza' => OraItaliana::giorno()->addDay()->toDateString(),
             'assegnatario_id' => $this->admin->id,
         ]);
         AttivitaAdmin::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'scadenza' => today()->toDateString(),
+            'scadenza' => OraItaliana::oggi()->toDateString(),
             'assegnatario_id' => null,
         ]);
         AttivitaAdmin::factory()->completata()->create([
             'associazione_id' => $this->associazione->id,
-            'scadenza' => today()->toDateString(),
+            'scadenza' => OraItaliana::oggi()->toDateString(),
             'assegnatario_id' => $this->admin->id,
         ]);
 
@@ -235,7 +236,7 @@ class AttivitaAdminTest extends TestCase
 
         AttivitaAdmin::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'scadenza' => today()->toDateString(),
+            'scadenza' => OraItaliana::oggi()->toDateString(),
             'assegnatario_id' => $this->admin->id,
         ]);
 

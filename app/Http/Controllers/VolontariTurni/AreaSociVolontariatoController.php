@@ -13,6 +13,7 @@ use App\Services\VolontariTurni\Disponibilita;
 use App\Services\VolontariTurni\RegistroOreService;
 use App\Services\VolontariTurni\RegistroVolontari;
 use App\Services\VolontariTurni\SostituzioniTurno;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -126,7 +127,7 @@ class AreaSociVolontariatoController extends Controller
         $turniAperti = Turno::query()
             ->with(['mansione:id,nome', 'spazio:id,nome', 'evento', 'assegnazioni:id,turno_id,stato'])
             ->where('stato', Turno::STATO_APERTO)
-            ->whereDate('data', '>=', today())
+            ->whereDate('data', '>=', OraItaliana::giorno())
             ->where('titolo', 'not like', RegistroOreService::PREFISSO_MANUALE.'%')
             ->whereNotIn('id', $turniGiaMiei)
             ->orderBy('data')
@@ -147,7 +148,7 @@ class AreaSociVolontariatoController extends Controller
             'turniAperti' => $turniAperti,
             'mieAssegnazioni' => $mieAssegnazioni,
             'oreTotali' => $this->registro->totaleOreSocio($socio),
-            'oreAnno' => $this->registro->totaleOreSocio($socio, (int) now()->year),
+            'oreAnno' => $this->registro->totaleOreSocio($socio, (int) OraItaliana::oggi()->year),
             'giorni' => Disponibilita::GIORNI,
             'fasce' => Disponibilita::FASCE,
         ];

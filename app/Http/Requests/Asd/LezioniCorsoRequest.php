@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Asd;
 
 use App\Services\EventiVita\SerieEventiService;
+use App\Support\OraItaliana;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -26,7 +27,7 @@ class LezioniCorsoRequest extends FormRequest
         return [
             'prima_lezione' => ['required', 'date'],
             'ora_fine' => ['required', 'date_format:H:i'],
-            'fino_al' => ['required', 'date', 'before_or_equal:'.now()->addYears(2)->toDateString(), $this->lezioniNelLimite(...)],
+            'fino_al' => ['required', 'date', 'before_or_equal:'.OraItaliana::giorno()->addYears(2)->toDateString(), $this->lezioniNelLimite(...)],
             'luogo' => ['nullable', 'string', 'max:255'],
             // Istruttore della serie (fase 4): solo tra quelli assegnati al corso
             'istruttore_id' => ['nullable', 'uuid'],

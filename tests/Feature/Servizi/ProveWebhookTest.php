@@ -9,6 +9,7 @@ use App\Models\WebhookConsegna;
 use App\Models\WebhookUscita;
 use App\Services\ApiV1\EsempiWebhook;
 use App\Services\ApiV1\WebhookInUscita;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -78,7 +79,7 @@ class ProveWebhookTest extends TestCase
     public function test_stessi_campi_dell_evento_vero(): void
     {
         Http::fake(['*' => Http::response('ok')]);
-        $this->creaQuota($this->creaSocio(), ['data_pagamento' => today(), 'metodo_pagamento' => 'bonifico']);
+        $this->creaQuota($this->creaSocio(), ['data_pagamento' => OraItaliana::giorno(), 'metodo_pagamento' => 'bonifico']);
         $veri = WebhookConsegna::query()->get()->mapWithKeys(fn (WebhookConsegna $c): array => [$c->evento => json_decode($c->contenuto, true)]);
         $this->assertEqualsCanonicalizing(['socio.creato', 'quota.pagata'], $veri->keys()->all());
 

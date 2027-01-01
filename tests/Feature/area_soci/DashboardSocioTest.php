@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -28,7 +29,7 @@ class DashboardSocioTest extends TestCase
         Quota::factory()->create([
             'socio_id' => $socio->id,
             'importo' => 50,
-            'data_scadenza' => now()->addDays(20)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(20)->toDateString(),
             'data_pagamento' => null,
         ]);
 
@@ -36,7 +37,7 @@ class DashboardSocioTest extends TestCase
             'socio_id' => $socio->id,
             'numero_tessera' => 'TES-0042',
             'stato' => Tessera::STATO_ATTIVA,
-            'data_scadenza' => now()->addMonths(6)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addMonths(6)->toDateString(),
         ]);
 
         $response = $this->actingAs($socio, 'socio')->get(route('area-soci.dashboard'));
@@ -58,7 +59,7 @@ class DashboardSocioTest extends TestCase
         // Come il legacy: una quota GIA' scaduta e non pagata NON appare come "prossima quota"
         Quota::factory()->create([
             'socio_id' => $socio->id,
-            'data_scadenza' => now()->subDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subDays(10)->toDateString(),
             'data_pagamento' => null,
         ]);
 

@@ -5,6 +5,7 @@ namespace Tests\Feature\SidebarPages;
 use App\Models\Associazione;
 use App\Models\EmailLog;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -95,13 +96,13 @@ class EmailLogPageTest extends TestCase
         ]);
 
         $this->actingAs($this->admin)
-            ->get(route('email-log.index', ['from' => now()->subDays(2)->toDateString()]))
+            ->get(route('email-log.index', ['from' => OraItaliana::giorno()->subDays(2)->toDateString()]))
             ->assertOk()
             ->assertSee('recente@example.com')
             ->assertDontSee('vecchia@example.com');
 
         $this->actingAs($this->admin)
-            ->get(route('email-log.index', ['to' => now()->subDays(5)->toDateString()]))
+            ->get(route('email-log.index', ['to' => OraItaliana::giorno()->subDays(5)->toDateString()]))
             ->assertOk()
             ->assertSee('vecchia@example.com')
             ->assertDontSee('recente@example.com');

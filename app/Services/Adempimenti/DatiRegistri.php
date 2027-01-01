@@ -11,6 +11,7 @@ use App\Models\PraticaRegistro;
 use App\Models\Socio;
 use App\Models\TesseramentoSportivo;
 use App\Models\VolontarioRegistro;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 
 /**
@@ -43,7 +44,7 @@ class DatiRegistri
             }
         }
         if (in_array($pratica->tipo, ['iscrizione', 'numeri'], true)) {
-            $al = $pratica->tipo === 'numeri' ? Carbon::create($pratica->evento_il->year, 12, 31) : today();
+            $al = $pratica->tipo === 'numeri' ? Carbon::create($pratica->evento_il->year, 12, 31) : OraItaliana::giorno();
             $dati['Soci attivi oggi'] = (string) Socio::query()->where('stato', Socio::STATO_ATTIVO)->count();
             $dati['Volontari nel registro al '.$al->format('d/m/Y')] = (string) VolontarioRegistro::query()->where('sezione', 'stabile')->whereDate('iniziato_il', '<=', $al)
                 ->where(fn ($q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', $al))->count();

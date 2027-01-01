@@ -8,6 +8,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Piattaforma\TentativiAccessoFallitiNotification;
+use App\Support\OraItaliana;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -142,8 +143,8 @@ class AuditAccessiTest extends TestCase
         // Filtro periodo: esclude la riga di 30 giorni fa
         $this->actingAs($this->admin)
             ->get(route('audit-accessi.index', [
-                'dal' => now()->subDay()->toDateString(),
-                'al' => now()->toDateString(),
+                'dal' => OraItaliana::giorno()->subDay()->toDateString(),
+                'al' => OraItaliana::oggi()->toDateString(),
             ]))
             ->assertOk()
             ->assertSee('login-ok@tenant.test')

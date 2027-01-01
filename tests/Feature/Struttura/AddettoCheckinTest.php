@@ -13,6 +13,7 @@ use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use App\Support\RuoliAssociazione;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Auth\Events\Login;
@@ -420,7 +421,7 @@ class AddettoCheckinTest extends TestCase
             'stato' => Socio::STATO_ATTIVO,
             'numero_socio' => 'SCA-1',
         ]);
-        Tessera::factory()->create(['socio_id' => $scaduto->id, 'stato' => Tessera::STATO_SCADUTA, 'data_scadenza' => now()->subYear()->toDateString()]);
+        Tessera::factory()->create(['socio_id' => $scaduto->id, 'stato' => Tessera::STATO_SCADUTA, 'data_scadenza' => OraItaliana::giorno()->subYear()->toDateString()]);
 
         $rispostaSospeso = $this->comeAddetto()->postJson(route('tessere.checkin.store'), [
             'evento_id' => $evento->id,
@@ -495,7 +496,7 @@ class AddettoCheckinTest extends TestCase
             'stato' => Socio::STATO_ATTIVO,
             'numero_socio' => 'SCA-2',
         ]);
-        Tessera::factory()->create(['socio_id' => $scaduto->id, 'stato' => Tessera::STATO_SCADUTA, 'data_scadenza' => now()->subYear()->toDateString()]);
+        Tessera::factory()->create(['socio_id' => $scaduto->id, 'stato' => Tessera::STATO_SCADUTA, 'data_scadenza' => OraItaliana::giorno()->subYear()->toDateString()]);
 
         $rispostaRadiato = $this->comeAddetto()->postJson(route('presenze-sede.store'), ['metodo' => 'nome', 'socio_id' => $radiato->id])
             ->assertStatus(400)

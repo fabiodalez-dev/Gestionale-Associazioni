@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Evento;
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class GenerazioneMassivaTest extends TessereTestCase
@@ -16,7 +17,7 @@ class GenerazioneMassivaTest extends TessereTestCase
     {
         $assoc = Associazione::factory()->create();
         $admin = $this->creaAdmin($assoc);
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
 
         $attivi = Socio::factory()->count(3)->create(['associazione_id' => $assoc->id]);
         Socio::factory()->sospeso()->create(['associazione_id' => $assoc->id]);
@@ -58,12 +59,12 @@ class GenerazioneMassivaTest extends TessereTestCase
         Socio::factory()->create(['associazione_id' => $assoc->id]);
 
         $this->actingAs($admin)->post('/tessere/genera-massivo', [
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ])->assertRedirect();
 
         $tessera = Tessera::allTenants()->where('associazione_id', $assoc->id)->firstOrFail();
         $this->assertSame('annuale', $tessera->tipo_scadenza);
-        $this->assertSame(now()->addYear()->toDateString(), $tessera->data_scadenza->toDateString());
+        $this->assertSame(OraItaliana::giorno()->addYear()->toDateString(), $tessera->data_scadenza->toDateString());
     }
 
     public function test_generazione_massiva_non_tocca_i_soci_di_altre_associazioni(): void
@@ -76,7 +77,7 @@ class GenerazioneMassivaTest extends TessereTestCase
         Socio::factory()->count(5)->create(['associazione_id' => $assocB->id]);
 
         $this->actingAs($admin)->post('/tessere/genera-massivo', [
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ])->assertRedirect();
 
         $this->assertSame(2, Tessera::allTenants()->where('associazione_id', $assocA->id)->count());
@@ -91,7 +92,7 @@ class GenerazioneMassivaTest extends TessereTestCase
         $eventoB = Evento::factory()->create(['associazione_id' => $assocB->id]);
 
         $response = $this->actingAs($admin)->post('/tessere/genera-massivo', [
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
             'evento_creazione_id' => $eventoB->id,
         ]);
 

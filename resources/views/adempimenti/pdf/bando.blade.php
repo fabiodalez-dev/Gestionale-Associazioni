@@ -18,7 +18,7 @@
 <body>
     {!! $logoImg !!}
     <h1>Rendiconto: {{ $bando->titolo }}</h1>
-    <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ now()->format('d/m/Y') }}.</p>
+    <p>{{ $associazione->nome }}@if ($associazione->codice_fiscale), C.F. {{ $associazione->codice_fiscale }}@endif. Stampato il {{ \App\Support\OraItaliana::oggi()->format('d/m/Y') }}.</p>
     @php($euro = fn ($v) => number_format((float) $v, 2, ',', '.').' €')
     <p>Ente: {{ $bando->ente }}. @if ($bando->spese_dal)Spese dal {{ $bando->spese_dal->format('d/m/Y') }} al {{ $bando->spese_al?->format('d/m/Y') }}.@endif @if ($bando->importo_assegnato !== null)Contributo assegnato: {{ $euro($bando->importo_assegnato) }}.@endif</p>
     <table>

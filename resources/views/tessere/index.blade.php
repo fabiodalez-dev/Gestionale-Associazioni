@@ -272,6 +272,8 @@
 
     // ---- Grafici ----
     var grafici = [];
+    // Chi sta leggendo i numeri in tabella non la deve riaprire a ogni filtro
+    var tabelleAperte = [];
     function disegnaGrafici() {
         var dati = document.querySelector('#graficiTessere [data-aggregati]');
         if (!dati || !window.Chart) return;
@@ -333,7 +335,12 @@
                 document.getElementById('annoTitolo').textContent = data.anno;
                 grafici.forEach(function(grafico) { grafico.destroy(); });
                 grafici = [];
-                document.getElementById('graficiTessere').innerHTML = data.grafici; // come l'elenco
+                var riquadro = document.getElementById('graficiTessere');
+                var tabelle = Array.from(riquadro.querySelectorAll('details'));
+                // Senza risultati non ci sono grafici: si ricorda com'erano prima
+                if (tabelle.length) tabelleAperte = tabelle.map(function(d) { return d.open; });
+                riquadro.innerHTML = data.grafici; // come l'elenco
+                riquadro.querySelectorAll('details').forEach(function(d, i) { d.open = tabelleAperte[i] === true; });
                 disegnaGrafici();
                 allineaFiltri(params);
                 bindEditButtons();

@@ -15,6 +15,9 @@ test('cambiando i filtri delle tessere cambiano anche i link e la vista da salva
     const altroAnno = (await page.locator('#filtroAnno option').evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value))).find((a) => a !== annoIniziale)!;
 
     await page.evaluate(() => { (window as unknown as { segno: boolean }).segno = true; });
+    // La tabella dei dati aperta resta aperta, l'altra chiusa
+    const tabelle = page.locator('#graficiTessere details');
+    await tabelle.first().locator('summary').click();
     // La prima risposta arriva dopo la seconda: vale comunque l'ultima scelta
     let prima = true;
     await page.route('**/tessere?*ajax=1', async (r) => {
@@ -27,6 +30,9 @@ test('cambiando i filtri delle tessere cambiano anche i link e la vista da salva
     await page.locator('#filtroStato').selectOption('Sospesa');
     await page.locator('#filtroStato').selectOption('all');
     await page.locator('#filtroAnno').selectOption(altroAnno);
+    await page.locator('#filtroSearch').fill('nessuna-tessera-cosi');
+    await expect(page.locator('#countBadge')).toHaveText('0');
+    await expect(tabelle).toHaveCount(0);
     await page.locator('#filtroSearch').fill(vecchio.numero_tessera!);
     await expect.poll(async () => (await filtri()).search).toBe(vecchio.numero_tessera);
     await expect(page.locator('#risultatiContainer')).toContainText(vecchio.numero_tessera!);
@@ -39,6 +45,8 @@ test('cambiando i filtri delle tessere cambiano anche i link e la vista da salva
     await expect(page.locator('#countBadge')).toHaveText('1');
     await expect(page.locator('#chartTesserati')).toHaveAttribute('aria-label', new RegExp(`${altroAnno}: 1 in tutto`));
     await expect(page.locator('#chartRicavi')).toHaveAttribute('aria-label', new RegExp(altroAnno));
+    await expect(tabelle.first()).toHaveAttribute('open', '');
+    await expect(tabelle.last()).not.toHaveAttribute('open', '');
     // La stampa tiene il formato del foglio
     for (const link of await page.locator('a[data-link-filtrato][target="_blank"]').all()) {
         const scelti = await filtri(link);

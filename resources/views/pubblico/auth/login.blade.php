@@ -32,10 +32,12 @@
                             @enderror
                         </div>
 
+                        @unless (\App\Http\Middleware\SpegniRicordami::spento())
                         <div class="form-check mb-3">
                             <input type="checkbox" name="remember" id="remember" value="1" class="form-check-input">
                             <label for="remember" class="form-check-label">{{ __('Ricordami') }}</label>
                         </div>
+                        @endunless
 
                         <button type="submit" class="btn btn-primary w-100">
                             <i class="bi bi-box-arrow-in-right me-1"></i> {{ __('Accedi') }}

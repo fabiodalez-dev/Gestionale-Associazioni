@@ -14,6 +14,7 @@
     <p class="text-muted mb-1">{{ $associazione?->nome }}</p>
     <h1 class="h3">{{ $richiesta->titolo }}</h1>
     @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
+    @include('partials.sessione-scaduta')
     @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
     @if ($richiesta->testo)<p style="white-space: pre-line">{{ $richiesta->testo }}</p>@endif
     <p><a href="{{ $documento }}" class="btn btn-outline-primary" target="_blank" rel="noopener">Leggi il documento (PDF)</a></p>

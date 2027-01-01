@@ -42,6 +42,7 @@
 </head>
 <body>
     <div class="container form-card">
+        @include('partials.sessione-scaduta')
         @if (session('success'))
             <div class="alert alert-success">{{ $associazione->moduli()->messaggio_conferma && session('preiscrizione_inviata') ? $associazione->moduli()->messaggio_conferma : session('success') }}</div>
         @endif

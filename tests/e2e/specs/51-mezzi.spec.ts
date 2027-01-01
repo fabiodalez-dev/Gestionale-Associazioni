@@ -41,6 +41,8 @@ async function percorso(page: Page, nome: string): Promise<void> {
         const w = window as unknown as { orologio?: () => number };
         const vero = (w.orologio ??= Date.now.bind(Date));
         Date.now = () => vero() + o * 3600_000;
+        // Intanto si è lavorato in un'altra scheda, o la pagina si chiuderebbe per inattività
+        document.cookie = `sessione_contatto=${Date.now()}; path=/`;
         window.dispatchEvent(new Event('focus'));
     }, ore);
     await dopo(3);

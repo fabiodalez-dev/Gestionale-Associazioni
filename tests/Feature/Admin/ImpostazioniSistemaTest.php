@@ -280,6 +280,19 @@ class ImpostazioniSistemaTest extends TestCase
         $this->assertSame('4', $env['ZXCVBN_MIN_SCORE']);
         $this->assertSame('true', $env['SESSION_ENCRYPT']);
         $this->assertSame('false', $env['ACTIVITYLOG_ENABLED']);
+        $this->assertSame('false', $env['SESSION_EXPIRE_ON_CLOSE']);
+    }
+
+    public function test_ricordami_si_spegne_con_zero_e_la_sessione_puo_finire_con_il_browser(): void
+    {
+        $dati = [
+            'password' => 'password', 'AUTH_LOGIN_ATTEMPTS' => '5', 'AUTH_LOCKOUT_MINUTES' => '1', 'AUTH_RESET_MINUTES' => '60',
+            'ZXCVBN_MIN_SCORE' => '3', 'SESSION_LIFETIME' => '30', 'SESSION_EXPIRE_ON_CLOSE' => '1', 'HONEYPOT_ENABLED' => '1', 'CSP_ENABLED' => '1', 'ACTIVITYLOG_ENABLED' => '1',
+        ];
+        $this->actingAs($this->superAdmin())->get('/impostazioni-sistema/sicurezza')->assertOk()->assertSee('Chiudi la sessione alla chiusura del browser');
+        $this->put('/impostazioni-sistema/sicurezza', ['AUTH_REMEMBER_DAYS' => '-1'] + $dati)->assertSessionHasErrors('AUTH_REMEMBER_DAYS');
+        $this->put('/impostazioni-sistema/sicurezza', ['AUTH_REMEMBER_DAYS' => '0'] + $dati)->assertSessionHas('success');
+        $this->assertSame(['0', 'true', '30'], [$this->env()['AUTH_REMEMBER_DAYS'], $this->env()['SESSION_EXPIRE_ON_CLOSE'], $this->env()['SESSION_LIFETIME']]);
     }
 
     public function test_se_il_file_env_non_si_scrive_lo_dice_e_non_rimanda_i_segreti(): void

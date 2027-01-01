@@ -103,6 +103,8 @@
             </div>
         @endif
 
+        @include('partials.sessione-scaduta')
+
         @if (session('status'))
             <div class="login-alert login-alert-info" role="alert">
                 {{ session('status') }}

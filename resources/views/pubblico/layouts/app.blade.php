@@ -236,6 +236,7 @@
         });
     </script>
     @includeWhen($origineIncorporata !== null, 'pubblico.layouts._incorporata')
+    @include('partials.sessione-inattiva')
     @stack('scripts')
 </body>
 </html>

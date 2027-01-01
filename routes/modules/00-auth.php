@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\ConfermaCodiceController;
 use App\Http\Controllers\Auth\PonteAreaSociController;
 use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\Auth\RiepilogoController;
+use App\Http\Controllers\Auth\RinnovaSessioneController;
 use App\Http\Controllers\Auth\SessioniStaffController;
 use App\Http\Controllers\Auth\TenantSwitchController;
 use App\Http\Middleware\EnsureSuperAdmin2fa;
@@ -27,6 +28,9 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 | Qui: pagina profilo e context switch tenant del super_admin.
 |
 */
+
+// «Resta collegato» nell'avviso di sessione in scadenza: pannello, area soci e account del sito (#475)
+Route::get('/sessione/{guardia}', RinnovaSessioneController::class)->whereIn('guardia', ['web', 'socio', 'account'])->middleware('throttle:30,1,sessione')->name('sessione.rinnova');
 
 Route::middleware(['auth'])->group(function () {
     // Pagina profilo: cambio password + attivazione/gestione 2FA

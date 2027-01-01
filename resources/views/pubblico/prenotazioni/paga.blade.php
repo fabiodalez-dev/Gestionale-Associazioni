@@ -32,6 +32,7 @@
         </div>
         <div class="card-body p-4">
 
+            @include('partials.sessione-scaduta')
             @if (session('checkout_error'))
                 <div class="alert alert-danger" role="alert">
                     <i class="bi bi-exclamation-triangle me-1"></i>{{ session('checkout_error') }}

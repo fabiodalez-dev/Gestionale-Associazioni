@@ -11,7 +11,11 @@ use App\Http\Middleware\EnsureTenantSelected;
 use App\Http\Middleware\EnsureUtenteAttivo;
 use App\Http\Middleware\RobotsNoIndex;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SessioneInUso;
+use App\Http\Middleware\SpegniRicordami;
 use App\Services\Plugin\CaricaPlugin;
+use App\Support\SessioneScaduta;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +25,7 @@ use Spatie\Csp\AddCspHeaders;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -55,6 +60,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [
             RobotsNoIndex::class,
             EnsureInstalled::class,
+            // «Ricordami» spento dalle impostazioni: via i cookie prima che qualcuno li legga
+            SpegniRicordami::class,
+            // Quando la sessione è stata rinnovata, per le pagine aperte in altre schede
+            SessioneInUso::class,
         ]);
 
         // Il token del wizard viene letto da EnsureInstalled, che gira prima
@@ -84,11 +93,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // Firma dei moduli pubblici (modalità ASD/SSD): un data URL fino a
         // 700 KB non va nella sessione con l'input da riproporre
-        $exceptions->dontFlash([
-            'firma_png', 'segreto', 'bot_token', 'token', 'conferma_password',
-            // Impostazioni di sistema: se la conferma dell'identità non riesce i segreti scritti non restano nella sessione
-            'DB_PASSWORD', 'MAIL_PASSWORD', 'GOOGLE_LOGIN_CLIENT_SECRET', 'OIDC_LOGIN_CLIENT_SECRET', 'BACKUP_ARCHIVE_PASSWORD', 'UPDATE_GITHUB_TOKEN',
-        ]);
+        $exceptions->dontFlash(SessioneScaduta::MAI_RIPROPOSTI);
+
+        // Sessione finita con la pagina aperta: si torna al login o al modulo, con una spiegazione
+        $exceptions->render(fn (HttpException $e, Request $request) => $e->getStatusCode() === 419 ? SessioneScaduta::risposta($request) : null);
+        $exceptions->render(function (AuthenticationException $e, Request $request): void {
+            SessioneScaduta::segna($request);
+        });
 
         // Un plugin che rompe una pagina del gestionale si spegne
         $exceptions->report(fn (Throwable $e) => app(CaricaPlugin::class)->eccezione($e));

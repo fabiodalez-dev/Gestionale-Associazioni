@@ -43,6 +43,7 @@
             @else
                 <p class="text-center text-muted">Com'è andata? Lascia un voto da 1 a 5 e, se vuoi, un commento.</p>
 
+                @include('partials.sessione-scaduta')
                 @if ($errors->any())
                     <div class="alert alert-danger">{{ $errors->first() }}</div>
                 @endif

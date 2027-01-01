@@ -16,10 +16,12 @@
             <label for="password" class="form-label">Password</label>
             <input type="password" class="form-control" id="password" name="password" placeholder="La tua password" required autocomplete="current-password">
         </div>
+        @unless (\App\Http\Middleware\SpegniRicordami::spento())
         <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" id="remember" name="remember" @checked(old('remember'))>
             <label class="form-check-label small" for="remember">Ricordami per {{ intdiv((int) config('auth.guards.web.remember'), 1440) }} giorni</label>
         </div>
+        @endunless
         <div class="mb-3">
             <a class="small text-decoration-none" href="{{ route('password.request') }}">Password dimenticata?</a>
         </div>

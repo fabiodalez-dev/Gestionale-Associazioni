@@ -13,6 +13,7 @@
 <main class="container py-4" style="max-width: 720px">
     <p class="text-muted mb-1">{{ $associazione?->nome }}</p>
     <h1 class="h3">Ricorso sulla domanda di iscrizione</h1>
+    @include('partials.sessione-scaduta')
     @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
     @if ($richiesta->ricorso_chiesto_il)
         <div class="alert alert-success" role="status">Ricorso inviato il {{ $richiesta->ricorso_chiesto_il->timezone('Europe/Rome')->format('d/m/Y H:i') }}. L'esito ti arriva via email.</div>

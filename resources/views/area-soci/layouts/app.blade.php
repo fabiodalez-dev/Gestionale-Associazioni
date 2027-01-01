@@ -222,6 +222,7 @@
     <script src="{{ asset('assets/js/aspetto.js') }}"></script>
     <script src="{{ asset('assets/js/main.js') }}"></script>
     <script src="{{ asset('assets/js/tabelle-schede.js') }}"></script>
+    @include('partials.sessione-inattiva')
     @stack('scripts')
 </body>
 </html>

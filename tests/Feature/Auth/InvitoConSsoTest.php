@@ -143,9 +143,9 @@ class InvitoConSsoTest extends TestCase
     public function test_l_invito_con_password_funziona_ancora(): void
     {
         $invito = $this->invita();
-        $this->post($invito, ['password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48'])->assertRedirect('/login');
+        $this->post($invito, ['password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48'])->assertRedirect('/login');
         $this->assertFalse($this->utente->fresh()->senza_password);
-        $this->post('/login', ['email' => 'ada@faro.it', 'password' => 'Montagna-Violino-Sette-48'])->assertRedirect('/dashboard');
+        $this->post('/login', ['email' => 'ada@faro.it', 'password' => 'Grandine-Specchio-Tutto-48'])->assertRedirect('/dashboard');
     }
 
     public function test_l_email_dice_come_si_attiva(): void
@@ -180,7 +180,7 @@ class InvitoConSsoTest extends TestCase
         $this->get($invito)->assertOk()->assertSee('name="password"', false);
         $this->travel(2)->minutes();
         $this->assertNotSame(200, $this->get($invito)->getStatusCode());
-        $this->post($invito, ['password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48']);
+        $this->post($invito, ['password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48']);
         $this->assertNotNull($this->utente->fresh()->invito_token);
     }
 }

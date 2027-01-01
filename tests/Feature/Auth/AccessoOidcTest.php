@@ -237,7 +237,7 @@ class AccessoOidcTest extends TestCase
 
         // Chi cambia la propria password resta collegato
         $this->collegato();
-        $this->actingAs($this->utente)->put('/user/password', ['current_password' => 'Imposta-dal-super-1', 'password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48'])
+        $this->actingAs($this->utente)->put('/user/password', ['current_password' => 'Imposta-dal-super-1', 'password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48'])
             ->assertSessionHasNoErrors();
         $this->assertFalse($vuoto());
     }

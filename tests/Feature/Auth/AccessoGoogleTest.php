@@ -318,7 +318,7 @@ class AccessoGoogleTest extends TestCase
 
         // Chi cambia la propria password resta collegato
         $utente = $this->collegato($this->utente->fresh());
-        $this->actingAs($utente)->put('/user/password', ['current_password' => $nuova, 'password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48'])
+        $this->actingAs($utente)->put('/user/password', ['current_password' => $nuova, 'password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48'])
             ->assertSessionHasNoErrors();
         $this->assertSame(self::SUB, $utente->fresh()->google_sub);
     }

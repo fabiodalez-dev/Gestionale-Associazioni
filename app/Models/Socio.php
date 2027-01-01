@@ -258,8 +258,11 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
             // Così «Password dimenticata» esclude anche chi avesse aggiunto la propria. Un sospeso entra ancora
             if ($socio->wasChanged('password_hash') || ($socio->wasChanged('stato') && ! in_array($socio->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true))) {
                 $socio->passkeys()->delete();
+                self::togliNotifichePush($socio);
             }
         });
+        // Anche nel cestino: se la scheda torna, il telefono di prima non riprende da solo a ricevere avvisi
+        static::deleted(self::togliNotifichePush(...));
 
         // Forma canonica del telefono per la ricerca globale (issue #73)
         static::saving(function (self $socio): void {
@@ -332,6 +335,12 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
                 DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
             }
         });
+    }
+
+    /** I telefoni del socio non ricevono più avvisi: chi ne ha perso uno cambia la password (#510). */
+    private static function togliNotifichePush(self $socio): void
+    {
+        IscrizionePush::allTenants()->where('socio_id', $socio->id)->delete();
     }
 
     /**

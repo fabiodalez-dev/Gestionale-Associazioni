@@ -32,12 +32,14 @@
             <i class="bi bi-download me-1"></i>CSV
         </a>
         @include('soci.modelli-esportazione._menu', ['rotta' => 'tessere.export', 'parametri' => ['anno' => $anno, 'search' => $search, 'stato' => $stato]])
+        @can('create', \App\Models\Tessera::class)
         <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#generaMassivoModal">
             <i class="bi bi-stack me-1"></i>Genera Tessere {{ $annoSociale->etichetta($annoCorrente) }}
         </button>
         <button type="button" class="btn btn-primary" id="btnNuovaTessera">
             <i class="bi bi-plus-lg me-1"></i>Nuova Tessera
         </button>
+        @endcan
     </div>
 </div>
 
@@ -137,6 +139,8 @@
     </div>
 </div>
 
+{{-- Creare o modificare: «inviare» chiede il permesso di modifica senza una tessera precisa --}}
+@canany(['create', 'inviare'], \App\Models\Tessera::class)
 {{-- Modal crea/modifica tessera --}}
 <div class="modal fade" id="tesseraModal" tabindex="-1" aria-hidden="true" aria-labelledby="tesseraModalTitle">
     <div class="modal-dialog">
@@ -220,7 +224,9 @@
         </form>
     </div>
 </div>
+@endcanany
 
+@can('create', \App\Models\Tessera::class)
 {{-- Modal generazione massiva --}}
 <div class="modal fade" id="generaMassivoModal" tabindex="-1" aria-hidden="true" aria-labelledby="generaMassivoModal-titolo">
     <div class="modal-dialog">
@@ -251,6 +257,7 @@
         </form>
     </div>
 </div>
+@endcan
 @endsection
 
 @push('scripts')
@@ -364,12 +371,14 @@
 
     // ---- Modal crea/modifica ----
     var modalEl = document.getElementById('tesseraModal');
-    var modal = window.bootstrap ? new bootstrap.Modal(modalEl) : null;
+    var modal = modalEl && window.bootstrap ? new bootstrap.Modal(modalEl) : null;
     var form = document.getElementById('tesseraForm');
     var methodField = document.getElementById('tesseraFormMethod');
     var title = document.getElementById('tesseraModalTitle');
 
-    document.getElementById('btnNuovaTessera').addEventListener('click', function() {
+    // Chi può solo modificare non ha il pulsante
+    var nuova = document.getElementById('btnNuovaTessera');
+    if (nuova) nuova.addEventListener('click', function() {
         form.action = storeUrl;
         methodField.value = 'POST';
         title.textContent = 'Nuova Tessera';

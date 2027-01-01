@@ -19,11 +19,11 @@
                     <i class="bi bi-calendar-check me-1"></i>Calendario personale
                 </a>
             @endif
-            @if (Route::has('eventi-ricorrenti.create'))
+            @can('create', \App\Models\Evento::class)
                 <a href="{{ route('eventi-ricorrenti.create') }}" class="btn btn-outline-primary">
                     <i class="bi bi-arrow-repeat me-1"></i>Nuovo evento ricorrente
                 </a>
-            @endif
+            @endcan
             <a href="{{ route('eventi.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-list-ul me-1"></i>Elenco eventi
             </a>
@@ -68,7 +68,7 @@
                                             @endif
                                         </div>
                                         @foreach ($eventiGiorno as $evento)
-                                            <a href="{{ route('eventi.index', ['edit' => $evento->id]) }}"
+                                            <a href="{{ route('eventi.index', auth()->user()?->can('update', $evento) ? ['edit' => $evento->id] : array_filter(['search' => $evento->titolo, 'lezioni' => $evento->corso_id === null ? null : 1])) }}"
                                                class="d-block text-decoration-none text-truncate small mb-1 px-1 rounded
                                                       {{ $evento->isAnnullato() ? 'bg-danger-subtle' : ($evento->stato_pubblicazione === \App\Models\Evento::STATO_PUBBLICATO ? 'bg-success-subtle' : 'bg-secondary-subtle') }}"
                                                title="{{ $evento->titolo }} — {{ $evento->data_evento->format('H:i') }}">

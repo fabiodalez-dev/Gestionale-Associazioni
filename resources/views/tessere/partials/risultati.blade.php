@@ -81,6 +81,7 @@
                             <a href="{{ route('tessere.stampa', $tessera) }}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Stampa card">
                                 <i class="bi bi-printer"></i>
                             </a>
+                            @can('update', $tessera)
                             <button type="button"
                                     class="btn btn-sm btn-outline-primary btn-edit-tessera"
                                     title="Modifica"
@@ -95,6 +96,8 @@
                                     data-update-url="{{ route('tessere.update', $tessera) }}">
                                 <i class="bi bi-pencil"></i>
                             </button>
+                            @endcan
+                            @can('delete', $tessera)
                             <form method="POST" action="{{ route('tessere.destroy', $tessera) }}" class="d-inline"
                                   data-conferma="Eliminare definitivamente la tessera {{ $tessera->numero_tessera }}?">
                                 @csrf
@@ -103,6 +106,7 @@
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>
+                            @endcan
                         </td>
                     </tr>
                 @endforeach

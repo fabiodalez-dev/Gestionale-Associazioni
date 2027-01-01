@@ -9,9 +9,11 @@
         <a href="{{ route('tessere.index') }}" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left me-1"></i>Tessere
         </a>
+        @can('create', \App\Models\TesseraTemplate::class)
         <button type="button" class="btn btn-primary" id="btnNuovoTemplate">
             <i class="bi bi-plus-lg me-1"></i>Nuovo Template
         </button>
+        @endcan
     </div>
 </div>
 
@@ -106,6 +108,7 @@
                                     </form>
                                     @endif
                                     @endcan
+                                    @can('update', $template)
                                     <button type="button" class="btn btn-sm btn-outline-primary btn-edit-template"
                                             data-titolo="{{ $template->titolo }}"
                                             data-tipo-socio-id="{{ $template->tipo_socio_id }}"
@@ -115,12 +118,15 @@
                                             data-update-url="{{ route('tessere.templates.update', $template) }}">
                                         <i class="bi bi-pencil"></i>
                                     </button>
+                                    @endcan
+                                    @can('delete', $template)
                                     <form method="POST" action="{{ route('tessere.templates.destroy', $template) }}" class="d-inline"
                                           data-conferma="{{ $template->disegno !== null || $template->disegno_bozza !== null ? 'Eliminare questo template e il disegno della tessera, con le sue immagini?' : 'Eliminare questo template?' }}">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                                     </form>
+                                    @endcan
                                 </td>
                             </tr>
                         @endforeach
@@ -131,6 +137,7 @@
     </div>
 </div>
 
+@can('create', \App\Models\TesseraTemplate::class)
 {{-- Modal crea/modifica template --}}
 <div class="modal fade" id="templateModal" tabindex="-1" aria-hidden="true" aria-labelledby="templateModalTitle">
     <div class="modal-dialog modal-lg">
@@ -173,6 +180,7 @@
         </form>
     </div>
 </div>
+@endcan
 @endsection
 
 @push('scripts')
@@ -182,12 +190,13 @@
 
     var storeUrl = @json(route('tessere.templates.store'));
     var modalEl = document.getElementById('templateModal');
-    var modal = window.bootstrap ? new bootstrap.Modal(modalEl) : null;
+    var modal = modalEl && window.bootstrap ? new bootstrap.Modal(modalEl) : null;
     var form = document.getElementById('templateForm');
     var methodField = document.getElementById('templateFormMethod');
     var title = document.getElementById('templateModalTitle');
 
-    document.getElementById('btnNuovoTemplate').addEventListener('click', function() {
+    var nuovo = document.getElementById('btnNuovoTemplate');
+    if (nuovo) nuovo.addEventListener('click', function() {
         form.action = storeUrl;
         methodField.value = 'POST';
         title.textContent = 'Nuovo Template';

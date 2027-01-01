@@ -67,14 +67,7 @@ class TesseraTemplateController extends Controller
 
     public function destroy(TesseraTemplate $template): RedirectResponse
     {
-        $user = auth()->user();
-        abort_unless(
-            $user !== null && (
-                (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin())
-                || $user->can('tessere.delete')
-            ),
-            403
-        );
+        $this->authorize('delete', $template);
 
         $template->delete();
 

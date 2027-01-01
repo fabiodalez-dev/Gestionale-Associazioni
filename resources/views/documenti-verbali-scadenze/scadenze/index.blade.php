@@ -14,9 +14,11 @@
         <a href="{{ route('scadenze.esporta-csv', request()->query()) }}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-filetype-csv me-1"></i>Esporta CSV
         </a>
+        @can('create', \App\Models\Scadenza::class)
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#scadenzaModal">
             <i class="bi bi-plus-lg me-1"></i>Nuova Scadenza
         </button>
+        @endcan
     </div>
 </div>
 
@@ -182,7 +184,7 @@
                             @endif
                         </td>
                         <td class="text-end">
-                            @if ($scadenza->isAttiva())
+                            @if ($scadenza->isAttiva() && auth()->user()?->can('complete', $scadenza))
                                 <form method="POST" action="{{ route('scadenze.completa', $scadenza) }}" class="d-inline"
                                       data-conferma="Segnare questa scadenza come completata?">
                                     @csrf
@@ -191,10 +193,13 @@
                                     </button>
                                 </form>
                             @endif
+                            @can('update', $scadenza)
                             <a href="{{ route('scadenze.index', array_merge(request()->query(), ['edit' => $scadenza->id])) }}"
                                class="btn btn-sm btn-outline-warning" title="Modifica">
                                 <i class="bi bi-pencil"></i>
                             </a>
+                            @endcan
+                            @can('delete', $scadenza)
                             <form method="POST" action="{{ route('scadenze.destroy', $scadenza) }}" class="d-inline"
                                   data-conferma="Sei sicuro di voler eliminare questa scadenza?">
                                 @csrf
@@ -203,6 +208,7 @@
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>
+                            @endcan
                         </td>
                     </tr>
                 @empty
@@ -222,6 +228,7 @@
     @endif
 </div>
 
+@if ($conModulo)
 {{-- Modal create/edit (pattern legacy: ?edit=<uuid> precompila e auto-apre) --}}
 <div class="modal fade" id="scadenzaModal" tabindex="-1" aria-labelledby="scadenzaModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -319,8 +326,10 @@
         </div>
     </div>
 </div>
+@endif
 @endsection
 
+@if ($conModulo)
 @push('scripts')
 <script @cspNonce>
     document.addEventListener('DOMContentLoaded', function () {
@@ -330,3 +339,4 @@
     });
 </script>
 @endpush
+@endif

@@ -20,7 +20,16 @@ class TesseraTemplatePolicy
 
     public function update(Utente $utente, TesseraTemplate $template): bool
     {
-        return $utente->can('tessere.update')
-            && ($utente->associazione_id === null || $template->associazione_id === $utente->associazione_id);
+        return $utente->can('tessere.update') && $this->stessoTenant($utente, $template);
+    }
+
+    public function delete(Utente $utente, TesseraTemplate $template): bool
+    {
+        return $utente->can('tessere.delete') && $this->stessoTenant($utente, $template);
+    }
+
+    private function stessoTenant(Utente $utente, TesseraTemplate $template): bool
+    {
+        return $utente->associazione_id === null || $template->associazione_id === $utente->associazione_id;
     }
 }

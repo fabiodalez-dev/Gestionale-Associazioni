@@ -70,7 +70,7 @@ class E2eFixtureCommand extends Command
 {
     protected $signature = 'e2e:fixture {azione} {--email=} {--password=} {--titolo=} {--capienza=} {--prezzo=0} {--posti-prenotati=0} {--passato=0} {--evento=}
         {--richiede-approvazione=0} {--iscrizioni-chiuse=0} {--apertura-futura=0}
-        {--tessera=} {--scaduta=0} {--senza-tessera=0} {--in-attesa=0} {--con-quota=0} {--tessera-anno-rinnovo=0}
+        {--tessera=} {--scaduta=0} {--sola-carica=0} {--senza-tessera=0} {--in-attesa=0} {--con-quota=0} {--tessera-anno-rinnovo=0}
         {--aperte=} {--modalita=} {--intro=} {--config=}
         {--genera-tessera=0} {--motivo=}
         {--solo-soci=0} {--socio=} {--quota=} {--codice-fiscale=} {--data-nascita=} {--quota-scadenza=}
@@ -1566,7 +1566,8 @@ class E2eFixtureCommand extends Command
 
     /**
      * Operatore con la carica di tesoriere. Con --scaduta=1 il tempo per il
-     * doppio fattore è già finito (l'obbligo si accende dalla pagina).
+     * doppio fattore è già finito (l'obbligo si accende dalla pagina); con
+     * --sola-carica=1 non ha anche i permessi dell'operatore.
      *
      * @return array{email: string}
      */
@@ -1581,7 +1582,7 @@ class E2eFixtureCommand extends Command
             'associazione_id' => Utente::where('email', 'admin-e2e@example.com')->firstOrFail()->associazione_id,
             'attivo' => true,
         ]);
-        $utente->syncRoles([Utente::RUOLO_OPERATORE, 'tesoriere']);
+        $utente->syncRoles($this->option('sola-carica') ? ['tesoriere'] : [Utente::RUOLO_OPERATORE, 'tesoriere']);
         if ($this->option('scaduta')) {
             $utente->forceFill(['obbligo_2fa_dal' => now()->subDays(20)])->save();
         }

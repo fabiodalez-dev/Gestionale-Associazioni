@@ -16,9 +16,11 @@
             <i class="bi bi-trash3 me-1"></i>Cestino
         </a>
         @endif
+        @can('create', \App\Models\Documento::class)
         <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
             <i class="bi bi-upload me-1"></i>Carica Documento
         </button>
+        @endcan
     </div>
 </div>
 
@@ -222,6 +224,7 @@
     @endcan
 @endforeach
 
+@can('create', \App\Models\Documento::class)
 {{-- Modal upload --}}
 <div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">
     <div class="modal-dialog">
@@ -270,6 +273,7 @@
         </div>
     </div>
 </div>
+@endcan
 @endsection
 
 @push('scripts')
@@ -312,7 +316,8 @@
 
         // Riapri il modal se l'upload ha errori di validazione
         @if ($errors->hasAny(['document_file', 'categoria', 'descrizione']))
-            new bootstrap.Modal(document.getElementById('uploadModal')).show();
+            const carica = document.getElementById('uploadModal');
+            if (carica) new bootstrap.Modal(carica).show();
         @endif
     });
 </script>

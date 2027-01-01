@@ -116,7 +116,9 @@
                 @foreach (app(\App\Plugin\Agganci::class)->visibili(\App\Plugin\Agganci::SCHEDA_SOCIO, ['socio' => $socio->id]) as $voce)
                     <a href="{{ $voce['url'] }}" class="btn btn-outline-secondary"><i class="bi {{ $voce['icona'] }}"></i>{{ $voce['titolo'] }}</a>
                 @endforeach
+                @can('update', $socio)
                 <a href="{{ route('soci.edit', $socio) }}" class="btn btn-primary"><i class="bi bi-pencil"></i>Modifica</a>
+                @endcan
             </div>
         </div>
     @php
@@ -380,6 +382,7 @@
                 // sportivo (stessi nomi di campo) né array da una richiesta manomessa
                 $vecchioDocumento = fn (string $campo): string => ! in_array(old('_form'), ['tesseramento_sportivo', 'iscrizione_corso', 'carnet', 'quota', 'pagamento_quota'], true) && is_string(old($campo)) ? old($campo) : '';
             @endphp
+            @can('update', $socio)
             <form method="POST" action="{{ route('soci.documenti.store', $socio) }}" enctype="multipart/form-data" class="row g-2 align-items-end mb-4">
                 @csrf
                 <div class="col-md-4">
@@ -431,6 +434,7 @@
                     <button type="submit" class="btn btn-primary w-100"><i class="bi bi-upload me-1"></i>Carica</button>
                 </div>
             </form>
+            @endcan
 
             @if ($socio->documenti->isEmpty())
                 <p class="text-muted">Nessun documento caricato.</p>
@@ -477,12 +481,14 @@
                                                 </form>
                                             @endcan
                                         @endif
+                                        @if (auth()->user()?->can('update', $socio) && auth()->user()->can('delete', $documento))
                                         <form method="POST" action="{{ route('soci.documenti.destroy', [$socio, $documento]) }}" class="d-inline"
                                               data-conferma="Eliminare definitivamente questo documento?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
                                         </form>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

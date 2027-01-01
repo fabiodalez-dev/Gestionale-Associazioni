@@ -15,6 +15,7 @@
                     <i class="bi bi-calendar3 me-1"></i>Calendario
                 </a>
             @endif
+            @can('create', \App\Models\Evento::class)
             @if (Route::has('eventi-ricorrenti.create'))
                 <a href="{{ route('eventi-ricorrenti.create') }}" class="btn btn-outline-primary">
                     <i class="bi bi-arrow-repeat me-1"></i>Evento ricorrente
@@ -23,6 +24,7 @@
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#eventoModal" id="btnNuovoEvento">
                 <i class="bi bi-plus-lg me-1"></i>Nuovo Evento
             </button>
+            @endcan
         </div>
     </div>
 
@@ -169,10 +171,13 @@
                                                 <i class="bi bi-box-arrow-up-right"></i>
                                             </a>
                                         @endif
+                                        @can('update', $evento)
                                         <a href="{{ route('eventi.index', array_filter(['edit' => $evento->id, 'search' => $search])) }}"
                                            class="btn btn-outline-secondary" title="Modifica">
                                             <i class="bi bi-pencil"></i>
                                         </a>
+                                        @endcan
+                                        @can('delete', $evento)
                                         <form method="POST" action="{{ route('eventi.destroy', $evento) }}" class="d-inline"
                                               data-conferma="Eliminare questo evento?">
                                             @csrf
@@ -182,6 +187,7 @@
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         </form>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>
@@ -209,6 +215,7 @@
     </div>
 
     {{-- Modale crea/modifica evento --}}
+    @if ($conModulo)
     <div class="modal fade" id="eventoModal" tabindex="-1" aria-labelledby="eventoModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <form method="POST"
@@ -459,8 +466,10 @@
             </form>
         </div>
     </div>
+    @endif
 @endsection
 
+@if ($conModulo)
 @push('scripts')
     <script @cspNonce>
         document.addEventListener('DOMContentLoaded', function () {
@@ -480,3 +489,4 @@
         });
     </script>
 @endpush
+@endif

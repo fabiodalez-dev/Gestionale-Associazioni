@@ -57,6 +57,7 @@
         .recent-item .ri-name { flex: 1; font-weight: 500; }
         .recent-item .ri-time { color: #888; font-size: .85rem; }
     </style>
+    @include('partials.contorno-tastiera')
     @include('partials.pwa')
 </head>
 <body>
@@ -314,29 +315,30 @@
                     var col = document.createElement('div');
                     col.className = 'col-sm-6 col-lg-4';
 
-                    var card = document.createElement('div');
-                    card.className = 'card event-card' + (isToday ? ' today' : '');
-                    card.tabIndex = 0;
+                    // Un pulsante vero: si sceglie anche con Invio e Spazio, e dentro ammette solo <span>
+                    var card = document.createElement('button');
+                    card.type = 'button';
+                    card.className = 'card event-card w-100 text-start' + (isToday ? ' today' : '');
                     card.dataset.id = ev.id;
                     card.dataset.name = ev.titolo;
 
-                    var body = document.createElement('div');
-                    body.className = 'card-body';
+                    var body = document.createElement('span');
+                    body.className = 'card-body d-block w-100';
 
-                    var title = document.createElement('h5');
-                    title.className = 'card-title';
+                    var title = document.createElement('span');
+                    title.className = 'card-title h5 d-block';
                     title.textContent = ev.titolo;
                     body.appendChild(title);
 
-                    var dateLine = document.createElement('p');
-                    dateLine.className = 'card-text text-muted mb-1';
+                    var dateLine = document.createElement('span');
+                    dateLine.className = 'card-text d-block text-muted mb-1';
                     dateLine.innerHTML = '<i class="bi bi-calendar me-1"></i>';
                     dateLine.appendChild(document.createTextNode(formatDateTime(ev.data_evento)));
                     body.appendChild(dateLine);
 
                     if (ev.luogo) {
-                        var locLine = document.createElement('p');
-                        locLine.className = 'card-text text-muted mb-0';
+                        var locLine = document.createElement('span');
+                        locLine.className = 'card-text d-block text-muted mb-0';
                         locLine.innerHTML = '<i class="bi bi-geo-alt me-1"></i>';
                         locLine.appendChild(document.createTextNode(ev.luogo));
                         body.appendChild(locLine);

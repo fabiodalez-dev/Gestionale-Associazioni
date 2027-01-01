@@ -268,6 +268,8 @@ class ModelliEsportazioneTest extends TestCase
 
     public function test_tessere_e_tesseramenti_una_riga_ciascuno(): void
     {
+        // La stagione 2026 dei tesseramenti è quella in corso, e la tessera scaduta è di prima
+        $this->travelTo('2026-10-15 10:00:00');
         $this->attivaAsd($this->associazione);
         $socio = $this->socio(['cognome' => 'Rossi']);
         $vecchia = Tessera::factory()->scaduta()->create(['socio_id' => $socio->id, 'numero_tessera' => '0001']);

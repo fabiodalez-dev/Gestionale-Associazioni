@@ -59,6 +59,8 @@ class StoricoTesseramentoTest extends RinnoviTestCase
 
     public function test_timeline_per_anno_con_tessere_quote_e_presenze(): void
     {
+        // A gennaio l'evento di un mese fa è dell'anno prima
+        $this->travelTo('2026-06-15 10:00:00');
         $this->configuraTenant();
         $socio = $this->creaSocio();
         $this->popolaStorico($socio);

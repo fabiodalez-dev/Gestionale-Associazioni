@@ -23,37 +23,16 @@
                         @csrf
                         @method('PATCH')
 
-                        {{-- Campi in sola lettura --}}
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label">Nome</label>
-                                <input type="text" class="form-control" value="{{ $socio->nome }}" disabled>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Cognome</label>
-                                <input type="text" class="form-control" value="{{ $socio->cognome }}" disabled>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Email</label>
-                                <input type="email" class="form-control" value="{{ $socio->email }}" disabled>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Numero socio</label>
-                                <input type="text" class="form-control" value="{{ $socio->numero_socio }}" disabled>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Data di nascita</label>
-                                <input type="text" class="form-control" value="{{ $socio->data_nascita?->format('d/m/Y') }}" disabled>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Data iscrizione</label>
-                                <input type="text" class="form-control" value="{{ $socio->data_iscrizione?->format('d/m/Y') }}" disabled>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Stato</label>
-                                <input type="text" class="form-control" value="{{ $socio->stato }}" disabled>
-                            </div>
-                        </div>
+                        {{-- Dati da leggere, non campi: ogni valore ha la sua etichetta anche per i lettori di schermo (#513) --}}
+                        <dl class="kv mb-3">
+                            <dt>Nome</dt><dd>{{ $socio->nome }}</dd>
+                            <dt>Cognome</dt><dd>{{ $socio->cognome }}</dd>
+                            <dt>Email</dt><dd>{{ $socio->email ?: '—' }}</dd>
+                            <dt>Numero socio</dt><dd>{{ $socio->numero_socio ?: '—' }}</dd>
+                            <dt>Data di nascita</dt><dd>{{ $socio->data_nascita?->format('d/m/Y') ?? '—' }}</dd>
+                            <dt>Data iscrizione</dt><dd>{{ $socio->data_iscrizione?->format('d/m/Y') ?? '—' }}</dd>
+                            <dt>Stato</dt><dd>{{ $socio->stato }}</dd>
+                        </dl>
 
                         <hr>
 

@@ -28,7 +28,7 @@
     <table>
         <tr><th>Data</th><th>Metodo</th><th class="num">Importo</th></tr>
         @foreach ($donatore['donazioni'] as $donazione)
-            <tr><td>{{ $donazione->pagata_at?->format('d/m/Y') }}</td><td>{{ $metodi[$donazione->gateway] ?? $donazione->gateway }}</td><td class="num">{{ $euro($donazione->importo) }}</td></tr>
+            <tr><td>{{ \App\Support\OraItaliana::di($donazione->pagata_at)?->format('d/m/Y') }}</td><td>{{ $metodi[$donazione->gateway] ?? $donazione->gateway }}</td><td class="num">{{ $euro($donazione->importo) }}</td></tr>
         @endforeach
         <tr class="totale"><td colspan="2">Totale con mezzi tracciabili</td><td class="num">{{ $euro($donatore['tracciabile']) }}</td></tr>
         @if ($donatore['contanti'] > 0)<tr><td colspan="2">Contanti, senza diritto a detrazione o deduzione</td><td class="num">{{ $euro($donatore['contanti']) }}</td></tr>@endif

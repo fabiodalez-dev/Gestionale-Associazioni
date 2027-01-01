@@ -9,6 +9,7 @@ use App\Models\ElencoTrasparenza;
 use App\Models\IndicatoreProgetto;
 use App\Models\VoceTrasparenza;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
@@ -175,7 +176,7 @@ class TrasparenzaController extends Controller
                     : 'altro',
                 'titolo' => (string) $documento->nome_file,
                 'descrizione' => (string) $documento->descrizione,
-                'pubblicato_il' => $documento->created_at?->toDateString(),
+                'pubblicato_il' => OraItaliana::di($documento->created_at)?->toDateString(),
                 'dimensione_kb' => $documento->dimensione_kb,
                 'url' => route('pubblico.trasparenza.download', [$associazione->slug, $documento->id]),
             ]])

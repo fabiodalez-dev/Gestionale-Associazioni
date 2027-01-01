@@ -4,6 +4,7 @@ namespace App\Services\Economia;
 
 use App\Models\Associazione;
 use App\Models\Donazione;
+use App\Support\OraItaliana;
 use App\Support\ScorporoIva;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -68,10 +69,10 @@ class TracciatoErogazioni
     public function rimborsi(string $associazioneId, int $anno): Collection
     {
         return Donazione::allTenants()->where('associazione_id', $associazioneId)->pagate()
-            ->whereYear('rimborsata_il', $anno)->whereYear('pagata_at', '<', $anno)
+            ->whereYear('rimborsata_il', $anno)->where('pagata_at', '<', OraItaliana::anno($anno)[0])
             ->where('no_precompilata', false)->whereNotNull('donatore_codice_fiscale')->get()
             ->filter(fn (Donazione $d) => $d->isTracciabile() && self::personaFisica($d->donatore_codice_fiscale))
-            ->groupBy(fn (Donazione $d) => $d->donatore_codice_fiscale.'|'.$d->pagata_at?->year)
+            ->groupBy(fn (Donazione $d) => $d->donatore_codice_fiscale.'|'.OraItaliana::di($d->pagata_at)?->year)
             ->map(fn (Collection $sue, string $chiave) => ['codice_fiscale' => explode('|', $chiave)[0], 'anno' => (int) explode('|', $chiave)[1], 'importo' => self::euroInteri($sue)])
             ->reject(fn (array $r) => $r['importo'] <= 0)->values();
     }

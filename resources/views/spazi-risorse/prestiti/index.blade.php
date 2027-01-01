@@ -55,7 +55,7 @@
                             <td>{{ $p->restituzione_prevista->format('d/m/Y') }}</td>
                             <td>
                                 @if (! $p->isAttivo())
-                                    <span class="badge bg-secondary">Restituito {{ $p->restituito_at->format('d/m/Y') }}</span>
+                                    <span class="badge bg-secondary">Restituito {{ \App\Support\OraItaliana::di($p->restituito_at)->format('d/m/Y') }}</span>
                                 @elseif ($p->isInRitardo())
                                     <span class="badge bg-danger">In ritardo</span>
                                 @else

@@ -74,7 +74,7 @@
                         @if ($dichiarazioni !== null)
                             <td>
                                 @if (($dichiarazioni[$carica->socio_id] ?? null) !== null)
-                                    <a href="{{ route('conflitti.index', ['anno' => $annoDichiarazioni]) }}" class="badge bg-success text-decoration-none" title="Presentata il {{ $dichiarazioni[$carica->socio_id]->dichiarata_at?->format('d/m/Y') }}">Dichiarato</a>
+                                    <a href="{{ route('conflitti.index', ['anno' => $annoDichiarazioni]) }}" class="badge bg-success text-decoration-none" title="Presentata il {{ \App\Support\OraItaliana::di($dichiarazioni[$carica->socio_id]->dichiarata_at)?->format('d/m/Y') }}">Dichiarato</a>
                                 @else
                                     <a href="{{ route('conflitti.index', ['anno' => $annoDichiarazioni]) }}" class="badge bg-warning text-dark text-decoration-none">Mancante</a>
                                 @endif

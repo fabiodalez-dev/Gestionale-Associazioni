@@ -55,7 +55,7 @@
                     <dt class="col-sm-3">Convocazione</dt>
                     <dd class="col-sm-9">
                         @if ($riunione->convocazione_inviata_at)
-                            <span class="text-success"><i class="bi bi-check-circle me-1"></i>Inviata il {{ $riunione->convocazione_inviata_at->format('d/m/Y H:i') }}</span>
+                            <span class="text-success"><i class="bi bi-check-circle me-1"></i>Inviata il {{ \App\Support\OraItaliana::di($riunione->convocazione_inviata_at)?->format('d/m/Y H:i') }}</span>
                         @else
                             <span class="text-muted">Non ancora inviata</span>
                         @endif
@@ -126,7 +126,7 @@
                             {{-- Voto online in corso (issue #8) --}}
                             <div class="alert alert-info py-2 mb-0">
                                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                                    <span><strong>Voto {{ $votazione->segreta ? 'segreto' : 'palese' }} aperto</strong> dalle {{ $votazione->aperta_at->format('H:i') }} — <span class="tabular">{{ $votazione->votanti_count }}</span> voti ricevuti online</span>
+                                    <span><strong>Voto {{ $votazione->segreta ? 'segreto' : 'palese' }} aperto</strong> dalle {{ \App\Support\OraItaliana::di($votazione->aperta_at)?->format('H:i') }} — <span class="tabular">{{ $votazione->votanti_count }}</span> voti ricevuti online</span>
                                 </div>
                                 <form method="POST" action="{{ route('riunioni.voto-online.chiudi', [$riunione, $votazione]) }}" class="row g-2 align-items-end"
                                       data-conferma="Chiudere il voto e calcolare l'esito?">
@@ -147,7 +147,7 @@
                                     <strong>{{ ucfirst($votazione->esito) }}</strong>
                                     — Favorevoli {{ $votazione->favorevoli }}, Contrari {{ $votazione->contrari }}, Astenuti {{ $votazione->astenuti }}
                                     @if ($votazione->note)<div class="small mt-1">{{ $votazione->note }}</div>@endif
-                                    @if ($votazione->isOnline())<div class="small mt-1">Voto online {{ $votazione->segreta ? 'segreto' : 'palese' }}, chiuso alle {{ $votazione->chiusa_at?->format('H:i') }}.</div>@endif
+                                    @if ($votazione->isOnline())<div class="small mt-1">Voto online {{ $votazione->segreta ? 'segreto' : 'palese' }}, chiuso alle {{ \App\Support\OraItaliana::di($votazione->chiusa_at)?->format('H:i') }}.</div>@endif
                                 </span>
                                 @if ($riunione->isSvolta() && ! $votazione->isOnline() && $puntoAmmissioni !== $i)
                                     <button type="button" class="btn btn-sm btn-outline-dark"
@@ -204,7 +204,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                             <div>
                                 <div><strong>{{ $delega->delegante?->nome_completo }}</strong> delega <strong>{{ $delega->delegato?->nome_completo }}</strong></div>
-                                <small class="text-muted">{{ $delega->origine === 'area_soci' ? 'Dall\'area soci' : 'Registrata dalla segreteria' }} il {{ $delega->created_at?->format('d/m/Y H:i') }}</small>
+                                <small class="text-muted">{{ $delega->origine === 'area_soci' ? 'Dall\'area soci' : 'Registrata dalla segreteria' }} il {{ \App\Support\OraItaliana::di($delega->created_at)?->format('d/m/Y H:i') }}</small>
                             </div>
                             @if ($riunione->stato === 'pianificata')
                                 <form method="POST" action="{{ route('riunioni.deleghe.destroy', [$riunione, $delega]) }}" data-conferma="Revocare la delega?">
@@ -368,7 +368,7 @@
                 <div class="card-header"><i class="bi bi-people me-2"></i>Aventi diritto</div>
                 <div class="card-body">
                     @if ($riunione->aventi_diritto_at)
-                        <p class="mb-2"><strong class="tabular">{{ $quorum['aventi_diritto'] }}</strong> soci con diritto di voto, elenco calcolato il {{ $riunione->aventi_diritto_at->format('d/m/Y H:i') }}.</p>
+                        <p class="mb-2"><strong class="tabular">{{ $quorum['aventi_diritto'] }}</strong> soci con diritto di voto, elenco calcolato il {{ \App\Support\OraItaliana::di($riunione->aventi_diritto_at)?->format('d/m/Y H:i') }}.</p>
                     @else
                         <p class="text-muted mb-2">L'elenco non è ancora stato calcolato.</p>
                     @endif

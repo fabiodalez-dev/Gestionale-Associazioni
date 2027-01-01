@@ -20,7 +20,7 @@
                 @if ($revisione->isAperta())
                     <span class="badge bg-success">Aperta</span>
                 @else
-                    <span class="badge bg-secondary">Chiusa il {{ $revisione->chiusa_at?->format('d/m/Y H:i') }}</span>
+                    <span class="badge bg-secondary">Chiusa il {{ \App\Support\OraItaliana::di($revisione->chiusa_at)?->format('d/m/Y H:i') }}</span>
                     @if ($revisione->esito_mancanti === \App\Models\RevisioneInventario::MANCANTI_SEGNATI_PERSI)
                         <span class="badge bg-dark">Mancanti tolti dall'inventario</span>
                     @endif
@@ -170,7 +170,7 @@
                     <span class="badge bg-{{ $coloriEsito[$l->esito] ?? 'secondary' }}">{{ \App\Http\Controllers\SpaziRisorse\RevisioneInventarioController::etichetta($l->esito) }}</span>
                     <code>{{ $l->codice }}</code>
                     <span class="flex-grow-1">{{ $l->riga?->nome }}</span>
-                    <span class="text-muted">{{ $l->sorgente }} · {{ $l->created_at?->format('H:i') }}</span>
+                    <span class="text-muted">{{ $l->sorgente }} · {{ \App\Support\OraItaliana::di($l->created_at)?->format('H:i') }}</span>
                 </li>
             @endforeach
         </ul>

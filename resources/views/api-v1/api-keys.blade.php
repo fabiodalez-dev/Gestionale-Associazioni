@@ -105,7 +105,7 @@
                                         <span class="badge bg-danger">Disattivata</span>
                                     @endif
                                 </td>
-                                <td>{{ $chiave->ultimo_utilizzo?->format('d/m/Y H:i') ?? 'Mai' }}</td>
+                                <td>{{ \App\Support\OraItaliana::di($chiave->ultimo_utilizzo)?->format('d/m/Y H:i') ?? 'Mai' }}</td>
                                 <td>
                                     @if ($chiave->scadenza)
                                         <span class="{{ $chiave->scadenza->lt(\App\Support\OraItaliana::giorno()) ? 'text-danger fw-semibold' : '' }}">
@@ -185,7 +185,7 @@
                                         <span class="badge bg-secondary">{{ $ability }}</span>
                                     @endforeach
                                 </td>
-                                <td>{{ $token->last_used_at?->format('d/m/Y H:i') ?? 'Mai' }}</td>
+                                <td>{{ \App\Support\OraItaliana::di($token->last_used_at)?->format('d/m/Y H:i') ?? 'Mai' }}</td>
                                 <td>
                                     @if ($token->expires_at)
                                         <span class="{{ $token->expires_at->isPast() ? 'text-danger fw-semibold' : '' }}">{{ $token->expires_at->format('d/m/Y') }}</span>

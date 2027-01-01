@@ -18,7 +18,7 @@
         <div class="alert alert-warning">{{ __('Nessuna segnalazione con questo codice.') }}</div>
     @elseif ($segnalazione)
         <div class="card mb-4"><div class="card-body">
-            <h2 class="h5">{{ __('La tua segnalazione del :data', ['data' => $segnalazione->created_at?->format('d/m/Y')]) }}</h2>
+            <h2 class="h5">{{ __('La tua segnalazione del :data', ['data' => \App\Support\OraItaliana::di($segnalazione->created_at)?->format('d/m/Y')]) }}</h2>
             <p>{{ __('Stato: :stato.', ['stato' => __(\App\Models\SegnalazioneSafeguarding::STATI[$segnalazione->stato] ?? '')]) }}</p>
             <p class="mb-0" style="white-space: pre-line">{{ $segnalazione->risposta ?: __('Non c\'è ancora una risposta.') }}</p>
         </div></div>

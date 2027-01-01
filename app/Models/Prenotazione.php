@@ -181,21 +181,25 @@ class Prenotazione extends Model implements Pagabile
     {
         $pagata = 'COALESCE(prenotazioni.pagata_at, (SELECT MAX(p.pagato_at) FROM pagamenti_prenotazione p WHERE p.prenotazione_id = prenotazioni.id))';
 
+        // I giorni della tutela sono italiani, il pagamento è un istante UTC
+        $tutele = Tutela::forAssociazione($account->associazione_id)->where('account_id', $account->id)->get();
+
         return $query->where('prenotazioni.associazione_id', $account->associazione_id)
             ->whereRaw("{$pagata} IS NOT NULL")
             ->where('prenotazioni.importo_totale', '>', 0)
             ->where(fn (Builder $chi) => $chi->where('prenotazioni.pagata_da_account_id', $account->id)
                 ->orWhere(fn (Builder $q) => $q->whereNull('prenotazioni.pagata_da_account_id')
                     ->where('prenotazioni.account_id', $account->id)
-                    ->whereNotNull('prenotazioni.socio_tutelato_id')
-                    ->whereExists(Tutela::forAssociazione($account->associazione_id)
-                        ->where('tutele.account_id', $account->id)
-                        ->whereColumn('tutele.socio_id', 'prenotazioni.socio_tutelato_id')
-                        ->whereRaw("DATE(tutele.valida_dal) <= DATE({$pagata})")
-                        ->where(fn (Builder $t) => $t->whereNull('tutele.valida_al')
-                            ->orWhereRaw("DATE(tutele.valida_al) >= DATE({$pagata})"))
-                        ->where(fn (Builder $t) => $t->whereNull('tutele.revocata_at')
-                            ->orWhereRaw("tutele.revocata_at >= {$pagata}")))));
+                    ->where(function (Builder $valide) use ($tutele, $pagata): void {
+                        $valide->whereRaw('1 = 0');
+                        foreach ($tutele as $tutela) {
+                            [$dal, $al] = OraItaliana::periodo($tutela->valida_dal, $tutela->valida_al ?? $tutela->valida_dal);
+                            $valide->orWhere(fn (Builder $t) => $t->where('prenotazioni.socio_tutelato_id', $tutela->socio_id)
+                                ->whereRaw("{$pagata} >= ?", [$dal])
+                                ->when($tutela->valida_al !== null, fn (Builder $q) => $q->whereRaw("{$pagata} <= ?", [$al]))
+                                ->when($tutela->revocata_at !== null, fn (Builder $q) => $q->whereRaw("{$pagata} <= ?", [$tutela->revocata_at])));
+                        }
+                    })));
     }
 
     /** @return BelongsTo<Socio, $this> */
@@ -517,13 +521,16 @@ class Prenotazione extends Model implements Pagabile
      * acconti e saldi versati delle altre, meno i rimborsi fatti.
      *
      * @param  Builder<self>  $prenotazioni
-     * @param  array{0: \DateTimeInterface, 1: \DateTimeInterface}|null  $periodo
+     * @param  array{0: \DateTimeInterface, 1: \DateTimeInterface}|null  $periodo  primo e ultimo giorno, in Italia
      */
     public static function incassato(Builder $prenotazioni, ?array $periodo = null): float
     {
-        return round((float) (clone $prenotazioni)->whereNotNull('pagata_at')->when($periodo, fn ($q) => $q->whereBetween('pagata_at', $periodo))
+        // I rimborsi hanno solo il giorno, gli incassi l'istante
+        $istanti = $periodo === null ? null : OraItaliana::periodo(...$periodo);
+
+        return round((float) (clone $prenotazioni)->whereNotNull('pagata_at')->when($istanti, fn ($q) => $q->whereBetween('pagata_at', $istanti))
             ->whereDoesntHave('pagamenti')->sum('importo_totale')
-            + (float) PagamentoPrenotazione::query()->whereNotNull('pagato_at')->when($periodo, fn ($q) => $q->whereBetween('pagato_at', $periodo))
+            + (float) PagamentoPrenotazione::query()->whereNotNull('pagato_at')->when($istanti, fn ($q) => $q->whereBetween('pagato_at', $istanti))
                 ->whereIn('prenotazione_id', (clone $prenotazioni)->select('prenotazioni.id'))->sum('importo')
             - (float) RimborsoPrenotazione::query()->where('stato', RimborsoPrenotazione::FATTO)->when($periodo, fn ($q) => $q->whereDate('rimborsato_il', '>=', $periodo[0])->whereDate('rimborsato_il', '<=', $periodo[1]))
                 ->whereIn('prenotazione_id', (clone $prenotazioni)->select('prenotazioni.id'))->sum('importo'), 2);

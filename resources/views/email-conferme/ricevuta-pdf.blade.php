@@ -48,11 +48,11 @@
     </div>
 
     <div class="numero">
-        Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} &mdash; emessa il {{ $ricevuta->emessa_at?->format('d/m/Y') ?? \App\Support\OraItaliana::oggi()->format('d/m/Y') }}
+        Ricevuta n. {{ $ricevuta->numero }}/{{ $ricevuta->anno }} &mdash; emessa il {{-- Ristampata, ha la stessa data della prima volta e della pagina del QR --}}{{ ($verifica->data_documento ?? \App\Support\OraItaliana::di($ricevuta->emessa_at) ?? \App\Support\OraItaliana::oggi())->format('d/m/Y') }}
     </div>
 
     @if (! empty($verifica) && $verifica->isAnnullato())
-        <p class="nota-fiscale"><strong>Ricevuta annullata{{ $verifica->annullato_at ? ' il '.$verifica->annullato_at->format('d/m/Y') : '' }}: non vale più come attestazione di pagamento.</strong></p>
+        <p class="nota-fiscale"><strong>Ricevuta annullata{{ $verifica->annullato_at ? ' il '.\App\Support\OraItaliana::di($verifica->annullato_at)?->format('d/m/Y') : '' }}: non vale più come attestazione di pagamento.</strong></p>
     @endif
 
     <p>

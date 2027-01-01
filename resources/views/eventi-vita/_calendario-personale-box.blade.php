@@ -23,9 +23,9 @@
             </a>
         @elseif ($tokenAttivo)
             <p class="small mb-3">
-                Indirizzo attivo, creato il {{ $tokenAttivo->created_at?->format('d/m/Y') }}.
+                Indirizzo attivo, creato il {{ \App\Support\OraItaliana::di($tokenAttivo->created_at)?->format('d/m/Y') }}.
                 @if ($tokenAttivo->last_used_at)
-                    Ultima sincronizzazione: {{ $tokenAttivo->last_used_at->format('d/m/Y H:i') }}.
+                    Ultima sincronizzazione: {{ \App\Support\OraItaliana::di($tokenAttivo->last_used_at)?->format('d/m/Y H:i') }}.
                 @else
                     Non ancora usato.
                 @endif

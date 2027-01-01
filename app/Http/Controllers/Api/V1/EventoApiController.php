@@ -159,7 +159,8 @@ class EventoApiController extends Controller
             'evento' => $this->riga($evento),
             ...($this->puo($request, 'eventi.partecipanti:read') ? ['partecipanti' => $partecipanti->map(fn (EventoPartecipante $p) => [
                 'stato_partecipazione' => $p->stato_partecipazione,
-                'data_conferma' => $p->data_conferma?->format('Y-m-d H:i:s'),
+                // Ora italiana, come data_evento qui sopra
+                'data_conferma' => OraItaliana::di($p->data_conferma)?->format('Y-m-d H:i:s'),
                 'socio_id' => $p->socio_id,
                 // nome/cognome/numero_socio arrivano dalla join su soci:
                 // attributi dinamici, non colonne di eventi_partecipanti.

@@ -21,11 +21,11 @@
     <div class="header">
         <h1>{{ $associazione?->nome ?? 'Associazione' }} — {{ $revisione->nome }}</h1>
         <div class="muted">
-            Aperta il {{ $revisione->created_at?->format('d/m/Y H:i') }}@if ($revisione->apertaDa) da {{ $revisione->apertaDa->nome }} {{ $revisione->apertaDa->cognome }}@endif.
+            Aperta il {{ \App\Support\OraItaliana::di($revisione->created_at)?->format('d/m/Y H:i') }}@if ($revisione->apertaDa) da {{ $revisione->apertaDa->nome }} {{ $revisione->apertaDa->cognome }}@endif.
             @if ($revisione->isAperta())
                 Revisione ancora aperta: i dati possono cambiare.
             @else
-                Chiusa il {{ $revisione->chiusa_at?->format('d/m/Y H:i') }}@if ($revisione->chiusaDa) da {{ $revisione->chiusaDa->nome }} {{ $revisione->chiusaDa->cognome }}@endif.
+                Chiusa il {{ \App\Support\OraItaliana::di($revisione->chiusa_at)?->format('d/m/Y H:i') }}@if ($revisione->chiusaDa) da {{ $revisione->chiusaDa->nome }} {{ $revisione->chiusaDa->cognome }}@endif.
                 {{ $revisione->esito_mancanti === \App\Models\RevisioneInventario::MANCANTI_SEGNATI_PERSI ? 'I pezzi mancanti sono stati tolti dall\'inventario.' : 'Nessuna modifica all\'inventario per i pezzi mancanti.' }}
             @endif
             @if ($revisione->sede) Sede: {{ $revisione->sede->nome }}.@endif

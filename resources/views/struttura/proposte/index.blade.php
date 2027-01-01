@@ -81,7 +81,7 @@
                     <td class="small">{{ \App\Models\Proposta::DESTINATARI[$proposta->destinatario] ?? $proposta->destinatario }}</td>
                     <td class="text-center tabular">{{ $proposta->adesioni_count }}</td>
                     <td><span class="badge bg-{{ $statoColore[$proposta->stato] ?? 'secondary' }}">{{ $proposta->statoLabel() }}</span></td>
-                    <td class="small text-muted">{{ $proposta->created_at?->format('d/m/Y') }}</td>
+                    <td class="small text-muted">{{ \App\Support\OraItaliana::di($proposta->created_at)?->format('d/m/Y') }}</td>
                 </tr>
             @empty
                 <tr><td colspan="5" class="text-center text-muted py-4">Nessuna proposta.</td></tr>

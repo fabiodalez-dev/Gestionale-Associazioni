@@ -8,6 +8,7 @@ use App\Models\ImportazioneErrore;
 use App\Models\Socio;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -74,7 +75,7 @@ class ImportazioneController extends Controller
         Annota::esportazione(Socio::class, 'Righe scartate di un\'importazione', $importazione->errori()->distinct()->count('riga'));
 
         $intestazioni = $importazione->intestazioni ?? [];
-        $nomeFile = 'errori-import-'.$importazione->created_at?->format('Ymd-His').'.csv';
+        $nomeFile = 'errori-import-'.OraItaliana::di($importazione->created_at)?->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($importazione, $intestazioni): void {
             $out = fopen('php://output', 'w');

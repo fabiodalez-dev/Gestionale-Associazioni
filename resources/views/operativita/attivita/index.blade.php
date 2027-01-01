@@ -90,7 +90,7 @@
                                     <div class="small text-muted">{{ \Illuminate\Support\Str::limit($item->descrizione, 120) }}</div>
                                 @endif
                                 @if ($item->isCompletata() && $item->completata_at)
-                                    <div class="small text-success">Completata il {{ $item->completata_at->format('d/m/Y H:i') }}</div>
+                                    <div class="small text-success">Completata il {{ \App\Support\OraItaliana::di($item->completata_at)?->format('d/m/Y H:i') }}</div>
                                 @endif
                             </td>
                             <td>

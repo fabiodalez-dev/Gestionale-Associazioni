@@ -19,7 +19,7 @@
                         <i class="bi bi-file-earmark me-1"></i>{{ \App\Http\Controllers\AllegatiController::nomeAllegato($allegato) }}
                     </a>
                     <span class="d-flex align-items-center gap-2 text-nowrap">
-                        <span class="small text-muted">{{ $allegato->human_readable_size }} · {{ $allegato->created_at?->format('d/m/Y') }}</span>
+                        <span class="small text-muted">{{ $allegato->human_readable_size }} · {{ \App\Support\OraItaliana::di($allegato->created_at)?->format('d/m/Y') }}</span>
                         @if ($modello instanceof \App\Models\Riunione && $modello->isAssemblea() && $allegato->mime_type === 'application/pdf' && auth()->user()?->can('update', $modello))
                             @php $visibile = $allegato->getCustomProperty(\App\Models\Riunione::PER_I_PARTECIPANTI) === true; @endphp
                             <form method="POST" action="{{ route('riunioni.documenti.mostra', [$modello, $allegato->id]) }}" @unless ($visibile) data-conferma="Mostrare questo documento a tutti i convocati in area soci?" @endunless>

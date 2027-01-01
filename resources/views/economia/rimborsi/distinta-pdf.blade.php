@@ -26,7 +26,7 @@
     <p>
         Volontario: <strong>{{ $socio?->nome_completo }}</strong>{{ $socio?->numero_socio ? ', socio n. '.$socio->numero_socio : '' }}<br>
         Attività: {{ $rimborso->descrizione }}<br>
-        Richiesta del {{ $rimborso->created_at?->format('d/m/Y') }}{{ $rimborso->su_carta ? ', registrata dalla segreteria: la dichiarazione è sul modulo firmato dal volontario' : ', inviata dal volontario dall\'area soci con la dichiarazione degli artt. 46 e 76 D.P.R. 445/2000' }}.
+        Richiesta del {{ \App\Support\OraItaliana::di($rimborso->created_at)?->format('d/m/Y') }}{{ $rimborso->su_carta ? ', registrata dalla segreteria: la dichiarazione è sul modulo firmato dal volontario' : ', inviata dal volontario dall\'area soci con la dichiarazione degli artt. 46 e 76 D.P.R. 445/2000' }}.
     </p>
     <table>
         <thead><tr><th>Data</th><th>Spesa</th><th>Prova</th><th class="num">Importo</th></tr></thead>
@@ -49,8 +49,8 @@
     <p>
         @switch ($rimborso->stato)
             @case ('richiesto') Da approvare. @break
-            @case ('rifiutato') Rifiutata il {{ $rimborso->deciso_il?->format('d/m/Y') }}{{ $rimborso->deciso ? ' da '.$rimborso->deciso->nome_completo : '' }}: {{ $rimborso->motivazione }} @break
-            @default Approvata il {{ $rimborso->deciso_il?->format('d/m/Y') }}{{ $rimborso->deciso ? ' da '.$rimborso->deciso->nome_completo : '' }}.
+            @case ('rifiutato') Rifiutata il {{ \App\Support\OraItaliana::di($rimborso->deciso_il)?->format('d/m/Y') }}{{ $rimborso->deciso ? ' da '.$rimborso->deciso->nome_completo : '' }}: {{ $rimborso->motivazione }} @break
+            @default Approvata il {{ \App\Support\OraItaliana::di($rimborso->deciso_il)?->format('d/m/Y') }}{{ $rimborso->deciso ? ' da '.$rimborso->deciso->nome_completo : '' }}.
         @endswitch
         @if ($rimborso->stato === 'pagato')<br>Pagata il {{ $rimborso->pagato_il?->format('d/m/Y') }}{{ $metodo ? ', '.mb_strtolower($metodo) : '' }}.@endif
     </p>

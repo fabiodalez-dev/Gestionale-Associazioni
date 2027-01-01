@@ -158,7 +158,7 @@
                                         <b>{{ $accesso->email_tentata ?: 'Utente' }}</b>
                                         {{ match ($accesso->esito) { \App\Models\Accesso::ESITO_LOGIN => 'ha effettuato l\'accesso', \App\Models\Accesso::ESITO_LOGOUT => 'è uscito', default => 'accesso non riuscito' } }}
                                     </div>
-                                    <div class="who-sub">{{ $accesso->associazione?->nome ?? 'Piattaforma' }} · {{ $accesso->created_at?->locale('it')->diffForHumans() }}</div>
+                                    <div class="who-sub">{{ $accesso->associazione?->nome ?? 'Piattaforma' }} · {{ \App\Support\OraItaliana::di($accesso->created_at)?->locale('it')->diffForHumans() }}</div>
                                 </div>
                             </div>
                         </li>

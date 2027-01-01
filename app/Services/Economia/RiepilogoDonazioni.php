@@ -5,6 +5,7 @@ namespace App\Services\Economia;
 use App\Models\Associazione;
 use App\Models\Donazione;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ class RiepilogoDonazioni
     public function donatori(string $associazioneId, int $anno): Collection
     {
         $donazioni = Donazione::allTenants()->where('associazione_id', $associazioneId)->pagate()
-            ->whereYear('pagata_at', $anno)
+            ->whereBetween('pagata_at', OraItaliana::anno($anno))
             // Rimborsata nello stesso anno: come se non fosse mai arrivata
             ->where(fn ($q) => $q->whereNull('rimborsata_il')->orWhereYear('rimborsata_il', '>', $anno))
             ->orderBy('pagata_at')->get();

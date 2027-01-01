@@ -29,7 +29,7 @@
                         <td><strong>{{ $verbale->titolo }}</strong></td>
                         <td>{{ $verbale->data_riunione->format('d/m/Y') }}</td>
                         <td><span class="badge bg-info text-dark">{{ $verbale->tipo_riunione }}</span></td>
-                        <td>{{ $verbale->deleted_at?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($verbale->deleted_at)?->format('d/m/Y H:i') }}</td>
                         <td class="text-end">
                             <form method="POST" action="{{ route('verbali.ripristina', $verbale->id) }}" class="d-inline">
                                 @csrf

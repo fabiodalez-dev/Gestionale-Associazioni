@@ -145,7 +145,7 @@
                                         {{ $p->stato_partecipazione }}
                                     </span>
                                 </td>
-                                <td>{{ $p->data_conferma?->format('d/m/Y H:i') ?? '-' }}</td>
+                                <td>{{ \App\Support\OraItaliana::di($p->data_conferma)?->format('d/m/Y H:i') ?? '-' }}</td>
                                 <td>
                                     @if ($p->note)
                                         <span class="d-inline-block text-truncate" style="max-width: 150px;" title="{{ $p->note }}">{{ $p->note }}</span>

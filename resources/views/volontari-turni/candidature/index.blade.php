@@ -18,7 +18,7 @@
     <tbody>
         @forelse ($candidature as $candidatura)
             <tr><td>{{ $candidatura->nome_completo }}@if ($candidatura->minorenne()) <span class="badge bg-info text-dark">Minorenne</span>@endif</td>
-                <td>{{ $candidatura->posizione }}</td><td>{{ $candidatura->created_at?->format('d/m/Y') }}</td><td>{{ \App\Models\CandidaturaVolontario::STATI[$candidatura->stato] }}</td>
+                <td>{{ $candidatura->posizione }}</td><td>{{ \App\Support\OraItaliana::di($candidatura->created_at)?->format('d/m/Y') }}</td><td>{{ \App\Models\CandidaturaVolontario::STATI[$candidatura->stato] }}</td>
                 <td class="text-end"><a href="{{ route('volontari.candidature.show', $candidatura) }}" class="btn btn-outline-primary">Apri</a></td></tr>
         @empty
             <tr><td colspan="5" class="text-center text-muted py-4">Nessuna candidatura. Per riceverne metti una mansione sul sito, da <a href="{{ route('mansioni.index') }}">Mansioni</a>.</td></tr>

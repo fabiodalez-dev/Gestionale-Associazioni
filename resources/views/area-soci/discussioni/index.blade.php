@@ -28,7 +28,7 @@
                 <h2 class="h6 mb-1">{{ $spazio->nome }}</h2>
                 <span class="small text-muted">
                     {{ $spazio->discussioni_count }} {{ $spazio->discussioni_count === 1 ? 'discussione' : 'discussioni' }}
-                    @if ($spazio->discussioni_max_ultima_attivita_at) · ultima attività {{ \Illuminate\Support\Carbon::parse($spazio->discussioni_max_ultima_attivita_at)->format('d/m/Y') }}@endif
+                    @if ($spazio->discussioni_max_ultima_attivita_at) · ultima attività {{ \App\Support\OraItaliana::di(\Illuminate\Support\Carbon::parse($spazio->discussioni_max_ultima_attivita_at))->format('d/m/Y') }}@endif
                 </span>
             </div>
             @if ($spazio->descrizione)<p class="small text-muted mb-0">{{ $spazio->descrizione }}</p>@endif

@@ -222,7 +222,7 @@ class PresenzeSedeController extends Controller
         $ultimi = PresenzaSede::query()
             ->with(['socio:id,nome,cognome,numero_socio', 'sede:id,nome'])
             ->when($sede !== null, fn ($q) => $q->where('sede_id', $sede?->id))
-            ->whereBetween('entrata_at', [$da->copy()->startOfDay(), $a->copy()->endOfDay()])
+            ->whereBetween('entrata_at', OraItaliana::periodo($da, $a))
             ->orderByDesc('entrata_at')
             ->limit(50)
             ->get();

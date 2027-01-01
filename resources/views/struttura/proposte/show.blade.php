@@ -15,7 +15,7 @@
         <div class="card mb-4">
             <div class="card-body">
                 <div class="small text-muted mb-2">
-                    Presentata da <strong>{{ $proposta->proponente?->nome_completo }}</strong> il {{ $proposta->created_at?->format('d/m/Y') }}
+                    Presentata da <strong>{{ $proposta->proponente?->nome_completo }}</strong> il {{ \App\Support\OraItaliana::di($proposta->created_at)?->format('d/m/Y') }}
                     · {{ \App\Models\Proposta::CATEGORIE[$proposta->categoria] ?? $proposta->categoria }}
                 </div>
                 <div style="white-space: pre-line">{{ $proposta->testo }}</div>
@@ -34,7 +34,7 @@
                 @foreach ($proposta->adesioni as $adesione)
                     <li class="list-group-item d-flex justify-content-between small">
                         <span>{{ $adesione->socio?->nome_completo }}</span>
-                        <span class="text-muted">{{ $adesione->created_at?->format('d/m/Y') }}</span>
+                        <span class="text-muted">{{ \App\Support\OraItaliana::di($adesione->created_at)?->format('d/m/Y') }}</span>
                     </li>
                 @endforeach
             </ul>

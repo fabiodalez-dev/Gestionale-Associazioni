@@ -109,7 +109,7 @@ class DonazioneAdminController extends Controller
     {
         $this->authorize('update', $donazione);
 
-        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after_or_equal:'.($donazione->pagata_at?->toDateString() ?? 'today')]]);
+        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after_or_equal:'.(OraItaliana::di($donazione->pagata_at)?->toDateString() ?? OraItaliana::oggi()->toDateString())]]);
         $donazioni->rimborsa($donazione, $dati['data'], (string) $request->user()?->getAuthIdentifier());
 
         return redirect()->route('donazioni.index')->with('success', 'Rimborso registrato. Il denaro va restituito dal conto o dal circuito di pagamento.');

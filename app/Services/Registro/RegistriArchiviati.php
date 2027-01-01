@@ -139,7 +139,7 @@ class RegistriArchiviati
         $uguale = $this->copie($tipo, $anno)->first(fn (RegistroArchiviato $r): bool => $r->contenuto === $contenuto && $r->verifica?->isAnnullato() === false
             && ($tipo === RegistroArchiviato::PROTOCOLLO || $r->created_at?->gte(OraItaliana::mezzanotte())));
         if ($uguale !== null) {
-            throw ValidationException::withMessages(['registro' => 'C\'è già una copia uguale, archiviata il '.$uguale->created_at?->format('d/m/Y').'.']);
+            throw ValidationException::withMessages(['registro' => 'C\'è già una copia uguale, archiviata il '.OraItaliana::di($uguale->created_at)?->format('d/m/Y').'.']);
         }
     }
 

@@ -108,7 +108,7 @@ class VerificaBigliettoTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Biglietto già utilizzato');
-        $response->assertSee('14:30');
+        $response->assertSee('16:30');
         $response->assertSee('10/06/2026');
     }
 

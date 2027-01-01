@@ -96,7 +96,7 @@
                                 <span class="text-muted">—</span>
                             @endif
                         </td>
-                        <td>{{ $documento->created_at?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($documento->created_at)?->format('d/m/Y H:i') }}</td>
                         <td class="text-end">
                             <a href="{{ route('documenti-socio.download', $documento) }}" class="btn btn-sm btn-outline-primary" title="Scarica">
                                 <i class="bi bi-download"></i>

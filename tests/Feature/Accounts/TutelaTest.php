@@ -15,6 +15,7 @@ use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -276,6 +277,21 @@ class TutelaTest extends TestCase
         $tutela->update(['valida_al' => null]);
         $this->minore->update(['data_nascita' => OraItaliana::giorno()->subYears(18)]);
         $this->get($url)->assertOk();
+    }
+
+    /** La tutela vale dal 1° al 31 marzo, in giorni italiani: il pagamento è segnato in UTC. */
+    #[TestWith(['2027-02-28 22:59:59', false])]
+    #[TestWith(['2027-02-28 23:30:00', true])]
+    #[TestWith(['2027-03-31 21:30:00', true])]
+    #[TestWith(['2027-03-31 22:30:00', false])]
+    public function test_la_ricevuta_segue_i_giorni_italiani_della_tutela(string $pagata, bool $sua): void
+    {
+        $this->tutela(['valida_dal' => '2027-03-01', 'valida_al' => '2027-03-31']);
+        $prenotazione = $this->prenotazioneDelTutore(['pagata_at' => $pagata]);
+        $this->assertSame($sua, Prenotazione::query()->pagateDa($this->tutore)->whereKey($prenotazione->id)->exists());
+
+        // Un altro account senza tutele non vede niente
+        $this->assertFalse(Prenotazione::query()->pagateDa(Account::factory()->create(['associazione_id' => $this->associazione->id]))->exists());
     }
 
     public function test_un_pagamento_successivo_alla_revoca_non_da_la_ricevuta_all_ex_tutore(): void

@@ -38,7 +38,7 @@
                             @if ($prenotazione->checkin_at !== null)
                                 {{-- Ingresso già iniziato (es. il socio con la tessera): restano gli altri posti --}}
                                 <p><strong>{{ __('Posti ancora da far entrare:') }}</strong> {{ $prenotazione->postiDaEntrare() }}
-                                    <span class="text-muted small">({{ __('già entrati: :posti, alle :ora', ['posti' => $prenotazione->posti_entrati, 'ora' => $prenotazione->checkin_at->format('H:i')]) }})</span>
+                                    <span class="text-muted small">({{ __('già entrati: :posti, alle :ora', ['posti' => $prenotazione->posti_entrati, 'ora' => \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('H:i')]) }})</span>
                                 </p>
                             @endif
                             <p><strong>{{ __('Codice:') }}</strong> {{ $prenotazione->codice }}</p>
@@ -48,8 +48,8 @@
                         <i class="bi bi-exclamation-circle-fill status-icon text-warning"></i>
                         <h4 class="mt-3 text-warning">{{ __('Biglietto già utilizzato') }}</h4>
                         <p class="text-muted">
-                            {{ __('Check-in effettuato alle') }} <strong>{{ $prenotazione->checkin_at?->format('H:i') }}</strong>
-                            {{ __('del :data.', ['data' => $prenotazione->checkin_at?->format('d/m/Y')]) }}
+                            {{ __('Check-in effettuato alle') }} <strong>{{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('H:i') }}</strong>
+                            {{ __('del :data.', ['data' => \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('d/m/Y')]) }}
                         </p>
                         <hr>
                         <div class="text-start">

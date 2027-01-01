@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\DocumentoVerificabile;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\OraItaliana;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -77,7 +78,7 @@ class VerificaDocumentoController extends Controller
                 'importo' => $documento->importo,
                 'ore' => $documento->ore,
                 'impronta' => $documento->impronta,
-                'annullato_il' => $documento->annullato_at?->toDateString(),
+                'annullato_il' => OraItaliana::di($documento->annullato_at)?->toDateString(),
             ],
         ], 200, self::NOINDEX, JSON_UNESCAPED_UNICODE);
     }

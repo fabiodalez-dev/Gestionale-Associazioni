@@ -17,7 +17,7 @@
         </p>
 
         @if ($dichiarazione)
-            <div class="alert alert-success">Hai presentato la dichiarazione il {{ $dichiarazione->dichiarata_at->format('d/m/Y') }}. Puoi aggiornarla se qualcosa cambia.</div>
+            <div class="alert alert-success">Hai presentato la dichiarazione il {{ \App\Support\OraItaliana::di($dichiarazione->dichiarata_at)?->format('d/m/Y') }}. Puoi aggiornarla se qualcosa cambia.</div>
         @endif
 
         <form method="POST" action="{{ route('area-soci.dichiarazione-interessi.store') }}" class="card card-body mb-4">

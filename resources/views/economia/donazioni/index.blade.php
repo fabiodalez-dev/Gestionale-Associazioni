@@ -95,7 +95,7 @@
         <tbody>
             @forelse ($donazioni as $donazione)
                 <tr>
-                    <td>{{ ($donazione->pagata_at ?? $donazione->created_at)?->format('d/m/Y H:i') }}</td>
+                    <td>{{ \App\Support\OraItaliana::di($donazione->pagata_at ?? $donazione->created_at)?->format($donazione->pagata_at?->isStartOfDay() ? 'd/m/Y' : 'd/m/Y H:i') }}</td>
                     <td>
                         {{ $donazione->anonimo ? 'Anonimo' : ($donazione->donatore_nome ?: '—') }}
                         @if ($donazione->anonimo && filled($donazione->donatore_nome))

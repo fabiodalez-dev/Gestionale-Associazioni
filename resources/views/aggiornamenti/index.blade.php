@@ -191,7 +191,7 @@
                         <tbody>
                             @forelse ($storico as $log)
                                 <tr>
-                                    <td class="small text-nowrap">{{ $log->avviato_at?->format('d/m/Y H:i') }}</td>
+                                    <td class="small text-nowrap">{{ \App\Support\OraItaliana::di($log->avviato_at)?->format('d/m/Y H:i') }}</td>
                                     <td class="small">v{{ $log->from_version }} &rarr; v{{ $log->to_version }}</td>
                                     <td>
                                         @php

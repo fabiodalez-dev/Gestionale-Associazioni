@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Services\Esportazione\EsportaAssociazione;
 use App\Services\Esportazione\MappaDati;
 use App\Services\Sistema\CronDiRiserva;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,7 +74,7 @@ class EsportazioneController extends Controller
 
         return response()->download(
             Storage::disk('local')->path($esportazione->cartella().'/'.$parti[$numero - 1]['nome']),
-            str($associazione->nome)->slug()->limit(60, '').'-'.$esportazione->created_at?->format('Y-m-d').'-'.$numero.'-di-'.count($parti).'.zip',
+            str($associazione->nome)->slug()->limit(60, '').'-'.OraItaliana::di($esportazione->created_at)?->format('Y-m-d').'-'.$numero.'-di-'.count($parti).'.zip',
             ['Content-Type' => 'application/zip'],
         );
     }

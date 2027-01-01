@@ -184,7 +184,7 @@ class RicevutaService
                 if (RimborsoPrenotazione::fatto((string) array_values($origine)[0])) {
                     return null;
                 }
-                $pagataIl = $parziale->pagato_at ?? $prenotazione?->pagata_at;
+                $pagataIl = OraItaliana::di($parziale->pagato_at ?? $prenotazione?->pagata_at);
                 if ($prenotazione === null || $pagataIl === null || (float) $prenotazione->importo_totale <= 0) {
                     return null;
                 }
@@ -247,7 +247,8 @@ class RicevutaService
                 if ($donazione === null || ! $donazione->isPagata() || $donazione->pagata_at === null || $donazione->rimborsata_il !== null || blank($donazione->donatore_nome)) {
                     return null;
                 }
-                $anno = (int) $donazione->pagata_at->year;
+                $pagataIl = OraItaliana::di($donazione->pagata_at);
+                $anno = (int) $pagataIl->year;
                 $numero = $this->prossimoNumero($donazione->associazione_id, $anno);
                 $raccolta = $donazione->raccolta()->withoutGlobalScopes()->value('nome');
 
@@ -262,7 +263,7 @@ class RicevutaService
                     'intestatario_codice_fiscale' => $donazione->donatore_codice_fiscale,
                     'tipo_quota' => mb_substr('Donazione'.($raccolta !== null ? ' per «'.$raccolta.'»' : ''), 0, 100),
                     'metodo_pagamento' => $donazione->gateway,
-                    'data_pagamento' => $donazione->pagata_at->toDateString(),
+                    'data_pagamento' => $pagataIl->toDateString(),
                     'riferimento_transazione' => $donazione->transaction_id,
                     'nota_fiscale' => $donazione->isTracciabile() ? ($testo !== '' ? $testo : null) : 'Donazione in contanti, senza diritto a detrazione o deduzione.',
                     // Non quello delle quote, che la dice non valida ai fini fiscali

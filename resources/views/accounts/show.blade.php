@@ -68,15 +68,15 @@
                         <dt class="col-sm-4">Telefono</dt>
                         <dd class="col-sm-8">{{ $account->telefono ?: '-' }}</dd>
                         <dt class="col-sm-4">Registrato il</dt>
-                        <dd class="col-sm-8">{{ $account->created_at?->format('d/m/Y H:i') }}</dd>
+                        <dd class="col-sm-8">{{ \App\Support\OraItaliana::di($account->created_at)?->format('d/m/Y H:i') }}</dd>
                         <dt class="col-sm-4">Ultimo accesso</dt>
-                        <dd class="col-sm-8">{{ $account->ultimo_accesso_at?->format('d/m/Y H:i') ?: '-' }}</dd>
+                        <dd class="col-sm-8">{{ \App\Support\OraItaliana::di($account->ultimo_accesso_at)?->format('d/m/Y H:i') ?: '-' }}</dd>
                         <dt class="col-sm-4">Privacy accettata</dt>
-                        <dd class="col-sm-8">{{ $account->privacy_accettata_at?->format('d/m/Y H:i') ?: '-' }}</dd>
+                        <dd class="col-sm-8">{{ \App\Support\OraItaliana::di($account->privacy_accettata_at)?->format('d/m/Y H:i') ?: '-' }}</dd>
                         <dt class="col-sm-4">Richiesta socio</dt>
                         <dd class="col-sm-8">
                             @if ($account->richiesta_socio_at)
-                                {{ $account->richiesta_socio_at->format('d/m/Y H:i') }}
+                                {{ \App\Support\OraItaliana::di($account->richiesta_socio_at)?->format('d/m/Y H:i') }}
                                 @if (! $account->socio_id)
                                     <span class="badge bg-warning text-dark ms-1">Pendente</span>
                                 @endif
@@ -198,7 +198,7 @@
                                 </td>
                                 <td>
                                     @if ($prenotazione->checkin_at)
-                                        <span class="text-success">{{ $prenotazione->checkin_at->format('d/m/Y H:i') }}</span>
+                                        <span class="text-success">{{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('d/m/Y H:i') }}</span>
                                     @else
                                         <span class="text-muted">-</span>
                                     @endif

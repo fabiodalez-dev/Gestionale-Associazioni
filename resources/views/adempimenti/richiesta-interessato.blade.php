@@ -26,7 +26,7 @@
         </div>
         <h2 class="h5 mt-4">Risposta</h2>
         <div class="row g-2">
-            <div class="col-md-6"><label class="form-label" for="chiusa_il">Risposto il</label><input type="date" class="form-control" id="chiusa_il" name="chiusa_il" value="{{ old('chiusa_il', $richiesta->chiusa_il?->format('Y-m-d')) }}"></div>
+            <div class="col-md-6"><label class="form-label" for="chiusa_il">Risposto il</label><input type="date" class="form-control" id="chiusa_il" name="chiusa_il" value="{{ old('chiusa_il', \App\Support\OraItaliana::di($richiesta->chiusa_il)?->format('Y-m-d')) }}"></div>
             <div class="col-md-6"><label class="form-label" for="esito">Esito</label><select class="form-select" id="esito" name="esito"><option value="">Ancora aperta</option>@foreach (\App\Models\RichiestaInteressato::ESITI as $codice => $nome)<option value="{{ $codice }}" @selected(old('esito', $richiesta->esito) === $codice)>{{ $nome }}</option>@endforeach</select></div>
             <div class="col-12"><label class="form-label" for="risposta">Cosa hai risposto</label><textarea class="form-control" id="risposta" name="risposta" rows="4" maxlength="5000">{{ old('risposta', $richiesta->risposta) }}</textarea></div>
             @if ($richiesta->tipo === 'limitazione')

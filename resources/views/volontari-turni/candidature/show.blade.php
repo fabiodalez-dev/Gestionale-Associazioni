@@ -9,14 +9,14 @@
 </div>
 <div class="card mb-4"><div class="card-body">
     <dl class="row mb-0">
-        <dt class="col-sm-3">Arrivata il</dt><dd class="col-sm-9">{{ $candidatura->created_at?->format('d/m/Y') }}</dd>
+        <dt class="col-sm-3">Arrivata il</dt><dd class="col-sm-9">{{ \App\Support\OraItaliana::di($candidatura->created_at)?->format('d/m/Y') }}</dd>
         <dt class="col-sm-3">Email</dt><dd class="col-sm-9 text-break"><a href="mailto:{{ $candidatura->email }}">{{ $candidatura->email }}</a></dd>
         @if ($candidatura->telefono)<dt class="col-sm-3">Telefono</dt><dd class="col-sm-9"><a href="tel:{{ $candidatura->telefono }}">{{ $candidatura->telefono }}</a></dd>@endif
         <dt class="col-sm-3">Data di nascita</dt><dd class="col-sm-9">{{ $candidatura->data_nascita->format('d/m/Y') }}</dd>
         @if ($candidatura->tutore_nome)<dt class="col-sm-3">Genitore o tutore</dt><dd class="col-sm-9 text-break">{{ $candidatura->tutore_nome }}, <a href="tel:{{ $candidatura->tutore_telefono }}">{{ $candidatura->tutore_telefono }}</a>, <a href="mailto:{{ $candidatura->tutore_email }}">{{ $candidatura->tutore_email }}</a></dd>@endif
         @if ($candidatura->messaggio)<dt class="col-sm-3">Messaggio</dt><dd class="col-sm-9 text-break" style="white-space: pre-line">{{ $candidatura->messaggio }}</dd>@endif
         @if (! $candidatura->aperta())
-            <dt class="col-sm-3">Decisa il</dt><dd class="col-sm-9">{{ $candidatura->decisa_il?->format('d/m/Y') }}</dd>
+            <dt class="col-sm-3">Decisa il</dt><dd class="col-sm-9">{{ \App\Support\OraItaliana::di($candidatura->decisa_il)?->format('d/m/Y') }}</dd>
             @if ($candidatura->note)<dt class="col-sm-3">Note</dt><dd class="col-sm-9 text-break" style="white-space: pre-line">{{ $candidatura->note }}</dd>@endif
         @endif
         @if ($scheda !== null)

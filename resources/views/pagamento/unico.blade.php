@@ -11,7 +11,7 @@
     @endif
 
     @if ($pagamento->incassato_il !== null)
-        <div class="alert alert-success" role="status">{{ __('Pagamento ricevuto il :data. Le ricevute sono nella scheda di ogni quota.', ['data' => $pagamento->incassato_il->format('d/m/Y')]) }}</div>
+        <div class="alert alert-success" role="status">{{ __('Pagamento ricevuto il :data. Le ricevute sono nella scheda di ogni quota.', ['data' => \App\Support\OraItaliana::di($pagamento->incassato_il)?->format('d/m/Y')]) }}</div>
     @elseif ($result === 'success')
         {{-- Il ritorno dal gateway è solo informativo: conferma la notifica del gateway --}}
         <div class="alert alert-info" role="status">{{ __('Stiamo aspettando la conferma del pagamento. Riceverai un\'email: non pagare di nuovo.') }}</div>

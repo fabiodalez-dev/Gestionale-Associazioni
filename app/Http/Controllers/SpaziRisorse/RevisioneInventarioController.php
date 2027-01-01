@@ -16,6 +16,7 @@ use App\Models\Utente;
 use App\Services\SpaziRisorse\RevisioneChiusaException;
 use App\Services\SpaziRisorse\RevisioneInventario as RevisioneService;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -301,7 +302,7 @@ class RevisioneInventarioController extends Controller
 
     private function nomeFile(RevisioneInventario $revisione): string
     {
-        return 'revisione-inventario-'.$revisione->created_at?->format('Ymd').'-'.substr($revisione->id, 0, 8);
+        return 'revisione-inventario-'.OraItaliana::di($revisione->created_at)?->format('Ymd').'-'.substr($revisione->id, 0, 8);
     }
 
     private function utente(Request $request): ?Utente

@@ -31,7 +31,7 @@
                 <tr>
                     <td>{{ $socio->nome_completo }}</td>
                     <td>{{ $socio->cariche->pluck('ruolo')->unique()->join(', ') }}</td>
-                    <td>{{ $dichiarazione?->dichiarata_at?->format('d/m/Y') ?? '—' }}</td>
+                    <td>{{ \App\Support\OraItaliana::di($dichiarazione?->dichiarata_at)?->format('d/m/Y') ?? '—' }}</td>
                     <td>
                         @if (! $dichiarazione)
                             Non presentata

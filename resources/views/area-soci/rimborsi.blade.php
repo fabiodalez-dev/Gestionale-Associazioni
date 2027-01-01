@@ -24,7 +24,7 @@
     <h2 class="h5">Le mie richieste</h2>
     @forelse ($rimborsi as $rimborso)
         <div class="card mb-2"><div class="card-body d-flex justify-content-between flex-wrap gap-2">
-            <div>{{ $rimborso->descrizione }}<div class="small text-muted">{{ $rimborso->created_at?->format('d/m/Y') }}@if ($rimborso->motivazione) · {{ $rimborso->motivazione }}@endif</div></div>
+            <div>{{ $rimborso->descrizione }}<div class="small text-muted">{{ \App\Support\OraItaliana::di($rimborso->created_at)?->format('d/m/Y') }}@if ($rimborso->motivazione) · {{ $rimborso->motivazione }}@endif</div></div>
             <div class="text-end">€ {{ number_format((float) $rimborso->totale, 2, ',', '.') }}<div class="small text-muted">{{ ['richiesto' => 'In attesa', 'approvato' => 'Approvato, da pagare', 'rifiutato' => 'Rifiutato', 'pagato' => 'Pagato il '.$rimborso->pagato_il?->format('d/m/Y')][$rimborso->stato] }}</div>
                 @if ($rimborso->tipo === \App\Models\RimborsoSpese::TIPO_SPESE)<a class="small" href="{{ route('area-soci.rimborsi.distinta', $rimborso) }}"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Nota spese in PDF</a>@endif
             </div>

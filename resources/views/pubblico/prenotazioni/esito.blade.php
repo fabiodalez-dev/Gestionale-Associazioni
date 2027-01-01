@@ -157,7 +157,7 @@
                     @else
                         <h2 class="h5 mt-3">{{ __('Prenotazione annullata') }}</h2>
                         @if ($prenotazione->annullata_at !== null)
-                            <p class="text-muted mb-0">{{ __('Annullata il :data.', ['data' => $prenotazione->annullata_at->format('d/m/Y H:i')]) }}</p>
+                            <p class="text-muted mb-0">{{ __('Annullata il :data.', ['data' => \App\Support\OraItaliana::di($prenotazione->annullata_at)?->format('d/m/Y H:i')]) }}</p>
                         @endif
                     @endif
                 </div>

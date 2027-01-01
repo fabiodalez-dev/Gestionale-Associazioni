@@ -61,7 +61,7 @@ class DocumentoVerificaService
             'associazione_id' => $ricevuta->associazione_id,
             'nominativo_abbreviato' => $ricevuta->donazione_id !== null ? $this->donatore($ricevuta) : self::nominativoAbbreviato($nome, $cognome),
             'riferimento' => $ricevuta->numero.'/'.$ricevuta->anno,
-            'data_documento' => ($ricevuta->emessa_at ?? now())->toDateString(),
+            'data_documento' => OraItaliana::di($ricevuta->emessa_at ?? now())->toDateString(),
             'importo' => $ricevuta->importo,
         ]);
     }

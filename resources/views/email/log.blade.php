@@ -64,7 +64,7 @@
             <tbody>
                 @forelse ($logs as $log)
                     <tr>
-                        <td>{{ $log->sent_at?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($log->sent_at)?->format('d/m/Y H:i') }}</td>
                         <td>
                             {{ $log->to_email }}
                             @if ($log->socio)

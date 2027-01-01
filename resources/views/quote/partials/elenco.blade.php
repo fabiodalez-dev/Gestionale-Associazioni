@@ -54,7 +54,7 @@
                     @endunless
                     <td>
                         <div class="text-body">{{ $quota->tipo }} {{ $quota->annoScritto() }}@include('quote.partials.categoria', ['quota' => $quota])</div>
-                        <div class="who-sub">{{ $quota->isAnnullata() ? 'annullata il '.$quota->annullata_at->format('d/m/Y').(filled($quota->motivo_annullamento) ? ': '.$quota->motivo_annullamento : '') : ($quota->data_pagamento ? 'pagata il '.$quota->data_pagamento->format('d/m/Y') : 'scade il '.$quota->data_scadenza?->format('d/m/Y')) }}</div>
+                        <div class="who-sub">{{ $quota->isAnnullata() ? 'annullata il '.\App\Support\OraItaliana::di($quota->annullata_at)?->format('d/m/Y').(filled($quota->motivo_annullamento) ? ': '.$quota->motivo_annullamento : '') : ($quota->data_pagamento ? 'pagata il '.$quota->data_pagamento->format('d/m/Y') : 'scade il '.$quota->data_scadenza?->format('d/m/Y')) }}</div>
                     </td>
                     <td>
                         @if ($metodo)
@@ -94,7 +94,7 @@
                 <div class="mt-2 d-flex justify-content-between align-items-center">
                     <div>
                         <span class="fw-semibold text-body">{{ $euro((float) $quota->importo) }}</span>
-                        <span class="small text-muted ms-2">@if ($quota->isAnnullata())annullata il {{ $quota->annullata_at->format('d/m/Y') }}{{ filled($quota->motivo_annullamento) ? ': '.$quota->motivo_annullamento : '' }}@else scad. {{ $quota->data_scadenza?->format('d/m/Y') }}@endif</span>
+                        <span class="small text-muted ms-2">@if ($quota->isAnnullata())annullata il {{ \App\Support\OraItaliana::di($quota->annullata_at)?->format('d/m/Y') }}{{ filled($quota->motivo_annullamento) ? ': '.$quota->motivo_annullamento : '' }}@else scad. {{ $quota->data_scadenza?->format('d/m/Y') }}@endif</span>
                     </div>
                     <div>
                         @include('quote.partials.azioni', ['quota' => $quota, 'stato' => $stato, 'hasOnlineGateway' => $hasOnlineGateway, 'asdAttiva' => $asdAttiva, 'daSocio' => $daSocio])

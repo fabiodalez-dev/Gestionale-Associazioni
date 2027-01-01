@@ -43,7 +43,7 @@
                         <div>Restituito il {{ $rimborso->rimborsato_il?->format('d/m/Y') }} con {{ RimborsoPrenotazione::METODI[$rimborso->metodo] ?? $rimborso->metodo }}@if ($rimborso->online_id)<span class="text-break"> ({{ $rimborso->online_id }})</span>@endif</div>
                     @endif
                     @if (filled($rimborso->nota))<div>{{ $rimborso->nota }}</div>@endif
-                    @if ($rimborso->chiuso_at)<div class="text-muted">Chiuso da {{ $rimborso->chiusoDa?->nome_completo ?? 'utente eliminato' }} il {{ $rimborso->chiuso_at->format('d/m/Y H:i') }}</div>@endif
+                    @if ($rimborso->chiuso_at)<div class="text-muted">Chiuso da {{ $rimborso->chiusoDa?->nome_completo ?? 'utente eliminato' }} il {{ \App\Support\OraItaliana::di($rimborso->chiuso_at)?->format('d/m/Y H:i') }}</div>@endif
                 </div>
                 <div class="fs-5 fw-semibold text-nowrap">€ {{ $importo }}</div>
             </div>

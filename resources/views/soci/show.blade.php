@@ -256,7 +256,7 @@
                         <div class="card-body">
                             <div class="section-label">Dati personali</div>
                             <dl class="kv">
-                                @if ($socio->dati_ridotti_il !== null) <dt>Dati</dt><dd>Ridotti il {{ $socio->dati_ridotti_il->format('d/m/Y') }} per fine del periodo di conservazione</dd> @endif
+                                @if ($socio->dati_ridotti_il !== null) <dt>Dati</dt><dd>Ridotti il {{ \App\Support\OraItaliana::di($socio->dati_ridotti_il)?->format('d/m/Y') }} per fine del periodo di conservazione</dd> @endif
                                 <dt>Email</dt><dd>{{ $socio->email ?: 'N/D' }} @if ($socio->emailNonFunziona())<span class="badge bg-danger">Non funziona</span> <span class="small text-muted">{{ $socio->email_errore }}</span>@endif</dd>
                                 <dt>Telefono</dt><dd>{{ $socio->telefono ?: 'N/D' }}</dd>
                                 <dt>Codice Fiscale</dt><dd>{{ $socio->codice_fiscale ?: 'N/D' }}</dd>
@@ -305,7 +305,7 @@
                                         <li>
                                             <div>
                                                 <div class="text-body">{{ $consenso->testo }}</div>
-                                                <div class="who-sub">{{ $consenso->created_at->format('d/m/Y H:i') }} · {{ str_replace('_', ' ', $consenso->origine) }}</div>
+                                                <div class="who-sub">{{ \App\Support\OraItaliana::di($consenso->created_at)?->format('d/m/Y H:i') }} · {{ str_replace('_', ' ', $consenso->origine) }}</div>
                                                 @if ($consenso->documento_nome)<div class="who-sub text-break" @if ($consenso->documento_impronta) title="SHA-256 {{ $consenso->documento_impronta }}" @endif>Documento: {{ $consenso->documento_nome }}@if ($consenso->documento_impronta) · impronta {{ substr($consenso->documento_impronta, 0, 12) }}@endif</div>@endif
                                             </div>
                                             <span class="badge {{ $consenso->accettato ? 'bg-success' : 'bg-secondary' }}">
@@ -462,7 +462,7 @@
                                             <span class="badge bg-warning text-dark">In scadenza</span>
                                         @endif
                                     </td>
-                                    <td>{{ $documento->created_at?->format('d/m/Y H:i') }}</td>
+                                    <td>{{ \App\Support\OraItaliana::di($documento->created_at)?->format('d/m/Y H:i') }}</td>
                                     <td class="text-end text-nowrap">
                                         {{-- Certificato medico: dato sanitario, si scarica solo con accesso ai documenti --}}
                                         @if (! $documento->isCertificatoMedico() || auth()->user()?->can('view', $documento))
@@ -567,7 +567,7 @@
                         <li class="list-group-item px-0">
                             <div class="d-flex justify-content-between">
                                 <strong>{{ $attivita->tipo_attivita }}</strong>
-                                <span class="text-muted small">{{ $attivita->data_attivita?->format('d/m/Y H:i') }}</span>
+                                <span class="text-muted small">{{ \App\Support\OraItaliana::di($attivita->data_attivita)?->format('d/m/Y H:i') }}</span>
                             </div>
                             <div>{{ $attivita->descrizione }}</div>
                             @if ($attivita->utente)

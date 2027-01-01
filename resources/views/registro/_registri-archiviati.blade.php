@@ -20,7 +20,7 @@
                     $prima = $parti->first();
                 @endphp
                 <li class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                    <span>{{ $prima->created_at->format('d/m/Y') }}, {{ $prima->righe }} {{ $prima->righe === 1 ? 'riga' : 'righe' }}@if ($prima->autore), {{ trim($prima->autore->nome.' '.$prima->autore->cognome) }}@endif</span>
+                    <span>{{ \App\Support\OraItaliana::di($prima->created_at)?->format('d/m/Y') }}, {{ $prima->righe }} {{ $prima->righe === 1 ? 'riga' : 'righe' }}@if ($prima->autore), {{ trim($prima->autore->nome.' '.$prima->autore->cognome) }}@endif</span>
                     @if ($prima->verifica?->isAnnullato() !== false)<span class="badge bg-secondary">Sostituita</span>@endif
                     @foreach ($parti as $registro)
                         <a href="{{ route('registri-archiviati.show', $registro) }}" class="btn btn-sm btn-outline-secondary">{{ $prima->parti > 1 ? 'Parte '.$registro->parte : 'Scarica' }}</a>

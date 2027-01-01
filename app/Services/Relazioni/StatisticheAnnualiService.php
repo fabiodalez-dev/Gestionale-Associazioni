@@ -11,6 +11,7 @@ use App\Models\Tessera;
 use App\Models\TurnoAssegnazione;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -118,7 +119,7 @@ class StatisticheAnnualiService
 
         $donazioni = round((float) Donazione::query()
             ->where('stato', Donazione::STATO_PAGATA)
-            ->tap($nelPeriodo('pagata_at'))
+            ->whereBetween('pagata_at', OraItaliana::periodo($dal, $al))
             // Rimborsata nello stesso esercizio: come nel riepilogo dei donatori, non conta
             ->where(fn ($q) => $q->whereNull('rimborsata_il')->orWhereDate('rimborsata_il', '>', $al))
             ->sum('importo'), 2);

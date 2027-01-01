@@ -27,7 +27,7 @@
                 <tr><th class="ps-3 fw-medium" style="width: 12rem;">Classe</th><td class="text-break"><code>{{ $job['nome'] }}</code></td></tr>
                 <tr><th class="ps-3 fw-medium">Coda</th><td>{{ $job['coda'] }} ({{ $job['connessione'] }})</td></tr>
                 <tr><th class="ps-3 fw-medium">Tentativi</th><td>{{ $job['tentativi'] ?? '—' }}@if ($job['max_tentativi']) su {{ $job['max_tentativi'] }}@endif</td></tr>
-                <tr><th class="ps-3 fw-medium">Fallito il</th><td>{{ $job['fallito_at']->format('d/m/Y H:i:s') }}</td></tr>
+                <tr><th class="ps-3 fw-medium">Fallito il</th><td>{{ \App\Support\OraItaliana::di($job['fallito_at'])->format('d/m/Y H:i:s') }}</td></tr>
                 <tr><th class="ps-3 fw-medium">UUID</th><td><code class="small">{{ $job['uuid'] }}</code></td></tr>
             </tbody>
         </table>

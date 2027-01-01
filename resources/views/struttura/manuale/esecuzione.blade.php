@@ -12,9 +12,9 @@
     <a href="{{ route('manuale.show', $esecuzione->pagina) }}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i>{{ $esecuzione->pagina->titolo }}</a>
     <h1 class="h2 mb-0">{{ $esecuzione->titolo }}</h1>
     <div class="small text-muted">
-        Avviata il {{ $esecuzione->created_at?->format('d/m/Y') }}{{ $esecuzione->avviataDa ? ' da '.$esecuzione->avviataDa->nome_completo : '' }} ·
+        Avviata il {{ \App\Support\OraItaliana::di($esecuzione->created_at)?->format('d/m/Y') }}{{ $esecuzione->avviataDa ? ' da '.$esecuzione->avviataDa->nome_completo : '' }} ·
         <span class="tabular">{{ $fatti }}/{{ $totale }}</span> passi
-        @if ($esecuzione->completata_at)<span class="text-success"> · completata il {{ $esecuzione->completata_at->format('d/m/Y') }}</span>@endif
+        @if ($esecuzione->completata_at)<span class="text-success"> · completata il {{ \App\Support\OraItaliana::di($esecuzione->completata_at)?->format('d/m/Y') }}</span>@endif
     </div>
 </div>
 
@@ -36,7 +36,7 @@
                 <div class="flex-grow-1">
                     <div class="{{ $passo->completato_at ? 'text-decoration-line-through text-muted' : 'fw-semibold' }}">{{ $passo->indice + 1 }}. {{ $passo->testo }}</div>
                     @if ($passo->completato_at)
-                        <div class="small text-muted">Fatto il {{ $passo->completato_at->format('d/m/Y H:i') }}{{ $passo->completatoDa ? ' da '.$passo->completatoDa->nome_completo : '' }}</div>
+                        <div class="small text-muted">Fatto il {{ \App\Support\OraItaliana::di($passo->completato_at)?->format('d/m/Y H:i') }}{{ $passo->completatoDa ? ' da '.$passo->completatoDa->nome_completo : '' }}</div>
                     @endif
                     <input type="text" name="note" class="form-control form-control-sm mt-1" maxlength="2000" value="{{ $passo->note }}" placeholder="Note (facoltative)" aria-label="Note del passo">
                 </div>

@@ -24,7 +24,7 @@
                             <td class="fw-semibold">{{ $socio->cognome }} {{ $socio->nome }}</td>
                             <td>{{ $socio->email }}</td>
                             <td>{{ $socio->numero_socio }}</td>
-                            <td>{{ $socio->deleted_at?->format('d/m/Y H:i') }}</td>
+                            <td>{{ \App\Support\OraItaliana::di($socio->deleted_at)?->format('d/m/Y H:i') }}</td>
                             <td class="text-end text-nowrap">
                                 @can('restore', $socio)
                                 <form method="POST" action="{{ route('soci.restore', $socio->id) }}" class="d-inline">

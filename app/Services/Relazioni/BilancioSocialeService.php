@@ -20,6 +20,7 @@ use App\Services\Beneficiari\ServiziErogati;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\VolontariTurni\ValoreVolontariato;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as Documento;
 use Illuminate\Database\Eloquent\Builder;
@@ -142,8 +143,8 @@ class BilancioSocialeService
             'assemblee' => $assemblee->count(),
             'partecipazione_assemblee' => $partecipazione->isEmpty() ? null : round($partecipazione->avg(), 1),
             'decisioni' => VotazioneRiunione::query()->approvate()->whereHas('riunione', $this->tra('data_ora', $inizio, $fine))->count(),
-            'proposte_presentate' => Proposta::query()->whereBetween('created_at', [$inizio.' 00:00:00', $fine.' 23:59:59'])->count(),
-            'proposte_accolte' => Proposta::query()->where('stato', Proposta::STATO_ACCOLTA)->tap($this->tra('esito_at', $inizio, $fine))->count(),
+            'proposte_presentate' => Proposta::query()->whereBetween('created_at', OraItaliana::periodo($inizio, $fine))->count(),
+            'proposte_accolte' => Proposta::query()->where('stato', Proposta::STATO_ACCOLTA)->whereBetween('esito_at', OraItaliana::periodo($inizio, $fine))->count(),
         ];
     }
 

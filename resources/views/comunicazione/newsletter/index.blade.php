@@ -134,7 +134,7 @@
                                     <span class="badge bg-primary">{{ $newsletter->inviata_a }} destinatari</span>
                                 </div>
                                 <small class="text-muted">
-                                    {{ $newsletter->inviata_at?->format('d/m/Y H:i') }}
+                                    {{ \App\Support\OraItaliana::di($newsletter->inviata_at)?->format('d/m/Y H:i') }}
                                     — {{ count((array) $newsletter->annunci_ids) }} {{ count((array) $newsletter->annunci_ids) === 1 ? 'annuncio' : 'annunci' }}
                                     @if ($newsletter->inviataDa)
                                         — {{ $newsletter->inviataDa->nome }}

@@ -8,7 +8,7 @@
         <a href="{{ route('manuale.index') }}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i>Manuale · {{ $pagina->sezione }}</a>
         <h1 class="h2 mb-0">{{ $pagina->titolo }}</h1>
         <div class="small text-muted">
-            Rivista il {{ $pagina->revisionata_at?->format('d/m/Y') ?? '—' }}
+            Rivista il {{ \App\Support\OraItaliana::di($pagina->revisionata_at)?->format('d/m/Y') ?? '—' }}
             @if ($pagina->responsabile) · responsabile {{ $pagina->responsabile->nome_completo }}@endif
             · {{ \App\Models\ManualePagina::VISIBILITA[$pagina->visibilita] ?? $pagina->visibilita }}
         </div>
@@ -93,7 +93,7 @@
                         $vecchio = $cambi['old']['contenuto'] ?? null;
                     @endphp
                     <li class="list-group-item">
-                        <div>{{ $revisione->created_at?->format('d/m/Y H:i') }} · {{ $revisione->causer?->nome_completo ?? 'Sistema' }}
+                        <div>{{ \App\Support\OraItaliana::di($revisione->created_at)?->format('d/m/Y H:i') }} · {{ $revisione->causer?->nome_completo ?? 'Sistema' }}
                             <span class="text-muted">· {{ $revisione->event === 'created' ? 'creata' : ($revisione->event === 'updated' ? 'modificata' : $revisione->event) }}</span>
                         </div>
                         @if (filled($vecchio))

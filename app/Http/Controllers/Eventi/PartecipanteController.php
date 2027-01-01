@@ -12,6 +12,7 @@ use App\Models\Tessera;
 use App\Services\EventiVita\PresenzeSociService;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -250,7 +251,7 @@ class PartecipanteController extends Controller
                     $p->socio?->email,
                     $p->socio?->telefono,
                     $p->stato_partecipazione,
-                    $p->data_conferma?->format('d/m/Y H:i'),
+                    OraItaliana::di($p->data_conferma)?->format('d/m/Y H:i'),
                     $p->note,
                 ]), ';');
             }

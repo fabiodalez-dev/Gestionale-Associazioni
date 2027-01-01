@@ -86,17 +86,17 @@
                             <dd class="col-7">{{ __('Condizioni confermate il :data', ['data' => $prenotazione->presaVisioneIl()]) }}</dd>
                         @endif
                         <dt class="col-5">{{ __('Prenotata il') }}</dt>
-                        <dd class="col-7">{{ $prenotazione->created_at?->format('d/m/Y H:i') }}</dd>
+                        <dd class="col-7">{{ \App\Support\OraItaliana::di($prenotazione->created_at)?->format('d/m/Y H:i') }}</dd>
                         @if ($prenotazione->checkin_at !== null)
                             <dt class="col-5">{{ __('Check-in') }}</dt>
                             <dd class="col-7">
                                 <span class="badge text-bg-success">{{ __('Effettuato') }}</span>
-                                {{ $prenotazione->checkin_at->format('d/m/Y H:i') }}
+                                {{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('d/m/Y H:i') }}
                             </dd>
                         @endif
                         @if ($prenotazione->annullata_at !== null)
                             <dt class="col-5">{{ __('Annullata il') }}</dt>
-                            <dd class="col-7">{{ $prenotazione->annullata_at->format('d/m/Y H:i') }}
+                            <dd class="col-7">{{ \App\Support\OraItaliana::di($prenotazione->annullata_at)?->format('d/m/Y H:i') }}
                                 @if (filled($prenotazione->motivo_annullamento))
                                     <span class="text-muted d-block">{{ $prenotazione->motivo_annullamento }}</span>
                                 @endif
@@ -116,7 +116,7 @@
                                 <dt class="col-5">{{ $parte->tipo === 'acconto' ? __('Acconto') : __('Saldo') }}</dt>
                                 <dd class="col-7">&euro; {{ number_format((float) $parte->importo, 2, ',', '.') }},
                                     @if ($parte->pagato_at !== null)
-                                        {{ __('pagato il :data', ['data' => $parte->pagato_at->format('d/m/Y')]) }}
+                                        {{ __('pagato il :data', ['data' => \App\Support\OraItaliana::di($parte->pagato_at)?->format('d/m/Y')]) }}
                                         <a href="{{ route('pubblico.account.prenotazioni.ricevuta', ['associazione' => $associazione->slug, 'prenotazione' => $prenotazione->id, 'pagamento' => $parte->id]) }}"><i class="bi bi-file-earmark-pdf me-1"></i>{{ __('Ricevuta') }}</a>
                                     @elseif ($parte->entro !== null)
                                         {{ __('da pagare entro il :data', ['data' => $parte->entro->format('d/m/Y')]) }}
@@ -127,7 +127,7 @@
                             @endforeach
                             @if ($prenotazione->pagata_at !== null && $prenotazione->pagamenti->isEmpty())
                                 <dt class="col-5">{{ __('Pagata il') }}</dt>
-                                <dd class="col-7">{{ $prenotazione->pagata_at->format('d/m/Y H:i') }}</dd>
+                                <dd class="col-7">{{ \App\Support\OraItaliana::di($prenotazione->pagata_at)?->format('d/m/Y H:i') }}</dd>
                                 <dt class="col-5">{{ __('Metodo') }}</dt>
                                 <dd class="col-7 text-capitalize">{{ $prenotazione->gateway }}</dd>
                                 <dt class="col-5">{{ __('Transazione') }}</dt>

@@ -22,6 +22,8 @@ class GiornoItalianoGuardiaTest extends TestCase
         'giorno, mese o anno di now()' => '/(?<![\w>:])now\(\)->(?:year|month|day|toDateString\(|startOf(?:Day|Week|Month|Year)|endOf(?:Day|Week|Month|Year)|isoFormat|translatedFormat)/',
         'data scritta da now()' => '/(?<![\w>:])now\(\)->format\(\'(?!YmdHis|Y-m-d_His|ymd\')/',
         'giorno calcolato da now()' => '/(?<![\w>:])now\(\)->(?:add|sub)\w+\([^()]*\)->(?:toDateString|startOf|endOf)/',
+        'istante mostrato in UTC' => '/(?<!seconda_convocazione)(?<!expires)_at\??->(?:format|translatedFormat|isoFormat|toDateString|year|month|day)\b/',
+        'istanti cercati per giorno UTC' => '/where(?:Date|Year|Month|Day)\(\'\w*_at\'/',
         'oggi del browser in UTC' => '/new Date\(\)\.toISOString\(\)\.(?:slice|split|substr)/',
     ];
 
@@ -34,7 +36,7 @@ class GiornoItalianoGuardiaTest extends TestCase
     #[DataProvider('forme')]
     public function test_nel_programma_oggi_e_il_giorno_italiano(string $forma): void
     {
-        $this->assertSame([], $this->cerca($forma), 'Usa App\Support\OraItaliana: oggi(), giorno(), adesso() o mezzanotte().');
+        $this->assertSame([], $this->cerca($forma), 'Usa App\Support\OraItaliana: oggi(), giorno(), adesso(), mezzanotte(), di() o periodo().');
     }
 
     /** @return list<string> */
@@ -75,11 +77,12 @@ class GiornoItalianoGuardiaTest extends TestCase
     {
         foreach ([
             'regola di validazione' => "'before_or_equal:today'", 'today()' => 'whereDate(\'al\', today())', 'giorno, mese o anno di now()' => '$anno = now()->year;',
-            'data scritta da now()' => "now()->format('d/m/Y')", 'giorno calcolato da now()' => 'now()->addDays(3)->toDateString()', 'oggi del browser in UTC' => 'new Date().toISOString().slice(0, 10)',
+            'data scritta da now()' => "now()->format('d/m/Y')", 'giorno calcolato da now()' => 'now()->addDays(3)->toDateString()', 'istante mostrato in UTC' => '$socio->created_at?->format(\'H:i\')',
+            'istanti cercati per giorno UTC' => "whereYear('pagata_at', 2027)", 'oggi del browser in UTC' => 'new Date().toISOString().slice(0, 10)',
         ] as $nome => $riga) {
             $this->assertMatchesRegularExpression(self::FORME[$nome], $riga);
         }
-        foreach (['OraItaliana::oggi()->year', 'OraItaliana::giorno()->startOfMonth()', "now()->format('YmdHis')", 'now()->addDays(3)'] as $riga) {
+        foreach (['OraItaliana::oggi()->year', 'OraItaliana::giorno()->startOfMonth()', "now()->format('YmdHis')", 'now()->addDays(3)', 'OraItaliana::di($socio->created_at)?->format(\'H:i\')', '$r->seconda_convocazione_at->format(\'H:i\')'] as $riga) {
             foreach (self::FORME as $forma) {
                 $this->assertDoesNotMatchRegularExpression($forma, $riga);
             }

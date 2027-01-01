@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Movimento;
 use App\Models\RimborsoSpese;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
@@ -65,6 +66,6 @@ class DistintaRimborso
 
     private function nomeFile(RimborsoSpese $rimborso): string
     {
-        return 'nota-spese-'.$rimborso->created_at?->format('Y-m-d').'-'.substr($rimborso->id, 0, 8).'.pdf';
+        return 'nota-spese-'.OraItaliana::di($rimborso->created_at)?->format('Y-m-d').'-'.substr($rimborso->id, 0, 8).'.pdf';
     }
 }

@@ -264,8 +264,9 @@ class PresenzeSedeTest extends TestCase
         $this->assertSame(3, $riepilogo['per_giorno']['2026-11-10']);
         $this->assertSame(2, $riepilogo['per_giorno']['2026-11-11']);
         $this->assertSame(0, $riepilogo['per_giorno']['2026-11-12']);
-        $this->assertSame(3, $riepilogo['per_fascia'][9]);
-        $this->assertSame(2, $riepilogo['per_fascia'][18]);
+        // Le ore sono italiane, una avanti su quelle UTC
+        $this->assertSame(3, $riepilogo['per_fascia'][10]);
+        $this->assertSame(2, $riepilogo['per_fascia'][19]);
         $this->assertSame($a->id, $riepilogo['top_soci'][0]['socio_id']);
         $this->assertSame(3, $riepilogo['top_soci'][0]['presenze']);
 

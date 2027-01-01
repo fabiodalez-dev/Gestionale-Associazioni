@@ -109,13 +109,13 @@
                                 @if ($attestato->valido && ! in_array($attestato->socio_id, $ancoraPresenti, true))<div class="small text-danger">Non risulta più presente</div>@endif
                             </td>
                             <td>{{ $attestato->titolo }}</td>
-                            <td>{{ $attestato->created_at->format('d/m/Y') }}</td>
+                            <td>{{ \App\Support\OraItaliana::di($attestato->created_at)?->format('d/m/Y') }}</td>
                             <td>
                                 @if ($attestato->valido)
                                     <span class="badge bg-success">Valido</span>
-                                    @if ($attestato->inviato_il)<div class="small text-muted">Email del {{ $attestato->inviato_il->format('d/m/Y') }}</div>@endif
+                                    @if ($attestato->inviato_il)<div class="small text-muted">Email del {{ \App\Support\OraItaliana::di($attestato->inviato_il)?->format('d/m/Y') }}</div>@endif
                                 @else
-                                    <span class="badge bg-secondary">Annullato il {{ $attestato->annullato_il?->format('d/m/Y') }}</span>
+                                    <span class="badge bg-secondary">Annullato il {{ \App\Support\OraItaliana::di($attestato->annullato_il)?->format('d/m/Y') }}</span>
                                 @endif
                             </td>
                             <td class="text-end">

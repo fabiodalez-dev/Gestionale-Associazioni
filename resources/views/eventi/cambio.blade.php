@@ -16,7 +16,7 @@
 
 @if ($evento->isAnnullato())
     <div class="alert alert-danger">
-        <p class="fw-semibold mb-1">Evento annullato il {{ $evento->annullato_at->format('d/m/Y H:i') }}.</p>
+        <p class="fw-semibold mb-1">Evento annullato il {{ \App\Support\OraItaliana::di($evento->annullato_at)?->format('d/m/Y H:i') }}.</p>
         <p class="mb-0">{{ $evento->avviso_cambio }}</p>
     </div>
     <p>L'evento resta sul sito con l'avviso. Per farlo di nuovo crea un evento nuovo: chi aveva prenotato ha già ricevuto l'annullo.</p>

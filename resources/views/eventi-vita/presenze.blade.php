@@ -103,11 +103,11 @@
                                 <td class="text-center">
                                     @if ($prenotazione->isEntrataCompleta())
                                         <span class="badge bg-success">
-                                            <i class="bi bi-check-lg me-1"></i>{{ $prenotazione->checkin_at->format('d/m/Y H:i') }}
+                                            <i class="bi bi-check-lg me-1"></i>{{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('d/m/Y H:i') }}
                                         </span>
                                     @elseif ($prenotazione->checkin_at !== null)
                                         <span class="badge bg-warning text-dark">
-                                            {{ $prenotazione->posti_entrati }}/{{ $prenotazione->posti }} entrati · {{ $prenotazione->checkin_at->format('d/m/Y H:i') }}
+                                            {{ $prenotazione->posti_entrati }}/{{ $prenotazione->posti }} entrati · {{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('d/m/Y H:i') }}
                                         </span>
                                     @else
                                         <span class="badge bg-secondary">Non registrata</span>

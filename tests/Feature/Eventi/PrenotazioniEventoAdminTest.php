@@ -314,7 +314,7 @@ class PrenotazioniEventoAdminTest extends TestCase
         $this->assertStringContainsString($account->cognome, $csv);
         // Posti entrati (issue #19): entrata parziale, 1 posto su 3
         $this->assertStringContainsString(';"Posti entrati";Check-in;', $csv);
-        $this->assertMatchesRegularExpression('/;3;confermata;.*;1;"01\/05\/2030 20:15";/', $csv);
+        $this->assertMatchesRegularExpression('/;3;confermata;.*;1;"01\/05\/2030 22:15";/', $csv);
     }
 
     public function test_export_csv_rispetta_il_filtro_stato(): void

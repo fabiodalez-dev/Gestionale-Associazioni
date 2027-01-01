@@ -12,7 +12,7 @@
 
 <p class="text-muted">Controlli sui dati dell'associazione: record collegati a dati eliminati, doppioni, collegamenti rotti. Le anomalie riparabili si sistemano da qui; per le altre trovi cosa fare a mano.
     @if ($riepilogo)
-        Ultimo controllo notturno: {{ \Illuminate\Support\Carbon::parse($riepilogo['aggiornato_il'])->format('d/m/Y H:i') }}.
+        Ultimo controllo notturno: {{ \App\Support\OraItaliana::di(\Illuminate\Support\Carbon::parse($riepilogo['aggiornato_il']))->format('d/m/Y H:i') }}.
     @endif
 </p>
 

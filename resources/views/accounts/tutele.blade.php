@@ -54,7 +54,7 @@
                     <strong>{{ $tutela->socio?->nome_completo ?? 'Socio archiviato' }}</strong>
                     <div>Dal {{ $tutela->valida_dal->format('d/m/Y') }}{{ $tutela->valida_al ? ' al '.$tutela->valida_al->format('d/m/Y') : '' }}</div>
                     @if ($tutela->revocata_at)
-                        <div>Revocata il {{ $tutela->revocata_at->format('d/m/Y') }}</div>
+                        <div>Revocata il {{ \App\Support\OraItaliana::di($tutela->revocata_at)?->format('d/m/Y') }}</div>
                     @endif
                 </div>
                 @if (! $tutela->revocata_at)

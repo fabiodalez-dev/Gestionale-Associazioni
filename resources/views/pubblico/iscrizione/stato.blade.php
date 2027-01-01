@@ -11,7 +11,7 @@
                     <h1 class="h4 mb-2">{{ __('Richiesta in attesa di approvazione') }}</h1>
                     <p class="text-muted mb-1">
                         {{ __('Hai inviato la richiesta di iscrizione il') }}
-                        <strong>{{ $richiesta->created_at->format('d/m/Y') }}</strong>.
+                        <strong>{{ \App\Support\OraItaliana::di($richiesta->created_at)?->format('d/m/Y') }}</strong>.
                     </p>
                     <p class="text-muted mb-4">
                         {{ __('L\'associazione la sta valutando: riceverai una risposta via email e potrai seguirne lo stato dalla tua area riservata.') }}

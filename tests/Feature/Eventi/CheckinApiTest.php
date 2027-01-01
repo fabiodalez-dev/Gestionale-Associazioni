@@ -211,10 +211,12 @@ class CheckinApiTest extends TestCase
             'evento_id' => $this->evento->id,
             'socio_id' => $socio->id,
             'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-            'data_conferma' => now(),
+            'data_conferma' => '2027-07-01 22:30:00',
         ]);
 
         $response = $this->getJson("/api/v1/eventi/{$this->evento->id}", $this->headers());
+        // Ora italiana, come data_evento nella stessa risposta
+        $response->assertJsonPath('partecipanti.0.data_conferma', '2027-07-02 00:30:00');
 
         $response->assertOk()
             ->assertJsonPath('success', true)

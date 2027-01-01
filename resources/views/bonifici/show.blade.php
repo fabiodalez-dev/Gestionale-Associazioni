@@ -20,7 +20,7 @@
         @endcan
     </div>
 </div>
-<p>{{ $bonifici->count() }} bonifici, totale {{ $euro($distinta->totale) }}, dal conto {{ $distinta->conto?->nome }} ({{ \App\Rules\Iban::mascherato($distinta->iban) }}). Codice {{ $distinta->messaggio }}.
+<p>{{ $bonifici->count() }} bonifici, totale {{ $distinta->totaleScritto() }}, dal conto {{ $distinta->conto?->nome }} ({{ \App\Rules\Iban::mascherato($distinta->iban) }}). Codice {{ $distinta->messaggio }}.
     @if (! $aperta) Chiusa il {{ $distinta->eseguita_il->format('d/m/Y') }}.@endif</p>
 
 <form method="POST" action="{{ route('bonifici.esegui', $distinta) }}" data-conferma="Registrare i bonifici? Rimborsi e fatture non segnati risulteranno pagati.">

@@ -46,7 +46,7 @@ class SepaController extends Controller
             'data' => $data,
             'minimo' => today()->addDays(self::ANTICIPO),
             'addebitabili' => $this->addebiti->addebitabili($data),
-            'distinte' => DistintaSepa::query()->withCount('addebiti')->orderByDesc('addebito_il')->orderByDesc('created_at')->limit(50)->get(),
+            'distinte' => DistintaSepa::query()->withCount(['addebiti', 'insoluti'])->withSum('insoluti', 'importo')->orderByDesc('addebito_il')->orderByDesc('created_at')->limit(50)->get(),
             'mandati' => MandatoSepa::query()->with('socio')->orderByRaw('revocato_il is not null')->orderByDesc('firmato_il')->paginate(25)->withQueryString(),
             'associazione' => $this->associazione(),
         ]);

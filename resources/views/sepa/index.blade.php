@@ -57,7 +57,7 @@
         <thead><tr><th>Addebito</th><th>Quote</th><th class="text-end">Totale</th><th>Stato</th></tr></thead>
         <tbody>
             @forelse ($distinte as $distinta)
-                <tr><td><a href="{{ route('sepa.show', $distinta) }}">{{ $distinta->addebito_il->format('d/m/Y') }}</a></td><td>{{ $distinta->addebiti_count }}</td><td class="text-end text-nowrap">{{ $euro($distinta->totale) }}</td>
+                <tr><td><a href="{{ route('sepa.show', $distinta) }}">{{ $distinta->addebito_il->format('d/m/Y') }}</a></td><td>{{ $distinta->addebiti_count }}</td><td class="text-end text-nowrap">{{ $distinta->totaleScritto() }}</td>
                     <td><span class="badge text-bg-{{ $distinta->esito_il ? 'success' : 'warning' }}">{{ $distinta->esito_il ? 'Esito registrato' : 'In corso' }}</span></td></tr>
             @empty
                 <tr><td colspan="4" class="text-center text-muted py-3">Nessuna distinta.</td></tr>

@@ -67,7 +67,7 @@
         <thead><tr><th>Data</th><th>Bonifici</th><th class="text-end">Totale</th><th>Stato</th></tr></thead>
         <tbody>
             @forelse ($distinte as $distinta)
-                <tr><td><a href="{{ route('bonifici.show', $distinta) }}">{{ $distinta->esecuzione_il->format('d/m/Y') }}</a></td><td>{{ $distinta->bonifici_count }}</td><td class="text-end text-nowrap">{{ $euro($distinta->totale) }}</td>
+                <tr><td><a href="{{ route('bonifici.show', $distinta) }}">{{ $distinta->esecuzione_il->format('d/m/Y') }}</a></td><td>{{ $distinta->bonifici->count() }}</td><td class="text-end text-nowrap">{{ $distinta->totaleScritto() }}</td>
                     <td><span class="badge text-bg-{{ $distinta->eseguita_il ? 'success' : 'warning' }}">{{ $distinta->eseguita_il ? 'Chiusa il '.$distinta->eseguita_il->format('d/m/Y') : 'In corso' }}</span></td></tr>
             @empty
                 <tr><td colspan="4" class="text-center text-muted py-3">Nessuna distinta.</td></tr>

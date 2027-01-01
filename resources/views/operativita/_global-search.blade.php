@@ -9,16 +9,17 @@
                 <div class="modal-header py-2">
                     <div class="input-group">
                         <span class="input-group-text bg-transparent border-0"><i class="bi bi-search"></i></span>
-                        <input type="search" class="form-control border-0 shadow-none" id="globalSearchInput"
+                        <input type="text" class="form-control border-0 shadow-none" id="globalSearchInput" enterkeyhint="search"
+                               role="combobox" aria-autocomplete="list" aria-controls="globalSearchResults" aria-expanded="false"
                                placeholder="Cerca soci, eventi, documenti, protocollo, pagine…"
                                autocomplete="off" aria-label="Cerca">
                         <button type="button" class="btn-close ms-2 align-self-center" data-bs-dismiss="modal" aria-label="Chiudi"></button>
                     </div>
                 </div>
-                <div class="modal-body p-0" id="globalSearchResults" role="listbox" aria-label="Risultati ricerca">
-                    <p class="text-muted small text-center my-3" id="globalSearchHint">
-                        Digita almeno 2 caratteri. Usa <kbd>↑</kbd> <kbd>↓</kbd> e <kbd>Invio</kbd> per navigare.
-                    </p>
+                <div class="modal-body p-0">
+                    {{-- Fuori dalla lista, che può contenere solo risultati: aiuto, errori e, per i lettori di schermo, quanti sono --}}
+                    <p class="text-muted small text-center my-3" id="globalSearchStatus" role="status">Digita almeno 2 caratteri. Usa ↑ ↓ e Invio per navigare.</p>
+                    <div id="globalSearchResults" role="listbox" aria-label="Risultati ricerca"></div>
                 </div>
             </div>
         </div>

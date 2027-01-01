@@ -81,10 +81,11 @@
         if (document.getElementById('lettore-codici-stili')) return;
         var s = document.createElement('style');
         s.id = 'lettore-codici-stili';
-        s.textContent = 'input.lettore-in-attesa{outline:3px solid #ffc107;outline-offset:1px}'
-            + 'input.result-ok{box-shadow:0 0 0 .3rem rgba(25,135,84,.55)}'
-            + 'input.result-dup{box-shadow:0 0 0 .3rem rgba(255,193,7,.7)}'
-            + 'input.result-err{box-shadow:0 0 0 .3rem rgba(220,53,69,.6)}';
+        // Anche con :focus, o vince l'alone azzurro di Bootstrap proprio mentre si usa il campo
+        s.textContent = 'input.lettore-in-attesa,input.lettore-in-attesa:focus{outline:3px solid #ffc107;outline-offset:1px}'
+            + 'input.result-ok,input.result-ok:focus{box-shadow:0 0 0 .3rem rgba(25,135,84,.55)}'
+            + 'input.result-dup,input.result-dup:focus{box-shadow:0 0 0 .3rem rgba(255,193,7,.7)}'
+            + 'input.result-err,input.result-err:focus{box-shadow:0 0 0 .3rem rgba(220,53,69,.6)}';
         document.head.appendChild(s);
     }
 

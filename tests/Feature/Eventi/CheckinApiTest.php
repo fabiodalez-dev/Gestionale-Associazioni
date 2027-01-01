@@ -694,6 +694,22 @@ class CheckinApiTest extends TestCase
         }
     }
 
+    public function test_le_pagine_con_lo_scanner_mostrano_dove_si_e_con_la_tastiera(): void
+    {
+        // Bootstrap toglie il contorno a pulsanti e campi: chi non carica il nostro foglio di stile lo rimette
+        $pagine = array_filter(glob(resource_path('views').'/{*,*/*,*/*/*}.blade.php', GLOB_BRACE) ?: [], function (string $vista): bool {
+            $testo = (string) file_get_contents($vista);
+
+            return str_contains($testo, 'html5-qrcode.min.js') && str_contains($testo, 'bootstrap.min.css');
+        });
+        $this->assertCount(5, $pagine);
+        foreach ($pagine as $vista) {
+            $this->assertStringContainsString("@include('partials.contorno-tastiera')", (string) file_get_contents($vista), $vista);
+        }
+        // Gli eventi sono pulsanti veri
+        $this->get('/checkin')->assertOk()->assertSee("var card = document.createElement('button')", false)->assertSee(':focus-visible:not(.result-ok,', false);
+    }
+
     public function test_pagina_checkin_pubblica_con_header_di_sicurezza(): void
     {
         $response = $this->get('/checkin');

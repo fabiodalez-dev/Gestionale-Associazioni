@@ -63,6 +63,7 @@
         .kiosk-result.err { background: #dc3545; color: #fff; }
         @keyframes kioskFade { from { opacity: 0; } to { opacity: 1; } }
     </style>
+    @include('partials.contorno-tastiera')
     @include('partials.pwa')
 </head>
 <body>

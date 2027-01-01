@@ -124,6 +124,27 @@ class QuoteCrudTest extends TestCase
         $this->assertSame(0, Quota::allTenants()->count());
     }
 
+    public function test_a_chi_non_e_ammesso_non_si_crea_ma_si_corregge_una_quota_gia_emessa(): void
+    {
+        $nonAmmesso = $this->creaSocio(['stato' => Socio::STATO_NON_AMMESSO]);
+        $cessato = $this->creaSocio(['stato' => Socio::STATI_CESSATI[0]]);
+        $corpo = ['anno' => 2026, 'importo' => 50, 'data_scadenza' => '2026-12-31', 'tipo' => 'Quota Associativa'];
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+
+        $this->post(route('quote.store'), ['socio_id' => $nonAmmesso->id] + $corpo)
+            ->assertSessionHasErrors(['socio_id' => 'Questa persona non è stata ammessa: non le si può chiedere una quota.']);
+        $this->post(route('quote.store'), ['socio_id' => $cessato->id] + $corpo)->assertSessionHasNoErrors();
+
+        $emessa = $this->creaQuota($nonAmmesso, ['data_pagamento' => null, 'importo' => 50]);
+        $this->put(route('quote.update', $emessa), ['socio_id' => $nonAmmesso->id, 'importo' => 10] + $corpo)->assertSessionHasNoErrors();
+        $this->assertEquals(10, $emessa->fresh()->importo);
+
+        // Spostarla su una persona non ammessa è come crearla
+        $altra = $this->creaQuota($cessato, ['data_pagamento' => null]);
+        $this->put(route('quote.update', $altra), ['socio_id' => $nonAmmesso->id] + $corpo)->assertSessionHasErrors('socio_id');
+        $this->assertSame($cessato->id, $altra->fresh()->socio_id);
+    }
+
     public function test_update_modifica_la_quota(): void
     {
         $socio = $this->creaSocio();

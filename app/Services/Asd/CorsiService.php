@@ -22,6 +22,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Support\ParolaDocente;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -143,6 +144,9 @@ class CorsiService
     ): IscrizioneCorso {
         if ($socio->associazione_id !== $corso->associazione_id) {
             throw ValidationException::withMessages(['socio_id' => 'Socio non trovato.']);
+        }
+        if ($socio->stato === Socio::STATO_NON_AMMESSO) {
+            throw ValidationException::withMessages(['socio_id' => 'Questa persona non è stata ammessa: non si può iscrivere a un corso.']);
         }
         if ($piano !== null && $piano->corso_id !== null && $piano->corso_id !== $corso->id) {
             throw ValidationException::withMessages(['piano_id' => 'Il piano scelto è di un altro corso.']);
@@ -287,6 +291,11 @@ class CorsiService
 
             $occupava = in_array($precedente, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
             $occupera = in_array($stato, IscrizioneCorso::STATI_OCCUPANO_POSTO, true);
+            // Prendere il posto fa nascere la quota: come per iscrivi(), non per chi non è stato ammesso
+            if ($occupera && (! $occupava || $bloccata->attivata_at === null)
+                && Socio::query()->withoutGlobalScopes()->whereKey($bloccata->socio_id)->where('stato', Socio::STATO_NON_AMMESSO)->exists()) {
+                throw ValidationException::withMessages(['stato' => 'Questa persona non è stata ammessa: non può prendere un posto nel corso.']);
+            }
             if (! $occupava && $occupera) {
                 $this->controllaPosto($corso, $bloccata);
             }
@@ -911,6 +920,23 @@ class CorsiService
             ->count();
     }
 
+    /**
+     * Chi aspetta un posto, in ordine di arrivo. Chi nel frattempo non è stato
+     * ammesso resta in lista e si salta: non gli si può chiedere una quota, e
+     * non deve fermare il ritiro di un altro.
+     *
+     * @return Builder<IscrizioneCorso>
+     */
+    private function listaAttesa(Corso $corso): Builder
+    {
+        return IscrizioneCorso::query()->withoutGlobalScopes()
+            ->where('corso_id', $corso->id)
+            ->where('stato', IscrizioneCorso::STATO_LISTA_ATTESA)
+            ->whereNotIn('socio_id', Socio::query()->withoutGlobalScopes()->where('associazione_id', $corso->associazione_id)->where('stato', Socio::STATO_NON_AMMESSO)->select('id'))
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
     private function promuoviPrimoInAttesa(Corso $corso, ?Utente $operatore): ?IscrizioneCorso
     {
         if ($this->periodiCentro->haPeriodi($corso)) {
@@ -922,12 +948,7 @@ class CorsiService
         }
 
         /** @var IscrizioneCorso|null $prima */
-        $prima = IscrizioneCorso::query()->withoutGlobalScopes()
-            ->where('corso_id', $corso->id)
-            ->where('stato', IscrizioneCorso::STATO_LISTA_ATTESA)
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->first();
+        $prima = $this->listaAttesa($corso)->first();
 
         if ($prima === null) {
             return null;
@@ -951,12 +972,7 @@ class CorsiService
      */
     private function promuoviPerPeriodi(Corso $corso, ?Utente $operatore): ?IscrizioneCorso
     {
-        $inAttesa = IscrizioneCorso::query()->withoutGlobalScopes()
-            ->where('corso_id', $corso->id)
-            ->where('stato', IscrizioneCorso::STATO_LISTA_ATTESA)
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->get();
+        $inAttesa = $this->listaAttesa($corso)->get();
 
         $prima = null;
         foreach ($inAttesa as $candidata) {

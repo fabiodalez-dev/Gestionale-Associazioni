@@ -142,6 +142,43 @@ class QuoteApiScritturaTest extends TestCase
         $this->manda('', ['socio_id' => $this->socio->id, 'anno' => 2024, 'importo' => 20], 'crea')->assertCreated()->assertJsonPath('quota.data_scadenza', '2026-05-10');
     }
 
+    public function test_dopo_una_scrittura_c_e_anche_lo_stato_calcolato(): void
+    {
+        $crea = fn (string $scadenza) => $this->manda('', ['socio_id' => $this->socio->id, 'anno' => 2026, 'importo' => 25, 'data_scadenza' => $scadenza], 'crea')->assertCreated();
+        foreach (['2026-05-09' => Quota::STATO_SCADUTA, '2026-06-09' => Quota::STATO_IN_SCADENZA, '2026-06-10' => Quota::STATO_DA_PAGARE] as $scadenza => $stato) {
+            $id = $crea($scadenza)->assertJsonPath('quota.stato', Quota::STATO_DA_PAGARE)->assertJsonPath('quota.stato_calcolato', $stato)->json('quota.id');
+            $this->leggi('/dettaglio/'.$id)->assertOk()->assertJsonPath('quota.stato_calcolato', $stato);
+        }
+        $this->paga(Quota::query()->withoutGlobalScopes()->findOrFail($id))->assertOk()->assertJsonPath('quota.stato_calcolato', Quota::STATO_PAGATA);
+    }
+
+    public function test_non_si_chiede_una_quota_a_chi_non_e_stato_ammesso(): void
+    {
+        $corpo = ['socio_id' => $this->socio->id, 'anno' => 2026, 'importo' => 20, 'non_duplicare' => true];
+        // Un socio cessato può avere ancora arretrati
+        $this->socio->forceFill(['stato' => Socio::STATI_CESSATI[0]])->save();
+        $this->manda('', $corpo, 'crea')->assertCreated();
+
+        $this->socio->forceFill(['stato' => Socio::STATO_NON_AMMESSO])->save();
+        $this->manda('', $corpo, 'crea')->assertStatus(400)->assertJsonPath('code', 'invalid_field')->assertJsonPath('campi.socio_id.0', Quota::MESSAGGIO_NON_AMMESSO);
+        $this->assertSame(1, Quota::query()->withoutGlobalScopes()->count());
+    }
+
+    public function test_la_domanda_respinta_durante_la_richiesta_ferma_la_quota(): void
+    {
+        $this->socio->forceFill(['stato' => Socio::STATO_IN_ATTESA])->save();
+        $letture = 0;
+        Socio::retrieved(function (Socio $socio) use (&$letture): void {
+            if (++$letture === 1) {
+                Socio::query()->withoutGlobalScopes()->whereKey($socio->id)->toBase()->update(['stato' => Socio::STATO_NON_AMMESSO]);
+            }
+        });
+
+        $this->manda('', ['socio_id' => $this->socio->id, 'anno' => 2026, 'importo' => 20], 'crea')
+            ->assertStatus(400)->assertJsonPath('code', 'invalid_field')->assertJsonPath('campi.socio_id.0', Quota::MESSAGGIO_NON_AMMESSO);
+        $this->assertSame(0, Quota::query()->withoutGlobalScopes()->count());
+    }
+
     public function test_la_scadenza_segue_il_termine_di_rinnovo_scelto(): void
     {
         $this->associazione->tesseramento()->aggiorna(['quota_rinnovo_giorno' => 30, 'quota_rinnovo_mese' => 9]);

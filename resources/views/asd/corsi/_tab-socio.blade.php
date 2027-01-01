@@ -2,12 +2,14 @@
 @php
     $iscrizioniSocio = $socio->iscrizioniCorso()->with(['corso' => fn ($q) => $q->withTrashed(), 'piano' => fn ($q) => $q->withTrashed(), 'quota', 'quote', 'servizi', 'periodiScelti'])->latest('data_iscrizione')->get();
     $carnetSocio = $socio->carnet()->with(['corso' => fn ($q) => $q->withTrashed()->select('id', 'nome', 'deleted_at')])->orderByRaw("CASE WHEN stato = 'attivo' THEN 0 ELSE 1 END")->orderByDesc('data_acquisto')->get();
-    $puoIscrivere = auth()->user()?->can('create', \App\Models\IscrizioneCorso::class) ?? false;
+    // Chi non è stato ammesso non si iscrive e non compra: restano da vedere le righe che ha già
+    $ammesso = $socio->stato !== \App\Models\Socio::STATO_NON_AMMESSO;
+    $puoIscrivere = $ammesso && (auth()->user()?->can('create', \App\Models\IscrizioneCorso::class) ?? false);
     $corsiAperti = $puoIscrivere
         ? \App\Models\Corso::query()->where('stato', '!=', \App\Models\Corso::STATO_ARCHIVIATO)->whereNotIn('id', $iscrizioniSocio->pluck('corso_id'))->orderBy('nome')->get(['id', 'nome', 'tipo'])
         : collect();
     $pianiAttivi = \App\Models\PianoAbbonamento::query()->where('attivo', true)->with('corso:id,nome')->orderBy('nome')->get();
-    $pianiCarnet = $pianiAttivi->filter(fn ($p) => $p->isCarnet());
+    $pianiCarnet = $pianiAttivi->filter(fn ($p) => $ammesso && $p->isCarnet());
     // Servizi opzionali (fase 7) dei corsi aperti, raggruppati per corso
     $serviziAperti = $corsiAperti->isNotEmpty()
         ? \App\Models\ServizioCorso::query()->whereIn('corso_id', $corsiAperti->pluck('id'))->where('attivo', true)->orderBy('nome')->get()->groupBy('corso_id')

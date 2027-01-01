@@ -8,6 +8,7 @@ use App\Services\Economia\PrimaNotaService;
 use App\Support\PerimetroSedi;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StoreQuotaRequest extends FormRequest
@@ -39,6 +40,15 @@ class StoreQuotaRequest extends FormRequest
                     if (PerimetroSedi::limitato() && ! Socio::query()->whereKey($value)->exists()) {
                         $fail('Il socio selezionato non esiste in questa associazione.');
                     }
+                },
+                // Una quota già emessa per errore si deve poter ancora correggere
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $quota = $this->route('quota');
+                    if (($quota instanceof Quota && $quota->socio_id === $value)
+                        || ! Socio::query()->withoutGlobalScopes()->whereKey($value)->where('stato', Socio::STATO_NON_AMMESSO)->exists()) {
+                        return;
+                    }
+                    $fail(Str::ucfirst(Quota::MESSAGGIO_NON_AMMESSO));
                 },
             ],
             'anno' => ['required', 'integer', 'between:2000,2100'],

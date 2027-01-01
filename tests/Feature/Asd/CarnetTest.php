@@ -173,6 +173,28 @@ class CarnetTest extends TestCase
         app(CarnetService::class)->acquista($this->socio, $periodo);
     }
 
+    public function test_chi_non_e_stato_ammesso_non_compra_carnet_e_non_si_iscrive_ai_corsi(): void
+    {
+        $piano = $this->piano();
+        $altroCorso = Corso::query()->withoutGlobalScopes()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Vela', 'stato' => Corso::STATO_ATTIVO]);
+        $comandi = ['data-bs-target="#nuovo-carnet"', 'data-bs-target="#nuova-iscrizione-corso"'];
+        $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id]);
+        foreach ($comandi as $comando) {
+            $this->get(route('soci.show', ['socio' => $this->socio, 'tab' => 'sport']))->assertOk()->assertSee($comando, false);
+        }
+
+        $quote = Quota::allTenants()->count();
+        $iscrizioni = IscrizioneCorso::query()->withoutGlobalScopes()->count();
+        $this->socio->forceFill(['stato' => Socio::STATO_NON_AMMESSO])->save();
+        foreach ($comandi as $comando) {
+            $this->get(route('soci.show', ['socio' => $this->socio, 'tab' => 'sport']))->assertOk()->assertSee('Corsi e carnet')->assertDontSee($comando, false);
+        }
+        $this->post(route('soci.carnet.store', $this->socio), ['piano_id' => $piano->id, 'genera_quota' => '1'])->assertSessionHasErrors('socio_id');
+        $this->post(route('soci.iscrizioni-corso.store', $this->socio), ['corso_id' => $altroCorso->id])->assertSessionHasErrors('socio_id');
+
+        $this->assertSame([0, $quote, $iscrizioni], [Carnet::query()->withoutGlobalScopes()->count(), Quota::allTenants()->count(), IscrizioneCorso::query()->withoutGlobalScopes()->count()]);
+    }
+
     public function test_acquisto_rifiuta_un_piano_di_un_altra_associazione(): void
     {
         $altra = Associazione::factory()->create();

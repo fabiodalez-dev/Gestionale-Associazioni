@@ -183,6 +183,20 @@ class CentriEstiviPeriodiTest extends TestCase
         $this->assertSame('100.00', (string) $this->quoteDi(Socio::query()->withoutGlobalScopes()->where('cognome', 'Attesa')->firstOrFail())->first()?->importo);
     }
 
+    public function test_il_posto_di_un_periodo_non_va_a_chi_non_e_stato_ammesso(): void
+    {
+        $primo = $this->iscrivi($this->socio('Primo'), [$this->s3]);
+        $respinto = $this->socio('Respinto');
+        $attesa = $this->iscrivi($respinto, [$this->s3]);
+        $dopo = $this->iscrivi($this->socio('Dopo'), [$this->s3]);
+        $respinto->forceFill(['stato' => Socio::STATO_NON_AMMESSO])->save();
+
+        $promossa = app(CorsiService::class)->cambiaStato($primo, IscrizioneCorso::STATO_RITIRATA);
+
+        $this->assertSame([$dopo->id, IscrizioneCorso::STATO_LISTA_ATTESA], [$promossa?->id, $attesa->fresh()->stato]);
+        $this->assertCount(0, $this->quoteDi($respinto));
+    }
+
     public function test_l_attivazione_manuale_rispetta_i_posti_del_periodo(): void
     {
         $this->iscrivi($this->socio('Uno'), [$this->s3]);

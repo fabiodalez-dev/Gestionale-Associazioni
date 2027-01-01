@@ -75,6 +75,9 @@ class Quota extends Model implements Pagabile
     /** Le quote pagate restano nei conti della sede anche se il socio è nel cestino; quelle aperte: senzaCestinati(). */
     public const PERIMETRO_CON_CESTINO = true;
 
+    /** Chi non è stato ammesso non deve niente; un socio cessato può avere ancora arretrati. */
+    public const MESSAGGIO_NON_AMMESSO = 'questa persona non è stata ammessa: non le si può chiedere una quota.';
+
     protected $table = 'quote';
 
     protected $fillable = [

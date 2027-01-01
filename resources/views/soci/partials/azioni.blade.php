@@ -20,8 +20,8 @@
     </form>
     @endcan
 @elseif ($socio->stato === \App\Models\Socio::STATO_IN_ATTESA_DI_PAGAMENTO)
-    {{-- La conferma attiva anche il socio: servono tutti e due i permessi --}}
-    @if (auth()->user()?->can('iscrizioni.incasso') && auth()->user()->can('update', $socio))
+    {{-- Basta il permesso dell'incasso: anche per chi, come il Tesoriere, i soci li vede soltanto --}}
+    @if (auth()->user()?->can('iscrizioni.incasso') && auth()->user()->can('view', $socio))
     @php $dovuta = $calcoloQuota->ingresso($socio); @endphp
     <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal"
             data-bs-target="#confermaPagamentoModal"

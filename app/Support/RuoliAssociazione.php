@@ -112,7 +112,7 @@ final class RuoliAssociazione
         'presidente' => ['label' => 'Presidente', 'descrizione' => 'Visione completa e gestione di tutte le attività, configurazione inclusa (senza chiavi API).'],
         'vicepresidente' => ['label' => 'Vicepresidente', 'descrizione' => 'Come il presidente, ma senza eliminare dati.'],
         'segretario' => ['label' => 'Segretario', 'descrizione' => 'Anagrafica, iscrizioni con incasso allo sportello, tessere, verbali, riunioni, documenti e comunicazioni.'],
-        'tesoriere' => ['label' => 'Tesoriere', 'descrizione' => 'Quote, prima nota, donazioni, rendiconti dei progetti e compensi degli istruttori; soci in sola lettura.'],
+        'tesoriere' => ['label' => 'Tesoriere', 'descrizione' => 'Quote, prima nota, donazioni, rendiconti dei progetti e compensi degli istruttori; soci in sola lettura, con l\'incasso della quota di chi si iscrive.'],
         'consigliere' => ['label' => 'Consigliere', 'descrizione' => 'Consultazione di tutte le attività dell\'associazione, senza modifiche.'],
         'revisore' => ['label' => 'Revisore o consulente', 'descrizione' => 'Solo lettura di prima nota, conti, fatture, rendiconti, giustificativi, compensi, soglie di legge e verbali, senza l\'anagrafica. Scegli qui sotto fino a quando vale. Se la persona ha anche altre cariche valgono i permessi di tutte.'],
         'responsabile_sede' => ['label' => 'Responsabile di sede', 'descrizione' => 'Soci, tessere, quote, eventi, volontari e spazi della propria sede; prima nota in inserimento. Va assegnato insieme alle sedi.'],

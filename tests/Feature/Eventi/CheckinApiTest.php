@@ -333,7 +333,7 @@ class CheckinApiTest extends TestCase
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
             'numero_tessera' => 'T-100',
-            'anno_validita' => (int) now()->subYear()->year,
+            'anno_validita' => (int) OraItaliana::giorno()->subYear()->year,
         ]);
 
         // Una tessera con lo stesso numero in un ALTRO tenant non deve interferire

@@ -46,7 +46,7 @@ class DashboardSocioTest extends TestCase
         $response->assertSee(', Mario');
         $response->assertSee('La tua prossima quota');
         $response->assertSee('50,00');
-        $response->assertSee(now()->addDays(20)->format('d/m/Y'));
+        $response->assertSee(OraItaliana::giorno()->addDays(20)->format('d/m/Y'));
         $response->assertSee('TES-0042');
         // QR come data URI SVG
         $response->assertSee('data:image/svg+xml');

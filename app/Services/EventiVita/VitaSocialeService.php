@@ -78,13 +78,13 @@ class VitaSocialeService
             ->sortByDesc(fn (EventoPartecipante $p) => $p->evento?->data_evento)
             ->values();
 
-        $ultimaPresenza = collect([
-            $conCheckin->max('checkin_at'),
-            $partecipazioniAdmin
-                ->map(fn (EventoPartecipante $p) => $p->evento?->data_evento)
-                ->filter(fn ($data) => $data !== null && $data->lt(OraItaliana::adesso()))
-                ->max(),
-        ])->filter()->max();
+        // Il check-in è un istante UTC, la data dell'evento è già l'ora italiana scritta a mano
+        $ultimoCheckin = OraItaliana::di($conCheckin->max('checkin_at'))?->toDateTimeString();
+        $ultimoEvento = $partecipazioniAdmin
+            ->map(fn (EventoPartecipante $p) => $p->evento?->data_evento)
+            ->filter(fn ($data) => $data !== null && $data->lt(OraItaliana::adesso()))
+            ->max()?->toDateTimeString();
+        $ultimaPresenza = max($ultimoCheckin, $ultimoEvento);
 
         return [
             'account' => $account,
@@ -93,7 +93,7 @@ class VitaSocialeService
             'tasso_partecipazione' => $confermateSvolte->isNotEmpty()
                 ? (int) round($conCheckin->count() * 100 / $confermateSvolte->count())
                 : null,
-            'ultima_presenza' => $ultimaPresenza,
+            'ultima_presenza' => $ultimaPresenza === null ? null : Carbon::parse($ultimaPresenza),
             'prenotazioni' => $prenotazioni->take(10)->values(),
             'partecipazioni_admin' => $partecipazioniAdmin->take(10),
         ];

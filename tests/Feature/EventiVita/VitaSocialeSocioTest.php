@@ -5,6 +5,7 @@ namespace Tests\Feature\EventiVita;
 use App\Models\Account;
 use App\Models\Associazione;
 use App\Models\Evento;
+use App\Models\EventoPartecipante;
 use App\Models\Prenotazione;
 use App\Models\Socio;
 use App\Models\Utente;
@@ -109,6 +110,31 @@ class VitaSocialeSocioTest extends TestCase
             OraItaliana::giorno()->subWeek()->format('Y-m-d'),
             $stats['ultima_presenza']->format('Y-m-d')
         );
+    }
+
+    public function test_ultima_presenza_nel_giorno_italiano(): void
+    {
+        $this->travelTo('2026-07-20 12:00:00');
+        [$socio, $account] = $this->socioConAccount();
+        $ultima = fn (): ?string => app(VitaSocialeService::class)->statisticheSocio($socio)['ultima_presenza']?->format('d/m/Y H:i');
+        $this->actingAs($this->admin);
+        $this->assertNull($ultima());
+
+        // Le 22:30 UTC del 10 luglio sono già l'11 in Italia
+        $evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'data_evento' => '2026-07-10 21:00:00']);
+        Prenotazione::factory()->conCheckin()->create(['evento_id' => $evento->id, 'account_id' => $account->id, 'checkin_at' => '2026-07-10 22:30:00']);
+        $this->assertSame('11/07/2026 00:30', $ultima());
+
+        // La data dell'evento è già italiana: non si sposta, e vince solo se è davvero dopo
+        $partecipa = function (string $quando) use ($socio): void {
+            $altro = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'data_evento' => $quando]);
+            EventoPartecipante::create(['evento_id' => $altro->id, 'associazione_id' => $this->associazione->id, 'socio_id' => $socio->id,
+                'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO]);
+        };
+        $partecipa('2026-07-11 00:10:00');
+        $this->assertSame('11/07/2026 00:30', $ultima());
+        $partecipa('2026-07-12 23:30:00');
+        $this->assertSame('12/07/2026 23:30', $ultima());
     }
 
     public function test_statistiche_socio_senza_account_collegato(): void

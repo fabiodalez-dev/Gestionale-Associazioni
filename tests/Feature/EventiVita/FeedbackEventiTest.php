@@ -9,6 +9,7 @@ use App\Models\FeedbackEvento;
 use App\Models\Prenotazione;
 use App\Models\Utente;
 use App\Notifications\EventiVita\FeedbackEventoNotification;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -35,7 +36,7 @@ class FeedbackEventiTest extends TestCase
         $this->associazione = Associazione::factory()->create(['frontend_pubblico_attivo' => true]);
         $this->eventoIeri = Evento::factory()->pubblicato()->create([
             'associazione_id' => $this->associazione->id,
-            'data_evento' => now()->subDay()->setTime(21, 0),
+            'data_evento' => OraItaliana::adesso()->subDay()->setTime(21, 0),
         ]);
     }
 
@@ -81,11 +82,11 @@ class FeedbackEventiTest extends TestCase
 
         $eventoVecchio = Evento::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data_evento' => now()->subDays(3),
+            'data_evento' => OraItaliana::adesso()->subDays(3),
         ]);
         $eventoFuturo = Evento::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data_evento' => now()->addDay(),
+            'data_evento' => OraItaliana::adesso()->addDay(),
         ]);
         $this->prenotazioneConCheckin($eventoVecchio);
         $this->prenotazioneConCheckin($eventoFuturo);

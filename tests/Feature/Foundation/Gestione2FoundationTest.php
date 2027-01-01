@@ -253,7 +253,7 @@ class Gestione2FoundationTest extends TestCase
         $this->assertSame(2, AttivitaAdmin::withoutGlobalScopes()->aperte()->count());
         $this->assertSame(
             [$oggi->id],
-            AttivitaAdmin::withoutGlobalScopes()->inScadenzaIl(now())->pluck('id')->all()
+            AttivitaAdmin::withoutGlobalScopes()->inScadenzaIl(OraItaliana::giorno())->pluck('id')->all()
         );
     }
 

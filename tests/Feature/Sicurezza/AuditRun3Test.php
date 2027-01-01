@@ -3,6 +3,7 @@
 namespace Tests\Feature\Sicurezza;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Controllers\Soci\SocioStatoController;
 use App\Mail\AreaSoci\ImpostaPasswordSocioMail;
 use App\Models\Account;
 use App\Models\Associazione;
@@ -10,6 +11,7 @@ use App\Models\DocumentoSocio;
 use App\Models\Nucleo;
 use App\Models\PaymentGatewaySetting;
 use App\Models\PrenotazioneSpazio;
+use App\Models\Quota;
 use App\Models\RichiestaIscrizione;
 use App\Models\Sede;
 use App\Models\SmtpSetting;
@@ -603,6 +605,53 @@ class AuditRun3Test extends TestCase
         $this->assertFalse($segretario->can('quote.update'));
         $this->assertTrue($segretario->can('iscrizioni.incasso'));
         $this->assertFalse($this->staff(['consigliere'])->can('iscrizioni.incasso'));
+    }
+
+    public function test_il_tesoriere_incassa_la_quota_di_chi_si_iscrive_ma_non_cambia_i_soci(): void
+    {
+        $nuovo = $this->socio($this->padova, ['stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO]);
+        $altraSede = $this->socio($this->vicenza, ['stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO]);
+        $daApprovare = $this->socio($this->padova, ['stato' => Socio::STATO_IN_ATTESA]);
+        $altrove = Socio::factory()->create(['associazione_id' => Associazione::factory()->create()->id, 'stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO]);
+        $dati = ['importo' => '25.00', 'metodo' => 'contanti'];
+        $tesoriere = $this->staff(['tesoriere'], $this->padova);
+
+        $this->come($tesoriere)->get('/soci?status=pending')->assertOk()
+            ->assertSee(route('soci.conferma-pagamento', $nuovo))->assertDontSee(route('soci.conferma-pagamento', $altraSede))
+            ->assertDontSee(route('soci.rifiuta', $nuovo))->assertDontSee(route('soci.approva', $daApprovare));
+        $this->come($tesoriere)->post("/soci/{$nuovo->id}/conferma-pagamento", $dati)->assertSessionHas('success');
+        $this->assertSame(Socio::STATO_ATTIVO, $nuovo->fresh()->stato);
+        $this->assertSame([25.0, Quota::STATO_PAGATA], [(float) $nuovo->quote()->sole()->importo, $nuovo->quote()->sole()->stato]);
+
+        // Una volta sola, e solo per chi è nella sua sede e nella sua associazione
+        $this->come($tesoriere)->post("/soci/{$nuovo->id}/conferma-pagamento", $dati)->assertSessionHas('error');
+        $this->assertSame(1, $nuovo->quote()->count());
+        foreach ([$altraSede, $altrove] as $fuori) {
+            $this->come($tesoriere)->post("/soci/{$fuori->id}/conferma-pagamento", $dati)->assertNotFound();
+        }
+        $this->assertSame(Socio::STATO_IN_ATTESA_DI_PAGAMENTO, $altraSede->fresh()->stato);
+
+        // Il resto della scheda resta in sola lettura
+        $this->come($tesoriere)->get("/soci/{$nuovo->id}/modifica")->assertForbidden();
+        $this->come($tesoriere)->post("/soci/{$daApprovare->id}/approva")->assertForbidden();
+        $this->come($tesoriere)->post("/soci/{$daApprovare->id}/rifiuta")->assertForbidden();
+    }
+
+    public function test_l_incasso_non_scavalca_una_domanda_ancora_da_decidere(): void
+    {
+        $socio = $this->socio(null, ['stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO]);
+        RichiestaIscrizione::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'stato' => RichiestaIscrizione::STATO_IN_ATTESA]);
+        $this->come($this->staff(['tesoriere']))->post("/soci/{$socio->id}/conferma-pagamento", ['importo' => '25.00', 'metodo' => 'contanti'])
+            ->assertSessionHas('error', SocioStatoController::DOMANDA_IN_ATTESA);
+        $this->assertSame([Socio::STATO_IN_ATTESA_DI_PAGAMENTO, 0], [$socio->fresh()->stato, $socio->quote()->count()]);
+    }
+
+    public function test_incassare_senza_vedere_i_soci_non_basta(): void
+    {
+        $socio = $this->socio(null, ['stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO]);
+        Role::findOrCreate('solo_incasso', 'web')->syncPermissions(['iscrizioni.incasso']);
+        $this->come($this->staff(['solo_incasso']))->post("/soci/{$socio->id}/conferma-pagamento", ['importo' => '25.00', 'metodo' => 'contanti'])->assertForbidden();
+        $this->assertSame(0, $socio->quote()->count());
     }
 
     public function test_le_chiavi_api_globali_preesistenti_vengono_sospese_dall_aggiornamento(): void

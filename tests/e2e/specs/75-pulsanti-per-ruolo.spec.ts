@@ -35,3 +35,29 @@ test('il tesoriere modifica una tessera e un modello senza i pulsanti per crearl
     await expect(page.locator('#btnNuovoEvento, #eventoModal')).toHaveCount(0);
     expect(errori).toEqual([]);
 });
+
+/** Il tesoriere incassa la quota di chi si iscrive, ma la scheda del socio resta in sola lettura. */
+test('il tesoriere conferma il pagamento di un nuovo socio', async ({ page }) => {
+    const password = 'Tesoriere-E2E-2027!';
+    const { email } = fixture<{ email: string }>('crea-tesoriere', { email: emailUnica('tesoriere-incasso'), password, 'sola-carica': 1 });
+    const socio = emailUnica('nuovo-socio');
+    fixture('crea-socio-con-tessera', { email: socio, 'in-attesa': 1, 'senza-tessera': 1 });
+    const elenco = `/soci?tessera_stato=all&search=${encodeURIComponent(socio)}`;
+    await loginAdmin(page);
+    await page.goto(elenco);
+    await page.locator('#sociResults').getByRole('button', { name: 'Approva' }).filter({ visible: true }).first().click();
+    await expect(page.locator('.alert-success').first()).toContainText('in attesa di pagamento');
+    await page.context().clearCookies();
+
+    await loginAdmin(page, email, password);
+    await page.goto(elenco);
+    await expect(page.getByTitle('Rifiuta')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Conferma pagamento' }).filter({ visible: true }).first().click();
+    const modulo = page.locator('#confermaPagamentoModal');
+    await modulo.locator('#cpImporto').fill('20');
+    await modulo.locator('#cpMetodo').selectOption('contanti');
+    await modulo.getByRole('button', { name: 'Conferma' }).click();
+    await expect(page.locator('.alert-success').first()).toBeVisible();
+    await page.goto(elenco);
+    await expect(page.locator('#sociResults')).toContainText('Attivo');
+});

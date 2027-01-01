@@ -79,12 +79,16 @@ class SocioStatoController extends Controller
      */
     public function confermaPagamento(ConfermaPagamentoRequest $request, Socio $socio): RedirectResponse
     {
-        $this->authorize('update', $socio);
-
-        // Crea una quota (pagata, con ricevuta e prima nota, o con il link di
-        // pagamento): non basta l'anagrafica, serve il permesso puntuale
-        // dell'incasso allo sportello (non la modifica delle quote esistenti)
+        // L'ammissione è già decisa: chi tiene la cassa incassa e il socio si
+        // attiva, senza poterne cambiare i dati. Serve vederlo e il permesso
+        // puntuale dell'incasso allo sportello: né l'anagrafica né la modifica
+        // delle quote esistenti bastano
+        $this->authorize('view', $socio);
         abort_unless($request->user()?->can('iscrizioni.incasso'), 403);
+
+        if ($socio->domandaDaDecidere()) {
+            return back()->with('error', self::DOMANDA_IN_ATTESA);
+        }
 
         if ($socio->stato !== Socio::STATO_IN_ATTESA_DI_PAGAMENTO) {
             return back()->with('error', 'Socio non trovato o stato non valido.');

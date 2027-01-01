@@ -116,7 +116,7 @@ class PulsantiPerRuoloTest extends TestCase
 
         return [
             'chi guarda soltanto' => ['consigliere', []],
-            'chi modifica le tessere e non le crea' => ['tesoriere', ['modulo tessera', 'modifica tessera', ...$modelli, ...$documenti, ...$scadenze]],
+            'chi modifica le tessere e non le crea' => ['tesoriere', ['conferma pagamento', 'modulo tessera', 'modifica tessera', ...$modelli, ...$documenti, ...$scadenze]],
             'chi approva e non elimina' => ['presidente', [...$soci, ...$tessere, ...$modelli, ...$eventi, ...$eventiDiTutti, ...$documenti, ...$scadenze, 'elimina scadenza']],
             'chi segue una sede' => ['responsabile_sede', [...$soci, ...$tessere, ...$modelli, ...$eventi, ...$documenti]],
             'chi fa tutto' => ['operatore', [...$soci, ...$eliminaSoci, ...$tessere, 'elimina tessera', ...$modelli, 'elimina modello', ...$eventi, ...$eventiDiTutti, ...$documenti, ...$scadenze, 'elimina scadenza']],

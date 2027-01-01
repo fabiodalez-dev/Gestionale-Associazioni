@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Economia;
 use App\Http\Controllers\Controller;
 use App\Models\Utente;
 use App\Services\Economia\Scadenzario;
+use App\Support\OraItaliana;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -52,17 +53,17 @@ class ScadenzarioController extends Controller
         try {
             $dal = filled($request->query('dal'))
                 ? Carbon::parse((string) $request->query('dal'))->startOfDay()
-                : now()->startOfDay();
+                : Carbon::instance(OraItaliana::oggi());
         } catch (\Throwable) {
-            $dal = now()->startOfDay();
+            $dal = Carbon::instance(OraItaliana::oggi());
         }
 
         try {
             $al = filled($request->query('al'))
                 ? Carbon::parse((string) $request->query('al'))->endOfDay()
-                : now()->addDays(self::GIORNI_DEFAULT)->endOfDay();
+                : Carbon::instance(OraItaliana::oggi())->addDays(self::GIORNI_DEFAULT)->endOfDay();
         } catch (\Throwable) {
-            $al = now()->addDays(self::GIORNI_DEFAULT)->endOfDay();
+            $al = Carbon::instance(OraItaliana::oggi())->addDays(self::GIORNI_DEFAULT)->endOfDay();
         }
 
         if ($dal->gt($al)) {

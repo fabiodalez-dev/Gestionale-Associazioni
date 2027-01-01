@@ -22,6 +22,7 @@ use App\Services\Quote\TermineQuota;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\NumeroProgressivoService;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -598,7 +599,7 @@ class FormIscrizioneService
                     'nome' => $nome,
                     'cognome' => $cognome,
                     'email' => $email,
-                    'data_iscrizione' => now()->toDateString(),
+                    'data_iscrizione' => OraItaliana::oggi()->toDateString(),
                     'stato' => $diretta ? Socio::STATO_ATTIVO : Socio::STATO_IN_ATTESA,
                     // Account: privacy accettata alla registrazione.
                     // Ospite: consenso esplicito richiesto dal form (checkbox required).
@@ -774,7 +775,7 @@ class FormIscrizioneService
             $socio = Socio::create(array_merge($anagrafica, $minore ? $tutore : [], [
                 'associazione_id' => $associazione->id,
                 'numero_socio' => $this->numeriProgressivi->prossimoNumeroSocio($associazione->id),
-                'data_iscrizione' => now()->toDateString(),
+                'data_iscrizione' => OraItaliana::oggi()->toDateString(),
                 'stato' => Socio::STATO_IN_ATTESA,
                 // Informativa accettata da chi compila solo per i minorenni, come tutore
                 'privacy_consenso' => $minore,

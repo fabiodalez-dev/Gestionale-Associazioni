@@ -65,12 +65,9 @@ class TesseraApiController extends Controller
             return $this->apiError(404, 'tessera_not_found', 'Tessera non trovata.');
         }
 
-        $valida = $tessera->stato === Tessera::STATO_ATTIVA
-            && $tessera->data_scadenza->gte(now()->startOfDay());
-
         return response()->json([
             'success' => true,
-            'valid' => $valida,
+            'valid' => $tessera->isValida(),
             'tessera' => [
                 'numero_tessera' => $tessera->numero_tessera,
                 'anno_validita' => $tessera->anno_validita,

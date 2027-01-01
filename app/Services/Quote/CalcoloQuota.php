@@ -7,6 +7,7 @@ use App\Models\Quota;
 use App\Models\RiduzioneQuota;
 use App\Models\Socio;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -80,7 +81,7 @@ class CalcoloQuota
     public function ingresso(Socio $socio): array
     {
         $ammesso = clone $socio;
-        $ammesso->data_iscrizione = now();
+        $ammesso->data_iscrizione = Carbon::instance(OraItaliana::oggi());
 
         return $this->attributi($ammesso, (float) ($socio->tipoSocio->costo_tessera ?? $socio->associazione->costo_tessera ?? 0), AnnoSociale::delSocio($socio)->corrente());
     }

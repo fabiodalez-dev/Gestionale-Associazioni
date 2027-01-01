@@ -164,7 +164,7 @@
                     {{-- Tessera digitale --}}
                     @if ($tesseraCorrente)
                         @php
-                            $tesseraValida = $tesseraCorrente->stato === 'Attiva' && ($tesseraCorrente->data_scadenza === null || $tesseraCorrente->data_scadenza->gte(now()->startOfDay()));
+                            $tesseraValida = $tesseraCorrente->stato === 'Attiva' && ($tesseraCorrente->data_scadenza === null || $tesseraCorrente->data_scadenza->gte(\App\Support\OraItaliana::oggi()));
                         @endphp
                         <div class="member-card">
                             <div class="mc-assoc">

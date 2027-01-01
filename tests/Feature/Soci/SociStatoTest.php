@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -78,7 +79,7 @@ class SociStatoTest extends TestCase
 
         $this->assertSame(Socio::STATO_ATTIVO, $socio->stato);
         // La data di iscrizione viene sovrascritta con oggi (spec §2.4)
-        $this->assertSame(now()->toDateString(), $socio->data_iscrizione->toDateString());
+        $this->assertSame(OraItaliana::oggi()->toDateString(), $socio->data_iscrizione->toDateString());
 
         $quota = $socio->quote()->first();
         $this->assertNotNull($quota);

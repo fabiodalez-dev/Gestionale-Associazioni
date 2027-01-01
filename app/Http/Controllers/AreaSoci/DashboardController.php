@@ -28,7 +28,7 @@ class DashboardController extends Controller
         // Come il legacy: solo quote non pagate CON scadenza futura (le già scadute non appaiono qui)
         $prossimaQuota = $socio->quote()
             ->whereNull('data_pagamento')
-            ->whereDate('data_scadenza', '>=', today())
+            ->whereDate('data_scadenza', '>=', OraItaliana::oggi())
             ->orderBy('data_scadenza')
             ->first();
 

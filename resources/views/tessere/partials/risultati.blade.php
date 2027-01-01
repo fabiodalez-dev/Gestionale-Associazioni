@@ -34,7 +34,7 @@
                             default => 'bg-secondary',
                         };
                         $giorniAllaScadenza = $tessera->data_scadenza
-                            ? (int) now()->startOfDay()->diffInDays($tessera->data_scadenza, false)
+                            ? (int) \App\Support\OraItaliana::oggi()->diffInDays($tessera->data_scadenza, false)
                             : null;
                     @endphp
                     <tr>

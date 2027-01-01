@@ -8,6 +8,7 @@ use App\Models\Concerns\NelPerimetroSedeTramite;
 use App\Services\Pagamenti\ConPagatore;
 use App\Services\Pagamenti\Pagabile;
 use App\Support\ModalitaAsdAttiva;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -281,7 +282,7 @@ class Quota extends Model implements Pagabile
      */
     public function scopeConStato(Builder $query, string $stato, int $giorniPreavviso = 30): Builder
     {
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::oggi();
         $soglia = $oggi->copy()->addDays($giorniPreavviso);
 
         return match ($stato) {
@@ -353,7 +354,7 @@ class Quota extends Model implements Pagabile
             return self::STATO_PAGATA;
         }
 
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::oggi();
 
         if ($this->data_scadenza->lt($oggi)) {
             return self::STATO_SCADUTA;

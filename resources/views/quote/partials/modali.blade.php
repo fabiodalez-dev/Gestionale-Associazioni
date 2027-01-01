@@ -105,7 +105,7 @@
                 </div>
                 <div class="mb-3" id="paymentDateWrapper">
                     <label for="paymentDate" class="form-label">Data pagamento *</label>
-                    <input type="date" class="form-control" name="payment_date" id="paymentDate" value="{{ now()->toDateString() }}">
+                    <input type="date" class="form-control" name="payment_date" id="paymentDate" value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}">
                 </div>
                 @if ($asdAttiva)
                     {{-- Chi ha pagato, stampato sulla ricevuta (modalità ASD/SSD): per i minorenni il tutore --}}

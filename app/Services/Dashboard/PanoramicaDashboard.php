@@ -13,6 +13,7 @@ use App\Models\Utente;
 use App\Services\Asd\PanoramicaAsd;
 use App\Services\Rinnovi\TessereInScadenza;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -40,7 +41,7 @@ class PanoramicaDashboard
         $vediQuote = $puo('quote.view');
         $vediTessere = $puo('tessere.view');
 
-        $oggi = now()->startOfDay();
+        $oggi = Carbon::instance(OraItaliana::oggi());
         // Anno sociale del tenant (stagione sportiva per le ASD a stagione,
         // issue #83); anno solare nella vista globale del super admin
         $annoSociale = AnnoSociale::delTenant();

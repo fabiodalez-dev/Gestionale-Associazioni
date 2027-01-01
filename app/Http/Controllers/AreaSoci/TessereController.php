@@ -10,6 +10,7 @@ use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
 use App\Services\Tessere\TesseraWallet;
 use App\Settings\WalletSettings;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -131,7 +132,7 @@ class TessereController extends Controller
             return (string) $tessera->stato;
         }
 
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::oggi();
 
         if ($tessera->data_scadenza->lt($oggi)) {
             return Tessera::STATO_SCADUTA;

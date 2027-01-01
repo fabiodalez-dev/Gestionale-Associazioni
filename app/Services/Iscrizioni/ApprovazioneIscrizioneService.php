@@ -15,6 +15,7 @@ use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\TermineQuota;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use Illuminate\Notifications\Notification as NotificationMessage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +104,7 @@ class ApprovazioneIscrizioneService
                 'stato' => Socio::STATO_ATTIVO,
                 'data_iscrizione' => filled($deliberaData)
                     ? Carbon::parse($deliberaData)->toDateString()
-                    : now()->toDateString(),
+                    : OraItaliana::oggi()->toDateString(),
                 // Quota e tessera direttamente per l'anno dopo: per quello in corso non è da rinnovare (#286)
                 'ammesso_per_anno' => ($generaQuota || $generaTessera) && $anno > AnnoSociale::delSocio($socio)->inCorso() ? $anno : null,
             ])->save();

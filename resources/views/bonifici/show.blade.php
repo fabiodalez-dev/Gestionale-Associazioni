@@ -4,6 +4,7 @@
 
 @php
     $euro = fn ($v) => '€ '.number_format((float) $v, 2, ',', '.');
+    $oggi = \App\Support\OraItaliana::oggi();
     $aperta = $distinta->eseguita_il === null;
     $daFare = $bonifici->where('esito', \App\Models\Bonifico::ESITO_IN_CORSO);
     $iniziata = $distinta->iniziata();
@@ -45,7 +46,7 @@
         @can('update', $distinta)
             <p class="small text-muted">Quando la banca ha eseguito i bonifici, segna quelli respinti e registra gli altri: vanno anche in prima nota. Se importi l'estratto conto, puoi farlo da lì.</p>
             <div class="row g-2 align-items-end">
-                <div class="col-auto"><label class="form-label" for="data">Eseguiti il</label><input type="date" class="form-control" id="data" name="data" required min="{{ $distinta->created_at?->toDateString() }}" max="{{ today()->toDateString() }}" value="{{ old('data', $distinta->esecuzione_il->min(today())->toDateString()) }}"></div>
+                <div class="col-auto"><label class="form-label" for="data">Eseguiti il</label><input type="date" class="form-control" id="data" name="data" required min="{{ $distinta->nataIl() }}" max="{{ $oggi->toDateString() }}" value="{{ old('data', $distinta->esecuzione_il->min($oggi)->toDateString()) }}"></div>
                 <div class="col-auto"><button type="submit" class="btn btn-success">Registra i bonifici</button></div>
             </div>
         @endcan

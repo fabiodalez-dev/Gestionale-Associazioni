@@ -413,7 +413,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="cpData">Data pagamento</label>
-                            <input type="date" class="form-control" id="cpData" name="data_pagamento" value="{{ now()->toDateString() }}">
+                            <input type="date" class="form-control" id="cpData" name="data_pagamento" value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}">
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="cpTipo">Tipo</label>

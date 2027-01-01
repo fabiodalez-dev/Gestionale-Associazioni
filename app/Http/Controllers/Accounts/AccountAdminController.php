@@ -7,6 +7,7 @@ use App\Http\Requests\Accounts\CollegaSocioRequest;
 use App\Models\Account;
 use App\Models\Socio;
 use App\Services\Soci\SocioService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -168,7 +169,7 @@ class AccountAdminController extends Controller
             'cognome' => $account->cognome,
             'email' => $account->email,
             'telefono' => $account->telefono,
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'privacy_consenso' => $account->privacy_accettata_at !== null,
         ], generaTessera: false);

@@ -11,6 +11,7 @@ use App\Models\Tessera;
 use App\Models\TesseraCounter;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Iscrizioni\AnnoProssimo;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -412,7 +413,7 @@ class TesseraIssuer
 
         $dataEmissione = ! empty($attrs['data_emissione'])
             ? Carbon::parse($attrs['data_emissione'])
-            : now();
+            : Carbon::instance(OraItaliana::oggi());
 
         $dataScadenza = ! empty($attrs['data_scadenza'])
             ? Carbon::parse($attrs['data_scadenza'])

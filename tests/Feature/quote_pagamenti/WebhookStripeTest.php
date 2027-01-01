@@ -12,6 +12,7 @@ use App\Models\Tessera;
 use App\Notifications\Quote\BenvenutoSocioNotification;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -156,7 +157,7 @@ class WebhookStripeTest extends TestCase
 
         $quota->refresh();
         $this->assertSame(Quota::STATO_PAGATA, $quota->getRawOriginal('stato'));
-        $this->assertSame(now()->toDateString(), $quota->data_pagamento?->toDateString());
+        $this->assertSame(OraItaliana::oggi()->toDateString(), $quota->data_pagamento?->toDateString());
         $this->assertSame('stripe', $quota->gateway);
         $this->assertSame('pi_test_456', $quota->gateway_transaction_id);
         $this->assertSame('stripe', $quota->metodo_pagamento);
@@ -182,7 +183,7 @@ class WebhookStripeTest extends TestCase
 
         $socio->refresh();
         $this->assertSame(Socio::STATO_ATTIVO, $socio->stato);
-        $this->assertSame(now()->toDateString(), $socio->data_iscrizione?->toDateString());
+        $this->assertSame(OraItaliana::oggi()->toDateString(), $socio->data_iscrizione?->toDateString());
 
         $tessera = Tessera::allTenants()->where('socio_id', $socio->id)->first();
         $this->assertNotNull($tessera);

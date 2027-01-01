@@ -10,6 +10,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\TermineQuota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\OraItaliana;
 
 /**
  * Rinnovo tesseramento self-service (f.1 del piano Vita sociale).
@@ -208,8 +209,8 @@ class RinnovoService
             ->where('socio_id', $socio->id)
             ->where('anno_validita', $anno - 1)
             ->where('stato', Tessera::STATO_ATTIVA)
-            ->whereDate('data_scadenza', '>=', now()->toDateString())
-            ->whereDate('data_scadenza', '<=', now()->addDays(max($steps))->toDateString())
+            ->whereDate('data_scadenza', '>=', OraItaliana::oggi()->toDateString())
+            ->whereDate('data_scadenza', '<=', OraItaliana::oggi()->addDays(max($steps))->toDateString())
             ->exists();
     }
 }

@@ -40,7 +40,7 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 - ⚖️ **Adempimenti** — registro dei volontari, RUNTS, protocollo, soglie di legge, safeguarding, infortuni, registri privacy e conservazione dei dati.
 - ✉️ **Comunicazione** — email, quelle automatiche anche **nella lingua del socio**, newsletter, invii programmati, moduli online, sondaggi, discussioni tra soci, lettere ed etichette per chi non ha un'email, **canale Telegram**, dettatura vocale.
 - 👤 **Area soci** — tessera, quote, prenotazioni, corsi, turni, documenti, assemblee e voto dal telefono, **messaggi e appuntamenti con la segreteria**, prestiti dell'attrezzatura, passaggi in auto, notifiche push; i tutori seguono i soci minorenni.
-- 🔐 **Sicurezza** — doppio fattore anche obbligatorio per lo staff, accesso degli operatori con Google o con il proprio **SSO** (OpenID Connect), identità confermata per le azioni più delicate, ruoli e permessi per modulo e per sede, registro di tutte le attività, log per Fail2ban e CrowdSec, backup copiati fuori dal server e controllati.
+- 🔐 **Sicurezza** — doppio fattore anche obbligatorio per lo staff, accesso degli operatori con Google o con il proprio **SSO** (OpenID Connect), sessioni che scadono per inattività con un avviso prima, identità confermata per le azioni più delicate, ruoli e permessi per modulo e per sede, registro di tutte le attività, log per Fail2ban e CrowdSec, backup copiati fuori dal server e controllati.
 - 🧩 **Estendibile** — **plugin** separati dal programma, attivi ovunque o solo in alcune associazioni; **API REST** con un permesso per ogni tipo di dato, webhook firmati e azioni verso altri programmi, per esempio n8n.
 - 📦 **Installazione e aggiornamento senza terminale** — un pacchetto con tutto dentro, un wizard web e aggiornamenti dalla dashboard con verifica, backup e ripristino.
 
@@ -387,15 +387,17 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
-### Aggiornare alla 0.25.1
+### Aggiornare alla 0.26.0
 
-Sette correzioni, senza migration e senza variabili da cambiare. Con Docker basta cambiare `VERSIONE` in `v0.25.1`. Dopo l'aggiornamento:
+Nessuna migration e nessuna variabile da cambiare. Con Docker basta cambiare `VERSIONE` in `v0.26.0`. Dopo l'aggiornamento:
 
-- **i totali delle quote possono scendere**: non contano più le quote da pagare dei soci che sono nel cestino. Non si è cancellato niente: se ripristini il socio, tornano;
-- **alcuni pulsanti spariscono a chi non li poteva usare**: se a qualcuno servono, controlla la sua carica in *Ruoli e permessi*. Chi può solo consultare i soci non vede più quelli nel cestino;
-- **programmi che usano le API delle quote**: per sapere se una quota è scaduta leggi il campo nuovo `stato_calcolato`; `stato` resta com'era. Creare una quota per chi non è stato ammesso ora risponde con l'errore 400 `invalid_field`.
+- **mandati SEPA, volontari, infortuni e deleghe**: se nel modulo il numero di socio era rimasto vuoto, il gestionale poteva averne scritto uno a caso. Controlla che le persone collegate siano quelle giuste, a cominciare dai mandati;
+- **chi ha scelto «Ricordami» sul sito pubblico** prima dell'aggiornamento resta collegato fino a 400 giorni. Per farli rientrare tutti usa «Revoca tutti gli accessi», oppure metti a 0 la durata in *Impostazioni di sistema*;
+- **il tesoriere può confermare il pagamento di chi si iscrive**. Se non vuoi, togli alla carica «Incasso allo sportello delle pre-iscrizioni» in *Ruoli e permessi*;
+- **le ore cambiano**: pagine, PDF e CSV mostrano l'ora italiana, una o due ore avanti rispetto a prima. Le API danno ancora gli istanti in UTC, con il fuso scritto, tranne due campi senza fuso che diventano italiani: `data_conferma` dei partecipanti a un evento e il giorno `pagata_at` delle donazioni;
+- **un plugin che si dichiara solo per la 0.25** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.26.
 
-Se arrivi da una versione precedente alla 0.25.0, leggi prima le [note delle versioni in mezzo](docs/NOTE-DI-AGGIORNAMENTO.md).
+Se arrivi da una versione precedente alla 0.25.1, leggi prima le [note delle versioni in mezzo](docs/NOTE-DI-AGGIORNAMENTO.md).
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 

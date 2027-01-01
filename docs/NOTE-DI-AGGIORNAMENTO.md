@@ -2,6 +2,18 @@
 
 Che cosa controllare dopo l'aggiornamento a ogni versione, dalla più recente. Le note dell'ultima sono nel [README](../README.md#aggiornamenti); le novità complete nel [CHANGELOG](../CHANGELOG.md).
 
+## Aggiornare alla 0.25.1
+
+Sette correzioni, senza migration e senza variabili da cambiare. Con Docker basta cambiare `VERSIONE` in `v0.25.1`. Dopo l'aggiornamento:
+
+- **i totali delle quote possono scendere**: non contano più le quote da pagare dei soci che sono nel cestino. Non si è cancellato niente: se ripristini il socio, tornano;
+- **alcuni pulsanti spariscono a chi non li poteva usare**: se a qualcuno servono, controlla la sua carica in *Ruoli e permessi*. Chi può solo consultare i soci non vede più quelli nel cestino;
+- **programmi che usano le API delle quote**: per sapere se una quota è scaduta leggi il campo nuovo `stato_calcolato`; `stato` resta com'era. Creare una quota per chi non è stato ammesso ora risponde con l'errore 400 `invalid_field`.
+
+Se arrivi da una versione precedente alla 0.25.0, leggi prima le [note delle versioni in mezzo](#aggiornare-alla-0250).
+
+L'elenco completo è nel [CHANGELOG](../CHANGELOG.md).
+
 ## Aggiornare alla 0.25.0
 
 Nessuna migration e nessuna variabile da cambiare: chi ha già il gestionale su un hosting aggiorna come sempre, e Docker non lo riguarda. Tieni presente solo che:

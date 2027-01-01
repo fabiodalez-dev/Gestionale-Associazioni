@@ -102,7 +102,7 @@ class QuotaApiController extends Controller
     {
         $client = $this->apiClient($request);
         $quota = $this->quota($client, $id)
-            ->with(['socio' => fn ($q) => $q->withoutGlobalScope('associazione'), 'associazione:id,nome'])->withExists($this->conRicevuta())->first();
+            ->with(['socio' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed(), 'associazione:id,nome'])->withExists($this->conRicevuta())->first();
         if ($quota === null) {
             return $this->apiError(404, 'not_found', 'Quota non trovata.');
         }
@@ -343,10 +343,15 @@ class QuotaApiController extends Controller
         ['page' => $page, 'limit' => $limit] = $this->paginazione($request);
 
         $filtroAssoc = $client->filtroAssociazione($request->query('associazione_id'));
+        $perCodice = $request->filled('codice_pagamento') || $request->filled('filter.codice_pagamento');
 
         try {
             $query = QueryBuilder::for(
+                // Chi cerca il codice di un bonifico arrivato trova anche la quota di un socio nel cestino
                 Quota::allTenants()
+                    ->unless($perCodice, function (Builder $q): void {
+                        $q->scopes('senzaCestinati');
+                    })
                     ->when($filtroAssoc, fn (Builder $q) => $q->where('quote.associazione_id', $filtroAssoc)),
                 $request
             )
@@ -385,7 +390,7 @@ class QuotaApiController extends Controller
 
         $quote = $query
             ->with(array_filter([
-                'socio' => fn ($q) => $q->withoutGlobalScope('associazione'),
+                'socio' => fn ($q) => $q->withoutGlobalScope('associazione')->withTrashed(),
                 $client->isGlobale() ? 'associazione:id,nome' : null,
             ]))
             ->withExists($this->conRicevuta())

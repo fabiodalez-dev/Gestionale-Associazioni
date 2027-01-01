@@ -156,7 +156,7 @@ class CalendarioPersonaleService
 
         if ($utente->can('viewAny', Quota::class)) {
             // Quote non pagate aggregate per scadenza: niente importi né nomi
-            $perData = Quota::query()->forAssociazione($associazione->id)
+            $perData = Quota::query()->forAssociazione($associazione->id)->senzaCestinati()
                 ->whereNull('data_pagamento')
                 ->whereNotNull('data_scadenza')
                 ->whereDate('data_scadenza', '>=', $dal->toDateString())

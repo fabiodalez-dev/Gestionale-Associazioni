@@ -70,6 +70,9 @@ class Quota extends Model implements Pagabile
     /** Quelle che si scelgono creando una quota a mano: l'uso di uno spazio nasce dalla prenotazione. */
     public const CATEGORIE_A_MANO = [self::CATEGORIA_ASSOCIATIVA, self::CATEGORIA_CORSO, self::CATEGORIA_CARNET, self::CATEGORIA_CENTRO_ESTIVO, self::CATEGORIA_ALTRO];
 
+    /** Le quote pagate restano nei conti della sede anche se il socio è nel cestino; quelle aperte: senzaCestinati(). */
+    public const PERIMETRO_CON_CESTINO = true;
+
     protected $table = 'quote';
 
     protected $fillable = [
@@ -242,6 +245,21 @@ class Quota extends Model implements Pagabile
     public function scopeConAnnullate(Builder $query): Builder
     {
         return $query->withoutGlobalScope('annullate');
+    }
+
+    /**
+     * Senza le quote ancora da pagare dei soci nel cestino: nessuno le
+     * incasserà, quindi non stanno in elenchi, totali e avvisi. Le pagate e le
+     * annullate restano. Chi incassa per codice o per id le trova comunque.
+     *
+     * @param  Builder<Quota>  $query
+     * @return Builder<Quota>
+     */
+    public function scopeSenzaCestinati(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q->whereNotNull($q->qualifyColumn('data_pagamento'))
+            ->orWhereNotNull($q->qualifyColumn('annullata_at'))
+            ->orWhereHas('socio', fn (Builder $s) => $s->withoutGlobalScopes()->whereNull($s->qualifyColumn('deleted_at'))));
     }
 
     /**

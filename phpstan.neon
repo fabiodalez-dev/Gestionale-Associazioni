@@ -88,7 +88,7 @@ parameters:
         # NelPerimetroSedeTramite con defined(static::class.'::X') / constant().
         -
             identifier: shipmonk.deadConstant
-            message: '#::(SEDE_FACOLTATIVA|PERIMETRO_TRAMITE|PERIMETRO_FACOLTATIVO)$#'
+            message: '#::(SEDE_FACOLTATIVA|PERIMETRO_TRAMITE|PERIMETRO_FACOLTATIVO|PERIMETRO_CON_CESTINO)$#'
             path: app/Models/*
 
         # Mailable: le proprietà pubbliche sono passate automaticamente alla

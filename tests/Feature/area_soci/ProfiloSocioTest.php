@@ -3,6 +3,8 @@
 namespace Tests\Feature\AreaSoci;
 
 use App\Models\Socio;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -25,6 +27,30 @@ class ProfiloSocioTest extends TestCase
         $response->assertSee('Bianchi');
         $response->assertSee('0042');
         $response->assertSee($socio->email);
+    }
+
+    public function test_i_dati_in_sola_lettura_hanno_ciascuno_la_sua_etichetta(): void
+    {
+        $socio = Socio::factory()->conAccessoAreaSoci()->create([
+            'nome' => 'Giulia', 'cognome' => "D'Amico", 'email' => 'giulia@example.com', 'numero_socio' => '0042',
+            'data_nascita' => null, 'data_iscrizione' => '2024-03-09', 'stato' => Socio::STATO_SOSPESO,
+        ]);
+        $html = (string) $this->actingAs($socio, 'socio')->get(route('area-soci.profilo'))->assertOk()->getContent();
+
+        $pagina = new DOMDocument;
+        @$pagina->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $xpath = new DOMXPath($pagina);
+        $dati = [];
+        foreach ($xpath->query('//form//dl[contains(@class, "kv")]/dt') as $etichetta) {
+            $dati[trim($etichetta->textContent)] = trim((string) $xpath->evaluate('string(following-sibling::dd[1])', $etichetta));
+        }
+        $this->assertSame([
+            'Nome' => 'Giulia', 'Cognome' => "D'Amico", 'Email' => 'giulia@example.com', 'Numero socio' => '0042',
+            'Data di nascita' => '—', 'Data iscrizione' => '09/03/2024', 'Stato' => Socio::STATO_SOSPESO,
+        ], $dati);
+        // Nessun campo senza nome: ogni etichetta del modulo porta al suo
+        $this->assertSame(0, $xpath->query('//form//input[@disabled]')->length);
+        $this->assertSame(0, $xpath->query('//form//label[not(@for)]')->length);
     }
 
     public function test_il_socio_aggiorna_i_propri_recapiti(): void

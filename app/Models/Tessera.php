@@ -7,6 +7,7 @@ use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
 use App\Services\Tessere\VincoloTessereAnnoService;
 use App\Support\ModalitaAsdAttiva;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -214,7 +215,7 @@ class Tessera extends Model
     public function isValida(): bool
     {
         return $this->stato === self::STATO_ATTIVA
-            && $this->data_scadenza->gte(now()->startOfDay());
+            && $this->data_scadenza->gte(OraItaliana::oggi());
     }
 
     /**
@@ -222,7 +223,7 @@ class Tessera extends Model
      */
     public function isScadutaEffettiva(): bool
     {
-        return $this->data_scadenza->lt(now()->startOfDay());
+        return $this->data_scadenza->lt(OraItaliana::oggi());
     }
 
     /**
@@ -245,7 +246,7 @@ class Tessera extends Model
     public function scopeValide(Builder $query): Builder
     {
         return $query->where($query->qualifyColumn('stato'), self::STATO_ATTIVA)
-            ->whereDate($query->qualifyColumn('data_scadenza'), '>=', now()->toDateString());
+            ->whereDate($query->qualifyColumn('data_scadenza'), '>=', OraItaliana::oggi()->toDateString());
     }
 
     /**
@@ -255,7 +256,7 @@ class Tessera extends Model
     {
         return $query->where(function (Builder $q) {
             $q->where($q->qualifyColumn('stato'), self::STATO_SCADUTA)
-                ->orWhereDate($q->qualifyColumn('data_scadenza'), '<', now()->toDateString());
+                ->orWhereDate($q->qualifyColumn('data_scadenza'), '<', OraItaliana::oggi()->toDateString());
         });
     }
 
@@ -266,7 +267,7 @@ class Tessera extends Model
     {
         $table = $this->getTable();
 
-        return $query->whereDate($table.'.data_scadenza', '>=', now()->toDateString())
-            ->whereDate($table.'.data_scadenza', '<=', now()->addDays($days)->toDateString());
+        return $query->whereDate($table.'.data_scadenza', '>=', OraItaliana::oggi()->toDateString())
+            ->whereDate($table.'.data_scadenza', '<=', OraItaliana::oggi()->addDays($days)->toDateString());
     }
 }

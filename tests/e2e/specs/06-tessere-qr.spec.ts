@@ -15,12 +15,12 @@ import {
  * Stato mostrato in area soci per una tessera attiva dell'anno corrente
  * (scadenza solare al 31/12, come la crea la fixture): 'In Scadenza' negli
  * ultimi 30 giorni dell'anno, altrimenti 'Attiva' (TessereController::
- * statoCalcolato, date in UTC come l'app).
+ * statoCalcolato, con il giorno del calendario italiano).
  */
 function statoAttesoTesseraSolare(): string {
-    const oggi = new Date();
-    const inizioOggi = Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth(), oggi.getUTCDate());
-    const scadenza = Date.UTC(oggi.getUTCFullYear(), 11, 31);
+    const [anno, mese, giorno] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(new Date()).split('-').map(Number);
+    const inizioOggi = Date.UTC(anno, mese - 1, giorno);
+    const scadenza = Date.UTC(anno, 11, 31);
     return scadenza - inizioOggi <= 30 * 86_400_000 ? 'In Scadenza' : 'Attiva';
 }
 

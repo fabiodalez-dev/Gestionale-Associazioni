@@ -8,8 +8,8 @@ use App\Models\GruppoDinamico;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Rinnovi\TessereInScadenza;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -258,7 +258,7 @@ class SociFilter
             $query->whereDoesntHave('ultimaTessera');
         }
 
-        $oggi = Carbon::today()->toDateString();
+        $oggi = OraItaliana::oggi()->toDateString();
 
         // Filtro stato tessera, saltato per gli stati pending (spec §1.9)
         // e per chi non è stato ammesso: una tessera non l'ha mai avuta

@@ -21,6 +21,16 @@ final class OraItaliana
         return CarbonImmutable::parse(now(self::FUSO)->toDateTimeString());
     }
 
+    /**
+     * Il giorno del calendario in Italia, alla mezzanotte senza fuso come le
+     * colonne di sola data: da confrontare con scadenze e date di pagamento al
+     * posto di today(), che fra mezzanotte e le due è ancora il giorno prima.
+     */
+    public static function oggi(): CarbonImmutable
+    {
+        return self::adesso()->startOfDay();
+    }
+
     /** L'istante vero di una data scritta a mano, con il fuso: serve quando esce dal gestionale. */
     public static function istante(DateTimeInterface $scritta): CarbonImmutable
     {

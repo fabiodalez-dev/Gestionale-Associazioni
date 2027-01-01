@@ -30,6 +30,7 @@ use App\Models\Scadenza;
 use App\Models\Sinistro;
 use App\Models\Utente;
 use App\Models\ViolazioneDati;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -111,7 +112,7 @@ class Scadenzario
         $voci = collect();
         $numero = 0;
         $importo = 0.0;
-        $prima = $prima->copy()->startOfDay()->min(today());
+        $prima = Carbon::instance($prima->copy()->startOfDay()->min(OraItaliana::oggi()));
         $ieri = $prima->copy()->subDay()->endOfDay();
 
         if ($this->includi('quota', $tipo, $utente, 'quote.view')) {

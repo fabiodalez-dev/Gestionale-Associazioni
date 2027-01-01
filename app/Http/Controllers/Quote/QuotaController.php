@@ -21,6 +21,7 @@ use App\Services\RegistroAttivita\Annota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +49,7 @@ class QuotaController extends Controller
         $filtro = FiltroQuote::daRichiesta($request);
         $year = $filtro->anno;
 
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::oggi();
 
         $quote = $filtro->applica(Quota::query()->senzaCestinati())
             ->with(['socio' => fn ($q) => $q->withTrashed()])

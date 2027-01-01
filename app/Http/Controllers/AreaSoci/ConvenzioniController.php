@@ -7,6 +7,7 @@ use App\Models\Convenzione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,7 +20,7 @@ class ConvenzioniController extends Controller
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
-        $tessera = $socio->tessere()->where('stato', Tessera::STATO_ATTIVA)->whereDate('data_scadenza', '>=', today())->orderByDesc('data_scadenza')->first();
+        $tessera = $socio->tessere()->where('stato', Tessera::STATO_ATTIVA)->whereDate('data_scadenza', '>=', OraItaliana::oggi())->orderByDesc('data_scadenza')->first();
 
         return view('area-soci.convenzioni', [
             'convenzioni' => Convenzione::query()->valide()->orderBy('nome')->get(),

@@ -17,6 +17,7 @@ use App\Services\Iscrizioni\IscrizioneException;
 use App\Services\Moduli\RegistroConsensi;
 use App\Services\Struttura\NumeroSocioGenerator;
 use App\Services\Struttura\RequiredFieldsService;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -198,7 +199,7 @@ class PreiscrizioneController extends Controller
                     'citta' => $dati['citta'] ?? null,
                     'provincia' => $dati['provincia'] ?? null,
                     'cap' => $dati['cap'] ?? null,
-                    'data_iscrizione' => now()->toDateString(),
+                    'data_iscrizione' => OraItaliana::oggi()->toDateString(),
                     'stato' => Socio::STATO_IN_ATTESA,
                     'privacy_consenso' => true, // forzato server-side (GDPR)
                     'tipo_socio_id' => $tipoSocioId,

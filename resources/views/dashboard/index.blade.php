@@ -192,7 +192,7 @@
         @if ($p['nuovi'] !== null)
         <div class="card kpi-card">
             <span class="icon-tile tone-2"><i class="bi bi-person-plus"></i></span>
-            <div class="kpi-label">Nuovi soci ({{ \Illuminate\Support\Str::lower(now()->locale('it')->translatedFormat('F')) }})</div>
+            <div class="kpi-label">Nuovi soci ({{ \Illuminate\Support\Str::lower(\App\Support\OraItaliana::oggi()->locale('it')->translatedFormat('F')) }})</div>
             <div class="kpi-value">{{ $p['nuovi']['mese'] }}</div>
             @if ($p['nuovi']['variazione'] !== null)
                 <div class="kpi-trend {{ $p['nuovi']['variazione'] >= 0 ? 'metric-up' : 'metric-down' }}">
@@ -295,7 +295,7 @@
                 <ul class="panel-list">
                     @foreach ($p['rinnovi'] as $tessera)
                         @php
-                            $giorni = (int) now()->startOfDay()->diffInDays($tessera->data_scadenza, false);
+                            $giorni = (int) \App\Support\OraItaliana::oggi()->diffInDays($tessera->data_scadenza, false);
                             $socioRinnovo = $tessera->socio;
                         @endphp
                         <li>

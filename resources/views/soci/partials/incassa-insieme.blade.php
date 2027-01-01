@@ -27,7 +27,7 @@
                     </div>
                     <div class="col-sm-4">
                         <label class="form-label" for="insiemeData">Data</label>
-                        <input type="date" class="form-control" id="insiemeData" name="payment_date" value="{{ old('payment_date', now()->toDateString()) }}" required>
+                        <input type="date" class="form-control" id="insiemeData" name="payment_date" value="{{ old('payment_date', \App\Support\OraItaliana::oggi()->toDateString()) }}" required>
                     </div>
                     @if ($asdAttiva)
                         <div class="col-sm-6">

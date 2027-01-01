@@ -11,6 +11,7 @@ use App\Services\RegistroAttivita\Annota;
 use App\Services\Sepa\BonificiInUscita;
 use App\Services\Sepa\FileBonificiSepa;
 use App\Settings\SepaSettings;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -52,7 +53,7 @@ class BonificiController extends Controller
 
         $dati = $request->validate([
             'conto_id' => ['required', 'uuid'],
-            'esecuzione_il' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before:'.today()->addYear()->toDateString()],
+            'esecuzione_il' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.OraItaliana::oggi()->toDateString(), 'before:'.OraItaliana::oggi()->addYear()->toDateString()],
             'voci' => ['required', 'array', 'max:500'],
             'voci.*' => ['string', 'regex:/^(rimborso|fattura):[a-f0-9\-]{36}:[a-f0-9]{32}$/'],
         ], ['voci.required' => 'Scegli almeno un pagamento.', 'esecuzione_il.after_or_equal' => 'La data dei bonifici non può essere passata.'], ['conto_id' => 'conto', 'esecuzione_il' => 'data dei bonifici']);
@@ -94,7 +95,7 @@ class BonificiController extends Controller
         abort_if($distinta->eseguita_il !== null, 403, 'La distinta è già chiusa.');
 
         $dati = $request->validate([
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:'.($distinta->created_at ?? $distinta->esecuzione_il)->toDateString()],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after_or_equal:'.$distinta->nataIl()],
             'respinti' => ['array'],
             'respinti.*' => ['uuid'],
         ], ['data.before_or_equal' => 'I bonifici si registrano quando la banca li ha eseguiti.', 'data.after_or_equal' => 'La data non può essere prima di quella in cui è nata la distinta.']);

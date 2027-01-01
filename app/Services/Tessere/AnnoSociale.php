@@ -97,8 +97,8 @@ final class AnnoSociale
     /** Anno sociale in corso alla data (default oggi). */
     public function corrente(?CarbonInterface $data = null): int
     {
-        // L'app è in UTC: l'anno sociale comincia a mezzanotte in Italia
-        $data ??= $this->sociale ? OraItaliana::adesso() : now();
+        // L'app è in UTC: l'anno comincia a mezzanotte in Italia
+        $data ??= OraItaliana::adesso();
 
         return [$data->month, $data->day] >= [$this->meseInizio, $this->giornoInizio] ? $data->year : $data->year - 1;
     }
@@ -106,7 +106,7 @@ final class AnnoSociale
     /** Anno in corso secondo la data di oggi in Italia: per confrontarlo con una data scritta a mano. */
     public function inCorso(): int
     {
-        return $this->corrente(OraItaliana::adesso());
+        return $this->corrente();
     }
 
     /** Anno di una delibera (Y-m-d); quello in corso se la data manca, non è valida o è futura. */

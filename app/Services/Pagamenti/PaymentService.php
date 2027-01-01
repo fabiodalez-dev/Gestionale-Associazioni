@@ -34,6 +34,7 @@ use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TesseraIssuer;
 use App\Support\ModalitaAsdAttiva;
+use App\Support\OraItaliana;
 use App\Support\RilanciaConflitti;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -202,7 +203,7 @@ class PaymentService
         }
         $socio->forceFill([
             'stato' => Socio::STATO_ATTIVO,
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
         ])->save();
         $this->logSocioActivity($socio, 'Attivazione automatica', $descrizione);
         $this->createTesseraForSocio($socio, $anno);
@@ -1239,7 +1240,7 @@ class PaymentService
 
             $quota->forceFill([
                 'stato' => Quota::STATO_PAGATA,
-                'data_pagamento' => now()->toDateString(),
+                'data_pagamento' => OraItaliana::oggi()->toDateString(),
                 'gateway' => $gateway,
                 'gateway_transaction_id' => $transactionId,
                 'metodo_pagamento' => $gateway,

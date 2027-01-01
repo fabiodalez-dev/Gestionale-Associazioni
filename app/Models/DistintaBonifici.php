@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use App\Support\ScorporoIva;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -51,6 +52,12 @@ class DistintaBonifici extends Model
     public function conto(): BelongsTo
     {
         return $this->belongsTo(Conto::class, 'conto_id');
+    }
+
+    /** Giorno in cui è nata, in Italia: created_at è in UTC. */
+    public function nataIl(): string
+    {
+        return $this->created_at?->copy()->timezone(OraItaliana::FUSO)->toDateString() ?? $this->esecuzione_il->toDateString();
     }
 
     /** Totale addebitato dalla banca: i bonifici respinti o annullati non contano. */

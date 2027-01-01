@@ -7,6 +7,7 @@ use App\Models\Quota;
 use App\Models\Tessera;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\TessereEmessePrima;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -142,7 +143,7 @@ class ProlungaTessereStagione
 
             $valori = ['data_scadenza' => $fine, 'tipo_scadenza' => $tipo];
 
-            if ($tessera->stato === Tessera::STATO_SCADUTA && $fine >= today()->toDateString()) {
+            if ($tessera->stato === Tessera::STATO_SCADUTA && $fine >= OraItaliana::oggi()->toDateString()) {
                 $valori['stato'] = Tessera::STATO_ATTIVA;
             }
 

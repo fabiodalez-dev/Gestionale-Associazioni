@@ -4,6 +4,7 @@
 
 @php
     $euro = fn ($v) => '€ '.number_format((float) $v, 2, ',', '.');
+    $oggi = \App\Support\OraItaliana::oggi();
     $scelte = old('voci');
     $conto = fn (?string $iban) => $iban === null ? '' : (auth()->user()?->can('create', \App\Models\DistintaBonifici::class) ? $iban : \App\Rules\Iban::mascherato($iban));
 @endphp
@@ -33,7 +34,7 @@
                                     @if ($voce['nuovo'])<div class="small text-muted">Primo pagamento su questo conto: controlla che sia di chi deve ricevere i soldi, poi sceglilo.</div>@endif
                                 </td>
                                 <td class="small text-break">{{ $conto($voce['iban']) }}</td>
-                                <td @class(['text-nowrap', 'text-danger' => $voce['scadenza']?->lt(today())])>{{ $voce['scadenza']?->format('d/m/Y') }}</td>
+                                <td @class(['text-nowrap', 'text-danger' => $voce['scadenza']?->lt($oggi)])>{{ $voce['scadenza']?->format('d/m/Y') }}</td>
                                 <td class="text-end text-nowrap">{{ $euro($voce['importo']) }}</td>
                             </tr>
                         @endforeach
@@ -46,7 +47,7 @@
                 @else
                     <div class="row g-2 align-items-end">
                         <div class="col-sm-6 col-lg-4"><label class="form-label" for="conto_id">Dal conto</label><select class="form-select" id="conto_id" name="conto_id" required>@foreach ($conti as $c)<option value="{{ $c->id }}" @selected(old('conto_id') === $c->id)>{{ $c->nome }}</option>@endforeach</select></div>
-                        <div class="col-sm-6 col-lg-3"><label class="form-label" for="esecuzione_il">Data dei bonifici</label><input type="date" class="form-control" id="esecuzione_il" name="esecuzione_il" required min="{{ today()->toDateString() }}" value="{{ old('esecuzione_il', today()->addWeekday()->toDateString()) }}"></div>
+                        <div class="col-sm-6 col-lg-3"><label class="form-label" for="esecuzione_il">Data dei bonifici</label><input type="date" class="form-control" id="esecuzione_il" name="esecuzione_il" required min="{{ $oggi->toDateString() }}" value="{{ old('esecuzione_il', $oggi->addWeekday()->toDateString()) }}"></div>
                         <div class="col-auto"><button type="submit" class="btn btn-primary">Crea distinta</button></div>
                     </div>
                 @endif

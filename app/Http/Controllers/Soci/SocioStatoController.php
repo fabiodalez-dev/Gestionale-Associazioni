@@ -14,6 +14,7 @@ use App\Services\Soci\EmailBenvenutoService;
 use App\Services\Soci\SocioActivityLogger;
 use App\Services\Soci\TesseraAutomaticaService;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -95,7 +96,7 @@ class SocioStatoController extends Controller
         $dovuto = abs($proposta['importo'] - $importo) < 0.005 ? $proposta : ['importo' => $importo];
         $metodo = (string) $request->validated('metodo');
         $tipo = $request->validated('tipo') ?: 'Quota Associativa';
-        $dataPagamento = $request->validated('data_pagamento') ?: now()->toDateString();
+        $dataPagamento = $request->validated('data_pagamento') ?: OraItaliana::oggi()->toDateString();
         // Fine dell'anno sociale (31/12, o fine della stagione sportiva per le
         // ASD, issue #83), o il primo giorno aperto dopo se la sede del socio è chiusa (#35)
         $annoSociale = AnnoSociale::delSocio($socio);
@@ -149,7 +150,7 @@ class SocioStatoController extends Controller
             // La data di iscrizione viene sovrascritta con oggi (comportamento legacy, spec §2.4)
             $socio->update([
                 'stato' => Socio::STATO_ATTIVO,
-                'data_iscrizione' => now()->toDateString(),
+                'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             ]);
 
             $this->activityLogger->log(

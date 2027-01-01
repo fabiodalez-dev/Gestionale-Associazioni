@@ -116,6 +116,9 @@ class QuoteApiTest extends TestCase
             $this->assertSame([2026, 2025], $anni('Da Pagare'), $filtro);
             $this->assertSame([2025], $anni('Scaduta'), $filtro);
         }
+        // Il campo calcolato dice quello che trovano i filtri; «stato» resta com'era per chi lo usa già
+        $this->assertSame([2026 => ['Da Pagare', 'Da Pagare'], 2025 => ['Da Pagare', 'Scaduta'], 2024 => ['Pagata', 'Pagata']],
+            collect($this->getJson('/api/v1/quote', $this->auth())->assertOk()->json('quote'))->mapWithKeys(fn (array $q): array => [$q['anno'] => [$q['stato'], $q['stato_calcolato']]])->all());
         $this->getJson('/api/v1/quote?filter[stato]=Inesistente', $this->auth())->assertOk()->assertJsonPath('total', 0);
         $this->getJson('/api/v1/quote/'.$socio->id, $this->auth())->assertJsonPath('quote.2.stato', 'Pagata')->assertJsonPath('quote.1.stato', 'Da Pagare');
     }

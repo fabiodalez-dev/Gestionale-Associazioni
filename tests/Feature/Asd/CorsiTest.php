@@ -529,6 +529,30 @@ class CorsiTest extends TestCase
         $this->assertSame('2027-06-30', $promossa->data_fine->toDateString());
     }
 
+    public function test_la_lista_d_attesa_salta_chi_non_e_stato_ammesso(): void
+    {
+        $corso = $this->corso(['capienza' => 1]);
+        $carnet = $this->piano(['corso_id' => $corso->id, 'nome' => '10 ingressi', 'tipo' => 'carnet', 'ingressi' => 10]);
+        $respinto = $this->socio('Luca', 'Remo');
+        $terzo = $this->socio('Sara', 'Onda');
+        $this->come($this->admin);
+        foreach ([$this->socio, $respinto, $terzo] as $socio) {
+            $this->post(route('soci.iscrizioni-corso.store', $socio), ['corso_id' => $corso->id, 'piano_id' => $carnet->id])->assertSessionHasNoErrors();
+        }
+        $di = fn (Socio $socio): IscrizioneCorso => IscrizioneCorso::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->sole();
+        $respinto->forceFill(['stato' => Socio::STATO_NON_AMMESSO])->save();
+
+        // Il posto va a chi viene dopo, e il ritiro non si blocca
+        $this->put(route('corsi.iscrizioni.update', [$corso, $di($this->socio)]), ['stato' => 'ritirata'])->assertSessionHasNoErrors();
+        $this->assertSame([IscrizioneCorso::STATO_RITIRATA, IscrizioneCorso::STATO_LISTA_ATTESA, IscrizioneCorso::STATO_ATTIVA], [$di($this->socio)->stato, $di($respinto)->stato, $di($terzo)->stato]);
+
+        // Con un posto libero e solo il respinto in lista non passa nessuno, nemmeno a mano
+        $this->put(route('corsi.iscrizioni.update', [$corso, $di($terzo)]), ['stato' => 'ritirata'])->assertSessionHasNoErrors();
+        $this->put(route('corsi.iscrizioni.update', [$corso, $di($respinto)]), ['stato' => 'attiva'])->assertSessionHasErrors('stato');
+        $this->assertSame(IscrizioneCorso::STATO_LISTA_ATTESA, $di($respinto)->stato);
+        $this->assertSame(0, Carnet::query()->withoutGlobalScopes()->where('socio_id', $respinto->id)->count() + Quota::allTenants()->where('socio_id', $respinto->id)->count());
+    }
+
     /**
      * Pullfrog su #84: eliminare un'iscrizione che occupava un posto lo
      * passa al primo in lista d'attesa, come un ritiro; eliminare chi era

@@ -53,6 +53,9 @@ class CarnetService
         if (! $piano->isCarnet() || (int) $piano->ingressi < 1) {
             throw ValidationException::withMessages(['piano_id' => 'Il piano scelto non è un carnet di ingressi.']);
         }
+        if ($socio->stato === Socio::STATO_NON_AMMESSO) {
+            throw ValidationException::withMessages(['socio_id' => 'Questa persona non è stata ammessa: non le si può registrare un carnet.']);
+        }
 
         $dataAcquisto ??= today();
 

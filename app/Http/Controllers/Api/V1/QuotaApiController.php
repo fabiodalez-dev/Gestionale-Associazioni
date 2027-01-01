@@ -166,8 +166,11 @@ class QuotaApiController extends Controller
         $dati = $this->valida($corpo, [
             // Con la sede di chi possiede il token: resta lo scope del modello
             'socio_id' => ['bail', 'required', 'uuid', function (string $campo, mixed $id, Closure $fail) use ($associazione): void {
-                if (! Socio::allTenants()->where('associazione_id', $associazione->id)->whereKey($id)->exists()) {
+                $socio = Socio::allTenants()->where('associazione_id', $associazione->id)->find($id);
+                if ($socio === null) {
                     $fail('non trovato in questa associazione.');
+                } elseif ($socio->stato === Socio::STATO_NON_AMMESSO) {
+                    $fail(Quota::MESSAGGIO_NON_AMMESSO);
                 }
             }],
             'anno' => ['required', 'integer', 'between:2000,2100'],
@@ -182,6 +185,8 @@ class QuotaApiController extends Controller
         $quota = DB::transaction(function () use ($chiave, $dati, $associazione): Quota {
             // Due invii insieme: il secondo aspetta e trova la prima
             $socio = Socio::allTenants()->lockForUpdate()->findOrFail($dati['socio_id']);
+            // La domanda può essere stata respinta un momento fa
+            $this->valida(['socio_id' => $socio->stato], ['socio_id' => [Rule::notIn([Socio::STATO_NON_AMMESSO])]], ['socio_id.not_in' => Quota::MESSAGGIO_NON_AMMESSO]);
             // Anche una quota annullata: chi l'ha tolta non la vuole riavere dalla sincronizzazione di stanotte
             $gia = ($dati['non_duplicare'] ?? false)
                 ? Quota::allTenants()->conAnnullate()->where($chiave)->orderByRaw('annullata_at is not null')->oldest()->first() : null;
@@ -300,6 +305,7 @@ class QuotaApiController extends Controller
                 $quota->isPagata() => Quota::STATO_PAGATA,
                 default => Quota::STATO_DA_PAGARE,
             },
+            'stato_calcolato' => $quota->statoCalcolato(),
             'data_pagamento' => $quota->data_pagamento?->toDateString(),
             'metodo_pagamento' => $quota->metodo_pagamento,
             'codice_pagamento' => $quota->codicePagamento(),
@@ -420,7 +426,7 @@ class QuotaApiController extends Controller
     }
 
     /**
-     * Le risposte distinguono solo Pagata e Da Pagare, quindi il filtro
+     * Nelle risposte `stato` dice solo Pagata o Da Pagare, quindi il filtro
      * "Da Pagare" comprende le quote scadute e in scadenza.
      *
      * @param  Builder<covariant Model>  $query

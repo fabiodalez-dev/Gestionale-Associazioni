@@ -11,6 +11,9 @@
  * - il testo che ha la forma di un codice (UUID, URL, PRN-, hash di 64
  *   esadecimali) non avvia la ricerca: è un lettore di codici a barre o un
  *   codice digitato, e Invio senza selezione funziona come sempre;
+ * - i suggerimenti sono pulsanti veri: ci si arriva con Tab o con la freccia
+ *   giù, si scorrono con le frecce, Esc torna al campo. Il focus si sposta
+ *   davvero, così Invio nel campo resta sempre quello del lettore di codici;
  * - il socio scelto va confermato con un pulsante, per non registrare la
  *   persona sbagliata con un tocco distratto.
  * Nessuna dipendenza, compatibile con script-src 'self'.
@@ -28,6 +31,35 @@
             || /^[a-f0-9]{64}$/i.test(testo);
     }
 
+    /** Frecce ed Esc fra il campo e i pulsanti della lista. */
+    function frecce(input, lista, chiudi) {
+        function voci() { return Array.prototype.slice.call(lista.querySelectorAll('button')); }
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown' && voci().length) {
+                e.preventDefault();
+                voci()[0].focus();
+            }
+        });
+        lista.addEventListener('keydown', function (e) {
+            var tutte = voci();
+            var qui = tutte.indexOf(document.activeElement);
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                // Sopra la prima c'è il campo, sotto l'ultima ci si ferma
+                var dove = qui + (e.key === 'ArrowDown' ? 1 : -1);
+                (dove < 0 ? input : tutte[Math.min(dove, tutte.length - 1)]).focus();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                input.focus();
+                chiudi();
+            }
+        });
+    }
+
+    function quanti(n) {
+        return n === 0 ? 'Nessun socio trovato.' : n === 1 ? '1 socio trovato.' : n + ' soci trovati.';
+    }
+
     function collega(input, opzioni) {
         if (!input || !opzioni || !opzioni.url) return null;
 
@@ -36,9 +68,15 @@
         box.style.zIndex = '20';
         var lista = document.createElement('div');
         lista.className = 'list-group shadow-sm position-absolute w-100 d-none';
-        lista.setAttribute('role', 'listbox');
+        lista.setAttribute('role', 'group');
+        lista.setAttribute('aria-label', 'Soci trovati');
+        // Già nella pagina prima della ricerca, altrimenti i lettori di schermo non lo leggono
+        var stato = document.createElement('div');
+        stato.className = 'visually-hidden';
+        stato.setAttribute('role', 'status');
         var conferma = document.createElement('div');
         conferma.className = 'alert alert-light border mt-2 mb-0 d-none text-dark';
+        box.appendChild(stato);
         box.appendChild(lista);
         box.appendChild(conferma);
         var ancora = opzioni.dopo || input.closest('form') || input;
@@ -47,9 +85,18 @@
         var timer = null;
         var ultimaRichiesta = 0;
 
+        // Una risposta in arrivo non deve rifare la lista mentre ci si è dentro, né riaprirla
+        function interrompi() {
+            clearTimeout(timer);
+            ultimaRichiesta++;
+        }
+        lista.addEventListener('focusin', interrompi);
+
         function chiudi() {
+            interrompi();
             lista.classList.add('d-none');
             lista.textContent = '';
+            stato.textContent = '';
         }
 
         function annullaConferma() {
@@ -99,7 +146,6 @@
                 var voce = document.createElement('button');
                 voce.type = 'button';
                 voce.className = 'list-group-item list-group-item-action';
-                voce.setAttribute('role', 'option');
                 voce.textContent = socio.nome + (socio.numero_socio ? ' · n. ' + socio.numero_socio : '');
                 if (socio.contatto) {
                     var dettaglio = document.createElement('small');
@@ -111,10 +157,13 @@
                 lista.appendChild(voce);
             });
             lista.classList.remove('d-none');
+            stato.textContent = quanti(risultati.length);
         }
 
+        frecce(input, lista, chiudi);
+
         input.addEventListener('input', function () {
-            clearTimeout(timer);
+            interrompi();
             annullaConferma();
             var q = input.value.trim();
             if (q.length < MIN || sembraUnCodice(q)) { chiudi(); return; }
@@ -129,7 +178,7 @@
                         if (numero !== ultimaRichiesta || input.value.trim() !== q) return;
                         mostra(data.risultati || []);
                     })
-                    .catch(chiudi);
+                    .catch(function () { if (numero === ultimaRichiesta) chiudi(); });
             }, ATTESA_MS);
         });
 
@@ -144,5 +193,5 @@
         return { chiudi: chiudi };
     }
 
-    window.RicercaSociCheckin = { collega: collega, sembraUnCodice: sembraUnCodice };
+    window.RicercaSociCheckin = { collega: collega, frecce: frecce, quanti: quanti, sembraUnCodice: sembraUnCodice };
 })(window, document);

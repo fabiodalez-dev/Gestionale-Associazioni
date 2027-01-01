@@ -7,6 +7,8 @@
  *   con debounce; risultati raggruppati (soci, eventi, prenotazioni,
  *   documenti, pagine admin).
  * - Navigazione da tastiera: frecce su/giù + Invio, Esc chiude (Bootstrap).
+ *   Il focus resta nel campo (combobox ARIA): la voce attiva è in
+ *   aria-activedescendant, e aria-expanded dice se ci sono risultati.
  *
  * File esterno: nessuno script inline, compatibile con CSP restrittive.
  */
@@ -17,15 +19,17 @@
         var modalEl = document.getElementById('globalSearchModal');
         var input = document.getElementById('globalSearchInput');
         var results = document.getElementById('globalSearchResults');
+        var status = document.getElementById('globalSearchStatus');
         var openBtn = document.getElementById('globalSearchBtn');
 
-        if (!modalEl || !input || !results || typeof bootstrap === 'undefined') return;
+        if (!modalEl || !input || !results || !status || typeof bootstrap === 'undefined') return;
 
         var endpoint = modalEl.dataset.endpoint;
         var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         var debounceTimer = null;
         var activeIndex = -1;
         var lastController = null;
+        var queryMostrata = null;
 
         function open() {
             modal.show();
@@ -45,12 +49,17 @@
             }
         });
 
-        function hint(text) {
+        function svuota() {
             results.textContent = '';
-            var p = document.createElement('p');
-            p.className = 'text-muted small text-center my-3';
-            p.textContent = text;
-            results.appendChild(p);
+            activeIndex = -1;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+        }
+
+        function hint(text) {
+            svuota();
+            status.classList.remove('visually-hidden');
+            status.textContent = text;
         }
 
         function items() {
@@ -67,35 +76,42 @@
                 el.setAttribute('aria-selected', i === index ? 'true' : 'false');
             });
             activeIndex = index;
+            input.setAttribute('aria-activedescendant', list[index].id);
             list[index].scrollIntoView({ block: 'nearest' });
         }
 
         function render(data) {
-            results.textContent = '';
-            activeIndex = -1;
+            svuota();
 
             if (!data.gruppi || !data.gruppi.length) {
                 hint('Nessun risultato per "' + data.query + '".');
                 return;
             }
 
-            data.gruppi.forEach(function (gruppo) {
+            data.gruppi.forEach(function (gruppo, g) {
                 var header = document.createElement('div');
+                header.id = 'gs-gruppo-' + g;
+                header.setAttribute('role', 'presentation');
                 header.className = 'px-3 pt-2 pb-1 small text-uppercase text-muted fw-semibold';
                 var icon = document.createElement('i');
                 icon.className = 'bi ' + (gruppo.icona || 'bi-collection') + ' me-1';
                 header.appendChild(icon);
                 header.appendChild(document.createTextNode(gruppo.gruppo));
-                results.appendChild(header);
 
                 var listGroup = document.createElement('div');
                 listGroup.className = 'list-group list-group-flush';
+                listGroup.setAttribute('role', 'group');
+                listGroup.setAttribute('aria-labelledby', header.id);
+                listGroup.appendChild(header);
 
-                gruppo.risultati.forEach(function (r) {
+                gruppo.risultati.forEach(function (r, n) {
                     var a = document.createElement('a');
                     a.className = 'list-group-item list-group-item-action gs-item py-2';
                     a.href = r.url;
+                    a.id = 'gs-voce-' + g + '-' + n;
+                    a.tabIndex = -1;
                     a.setAttribute('role', 'option');
+                    a.setAttribute('aria-selected', 'false');
 
                     var title = document.createElement('div');
                     title.className = 'fw-semibold';
@@ -119,6 +135,10 @@
                 results.appendChild(listGroup);
             });
 
+            var quanti = items().length;
+            status.classList.add('visually-hidden');
+            status.textContent = quanti === 1 ? '1 risultato' : quanti + ' risultati';
+            input.setAttribute('aria-expanded', quanti ? 'true' : 'false');
             setActive(0);
         }
 
@@ -130,7 +150,6 @@
                 return;
             }
 
-            if (lastController) lastController.abort();
             lastController = window.AbortController ? new AbortController() : null;
 
             fetch(endpoint + '?q=' + encodeURIComponent(q), {
@@ -138,7 +157,10 @@
                 signal: lastController ? lastController.signal : undefined
             })
                 .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-                .then(render)
+                .then(function (data) {
+                    queryMostrata = q;
+                    render(data);
+                })
                 .catch(function (err) {
                     if (err && err.name === 'AbortError') return;
                     hint(err === 429 ? 'Troppe ricerche: attendi qualche secondo.' : 'Errore di ricerca, riprova.');
@@ -147,6 +169,8 @@
 
         input.addEventListener('input', function () {
             clearTimeout(debounceTimer);
+            // Subito, anche quando il testo si accorcia: la risposta di prima non deve riempire la lista
+            if (lastController) lastController.abort();
             debounceTimer = setTimeout(search, 250);
         });
 
@@ -158,6 +182,11 @@
                 e.preventDefault();
                 setActive(activeIndex - 1);
             } else if (e.key === 'Enter') {
+                // Le voci sono ancora quelle del testo di prima: si aspettano le nuove
+                if (queryMostrata !== input.value.trim()) {
+                    e.preventDefault();
+                    return;
+                }
                 var list = items();
                 if (activeIndex >= 0 && list[activeIndex]) {
                     e.preventDefault();
@@ -167,6 +196,8 @@
         });
 
         modalEl.addEventListener('hidden.bs.modal', function () {
+            clearTimeout(debounceTimer);
+            if (lastController) lastController.abort();
             input.value = '';
             hint('Digita almeno 2 caratteri. Usa ↑ ↓ e Invio per navigare.');
         });

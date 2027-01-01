@@ -115,7 +115,8 @@
             <div class="tab-pane fade" id="tabNome" role="tabpanel">
                 <label for="cercaSocio" class="kiosk-hint d-block mb-1">Cognome, nome, email, telefono o numero socio (almeno 3 caratteri)</label>
                 <input type="search" id="cercaSocio" class="form-control kiosk-input" autocomplete="off">
-                <div class="list-group risultati-ricerca mt-2" id="risultatiRicerca" role="listbox"></div>
+                <div class="list-group risultati-ricerca mt-2" id="risultatiRicerca" role="group" aria-label="Soci trovati"></div>
+                <div class="visually-hidden" id="statoRicerca" role="status"></div>
                 <div class="d-none mt-3" id="confermaSocio">
                     <div class="kiosk-hint mb-2">Confermi l'ingresso di <strong id="socioScelto" class="text-white"></strong>?</div>
                     <div class="d-flex gap-2">
@@ -160,6 +161,7 @@
 <script src="{{ asset('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
 @unless ($deveScegliereSede)
 <script src="{{ asset('assets/vendor/html5-qrcode/html5-qrcode.min.js') }}"></script>
+<script src="{{ asset('assets/js/ricerca-soci-checkin.js') }}"></script>
 <script @cspNonce>
 (function () {
     'use strict';
@@ -226,27 +228,49 @@
     // ---- Ricerca per nome ----
     var cercaEl = document.getElementById('cercaSocio');
     var risultatiEl = document.getElementById('risultatiRicerca');
+    var statoEl = document.getElementById('statoRicerca');
     var confermaEl = document.getElementById('confermaSocio');
     var sceltoEl = document.getElementById('socioScelto');
     var socioId = null;
     var debounce = null;
+    var ricerca = 0;
+    // Subito dopo un aggiornamento il browser può avere ancora il file di prima
+    var aiuto = window.RicercaSociCheckin || {};
+
+    // Una risposta in arrivo non deve rifare la lista mentre ci si è dentro, né riaprirla
+    function interrompi() {
+        clearTimeout(debounce);
+        ricerca++;
+    }
+    risultatiEl.addEventListener('focusin', interrompi);
 
     cercaEl.addEventListener('input', function () {
-        clearTimeout(debounce);
+        interrompi();
         socioId = null;
         confermaEl.classList.add('d-none');
         var q = cercaEl.value.trim();
-        if (q.length < 3) { risultatiEl.textContent = ''; return; }
+        if (q.length < 3) { svuotaRisultati(); return; }
+        var numero = ricerca;
         debounce = setTimeout(function () {
             fetch(CERCA_URL + '?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
                 .then(function (r) { return r.json(); })
-                .then(function (data) { mostraRisultati(data.risultati || []); })
+                .then(function (data) {
+                    if (numero === ricerca) mostraRisultati(data.risultati || []);
+                })
                 .catch(function () {});
         }, 250);
     });
 
+    function svuotaRisultati() {
+        interrompi();
+        risultatiEl.textContent = '';
+        statoEl.textContent = '';
+    }
+    if (aiuto.frecce) aiuto.frecce(cercaEl, risultatiEl, svuotaRisultati);
+
     function mostraRisultati(lista) {
         risultatiEl.textContent = '';
+        statoEl.textContent = aiuto.quanti ? aiuto.quanti(lista.length) : '';
         if (!lista.length) {
             var vuoto = document.createElement('div');
             vuoto.className = 'list-group-item';
@@ -258,7 +282,6 @@
             var item = document.createElement('button');
             item.type = 'button';
             item.className = 'list-group-item list-group-item-action';
-            item.setAttribute('role', 'option');
             item.textContent = s.nome + (s.numero_socio ? ' · n. ' + s.numero_socio : '');
             if (s.contatto) {
                 var small = document.createElement('small');
@@ -269,8 +292,10 @@
             item.addEventListener('click', function () {
                 socioId = s.id;
                 sceltoEl.textContent = s.nome;
-                risultatiEl.textContent = '';
+                svuotaRisultati();
                 confermaEl.classList.remove('d-none');
+                // Il pulsante appena premuto non c'è più: si continua da «Registra ingresso»
+                document.getElementById('btnConfermaSocio').focus();
             });
             risultatiEl.appendChild(item);
         });
@@ -282,6 +307,8 @@
         socioId = null;
         cercaEl.value = '';
         confermaEl.classList.add('d-none');
+        // Il pulsante si nasconde: si torna al campo, pronti per il prossimo
+        cercaEl.focus();
     });
     document.getElementById('btnAnnullaSocio').addEventListener('click', function () {
         socioId = null;

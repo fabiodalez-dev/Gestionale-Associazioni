@@ -185,7 +185,7 @@ class EmailTemplatesTest extends EmailTestCase
 
         $this->actingAs($this->admin)->from($pagina)->put(route('email-templates.update', ['codice' => 'comunicazione']), [
             'oggetto' => '',
-            'corpo_html' => '<p onclick="evil()">Testo appena scritto</p><form action="/soci"><input name="esca"></form><img src=x onerror="evil()"><script>evil()</script>',
+            'corpo_html' => '<p onclick="evil()">Testo appena scritto</p><form action="/soci"><input name="campo-trappola"></form><img src=x onerror="evil()"><script>evil()</script>',
             'corpo_json' => json_encode(['pages' => []]),
         ])->assertRedirect($pagina)->assertSessionHasErrors('oggetto');
 
@@ -193,8 +193,8 @@ class EmailTemplatesTest extends EmailTestCase
             // Il contenitore è vuoto: il testo lo carica l'editor dalla stringa JSON
             ->assertSee('<div id="gjs-editor"></div>', false)
             ->assertDontSee('evil()', false)
-            ->assertDontSee('name="esca"', false)
-            ->assertDontSee('esca', false)
+            // Una parola che non può stare nel nome inventato di chi è entrato («Francesca»)
+            ->assertDontSee('campo-trappola', false)
             // Quello che si era scritto resta, e non torna il progetto salvato prima
             ->assertDontSee('progetto-di-prima', false);
         $this->assertStringContainsString('Testo appena scritto', $risposta->viewData('corpoHtml'));

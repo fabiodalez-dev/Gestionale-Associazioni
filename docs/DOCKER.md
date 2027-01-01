@@ -4,7 +4,7 @@ L'immagine `ghcr.io/fabiodalez-dev/gestionale-associazioni` contiene Apache con 
 
 | Tag | Cosa segue |
 |---|---|
-| `v0.25.0` (o `0.25.0`) | quella versione, per sempre: consigliato |
+| `v0.25.1` (o `0.25.1`) | quella versione, per sempre: consigliato |
 | `0.25` | le correzioni della 0.25 |
 | `latest` | l'ultima versione stabile |
 

@@ -48,7 +48,7 @@ Costruita con **Laravel 13 / PHP 8.4+**. Si installa anche su un **hosting condi
 
 ## Screenshot
 
-Le immagini vengono da un'installazione di prova della 0.25.0: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
+Le immagini vengono da un'installazione di prova della 0.25: persone, associazioni e importi sono inventati. Un clic le apre a grandezza naturale.
 
 ### Soci, iscrizioni e tessere
 
@@ -387,14 +387,15 @@ php artisan app:aggiorna --pacchetto=/percorso/gestionale-associazioni-vX.Y.Z.zi
 
 Dettagli in [docs/AGGIORNAMENTI.md](docs/AGGIORNAMENTI.md); le novità di ogni versione sono nel [CHANGELOG](CHANGELOG.md).
 
-### Aggiornare alla 0.25.0
+### Aggiornare alla 0.25.1
 
-Nessuna migration e nessuna variabile da cambiare: chi ha già il gestionale su un hosting aggiorna come sempre, e Docker non lo riguarda. Tieni presente solo che:
+Sette correzioni, senza migration e senza variabili da cambiare. Con Docker basta cambiare `VERSIONE` in `v0.25.1`. Dopo l'aggiornamento:
 
-- **un plugin che si dichiara solo per la 0.24** (`gestionale_fino`) dopo l'aggiornamento resta fermo, con il motivo nella pagina: serve una sua versione che dichiari anche la 0.25;
-- **chi vuole passare a Docker** segue [questa procedura](docs/DOCKER.md#passare-da-un-hosting-a-docker-o-ripristinare-un-backup): serve un backup completo, con la stessa `APP_KEY`.
+- **i totali delle quote possono scendere**: non contano più le quote da pagare dei soci che sono nel cestino. Non si è cancellato niente: se ripristini il socio, tornano;
+- **alcuni pulsanti spariscono a chi non li poteva usare**: se a qualcuno servono, controlla la sua carica in *Ruoli e permessi*. Chi può solo consultare i soci non vede più quelli nel cestino;
+- **programmi che usano le API delle quote**: per sapere se una quota è scaduta leggi il campo nuovo `stato_calcolato`; `stato` resta com'era. Creare una quota per chi non è stato ammesso ora risponde con l'errore 400 `invalid_field`.
 
-Se arrivi da una versione precedente alla 0.24.1, leggi prima le [note delle versioni in mezzo](docs/NOTE-DI-AGGIORNAMENTO.md).
+Se arrivi da una versione precedente alla 0.25.0, leggi prima le [note delle versioni in mezzo](docs/NOTE-DI-AGGIORNAMENTO.md).
 
 L'elenco completo è nel [CHANGELOG](CHANGELOG.md).
 

@@ -4,6 +4,30 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.25.1] - 2027-01-01
+
+Sette correzioni a quote, pagamenti, tessere e permessi. Nessuna migration e nessuna impostazione da cambiare.
+
+### Quote e pagamenti
+
+- **Soci nel cestino** (#477): le quote ancora da pagare di un socio spostato nel cestino non compaiono più in elenchi, totali, solleciti, previsioni e avvisi, e chi gestisce una sola sede vede gli stessi numeri degli altri. Quelle già pagate restano, e se il socio viene ripristinato tornano tutte. Un bonifico che riporta il codice di pagamento si abbina ancora alla sua quota.
+- **Codici di pagamento** (#479): un codice nuovo non può più essere uguale a uno già usato, nemmeno se appartiene a una quota annullata, a un'altra sede o a un pagamento unico. Prima, in un caso rarissimo, la quota non si riusciva a creare.
+- **Totale delle distinte** (#480): nelle distinte di bonifici e di addebiti SEPA il totale tiene conto di quelli respinti, annullati o insoluti, per esempio «€ 146,50 su € 186,50 (1 respinto)», sia nell'elenco sia nella scheda.
+- **API delle quote** (#481): le risposte hanno anche `stato_calcolato`, che distingue le quote scadute e in scadenza; `stato` non cambia. Per chi non è stato ammesso non si possono più creare quote, né con le API né dal gestionale, e non si iscrive ai corsi né compra carnet; se era in lista d'attesa per un corso, il posto passa a chi viene dopo.
+
+### Date
+
+- **Mezzanotte italiana** (#478): quote, tessere e bonifici cambiano giorno a mezzanotte in Italia. Prima, tra mezzanotte e l'una (le due d'estate), il gestionale era ancora al giorno prima: una quota appena scaduta risultava in regola e una distinta con la data di oggi veniva rifiutata. Anche un pagamento fatto a quell'ora ha la data italiana, e così l'iscrizione e l'emissione della tessera: a Capodanno cambia l'anno della ricevuta.
+
+### Pagine
+
+- **Filtri delle tessere** (#482): stampa, esportazioni, grafici, anno nel titolo e vista da salvare seguono i filtri scelti nella pagina; prima restavano a quelli con cui era stata aperta. Se si cambiano i filtri in fretta vale sempre l'ultima scelta, e la pagina non si ricarica più da sola dopo una ricerca.
+- **Pulsanti e permessi** (#483): in soci, tessere, modelli di tessera, eventi, calendario, serie, documenti e scadenze si vedono solo i pulsanti e i moduli che la persona può usare; prima portavano a un errore di accesso negato. I soci eliminati si vedono nel cestino solo se si ha il permesso di ripristinarli.
+
+### Sicurezza
+
+- **Passkey** (#523): aggiornata `cbor-php` alla 3.5.2, che corregge una segnalazione di sicurezza: dati costruiti apposta potevano occupare la memoria e bloccare la richiesta.
+
 ## [0.25.0] - 2026-12-31
 
 Installazione con Docker e quattro miglioramenti per chi usa la tastiera, un lettore di schermo o il contrasto elevato. Nessuna migration.

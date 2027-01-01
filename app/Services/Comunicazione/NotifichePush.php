@@ -40,9 +40,12 @@ class NotifichePush
         return false;
     }
 
-    /** Accoda la notifica per ogni dispositivo del socio. */
+    /** Accoda la notifica per ogni dispositivo del socio, se può ancora entrare nell'area soci. */
     public function accoda(Socio $socio, string $testo): void
     {
+        if (! $socio->puoAccedereAreaSoci()) {
+            return;
+        }
         IscrizionePush::allTenants()->where('socio_id', $socio->id)->pluck('id')
             ->each(fn (string $id) => InviaNotificaPush::dispatch($id, (string) $socio->associazione?->nome, $testo));
     }

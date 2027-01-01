@@ -1,7 +1,7 @@
 {{-- Notifiche push: il permesso va chiesto con un tocco; su iPhone serve l'app sulla schermata Home --}}
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5"><i class="bi bi-bell me-2"></i>Notifiche sul telefono</h2>
-    <p class="text-muted">Ricevi un avviso per ogni email che ti manda l'associazione. Su iPhone aggiungi prima questa pagina alla schermata Home e aprila da lì.</p>
+    <p class="text-muted">Ricevi un avviso per ogni email che ti manda l'associazione. Su iPhone aggiungi prima questa pagina alla schermata Home e aprila da lì. Se cambi la password gli avvisi si disattivano su tutti i dispositivi, così un telefono perso non li riceve più: poi li riattivi da qui.</p>
     <button type="button" class="btn btn-primary" id="push-attiva" data-url="{{ route('area-soci.push.store') }}" data-chiave="{{ app(\App\Services\Comunicazione\NotifichePush::class)->chiavePubblica() }}">Attiva su questo dispositivo</button>
     @if ($dispositiviPush > 0)
         <form method="POST" action="{{ route('area-soci.push.destroy') }}" class="d-inline">@csrf @method('DELETE')<button type="submit" class="btn btn-outline-secondary">Disattiva ovunque ({{ $dispositiviPush }})</button></form>

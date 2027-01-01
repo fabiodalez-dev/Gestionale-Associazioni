@@ -155,5 +155,7 @@ self.addEventListener('push', function(event) {
 
 self.addEventListener('notificationclick', function(event) {
     event.notification.close();
-    event.waitUntil(self.clients.openWindow(event.notification.data.url));
+    // Solo pagine di questo sito: con un altro indirizzo si apre comunque l'area soci
+    var url = new URL(event.notification.data.url, self.location.origin);
+    event.waitUntil(self.clients.openWindow(url.origin === self.location.origin ? url.href : '/area-soci'));
 });

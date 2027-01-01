@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
@@ -25,8 +26,8 @@ class DashboardPermessiTest extends TestCase
         $this->seed(RolesSeeder::class);
         $associazione = Associazione::factory()->create();
         // Compleanno nel mese corrente: il nome comparirebbe anche nel widget compleanni
-        $socio = Socio::factory()->create(['associazione_id' => $associazione->id, 'nome' => 'Riservato', 'cognome' => 'Nominativo', 'data_nascita' => now()->subYears(30)->toDateString()]);
-        Quota::create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'anno' => now()->year, 'importo' => 777, 'stato' => 'Pagata', 'data_pagamento' => now()->toDateString(), 'tipo' => 'Quota Associativa', 'data_scadenza' => now()->endOfYear()->toDateString()]);
+        $socio = Socio::factory()->create(['associazione_id' => $associazione->id, 'nome' => 'Riservato', 'cognome' => 'Nominativo', 'data_nascita' => OraItaliana::giorno()->subYears(30)->toDateString()]);
+        Quota::create(['associazione_id' => $associazione->id, 'socio_id' => $socio->id, 'anno' => OraItaliana::oggi()->year, 'importo' => 777, 'stato' => 'Pagata', 'data_pagamento' => OraItaliana::oggi()->toDateString(), 'tipo' => 'Quota Associativa', 'data_scadenza' => OraItaliana::giorno()->endOfYear()->toDateString()]);
 
         $soloEventi = Role::findOrCreate('solo_eventi_test', 'web');
         $soloEventi->syncPermissions(['eventi.view']);

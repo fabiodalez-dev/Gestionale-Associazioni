@@ -4,6 +4,7 @@ namespace App\Notifications\Comunicazione;
 
 use App\Models\Associazione;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -59,7 +60,7 @@ class AuguriCompleannoNotification extends Notification implements ShouldQueue
         return [
             'tipo' => 'auguri_compleanno',
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->format('Y'),
+            'anno' => (int) OraItaliana::oggi()->format('Y'),
         ];
     }
 }

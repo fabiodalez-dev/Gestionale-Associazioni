@@ -45,7 +45,7 @@
                     <td>{{ $prenotazione->titolare()?->nome_completo ?: '—' }}</td>
                     <td>{{ $prenotazione->codice }}</td>
                     <td class="center">{{ $prenotazione->posti }}</td>
-                    <td class="center">{{ $prenotazione->checkin_at?->format('H:i') ?? '' }}@if ($prenotazione->checkin_at !== null && $prenotazione->postiDaEntrare() > 0) ({{ $prenotazione->posti_entrati }}/{{ $prenotazione->posti }})@endif</td>
+                    <td class="center">{{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('H:i') ?? '' }}@if ($prenotazione->checkin_at !== null && $prenotazione->postiDaEntrare() > 0) ({{ $prenotazione->posti_entrati }}/{{ $prenotazione->posti }})@endif</td>
                     <td class="firma"></td>
                 </tr>
             @empty
@@ -79,7 +79,7 @@
     </table>
 
     <div class="footer">
-        Generato il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}
+        Generato il {{ \App\Support\OraItaliana::adesso()->format('d/m/Y H:i') }} — {{ $associazione?->nome }}
     </div>
 </body>
 </html>

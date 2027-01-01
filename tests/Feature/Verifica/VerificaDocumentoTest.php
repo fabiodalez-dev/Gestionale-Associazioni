@@ -11,6 +11,7 @@ use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\View;
@@ -80,7 +81,7 @@ class VerificaDocumentoTest extends TestCase
     {
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
         ]);
         TurnoAssegnazione::factory()->confermata()->create([
             'associazione_id' => $this->associazione->id,
@@ -93,7 +94,7 @@ class VerificaDocumentoTest extends TestCase
     private function attestato(): DocumentoVerificabile
     {
         $this->actingAs($this->admin)
-            ->get(route('registro-ore.attestato', [$this->socio, 'anno' => now()->year]))
+            ->get(route('registro-ore.attestato', [$this->socio, 'anno' => OraItaliana::oggi()->year]))
             ->assertOk();
 
         return DocumentoVerificabile::allTenants()
@@ -210,7 +211,7 @@ class VerificaDocumentoTest extends TestCase
         $documento = $this->attestato();
 
         $this->assertSame('6.50', $documento->ore);
-        $this->assertSame((string) now()->year, $documento->riferimento);
+        $this->assertSame((string) OraItaliana::oggi()->year, $documento->riferimento);
 
         $this->getJson('/api/verifica-documento/'.strtolower($documento->codice_formattato))
             ->assertOk()
@@ -273,7 +274,7 @@ class VerificaDocumentoTest extends TestCase
     public function test_due_attestati_paralleli_con_lo_stesso_totale_danno_un_solo_codice_valido(): void
     {
         $this->oreVolontariato(4);
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
 
         $altro = null;
         $this->richiestaParallela(function () use ($anno, &$altro): void {
@@ -288,7 +289,7 @@ class VerificaDocumentoTest extends TestCase
 
     public function test_attestato_parallelo_con_totale_diverso_viene_sostituito(): void
     {
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
 
         // L'altra richiesta ha emesso per prima un attestato da 3 ore, questa
         // ne calcola 5: vince il totale di questa, l'altro risulta annullato
@@ -320,7 +321,7 @@ class VerificaDocumentoTest extends TestCase
         $this->getJson('/api/verifica-documento/'.$documento->codice)
             ->assertOk()
             ->assertJsonPath('stato', 'annullato')
-            ->assertJsonPath('documento.annullato_il', now()->toDateString());
+            ->assertJsonPath('documento.annullato_il', OraItaliana::oggi()->toDateString());
 
         $this->get('/verifica-documento/'.$documento->codice)->assertOk()->assertSee('Documento annullato');
     }
@@ -381,7 +382,7 @@ class VerificaDocumentoTest extends TestCase
                 ->assertJsonPath('stato', 'annullato')
                 ->assertJsonPath('documento.associazione', null)
                 ->assertJsonPath('documento.intestatario', null)
-                ->assertJsonPath('documento.annullato_il', now()->toDateString());
+                ->assertJsonPath('documento.annullato_il', OraItaliana::oggi()->toDateString());
         }
 
         $this->get('/verifica-documento/'.$ricevuta->codice)

@@ -141,7 +141,7 @@
             <tbody>
                 @forelse ($recentBatches as $batch)
                     <tr>
-                        <td>{{ \Illuminate\Support\Carbon::parse($batch->prima_data)->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di(\Illuminate\Support\Carbon::parse($batch->prima_data))->format('d/m/Y H:i') }}</td>
                         <td>{{ \Illuminate\Support\Str::limit($batch->oggetto, 60) }}</td>
                         <td class="text-center">{{ $batch->totale }}</td>
                         <td class="text-center"><span class="badge bg-success">{{ $batch->inviate }}</span></td>

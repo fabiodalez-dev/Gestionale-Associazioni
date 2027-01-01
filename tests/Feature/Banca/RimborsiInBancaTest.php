@@ -8,6 +8,7 @@ use App\Models\RimborsoSpese;
 use App\Models\Socio;
 use App\Services\Banca\AbbinamentoBanca;
 use App\Services\Economia\RimborsiVolontari;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Economia\ConfiguraTenantEconomia;
@@ -34,13 +35,13 @@ class RimborsiInBancaTest extends TestCase
     {
         return RimborsoSpese::create([
             'associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'descrizione' => 'Turno in mensa', 'stato' => $stato, 'totale' => $totale,
-            'voci' => [['data' => today()->subDays(9)->toDateString(), 'descrizione' => 'Treno', 'importo' => $totale, 'autocertificata' => false]],
+            'voci' => [['data' => OraItaliana::giorno()->subDays(9)->toDateString(), 'descrizione' => 'Treno', 'importo' => $totale, 'autocertificata' => false]],
         ]);
     }
 
     private function riga(string $descrizione, float $importo = -24.5): RigaBanca
     {
-        return RigaBanca::create(['associazione_id' => $this->associazione->id, 'data' => today()->subDays(2), 'importo' => $importo, 'descrizione' => $descrizione, 'impronta' => fake()->sha256()]);
+        return RigaBanca::create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno()->subDays(2), 'importo' => $importo, 'descrizione' => $descrizione, 'impronta' => fake()->sha256()]);
     }
 
     /** @return list<array{valore: string, etichetta: string, sicura: bool}> */
@@ -58,7 +59,7 @@ class RimborsiInBancaTest extends TestCase
 
         $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
         $rimborso->refresh();
-        $this->assertSame([RimborsoSpese::STATO_PAGATO, today()->subDays(2)->toDateString()], [$rimborso->stato, $rimborso->pagato_il->toDateString()]);
+        $this->assertSame([RimborsoSpese::STATO_PAGATO, OraItaliana::giorno()->subDays(2)->toDateString()], [$rimborso->stato, $rimborso->pagato_il->toDateString()]);
         $movimento = Movimento::query()->sole();
         $this->assertSame([$movimento->id, 'bonifico', Movimento::TIPO_USCITA], [$riga->refresh()->movimento_id, $movimento->metodo, $movimento->tipo]);
         $this->assertCount(1, $rimborso->getMedia(RimborsoSpese::COLLEZIONE_DISTINTA));
@@ -90,14 +91,14 @@ class RimborsiInBancaTest extends TestCase
     {
         $rimborso = $this->rimborso();
         $riga = $this->riga('Bonifico a ALFA ADA');
-        $riga->update(['data' => today()->subDays(10)]);
+        $riga->update(['data' => OraItaliana::giorno()->subDays(10)]);
         [$proposta] = $this->proposte($riga);
         $this->assertSame(['rimborso:'.$rimborso->id, false], [$proposta['valore'], $proposta['sicura']]);
-        $this->assertStringContainsString('spesa del '.today()->subDays(9)->format('d/m/Y').', dopo questa riga', $proposta['etichetta']);
+        $this->assertStringContainsString('spesa del '.OraItaliana::giorno()->subDays(9)->format('d/m/Y').', dopo questa riga', $proposta['etichetta']);
         $this->post(route('banca.abbina-sicure'));
         $this->assertSame(RimborsoSpese::STATO_APPROVATO, $rimborso->refresh()->stato);
         // Il giorno stesso della spesa sì
-        $riga->update(['data' => today()->subDays(9)]);
+        $riga->update(['data' => OraItaliana::giorno()->subDays(9)]);
         $this->assertTrue($this->proposte($riga)[0]['sicura']);
     }
 
@@ -112,7 +113,7 @@ class RimborsiInBancaTest extends TestCase
     public function test_se_e_gia_in_prima_nota_il_rimborso_non_e_sicuro(): void
     {
         $rimborso = $this->rimborso();
-        Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => Movimento::TIPO_USCITA, 'importo' => 24.5, 'data' => today()->subDays(2), 'descrizione' => 'Rimborso treno', 'metodo' => 'bonifico']);
+        Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => Movimento::TIPO_USCITA, 'importo' => 24.5, 'data' => OraItaliana::giorno()->subDays(2), 'descrizione' => 'Rimborso treno', 'metodo' => 'bonifico']);
         $proposte = collect($this->proposte($this->riga('Bonifico a ALFA ADA')));
         $this->assertCount(2, $proposte);
         $this->assertFalse($proposte->firstWhere('valore', 'rimborso:'.$rimborso->id)['sicura']);
@@ -121,7 +122,7 @@ class RimborsiInBancaTest extends TestCase
     public function test_un_rimborso_gia_pagato_si_abbina_al_suo_movimento(): void
     {
         $rimborso = $this->rimborso();
-        app(RimborsiVolontari::class)->paga($rimborso, today()->subDays(2)->toDateString(), 'bonifico', $this->admin->id);
+        app(RimborsiVolontari::class)->paga($rimborso, OraItaliana::giorno()->subDays(2)->toDateString(), 'bonifico', $this->admin->id);
         $movimento = Movimento::query()->sole();
         $sicura = fn (string $descrizione) => array_map(fn (array $p) => [$p['valore'], $p['sicura']], $this->proposte($this->riga($descrizione)));
         // Conta il nome del volontario, non la descrizione della richiesta

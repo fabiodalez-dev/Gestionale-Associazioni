@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Services\Asd\RiepilogoCompensi;
 use App\Settings\AsdSettings;
 use App\Settings\RimborsiSportiviSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -96,7 +97,7 @@ class RimborsiSportiviTest extends TestCase
         $this->assertStringContainsString('250,00', $csv);
         $this->assertStringNotContainsString('90,00', $csv);
 
-        $scadenze = fn () => array_column(RimborsoSpese::scadenze(today(), today()->addDays(120)), 'data');
+        $scadenze = fn () => array_column(RimborsoSpese::scadenze(OraItaliana::giorno(), OraItaliana::giorno()->addDays(120)), 'data');
         $this->assertSame(['2027-04-30', '2027-07-31'], array_map(fn ($d) => $d->format('Y-m-d'), $scadenze()));
         $this->get(route('scadenzario.index'))->assertOk()->assertSee('Comunicare al Registro i rimborsi');
         $this->post(route('rimborsi-sportivi.comunicato'), ['anno' => 2027, 'trimestre' => 1, 'fatto' => 1])->assertSessionHasNoErrors();
@@ -117,7 +118,7 @@ class RimborsiSportiviTest extends TestCase
     {
         $this->associazione->impostazioni(AsdSettings::class)->aggiorna(['attiva' => false]);
         $this->get(route('rimborsi-sportivi.index'))->assertNotFound();
-        $this->assertSame([], RimborsoSpese::scadenze(today(), today()->addYear()));
+        $this->assertSame([], RimborsoSpese::scadenze(OraItaliana::giorno(), OraItaliana::giorno()->addYear()));
     }
 
     public function test_i_rimborsi_contano_nelle_soglie_dei_compensi(): void

@@ -25,7 +25,7 @@
             <div class="col-md-4"><label class="form-label" for="donatore_codice_fiscale">Codice fiscale</label><input type="text" class="form-control text-uppercase" id="donatore_codice_fiscale" name="donatore_codice_fiscale" maxlength="16" value="{{ old('donatore_codice_fiscale') }}"></div>
             <div class="col-md-4"><label class="form-label" for="donatore_email">Email</label><input type="email" class="form-control" id="donatore_email" name="donatore_email" maxlength="255" value="{{ old('donatore_email') }}"></div>
             <div class="col-6 col-md-4"><label class="form-label" for="importo">Importo *</label><input type="number" step="0.01" min="0.01" class="form-control" id="importo" name="importo" required value="{{ old('importo') }}"></div>
-            <div class="col-6 col-md-4"><label class="form-label" for="pagata_at">Data *</label><input type="date" class="form-control" id="pagata_at" name="pagata_at" required value="{{ old('pagata_at', today()->toDateString()) }}"></div>
+            <div class="col-6 col-md-4"><label class="form-label" for="pagata_at">Data *</label><input type="date" class="form-control" id="pagata_at" name="pagata_at" required value="{{ old('pagata_at', \App\Support\OraItaliana::oggi()->toDateString()) }}"></div>
             <div class="col-md-4"><label class="form-label" for="gateway">Metodo *</label><select class="form-select" id="gateway" name="gateway">@foreach (\App\Http\Controllers\Economia\DonazioneAdminController::METODI as $codice => $nome)<option value="{{ $codice }}" @selected(old('gateway') === $codice)>{{ $nome }}</option>@endforeach</select></div>
             @if ($raccolte->isNotEmpty())
                 <div class="col-md-4"><label class="form-label" for="raccolta_id">Raccolta fondi</label><select class="form-select" id="raccolta_id" name="raccolta_id"><option value="">Nessuna</option>@foreach ($raccolte as $r)<option value="{{ $r->id }}" @selected(old('raccolta_id') === $r->id)>{{ $r->nome }}</option>@endforeach</select></div>
@@ -95,7 +95,7 @@
         <tbody>
             @forelse ($donazioni as $donazione)
                 <tr>
-                    <td>{{ ($donazione->pagata_at ?? $donazione->created_at)?->format('d/m/Y H:i') }}</td>
+                    <td>{{ \App\Support\OraItaliana::di($donazione->pagata_at ?? $donazione->created_at)?->format($donazione->pagata_at?->isStartOfDay() ? 'd/m/Y' : 'd/m/Y H:i') }}</td>
                     <td>
                         {{ $donazione->anonimo ? 'Anonimo' : ($donazione->donatore_nome ?: '—') }}
                         @if ($donazione->anonimo && filled($donazione->donatore_nome))
@@ -117,7 +117,7 @@
                             @can('update', $donazione)
                                 <form method="POST" action="{{ route('donazioni.rimborsa', $donazione) }}" class="d-flex gap-1 justify-content-end" data-conferma="Registrare il rimborso di questa donazione?">
                                     @csrf
-                                    <input type="date" name="data" class="form-control form-control-sm" style="width: 9.5rem" value="{{ today()->toDateString() }}" aria-label="Data del rimborso">
+                                    <input type="date" name="data" class="form-control form-control-sm" style="width: 9.5rem" value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" aria-label="Data del rimborso">
                                     <button type="submit" class="btn btn-sm btn-outline-secondary">Rimborsata</button>
                                 </form>
                             @endcan

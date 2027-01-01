@@ -57,7 +57,7 @@
             <div class="col-6 col-md-4"><label class="form-label" for="nato_a">Nato a</label><input type="text" class="form-control" id="nato_a" name="nato_a" value="{{ old('nato_a') }}" maxlength="150"></div>
             <div class="col-6 col-md-4"><label class="form-label" for="nato_il">Nato il</label><input type="date" class="form-control" id="nato_il" name="nato_il" value="{{ old('nato_il') }}"></div>
             <div class="col-md-12"><label class="form-label" for="residenza">Residenza o domicilio</label><input type="text" class="form-control" id="residenza" name="residenza" value="{{ old('residenza') }}" maxlength="255"></div>
-            <div class="col-6 col-md-4"><label class="form-label" for="iniziato_il">Inizio attività *</label><input type="date" class="form-control" id="iniziato_il" name="iniziato_il" value="{{ old('iniziato_il', today()->toDateString()) }}" required></div>
+            <div class="col-6 col-md-4"><label class="form-label" for="iniziato_il">Inizio attività *</label><input type="date" class="form-control" id="iniziato_il" name="iniziato_il" value="{{ old('iniziato_il', \App\Support\OraItaliana::oggi()->toDateString()) }}" required></div>
             <div class="col-12"><button type="submit" class="btn btn-primary">Iscrivi</button></div>
         </div>
     </form>

@@ -18,6 +18,7 @@ use App\Services\Moduli\RegistroConsensi;
 use App\Settings\AsdSettings;
 use App\Settings\ModuliSettings;
 use App\Support\Media\RiduciImmagine;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -516,7 +517,7 @@ class ModuliFamiliariTest extends TestCase
         $certificato = fn () => [
             'certificato_file' => UploadedFile::fake()->createWithContent('certificato.png', $png),
             'certificato_sottotipo' => 'non_agonistico',
-            'certificato_scadenza' => now()->addYear()->toDateString(),
+            'certificato_scadenza' => OraItaliana::giorno()->addYear()->toDateString(),
         ];
 
         $this->post('/a/polisportiva/iscriviti', $this->datiOspite($certificato()))

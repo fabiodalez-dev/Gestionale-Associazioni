@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -58,7 +59,7 @@ class QuoteCrudTest extends TestCase
     public function test_filtro_stato_pagata_applicato_in_sql(): void
     {
         $socio = $this->creaSocio();
-        $this->creaQuota($socio, ['data_pagamento' => now()->toDateString()]);
+        $this->creaQuota($socio, ['data_pagamento' => OraItaliana::oggi()->toDateString()]);
         $this->creaQuota($socio, ['data_pagamento' => null]);
 
         $response = $this->actingAs($this->admin)
@@ -201,7 +202,7 @@ class QuoteCrudTest extends TestCase
     {
         $socio = $this->creaSocio();
         $quota = $this->creaQuota($socio, [
-            'data_pagamento' => now()->toDateString(),
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
             'gateway' => 'stripe',
             'gateway_transaction_id' => 'pi_123',
         ]);
@@ -224,7 +225,7 @@ class QuoteCrudTest extends TestCase
             if ($primaLettura && $letta->id === $quota->id) {
                 $primaLettura = false;
                 DB::table('quote')->where('id', $quota->id)->update([
-                    'data_pagamento' => now()->toDateString(),
+                    'data_pagamento' => OraItaliana::oggi()->toDateString(),
                     'gateway' => 'stripe',
                     'gateway_transaction_id' => 'pi_concorrente',
                 ]);

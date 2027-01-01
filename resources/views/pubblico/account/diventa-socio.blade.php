@@ -20,7 +20,7 @@
             @elseif ($richiesta !== null && $richiesta->isInAttesa())
                 <div class="text-center py-3">
                     <i class="bi bi-hourglass-split text-info display-5 d-block mb-2"></i>
-                    <p class="fw-semibold mb-1">{{ __('Richiesta inviata il :data', ['data' => $richiesta->created_at->format('d/m/Y')]) }}</p>
+                    <p class="fw-semibold mb-1">{{ __('Richiesta inviata il :data', ['data' => \App\Support\OraItaliana::di($richiesta->created_at)?->format('d/m/Y')]) }}</p>
                     <p class="text-muted mb-2">
                         {{ __('La tua richiesta di iscrizione è in attesa di approvazione: riceverai una risposta via email.') }}
                     </p>
@@ -56,7 +56,7 @@
             @elseif ($account->richiesta_socio_at !== null)
                 <div class="text-center py-3">
                     <i class="bi bi-hourglass-split text-info display-5 d-block mb-2"></i>
-                    <p class="fw-semibold mb-1">{{ __('Richiesta inviata il :data', ['data' => $account->richiesta_socio_at->format('d/m/Y')]) }}</p>
+                    <p class="fw-semibold mb-1">{{ __('Richiesta inviata il :data', ['data' => \App\Support\OraItaliana::di($account->richiesta_socio_at)?->format('d/m/Y')]) }}</p>
                     <p class="text-muted mb-0">
                         {{ __('L\'associazione sta valutando la tua richiesta e ti contatterà.') }}
                     </p>

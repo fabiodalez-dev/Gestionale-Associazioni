@@ -50,7 +50,7 @@
             <div class="col-md-3">
                 <label class="form-label" for="data_iscrizione">Data Iscrizione *</label>
                 <input type="date" class="form-control" id="data_iscrizione" name="data_iscrizione" required
-                       value="{{ old('data_iscrizione', $socio?->data_iscrizione?->toDateString() ?? now()->toDateString()) }}">
+                       value="{{ old('data_iscrizione', $socio?->data_iscrizione?->toDateString() ?? \App\Support\OraItaliana::oggi()->toDateString()) }}">
             </div>
             <div class="col-md-3">
                 <label class="form-label" for="stato">Stato *</label>

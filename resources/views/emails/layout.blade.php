@@ -16,7 +16,7 @@
     $brandColore = $brandColore ?? '#0D9488';
     $brandLogo = $brandLogo ?? null;
     $unsubscribeUrl = $unsubscribeUrl ?? null;
-    $annoCorrente = $annoCorrente ?? now()->format('Y');
+    $annoCorrente = $annoCorrente ?? \App\Support\OraItaliana::oggi()->format('Y');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">

@@ -25,7 +25,7 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between flex-wrap gap-2 mb-2">
                     <span class="fw-semibold small">{{ $messaggio->autore?->nome_completo }}</span>
-                    <span class="small text-muted">{{ $messaggio->created_at?->format('d/m/Y H:i') }}</span>
+                    <span class="small text-muted">{{ \App\Support\OraItaliana::di($messaggio->created_at)?->format('d/m/Y H:i') }}</span>
                 </div>
                 <div>{!! $messaggio->testoHtml() !!}</div>
                 @include('area-soci.discussioni._allegati', ['messaggio' => $messaggio, 'rotta' => 'area-soci.discussioni.allegato'])

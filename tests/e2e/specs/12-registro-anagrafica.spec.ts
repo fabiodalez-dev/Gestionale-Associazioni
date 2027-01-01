@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
     azzeraThrottle,
     creaSocioConTessera,
-    dataUtc,
+    giornoItaliano,
     emailUnica,
     fixture,
     loginAdmin,
@@ -77,9 +77,9 @@ test.describe('Registro e anagrafica pro', () => {
 
         await page.locator('#carica_socio_id').selectOption(socio.socio_id);
         await page.locator('#ruolo').fill(ruolo);
-        await page.locator('#inizio').fill(dataUtc(-365));
+        await page.locator('#inizio').fill(giornoItaliano(-365));
         // Fine mandato tra 30 giorni: dentro la finestra di alert (90 giorni)
-        await page.locator('#fine').fill(dataUtc(30));
+        await page.locator('#fine').fill(giornoItaliano(30));
         await page.locator('#caricaModal button[type="submit"]').click();
 
         await expect(page.getByText('Carica registrata con successo!')).toBeVisible();
@@ -147,7 +147,7 @@ test.describe('Registro e anagrafica pro', () => {
         });
         await page.locator('#doc_descrizione').fill('Certificato medico E2E');
         // Scadenza tra 10 giorni: dentro la finestra di preavviso (30 giorni)
-        await page.locator('#doc_scadenza').fill(dataUtc(10));
+        await page.locator('#doc_scadenza').fill(giornoItaliano(10));
         // L'icona Bootstrap contribuisce al nome accessibile: niente exact
         await page.getByRole('button', { name: 'Carica' }).click();
 

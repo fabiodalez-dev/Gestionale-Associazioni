@@ -70,7 +70,7 @@ class SociStatoTest extends TestCase
             ->post("/soci/{$socio->id}/conferma-pagamento", [
                 'importo' => '25.00',
                 'metodo' => 'contanti',
-                'data_pagamento' => now()->toDateString(),
+                'data_pagamento' => OraItaliana::oggi()->toDateString(),
                 'tipo' => 'Quota Associativa',
             ])
             ->assertSessionHas('success');

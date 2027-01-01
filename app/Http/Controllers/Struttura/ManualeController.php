@@ -9,6 +9,7 @@ use App\Models\ManualeEsecuzionePasso;
 use App\Models\ManualePagina;
 use App\Models\Utente;
 use App\Services\Struttura\ManualeService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -148,7 +149,7 @@ class ManualeController extends Controller
         $dati = $request->validate(['titolo' => ['nullable', 'string', 'max:200']]);
 
         try {
-            $esecuzione = $this->manuale->avvia($pagina, filled($dati['titolo'] ?? null) ? $dati['titolo'] : $pagina->titolo.' — '.now()->format('d/m/Y'), $request->user());
+            $esecuzione = $this->manuale->avvia($pagina, filled($dati['titolo'] ?? null) ? $dati['titolo'] : $pagina->titolo.' — '.OraItaliana::oggi()->format('d/m/Y'), $request->user());
         } catch (\InvalidArgumentException $e) {
             return redirect()->route('manuale.show', $pagina)->with('error', $e->getMessage());
         }

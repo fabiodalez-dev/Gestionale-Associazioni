@@ -15,6 +15,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -57,7 +58,7 @@ class CarnetService
             throw ValidationException::withMessages(['socio_id' => 'Questa persona non è stata ammessa: non le si può registrare un carnet.']);
         }
 
-        $dataAcquisto ??= today();
+        $dataAcquisto ??= OraItaliana::giorno();
 
         $scadenza = $piano->validita_giorni !== null && $piano->validita_giorni > 0
             ? $dataAcquisto->copy()->addDays($piano->validita_giorni - 1)->startOfDay()
@@ -76,7 +77,7 @@ class CarnetService
                 'data_scadenza' => $scadenza?->toDateString(),
                 // Un acquisto retrodatato può essere già scaduto (vale fino a
                 // oggi compreso)
-                'stato' => $scadenza !== null && $scadenza->lt(today()) ? Carnet::STATO_SCADUTO : Carnet::STATO_ATTIVO,
+                'stato' => $scadenza !== null && $scadenza->lt(OraItaliana::giorno()) ? Carnet::STATO_SCADUTO : Carnet::STATO_ATTIVO,
             ]);
 
             $this->movimento($carnet, CarnetMovimento::TIPO_RICARICA, (int) $piano->ingressi, $operatore, nota: 'Acquisto');
@@ -166,7 +167,7 @@ class CarnetService
             return new EsitoScalo(EsitoScalo::NON_NECESSARIO);
         }
 
-        $giorno = $evento->data_evento->copy()->startOfDay()->min(today());
+        $giorno = $evento->data_evento->copy()->startOfDay()->min(OraItaliana::giorno());
         $scelto = $this->scegli($carnet, fn (Carnet $c) => $c->corso_id === null || $c->corso_id === $evento->corso_id, $giorno);
 
         return new EsitoScalo($scelto === null ? EsitoScalo::NESSUN_INGRESSO : EsitoScalo::DA_SCALARE, $scelto);
@@ -402,7 +403,7 @@ class CarnetService
             ->when($associazioneId !== null, fn ($q) => $q->where('associazione_id', $associazioneId))
             ->where('stato', Carnet::STATO_ATTIVO)
             ->whereNotNull('data_scadenza')
-            ->whereDate('data_scadenza', '<', today()->toDateString())
+            ->whereDate('data_scadenza', '<', OraItaliana::oggi()->toDateString())
             ->update(['stato' => Carnet::STATO_SCADUTO, 'updated_at' => now()]);
     }
 
@@ -414,7 +415,7 @@ class CarnetService
         return match (true) {
             $carnet->stato === Carnet::STATO_ANNULLATO => Carnet::STATO_ANNULLATO,
             $carnet->ingressi_residui <= 0 => Carnet::STATO_ESAURITO,
-            $carnet->data_scadenza !== null && $carnet->data_scadenza->lt(today()) => Carnet::STATO_SCADUTO,
+            $carnet->data_scadenza !== null && $carnet->data_scadenza->lt(OraItaliana::giorno()) => Carnet::STATO_SCADUTO,
             default => Carnet::STATO_ATTIVO,
         };
     }

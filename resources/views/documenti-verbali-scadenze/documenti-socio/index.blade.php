@@ -89,14 +89,14 @@
                         <td>
                             @if ($documento->data_scadenza)
                                 {{ $documento->data_scadenza->format('d/m/Y') }}
-                                @if ($documento->data_scadenza->isPast())
+                                @if ($documento->data_scadenza->lt(\App\Support\OraItaliana::oggi()))
                                     <span class="badge bg-danger ms-1">Scaduto</span>
                                 @endif
                             @else
                                 <span class="text-muted">—</span>
                             @endif
                         </td>
-                        <td>{{ $documento->created_at?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($documento->created_at)?->format('d/m/Y H:i') }}</td>
                         <td class="text-end">
                             <a href="{{ route('documenti-socio.download', $documento) }}" class="btn btn-sm btn-outline-primary" title="Scarica">
                                 <i class="bi bi-download"></i>

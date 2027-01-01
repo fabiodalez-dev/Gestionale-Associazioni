@@ -21,6 +21,7 @@ use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -235,7 +236,7 @@ class IscrizioniApiTest extends TestCase
 
     public function test_un_minorenne_ha_bisogno_del_tutore(): void
     {
-        $minore = $this->dati(['data_nascita' => now()->subYears(10)->toDateString(), 'conferma_email' => false]);
+        $minore = $this->dati(['data_nascita' => OraItaliana::giorno()->subYears(10)->toDateString(), 'conferma_email' => false]);
 
         $this->assertEqualsCanonicalizing(['tutore_nome', 'tutore_telefono', 'tutore_email'], array_keys($this->invia($minore)->assertStatus(400)->json('campi')));
         $this->invia($minore + ['tutore_nome' => 'Rita Blu', 'tutore_telefono' => '3337654321', 'tutore_email' => 'rita@example.com'])->assertCreated();

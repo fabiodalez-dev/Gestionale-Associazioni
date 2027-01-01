@@ -68,7 +68,7 @@
                     @elseif ($richiestaIscrizione !== null && $richiestaIscrizione->isInAttesa())
                         <p class="mb-2"><span class="badge text-bg-info">{{ __('Richiesta in attesa') }}</span></p>
                         <p class="text-muted small mb-2">
-                            {{ __('Hai inviato la richiesta di iscrizione il :data: l\'associazione la sta valutando.', ['data' => $richiestaIscrizione->created_at->format('d/m/Y')]) }}
+                            {{ __('Hai inviato la richiesta di iscrizione il :data: l\'associazione la sta valutando.', ['data' => \App\Support\OraItaliana::di($richiestaIscrizione->created_at)?->format('d/m/Y')]) }}
                         </p>
                         <a href="{{ route('pubblico.iscriviti', $associazione->slug) }}" class="btn btn-sm btn-outline-secondary">
                             {{ __('Stato della richiesta') }}
@@ -92,7 +92,7 @@
                     @elseif ($account->richiesta_socio_at !== null)
                         <p class="mb-2"><span class="badge text-bg-info">{{ __('Richiesta inviata') }}</span></p>
                         <p class="text-muted small mb-0">
-                            {{ __('Hai chiesto di diventare socio il :data: l\'associazione ti contatterà.', ['data' => $account->richiesta_socio_at->format('d/m/Y')]) }}
+                            {{ __('Hai chiesto di diventare socio il :data: l\'associazione ti contatterà.', ['data' => \App\Support\OraItaliana::di($account->richiesta_socio_at)?->format('d/m/Y')]) }}
                         </p>
                     @else
                         <p class="text-muted small mb-2">{{ __('Vuoi far parte di :nome?', ['nome' => $associazione->nome]) }}</p>

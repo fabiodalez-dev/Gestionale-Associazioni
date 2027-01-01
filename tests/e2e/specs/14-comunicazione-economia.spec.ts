@@ -3,7 +3,7 @@ import {
     accountVerificatoLoggato,
     azzeraThrottle,
     creaSocioConTessera,
-    dataUtc,
+    giornoItaliano,
     emailUnica,
     fixture,
     loginAdmin,
@@ -31,7 +31,7 @@ test.describe('Comunicazione ed economia (Gestione 2, sezioni B e C)', () => {
         await page.locator('#titolo').fill(titolo);
         await page.locator('#corpo_html').fill(`<p>${corpo}</p>`);
         // Pubblicato da ieri: subito visibile sul mini-sito
-        await page.locator('#pubblicato_dal').fill(`${dataUtc(-1)}T09:00`);
+        await page.locator('#pubblicato_dal').fill(`${giornoItaliano(-1)}T09:00`);
         await page.getByRole('button', { name: 'Crea annuncio' }).click();
 
         await expect(page.getByText('Annuncio creato con successo.')).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('Comunicazione ed economia (Gestione 2, sezioni B e C)', () => {
         await page.goto('/sondaggi/nuovo');
         await page.locator('#domanda').fill(domanda);
         await page.locator('#opzioni_testo').fill('Cinema\nGiochi da tavolo\nTrekking');
-        await page.locator('#aperto_dal').fill(`${dataUtc(-1)}T09:00`);
+        await page.locator('#aperto_dal').fill(`${giornoItaliano(-1)}T09:00`);
         await page.getByRole('button', { name: 'Crea sondaggio' }).click();
         await expect(page.getByText('Sondaggio creato con successo.')).toBeVisible();
         const urlRisultati = page.url();
@@ -126,7 +126,7 @@ test.describe('Comunicazione ed economia (Gestione 2, sezioni B e C)', () => {
 
     test('sollecito quota: invio singolo tracciato con conteggio e data ultimo invio', async ({ page }) => {
         // Scadenza ravvicinata → la quota è in cima alla lista (ordinata per scadenza)
-        const socio = creaSocioConTessera(emailUnica('sollecito'), { 'con-quota': 1, 'quota-scadenza': dataUtc(5) });
+        const socio = creaSocioConTessera(emailUnica('sollecito'), { 'con-quota': 1, 'quota-scadenza': giornoItaliano(5) });
 
         await loginAdmin(page);
         await page.goto('/solleciti-quote');
@@ -147,7 +147,7 @@ test.describe('Comunicazione ed economia (Gestione 2, sezioni B e C)', () => {
     });
 
     test('scadenzario unificato: quota in scadenza elencata e filtro per tipo', async ({ page }) => {
-        const scadenza = dataUtc(7);
+        const scadenza = giornoItaliano(7);
         creaSocioConTessera(emailUnica('scadenzario'), { 'con-quota': 1, 'quota-scadenza': scadenza });
         const anno = new Date().getUTCFullYear();
 

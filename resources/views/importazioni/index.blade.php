@@ -29,7 +29,7 @@
                     <tbody>
                         @foreach ($importazioni as $importazione)
                             <tr>
-                                <td>{{ $importazione->created_at?->format('d/m/Y H:i') }}</td>
+                                <td>{{ \App\Support\OraItaliana::di($importazione->created_at)?->format('d/m/Y H:i') }}</td>
                                 <td>{{ $importazione->etichettaTipo() }}</td>
                                 <td class="text-break">
                                     {{ $importazione->nome_file }}

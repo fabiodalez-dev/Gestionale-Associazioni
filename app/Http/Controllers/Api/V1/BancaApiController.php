@@ -14,6 +14,7 @@ use App\Services\Banca\AbbinamentoBanca;
 use App\Services\Banca\LetturaEstrattoConto;
 use App\Support\ModalitaAsdAttiva;
 use App\Support\NellAssociazione;
+use App\Support\OraItaliana;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -89,7 +90,7 @@ class BancaApiController extends Controller
         ] + ($caricato ? ['file' => ['bail', 'required', 'file', 'max:5120', 'extensions:xml,csv,txt,xlsx,xls']] : [
             'nome_file' => ['nullable', 'string', 'max:255'],
             'righe' => ['bail', 'required', 'array', 'list', 'max:'.self::RIGHE],
-            'righe.*.data' => ['bail', 'required', 'string', 'date_format:Y-m-d', 'before_or_equal:tomorrow'],
+            'righe.*.data' => ['bail', 'required', 'string', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->addDay()->toDateString()],
             'righe.*.importo' => ['bail', 'required', 'numeric', 'decimal:0,2', 'between:-9999999.99,9999999.99', 'not_in:0,0.0,0.00,-0'],
             'righe.*.descrizione' => ['bail', 'required', 'string', 'max:1000'],
             // Del conto dell'associazione, non di chi paga

@@ -17,7 +17,7 @@
     @if ($richiestaPendente !== null)
         <div class="alert alert-info">
             <i class="bi bi-hourglass-split me-1"></i>
-            {{ __('C\'è una richiesta inviata il') }} <strong>{{ $richiestaPendente->created_at?->format('d/m/Y H:i') }}</strong>
+            {{ __('C\'è una richiesta inviata il') }} <strong>{{ \App\Support\OraItaliana::di($richiestaPendente->created_at)?->format('d/m/Y H:i') }}</strong>
             {{ __('in attesa di approvazione. Potrai inviarne un\'altra quando sarà stata gestita.') }}
         </div>
     @else

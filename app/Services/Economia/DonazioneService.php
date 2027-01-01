@@ -8,6 +8,7 @@ use App\Models\Ricevuta;
 use App\Notifications\Economia\RicevutaDonazioneNotification;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\OraItaliana;
 use App\Support\RilanciaConflitti;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -119,7 +120,7 @@ class DonazioneService
                 'importo' => $bloccata->importo,
                 'data' => $data,
                 'categoria_id' => $this->primaNota->categoria($bloccata->associazione_id, PrimaNotaService::CATEGORIA_RIMBORSI_DONAZIONI, Movimento::TIPO_USCITA)?->id,
-                'descrizione' => 'Rimborso donazione del '.$bloccata->pagata_at?->format('d/m/Y').' di '.$bloccata->nomePubblico(),
+                'descrizione' => 'Rimborso donazione del '.OraItaliana::di($bloccata->pagata_at)?->format('d/m/Y').' di '.$bloccata->nomePubblico(),
                 'metodo' => $bloccata->gateway,
                 'registrato_da' => $utenteId,
                 // Nel rendiconto della raccolta dove sta l'incasso, che la segreteria può aver spostato

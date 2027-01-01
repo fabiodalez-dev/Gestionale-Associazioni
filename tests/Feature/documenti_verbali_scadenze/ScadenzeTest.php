@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Scadenza;
 use App\Models\Utente;
 use App\Notifications\PromemoriaScadenzaNotification;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -38,7 +39,7 @@ class ScadenzeTest extends TestCase
         $response = $this->actingAs($this->admin)->post(route('scadenze.store'), [
             'titolo' => 'Rinnovo assicurazione',
             'descrizione' => 'Polizza RC',
-            'data_scadenza' => now()->addMonth()->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addMonth()->toDateString(),
             'tipo_scadenza' => 'Documenti',
             'priorita' => 'Alta',
             'stato' => 'Attiva',
@@ -83,7 +84,7 @@ class ScadenzeTest extends TestCase
             ->from(route('scadenze.index'))
             ->post(route('scadenze.store'), [
                 'titolo' => 'Task',
-                'data_scadenza' => now()->addWeek()->toDateString(),
+                'data_scadenza' => OraItaliana::giorno()->addWeek()->toDateString(),
                 'tipo_scadenza' => 'Generale',
                 'priorita' => 'Bassa',
                 'stato' => 'Attiva',
@@ -142,7 +143,7 @@ class ScadenzeTest extends TestCase
     {
         $this->creaScadenza(['priorita' => 'Critica', 'stato' => 'Attiva']);
         $this->creaScadenza(['stato' => 'Completata']);
-        $this->creaScadenza(['stato' => 'Attiva', 'data_scadenza' => now()->addDays(3)->toDateString()]);
+        $this->creaScadenza(['stato' => 'Attiva', 'data_scadenza' => OraItaliana::giorno()->addDays(3)->toDateString()]);
 
         $response = $this->actingAs($this->admin)->get(route('scadenze.index'));
 
@@ -190,7 +191,7 @@ class ScadenzeTest extends TestCase
         // In finestra promemoria (scade tra 3 giorni, promemoria a 7)
         $inFinestra = $this->creaScadenza([
             'titolo' => 'Da notificare',
-            'data_scadenza' => now()->addDays(3)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(3)->toDateString(),
             'promemoria_giorni' => 7,
             'assegnato_a' => $assegnatario->id,
         ]);
@@ -198,7 +199,7 @@ class ScadenzeTest extends TestCase
         // Fuori finestra (scade tra 30 giorni, promemoria a 7)
         $fuoriFinestra = $this->creaScadenza([
             'titolo' => 'Lontana',
-            'data_scadenza' => now()->addDays(30)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(30)->toDateString(),
             'promemoria_giorni' => 7,
         ]);
 
@@ -219,7 +220,7 @@ class ScadenzeTest extends TestCase
         return Scadenza::create(array_merge([
             'associazione_id' => $this->associazione->id,
             'titolo' => 'Scadenza di prova',
-            'data_scadenza' => now()->addMonth()->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addMonth()->toDateString(),
             'tipo_scadenza' => 'Generale',
             'priorita' => 'Media',
             'stato' => 'Attiva',

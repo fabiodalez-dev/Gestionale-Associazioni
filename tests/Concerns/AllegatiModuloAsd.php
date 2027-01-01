@@ -2,6 +2,7 @@
 
 namespace Tests\Concerns;
 
+use App\Support\OraItaliana;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -60,8 +61,8 @@ trait AllegatiModuloAsd
         return [
             'certificato_file' => $file ?? $this->certificatoPdf(),
             'certificato_sottotipo' => 'non_agonistico',
-            'certificato_rilascio' => now()->subMonth()->toDateString(),
-            'certificato_scadenza' => now()->addYear()->toDateString(),
+            'certificato_rilascio' => OraItaliana::giorno()->subMonth()->toDateString(),
+            'certificato_scadenza' => OraItaliana::giorno()->addYear()->toDateString(),
         ];
     }
 

@@ -13,6 +13,7 @@ use App\Services\Soci\TesseraAutomaticaService;
 use App\Services\Tessere\TesseraGiaPresenteException;
 use App\Services\Tessere\TesseraIssuer;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,7 +60,7 @@ class UnicitaTesseraAnnoTest extends TessereTestCase
             'associazione_id' => $socio->associazione_id,
             'numero_tessera' => $numero,
             'anno_validita' => $anno,
-            'data_emissione' => now()->toDateString(),
+            'data_emissione' => OraItaliana::oggi()->toDateString(),
             'data_scadenza' => $anno.'-12-31',
             'tipo_scadenza' => Tessera::TIPO_SCADENZA_SOLARE,
             'stato' => $stato,
@@ -150,16 +151,16 @@ class UnicitaTesseraAnnoTest extends TessereTestCase
     public function test_emetti_rifiuta_la_seconda_tessera_dell_anno_e_i_flussi_automatici_la_trattano_come_gia_presente(): void
     {
         $socio = Socio::factory()->create();
-        $prima = $this->issuer()->emetti($socio, ['anno_validita' => (int) now()->year]);
+        $prima = $this->issuer()->emetti($socio, ['anno_validita' => (int) OraItaliana::oggi()->year]);
 
         try {
-            $this->issuer()->emetti($socio, ['anno_validita' => (int) now()->year]);
+            $this->issuer()->emetti($socio, ['anno_validita' => (int) OraItaliana::oggi()->year]);
             $this->fail('Attesa TesseraGiaPresenteException');
         } catch (TesseraGiaPresenteException $e) {
-            $this->assertStringContainsString((string) now()->year, $e->getMessage());
+            $this->assertStringContainsString((string) OraItaliana::oggi()->year, $e->getMessage());
         }
 
-        $this->assertNull($this->issuer()->emettiSeNonPresente($socio, ['anno_validita' => (int) now()->year]));
+        $this->assertNull($this->issuer()->emettiSeNonPresente($socio, ['anno_validita' => (int) OraItaliana::oggi()->year]));
         $this->assertNull(app(TesseraAutomaticaService::class)->creaPerAnnoCorrente($socio));
         $this->assertSame($prima->id, $this->issuer()->emettiSeAssente($socio)->id);
         $this->assertSame(1, Tessera::allTenants()->where('socio_id', $socio->id)->count());

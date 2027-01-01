@@ -36,7 +36,7 @@
         </ul>
     @endif
     @if (! $aperte)
-        <p class="text-muted">{{ $corso->iscrizioni_online && $corso->iscrizioni_dal?->isFuture() ? __('Le iscrizioni aprono il ').$corso->iscrizioni_dal->format('d/m/Y').'.' : __('Le iscrizioni online non sono aperte. Per informazioni scrivi all\'associazione.') }}</p>
+        <p class="text-muted">{{ $corso->iscrizioni_online && $corso->iscrizioni_dal?->gt(\App\Support\OraItaliana::oggi()) ? __('Le iscrizioni aprono il ').$corso->iscrizioni_dal->format('d/m/Y').'.' : __('Le iscrizioni online non sono aperte. Per informazioni scrivi all\'associazione.') }}</p>
     @endif
 @else
     <form method="POST" action="{{ $azione }}" class="card"><div class="card-body">

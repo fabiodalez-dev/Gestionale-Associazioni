@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSede;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -81,7 +82,7 @@ class CandidaturaVolontario extends Model
 
     public function minorenne(): bool
     {
-        return $this->data_nascita->age < 18;
+        return $this->data_nascita->diffInYears(OraItaliana::oggi()) < 18;
     }
 
     /** La stessa persona, senza guardare maiuscole e spazi. */

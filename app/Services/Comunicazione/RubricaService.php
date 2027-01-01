@@ -8,6 +8,7 @@ use App\Models\RubricaScheda;
 use App\Models\Socio;
 use App\Notifications\Comunicazione\ContattoRubricaNotification;
 use App\Settings\PartecipazioneSettings;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -244,7 +245,7 @@ class RubricaService
             ->where('rubrica_schede.attiva', true)
             ->whereHas('socio', fn ($s) => $s->withoutGlobalScope('sede')
                 ->where('stato', Socio::STATO_ATTIVO)
-                ->where(fn ($m) => $m->whereNull('data_nascita')->orWhereDate('data_nascita', '<=', now()->subYears(18)->toDateString())));
+                ->where(fn ($m) => $m->whereNull('data_nascita')->orWhereDate('data_nascita', '<=', OraItaliana::giorno()->subYears(18)->toDateString())));
     }
 
     private function registraConsenso(Socio $socio, bool $accettato, ?string $ip): void

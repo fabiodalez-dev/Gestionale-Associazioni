@@ -6,6 +6,7 @@ use App\Models\PresenzaSede;
 use App\Models\Sede;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -80,7 +81,7 @@ class RegistroPresenzeService
     {
         return PresenzaSede::query()
             ->when($sede !== null, fn ($q) => $q->where('sede_id', $sede?->id))
-            ->where('entrata_at', '>=', now()->startOfDay())
+            ->where('entrata_at', '>=', OraItaliana::mezzanotte())
             ->count();
     }
 
@@ -103,7 +104,7 @@ class RegistroPresenzeService
     {
         $righe = PresenzaSede::query()
             ->when($sede !== null, fn ($q) => $q->where('sede_id', $sede?->id))
-            ->whereBetween('entrata_at', [$da->copy()->startOfDay(), $a->copy()->endOfDay()])
+            ->whereBetween('entrata_at', OraItaliana::periodo($da, $a))
             ->get(['id', 'socio_id', 'metodo', 'entrata_at']);
 
         $perGiorno = [];
@@ -115,7 +116,7 @@ class RegistroPresenzeService
         $ospiti = 0;
 
         foreach ($righe as $riga) {
-            $quando = $riga->entrata_at;
+            $quando = OraItaliana::di($riga->entrata_at);
             $chiave = $quando->toDateString();
             $perGiorno[$chiave] = ($perGiorno[$chiave] ?? 0) + 1;
             $perFascia[(int) $quando->format('G')]++;

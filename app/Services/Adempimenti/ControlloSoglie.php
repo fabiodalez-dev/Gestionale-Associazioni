@@ -13,6 +13,7 @@ use App\Services\Economia\RendicontoPerCassa;
 use App\Services\VolontariTurni\ValoreVolontariato;
 use App\Settings\EnteSettings;
 use App\Support\ModalitaAsdAttiva;
+use App\Support\OraItaliana;
 use App\Support\SoglieDiLegge;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -244,8 +245,8 @@ class ControlloSoglie
     /** @return array{codice: string, nome: string, stato: string, dato: string, testo: string, norma: string, url: string} */
     private function lavoratori(string $tipo, ?float $dipendenti): array
     {
-        $volontari = VolontarioRegistro::query()->where('sezione', 'stabile')->whereDate('iniziato_il', '<=', today())
-            ->where(fn (Builder $q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', today()))->count();
+        $volontari = VolontarioRegistro::query()->where('sezione', 'stabile')->whereDate('iniziato_il', '<=', OraItaliana::giorno())
+            ->where(fn (Builder $q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', OraItaliana::giorno()))->count();
         $limiti = [$volontari * SoglieDiLegge::LAVORATORI_SU_VOLONTARI / 100];
         $testo = 'I lavoratori non possono superare la metà dei volontari del registro.';
         $dato = 'oggi '.($volontari === 1 ? '1 volontario' : "{$volontari} volontari");

@@ -87,9 +87,9 @@
                             @endif
                             <div class="kanban-foot">
                                 @if ($o->esito === 'vinta')
-                                    <span class="text-success"><i class="bi bi-check2-circle"></i>{{ $o->chiusa_at?->format('d/m') }}</span>
+                                    <span class="text-success"><i class="bi bi-check2-circle"></i>{{ \App\Support\OraItaliana::di($o->chiusa_at)?->format('d/m') }}</span>
                                 @elseif ($o->prossima_azione_il)
-                                    <span class="{{ $o->inRitardo() ? 'text-danger fw-medium' : '' }}" title="Prossima azione"><i class="bi bi-clock"></i>{{ $o->prossima_azione_il->isToday() ? 'Oggi' : ($o->prossima_azione_il->isTomorrow() ? 'Domani' : $o->prossima_azione_il->locale('it')->translatedFormat('j M')) }}</span>
+                                    <span class="{{ $o->inRitardo() ? 'text-danger fw-medium' : '' }}" title="Prossima azione"><i class="bi bi-clock"></i>{{ $o->prossima_azione_il->isSameDay(\App\Support\OraItaliana::oggi()) ? 'Oggi' : ($o->prossima_azione_il->isSameDay(\App\Support\OraItaliana::oggi()->addDay()) ? 'Domani' : $o->prossima_azione_il->locale('it')->translatedFormat('j M')) }}</span>
                                 @endif
                                 @if ($o->valore !== null)
                                     <span class="fw-semibold text-body">{{ $euro($o->valore) }}</span>
@@ -125,7 +125,7 @@
             <ul class="panel-list">
                 @foreach ($perse as $o)
                     <li>
-                        <span><span class="text-body fw-medium">{{ $o->titolo }}</span> <span class="who-sub">· chiuso il {{ $o->chiusa_at?->format('d/m/Y') }}</span></span>
+                        <span><span class="text-body fw-medium">{{ $o->titolo }}</span> <span class="who-sub">· chiuso il {{ \App\Support\OraItaliana::di($o->chiusa_at)?->format('d/m/Y') }}</span></span>
                         @if ($puoModificare)
                             <form method="POST" action="{{ route('crm.riapri', $o) }}" class="m-0">
                                 @csrf

@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
 use App\Models\Verbale;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -79,7 +80,7 @@ class VerbaliTest extends TestCase
         $verbale->refresh();
         $this->assertTrue($verbale->approvato);
         $this->assertSame($this->admin->id, $verbale->approvato_da);
-        $this->assertSame(now()->toDateString(), $verbale->data_approvazione->toDateString());
+        $this->assertSame(OraItaliana::oggi()->toDateString(), $verbale->data_approvazione->toDateString());
     }
 
     public function test_operatore_non_puo_approvare(): void
@@ -101,7 +102,7 @@ class VerbaliTest extends TestCase
         $verbale = $this->creaVerbale([
             'approvato' => true,
             'approvato_da' => $this->admin->id,
-            'data_approvazione' => now()->toDateString(),
+            'data_approvazione' => OraItaliana::oggi()->toDateString(),
         ]);
 
         $this->actingAs($this->admin)->put(route('verbali.update', $verbale), [

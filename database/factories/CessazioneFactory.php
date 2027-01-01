@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Cessazione;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,7 +23,7 @@ class CessazioneFactory extends Factory
                 return Socio::withoutGlobalScopes()->find($attributes['socio_id'])->associazione_id;
             },
             'tipo' => fake()->randomElement(Cessazione::TIPI),
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
             'motivo' => null,
             'delibera_numero' => null,
             'delibera_data' => null,

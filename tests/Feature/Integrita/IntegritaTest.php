@@ -13,6 +13,7 @@ use App\Models\Utente;
 use App\Services\Integrita\IntegritaService;
 use App\Services\Prenotazioni\PrenotazioneService;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -120,7 +121,7 @@ class IntegritaTest extends TestCase
     public function test_tessere_doppie_rimandano_alla_pagina_tessere(): void
     {
         $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         // La tabella può avere il vincolo socio/anno: si inserisce la copia
         // solo se il database lo permette, come le tessere legacy
         Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno_validita' => $anno, 'stato' => Tessera::STATO_ATTIVA]);

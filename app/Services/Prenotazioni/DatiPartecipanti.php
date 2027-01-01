@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -94,7 +95,7 @@ class DatiPartecipanti
             'partecipanti.*.cognome' => ['required', 'string', 'max:100'],
             'partecipanti.*.tariffa_id' => ['nullable', 'uuid'],
         ] : []) + ($chiede['codice_fiscale'] ? ['partecipanti.*.codice_fiscale' => ['required', 'string', 'max:16', 'codice_fiscale']] : [])
-            + ($chiede['data_nascita'] ? ['partecipanti.*.data_nascita' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after:1900-01-01']] : [])
+            + ($chiede['data_nascita'] ? ['partecipanti.*.data_nascita' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after:1900-01-01']] : [])
             // Chi non ha nessuno da indicare deve poter prenotare: tutti e due o nessuno
             + ($chiede['contatto_emergenza'] ? [
                 'partecipanti.*.emergenza_nome' => ['nullable', 'required_with:partecipanti.*.emergenza_telefono', 'string', 'max:100'],

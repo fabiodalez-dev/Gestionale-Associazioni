@@ -27,6 +27,7 @@ use App\Services\Struttura\ProposteService;
 use App\Services\Struttura\VotoAssembleaService;
 use App\Services\Tessere\AnnoSociale;
 use App\Settings\PartecipazioneSettings;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -88,8 +89,8 @@ class StagioneRevisioneTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'stato' => Socio::STATO_ATTIVO,
             'qualifica' => $qualifica,
-            'data_iscrizione' => now()->subYears(2)->toDateString(),
-            'data_nascita' => now()->subYears(30)->toDateString(),
+            'data_iscrizione' => OraItaliana::giorno()->subYears(2)->toDateString(),
+            'data_nascita' => OraItaliana::giorno()->subYears(30)->toDateString(),
         ], $attributi));
     }
 
@@ -134,8 +135,8 @@ class StagioneRevisioneTest extends TestCase
             'posti' => 2,
             'max_preferenze' => 2,
             'durata_mandato_mesi' => 36,
-            'candidature_dal' => now()->subDay()->toDateString(),
-            'candidature_al' => now()->addDays(3)->toDateString(),
+            'candidature_dal' => OraItaliana::giorno()->subDay()->toDateString(),
+            'candidature_al' => OraItaliana::giorno()->addDays(3)->toDateString(),
             'regola_parita' => 'anzianita_iscrizione',
         ]);
         $this->assertContains($atleta->id, app(ElezioniService::class)->elettori($elezione)->pluck('id')->all());

@@ -33,7 +33,7 @@
 <body>
     <div class="header">
         <h1>Dati personali di {{ $titolare->nome }} {{ $titolare->cognome }}</h1>
-        <div class="muted">{{ $dati['associazione'] ?? '' }} — esportati il {{ \Illuminate\Support\Carbon::parse($dati['esportato_at'])->format('d/m/Y H:i') }}. I dati completi in formato leggibile da macchina sono nel file dati.json.</div>
+        <div class="muted">{{ $dati['associazione'] ?? '' }} — esportati il {{ \App\Support\OraItaliana::di(\Illuminate\Support\Carbon::parse($dati['esportato_at']))->format('d/m/Y H:i') }}. I dati completi in formato leggibile da macchina sono nel file dati.json.</div>
     </div>
 
     @foreach ($sezioni as $nome => $contenuto)

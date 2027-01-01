@@ -173,7 +173,7 @@
                             <span class="badge bg-{{ $badgeStato[$scadenza->stato] ?? 'secondary' }}">{{ $scadenza->stato }}</span>
                             @if ($scadenza->stato === 'Completata' && $scadenza->completataDa)
                                 <br><small class="text-muted">da {{ $scadenza->completataDa->nome_completo }}
-                                @if ($scadenza->completata_at) il {{ $scadenza->completata_at->format('d/m/Y') }}@endif</small>
+                                @if ($scadenza->completata_at) il {{ \App\Support\OraItaliana::di($scadenza->completata_at)?->format('d/m/Y') }}@endif</small>
                             @endif
                         </td>
                         <td>

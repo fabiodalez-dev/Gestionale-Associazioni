@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { azzeraThrottle, dataUtc, loginAdmin } from '../helpers';
+import { azzeraThrottle, giornoItaliano, loginAdmin } from '../helpers';
 
 /** Regime, natura delle entrate e segnali fiscali nella pagina delle soglie. */
 
@@ -26,7 +26,7 @@ async function percorso(page: Page): Promise<void> {
     await page.locator('#campoTipo').selectOption('entrata');
     await page.locator('#campoCategoria').selectOption({ label: 'Donazioni' });
     await page.locator('#campoImporto').fill('90000');
-    await page.locator('#campoData').fill(dataUtc(0));
+    await page.locator('#campoData').fill(giornoItaliano(0));
     await page.locator('#movimentoModal button[type="submit"]').click();
     await expect(page.locator('#movimentoModal')).toBeHidden();
 

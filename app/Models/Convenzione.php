@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Contracts\HaScadenze;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -52,8 +53,8 @@ class Convenzione extends Model implements HaScadenze
      */
     public function scopeValide(Builder $query): Builder
     {
-        return $query->where(fn (Builder $q) => $q->whereNull('dal')->orWhereDate('dal', '<=', today()))
-            ->where(fn (Builder $q) => $q->whereNull('al')->orWhereDate('al', '>=', today()));
+        return $query->where(fn (Builder $q) => $q->whereNull('dal')->orWhereDate('dal', '<=', OraItaliana::giorno()))
+            ->where(fn (Builder $q) => $q->whereNull('al')->orWhereDate('al', '>=', OraItaliana::giorno()));
     }
 
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array

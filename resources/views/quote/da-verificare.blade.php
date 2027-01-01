@@ -33,12 +33,12 @@
             <tbody>
                 @forelse ($pagamenti as $p)
                     <tr>
-                        <td>{{ $p->ricevuto_il?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($p->ricevuto_il)?->format($p->ricevuto_il?->isStartOfDay() ? 'd/m/Y' : 'd/m/Y H:i') }}</td>
                         <td>{{ $p->socio?->nome_completo ?? '—' }}</td>
                         <td>
                             @if ($p->quota)
                                 Anno {{ $p->quota->annoScritto() }} · {{ $euro($p->quota->importo) }}
-                                <div class="small text-muted">{{ $p->quota->isAnnullata() ? 'annullata il '.$p->quota->annullata_at->format('d/m/Y').', si può ripristinare' : ($p->quota->isPagata() ? 'pagata il '.$p->quota->data_pagamento->format('d/m/Y').' ('.($p->quota->metodo_pagamento ?? '—').')' : 'ancora da pagare') }}</div>
+                                <div class="small text-muted">{{ $p->quota->isAnnullata() ? 'annullata il '.\App\Support\OraItaliana::di($p->quota->annullata_at)?->format('d/m/Y').', si può ripristinare' : ($p->quota->isPagata() ? 'pagata il '.$p->quota->data_pagamento->format('d/m/Y').' ('.($p->quota->metodo_pagamento ?? '—').')' : 'ancora da pagare') }}</div>
                             @else
                                 <span class="text-muted">{{ $p->diPrenotazione() ? 'Prenotazione di un evento' : ($p->diPagamentoUnico() ? 'Pagamento unico' : 'Quota eliminata') }}</span>
                             @endif
@@ -49,7 +49,7 @@
                         <td>
                             <span class="badge bg-{{ $p->isDaVerificare() ? 'warning text-dark' : 'secondary' }}">{{ $etichetteStato[$p->stato] ?? $p->stato }}</span>
                             @if ($p->nota)<div class="small text-muted">{{ $p->nota }}</div>@endif
-                            @if ($p->risolto_il)<div class="small text-muted">{{ $p->risolto_il->format('d/m/Y') }}{{ $p->risoltoDa ? ' · '.$p->risoltoDa->nome : '' }}</div>@endif
+                            @if ($p->risolto_il)<div class="small text-muted">{{ \App\Support\OraItaliana::di($p->risolto_il)?->format('d/m/Y') }}{{ $p->risoltoDa ? ' · '.$p->risoltoDa->nome : '' }}</div>@endif
                         </td>
                         <td>
                             @if ($p->isDaVerificare())

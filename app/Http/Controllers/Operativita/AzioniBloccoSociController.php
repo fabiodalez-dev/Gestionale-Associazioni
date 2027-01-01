@@ -18,6 +18,7 @@ use App\Services\Soci\EsportaConModello;
 use App\Services\Soci\SocioActivityLogger;
 use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\InvioTessere;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -146,7 +147,7 @@ class AzioniBloccoSociController extends Controller
 
         return Excel::download(
             $selezione,
-            'soci-selezione-'.now()->format('Ymd-His').'.xlsx'
+            'soci-selezione-'.OraItaliana::adesso()->format('Ymd-His').'.xlsx'
         );
     }
 

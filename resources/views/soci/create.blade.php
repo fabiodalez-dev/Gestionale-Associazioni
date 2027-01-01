@@ -102,7 +102,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="data_nascita">Data di nascita{{ $star('data_nascita') }}</label>
-                                    <input type="date" class="form-control @error('data_nascita') is-invalid @enderror" id="data_nascita" name="data_nascita" @required($req('data_nascita')) max="{{ now()->toDateString() }}" value="{{ old('data_nascita') }}">
+                                    <input type="date" class="form-control @error('data_nascita') is-invalid @enderror" id="data_nascita" name="data_nascita" @required($req('data_nascita')) max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ old('data_nascita') }}">
                                     @error('data_nascita')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
                                 @include('soci.partials.campi-nascita', ['valori' => null, 'colonna' => 'col-md-4 col-sm-6'])
@@ -220,7 +220,7 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="data_iscrizione">Data di iscrizione *</label>
-                                    <input type="date" class="form-control @error('data_iscrizione') is-invalid @enderror" id="data_iscrizione" name="data_iscrizione" required value="{{ old('data_iscrizione', now()->toDateString()) }}">
+                                    <input type="date" class="form-control @error('data_iscrizione') is-invalid @enderror" id="data_iscrizione" name="data_iscrizione" required value="{{ old('data_iscrizione', \App\Support\OraItaliana::oggi()->toDateString()) }}">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="stato">Stato *</label>

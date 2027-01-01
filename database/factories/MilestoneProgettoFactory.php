@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\MilestoneProgetto;
 use App\Models\Progetto;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,7 +23,7 @@ class MilestoneProgettoFactory extends Factory
                 return Progetto::withoutGlobalScopes()->find($attributes['progetto_id'])->associazione_id;
             },
             'titolo' => fake()->sentence(3),
-            'scadenza' => now()->addMonth()->toDateString(),
+            'scadenza' => OraItaliana::giorno()->addMonth()->toDateString(),
             'completata_at' => null,
             'ordine' => 0,
         ];
@@ -36,7 +37,7 @@ class MilestoneProgettoFactory extends Factory
     public function scaduta(): static
     {
         return $this->state([
-            'scadenza' => now()->subDays(5)->toDateString(),
+            'scadenza' => OraItaliana::giorno()->subDays(5)->toDateString(),
             'completata_at' => null,
         ]);
     }

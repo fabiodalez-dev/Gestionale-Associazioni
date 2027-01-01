@@ -59,7 +59,7 @@
                                 <br><small class="text-muted">{{ $riga['dettaglio'] }}</small>
                             @endif
                         </td>
-                        <td>{{ $riga['eliminato_il']?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($riga['eliminato_il'])?->format('d/m/Y H:i') }}</td>
                         <td class="text-end">
                             @can($config['ability_restore'], $record)
                                 <form method="POST" action="{{ route('cestino.ripristina', ['tipo' => $riga['tipo'], 'id' => $record->getKey()]) }}" class="d-inline">

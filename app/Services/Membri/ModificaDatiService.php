@@ -6,6 +6,7 @@ use App\Models\RichiestaModificaDati;
 use App\Models\Socio;
 use App\Models\StoricoAttivitaSocio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -79,7 +80,7 @@ class ModificaDatiService
                     ->where('associazione_id', $socio->associazione_id)
                     ->ignore($socio->id),
             ],
-            'data_nascita' => ['nullable', 'date', 'before_or_equal:today'],
+            'data_nascita' => ['nullable', 'date', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'indirizzo' => ['nullable', 'string', 'max:255'],
             'citta' => ['nullable', 'string', 'max:100'],
             'provincia' => ['nullable', 'string', 'size:2', 'alpha'],

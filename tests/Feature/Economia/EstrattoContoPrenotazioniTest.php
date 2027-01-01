@@ -17,6 +17,7 @@ use App\Services\Economia\EstrattoContoService;
 use App\Services\Integrita\IntegritaService;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -133,7 +134,7 @@ class EstrattoContoPrenotazioniTest extends TestCase
         $anonimo = Account::factory()->create(['associazione_id' => $this->associazione->id]);
         $this->travelTo(now()->subDays(15));
         $this->prenotazione([], $anonimo);
-        $prenotata = now()->toDateString();
+        $prenotata = OraItaliana::oggi()->toDateString();
         $this->travelBack();
         $this->assertSame(0, EstrattoContoRiga::query()->withoutGlobalScopes()->count());
 
@@ -151,8 +152,8 @@ class EstrattoContoPrenotazioniTest extends TestCase
 
     public function test_ricevuta_della_prenotazione_nella_serie_delle_quote(): void
     {
-        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'importo' => 40, 'anno' => (int) now()->year]);
-        $quota->forceFill(['data_pagamento' => now()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
+        $quota = Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'importo' => 40, 'anno' => (int) OraItaliana::oggi()->year]);
+        $quota->forceFill(['data_pagamento' => OraItaliana::oggi()->toDateString(), 'metodo_pagamento' => 'contanti'])->save();
         $ricevute = app(RicevutaService::class);
         $this->assertSame(1, $ricevute->emettiPerQuota($quota->fresh())->numero);
 

@@ -37,7 +37,7 @@
                                         <span class="badge text-bg-success">
                                             <i class="bi bi-check-lg me-1"></i>{{ __('Presente') }}
                                         </span>
-                                        <span class="small text-muted d-block">{{ $prenotazione->checkin_at->format('d/m/Y H:i') }}</span>
+                                        <span class="small text-muted d-block">{{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('d/m/Y H:i') }}</span>
                                     @elseif ($prenotazione->stato === \App\Models\Prenotazione::STATO_CONFERMATA)
                                         <span class="badge text-bg-secondary">{{ __('Nessun check-in') }}</span>
                                     @else

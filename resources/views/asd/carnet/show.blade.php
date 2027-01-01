@@ -83,7 +83,7 @@
         <tbody>
             @foreach ($movimenti as $movimento)
                 <tr>
-                    <td class="text-nowrap">{{ $movimento->created_at?->format('d/m/Y H:i') }}</td>
+                    <td class="text-nowrap">{{ \App\Support\OraItaliana::di($movimento->created_at)?->format('d/m/Y H:i') }}</td>
                     <td>
                         {{ $movimento->etichettaTipo() }}
                         @if ($movimento->nota)<div class="small text-muted">{{ $movimento->nota }}</div>@endif

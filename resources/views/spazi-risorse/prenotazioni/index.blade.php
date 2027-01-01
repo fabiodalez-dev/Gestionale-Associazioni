@@ -46,7 +46,7 @@
                     $spazioId = $spazioSelezionato?->id;
                 @endphp
                 <a class="btn btn-outline-secondary" href="{{ route('spazi.prenotazioni.index', ['spazio' => $spazioId, 'settimana' => $settimanaPrec]) }}"><i class="bi bi-chevron-left"></i></a>
-                <a class="btn btn-outline-secondary" href="{{ route('spazi.prenotazioni.index', ['spazio' => $spazioId, 'settimana' => now()->format('Y-m-d')]) }}">Oggi</a>
+                <a class="btn btn-outline-secondary" href="{{ route('spazi.prenotazioni.index', ['spazio' => $spazioId, 'settimana' => \App\Support\OraItaliana::oggi()->format('Y-m-d')]) }}">Oggi</a>
                 <a class="btn btn-outline-secondary" href="{{ route('spazi.prenotazioni.index', ['spazio' => $spazioId, 'settimana' => $settimanaSucc]) }}"><i class="bi bi-chevron-right"></i></a>
             </div>
         </form>
@@ -63,7 +63,7 @@
                         <tr>
                             @foreach ($giorniSettimana as $giorno)
                                 @php $motivoChiuso = $giorniChiusiSettimana[$giorno->format('Y-m-d')] ?? null; @endphp
-                                <th @class(['table-warning' => $giorno->isToday() && ! $motivoChiuso, 'table-secondary text-muted giorno-chiuso' => $motivoChiuso]) style="width: 14.28%">
+                                <th @class(['table-warning' => $giorno->isSameDay(\App\Support\OraItaliana::oggi()) && ! $motivoChiuso, 'table-secondary text-muted giorno-chiuso' => $motivoChiuso]) style="width: 14.28%">
                                     {{ ucfirst($giorno->locale('it')->isoFormat('ddd')) }}<br>
                                     <span class="small text-muted">{{ $giorno->format('d/m') }}</span>
                                 </th>
@@ -77,7 +77,7 @@
                                     $delGiorno = $prenotazioniPerGiorno->get($giorno->format('Y-m-d'), collect());
                                     $motivoChiuso = $giorniChiusiSettimana[$giorno->format('Y-m-d')] ?? null;
                                 @endphp
-                                <td @class(['table-warning' => $giorno->isToday() && ! $motivoChiuso, 'table-secondary giorno-chiuso' => $motivoChiuso]) style="min-height: 90px; height: 90px;">
+                                <td @class(['table-warning' => $giorno->isSameDay(\App\Support\OraItaliana::oggi()) && ! $motivoChiuso, 'table-secondary giorno-chiuso' => $motivoChiuso]) style="min-height: 90px; height: 90px;">
                                     @if ($motivoChiuso)
                                         <div class="small text-muted mb-1" title="{{ $motivoChiuso }}">
                                             <i class="bi bi-lock me-1"></i><strong>Chiuso</strong><br>{{ $motivoChiuso }}

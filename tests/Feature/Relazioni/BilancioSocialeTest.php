@@ -20,6 +20,7 @@ use App\Models\Utente;
 use App\Models\Verbale;
 use App\Services\Relazioni\BilancioSocialeService;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -61,7 +62,7 @@ class BilancioSocialeTest extends TestCase
 
     public function test_crea_il_bilancio_con_i_dati_dell_anno(): void
     {
-        $anno = (int) now()->year - 1;
+        $anno = (int) OraItaliana::oggi()->year - 1;
 
         // Soci: due iscritti entro l'anno, uno cessato nell'anno, uno iscritto dopo
         $restato = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_iscrizione' => "{$anno}-03-01"]);
@@ -105,23 +106,23 @@ class BilancioSocialeTest extends TestCase
 
     public function test_un_bilancio_per_anno_e_anni_futuri_rifiutati(): void
     {
-        $anno = (int) now()->year - 1;
+        $anno = (int) OraItaliana::oggi()->year - 1;
         $this->actAsAdmin()->post(route('bilancio-sociale.store'), ['anno' => $anno]);
         $this->actAsAdmin()->post(route('bilancio-sociale.store'), ['anno' => $anno])->assertSessionHas('warning');
-        $this->actAsAdmin()->post(route('bilancio-sociale.store'), ['anno' => now()->year + 1])->assertSessionHasErrors('anno');
+        $this->actAsAdmin()->post(route('bilancio-sociale.store'), ['anno' => OraItaliana::oggi()->year + 1])->assertSessionHasErrors('anno');
 
         $this->assertSame(1, BilancioSociale::query()->count());
     }
 
     public function test_i_testi_restano_quando_si_rigenerano_i_dati(): void
     {
-        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) now()->year - 1);
+        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) OraItaliana::oggi()->year - 1);
 
         $this->actAsAdmin()->put(route('bilancio-sociale.update', $bilancio), [
             'testi' => ['ente' => 'La nostra missione è curare il parco.', 'sezione_inventata' => 'x'],
         ])->assertSessionHas('success');
 
-        Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_iscrizione' => (now()->year - 1).'-02-02']);
+        Socio::factory()->create(['associazione_id' => $this->associazione->id, 'data_iscrizione' => (OraItaliana::oggi()->year - 1).'-02-02']);
         $this->actAsAdmin()->post(route('bilancio-sociale.rigenera', $bilancio))->assertSessionHas('success');
 
         $bilancio->refresh();
@@ -132,15 +133,15 @@ class BilancioSocialeTest extends TestCase
 
     public function test_approvazione_pdf_e_pubblicazione_in_trasparenza(): void
     {
-        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) now()->year - 1);
+        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) OraItaliana::oggi()->year - 1);
         $verbale = new Verbale([
             'titolo' => 'Assemblea di bilancio',
-            'data_riunione' => now()->toDateString(),
+            'data_riunione' => OraItaliana::oggi()->toDateString(),
             'tipo_riunione' => 'Assemblea Ordinaria',
         ]);
         $verbale->associazione_id = $this->associazione->id;
-        $verbale->anno = (int) now()->year;
-        $verbale->numero = Verbale::prossimoNumero((int) now()->year);
+        $verbale->anno = (int) OraItaliana::oggi()->year;
+        $verbale->numero = Verbale::prossimoNumero((int) OraItaliana::oggi()->year);
         $verbale->save();
 
         // Non si pubblica una bozza
@@ -173,7 +174,7 @@ class BilancioSocialeTest extends TestCase
     {
         $operatore = Utente::factory()->operatore()->create(['associazione_id' => $this->associazione->id]);
         $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id])
-            ->post(route('bilancio-sociale.store'), ['anno' => now()->year - 1])->assertForbidden();
+            ->post(route('bilancio-sociale.store'), ['anno' => OraItaliana::oggi()->year - 1])->assertForbidden();
 
         $altra = Associazione::factory()->create();
         $estraneo = BilancioSociale::withoutEvents(fn () => BilancioSociale::create(['associazione_id' => $altra->id, 'anno' => 2024]));
@@ -182,7 +183,7 @@ class BilancioSocialeTest extends TestCase
 
     public function test_bilancio_approvato_non_si_riapprova_ne_cambia_i_testi(): void
     {
-        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) now()->year - 1);
+        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) OraItaliana::oggi()->year - 1);
         $this->actAsAdmin()->put(route('bilancio-sociale.update', $bilancio), ['testi' => ['ente' => 'Testo approvato.']]);
         $this->actAsAdmin()->post(route('bilancio-sociale.approva', $bilancio))->assertSessionHas('success');
         $this->actAsAdmin()->post(route('bilancio-sociale.pubblica', $bilancio))->assertSessionHas('success');
@@ -199,7 +200,7 @@ class BilancioSocialeTest extends TestCase
     public function test_staff_limitato_a_una_sede_lo_consulta_ma_non_lo_genera(): void
     {
         $this->seed(RolesSeeder::class);
-        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) now()->year - 2);
+        $bilancio = app(BilancioSocialeService::class)->genera($this->associazione, (int) OraItaliana::oggi()->year - 2);
 
         $ruolo = Role::findOrCreate('documenti_test', 'web');
         $ruolo->syncPermissions(['documenti.view', 'documenti.create', 'documenti.update']);
@@ -210,19 +211,19 @@ class BilancioSocialeTest extends TestCase
         $sessione = fn () => $this->actingAs($operatore)->withSession(['associazione_id' => $this->associazione->id]);
 
         // Senza sedi assegnate vede tutta l'associazione: può generarlo
-        $sessione()->post(route('bilancio-sociale.store'), ['anno' => now()->year - 1])->assertSessionHas('success');
+        $sessione()->post(route('bilancio-sociale.store'), ['anno' => OraItaliana::oggi()->year - 1])->assertSessionHas('success');
 
         $sede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede Nord']);
         $operatore->assegnaSedi([$sede->id]);
 
         $sessione()->get(route('bilancio-sociale.show', $bilancio))->assertOk();
         $sessione()->post(route('bilancio-sociale.rigenera', $bilancio))->assertForbidden();
-        $sessione()->post(route('bilancio-sociale.store'), ['anno' => now()->year - 3])->assertForbidden();
+        $sessione()->post(route('bilancio-sociale.store'), ['anno' => OraItaliana::oggi()->year - 3])->assertForbidden();
     }
 
     public function test_soci_per_sede_eventi_per_tipo_mansioni_e_missione(): void
     {
-        $anno = (int) now()->year - 1;
+        $anno = (int) OraItaliana::oggi()->year - 1;
         $this->associazione->update(['descrizione_pubblica' => 'Curiamo il parco del quartiere.']);
 
         $nord = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede Nord']);
@@ -272,7 +273,7 @@ class BilancioSocialeTest extends TestCase
     {
         Storage::fake('media_private');
         Storage::fake('public');
-        $anno = (int) now()->year - 1;
+        $anno = (int) OraItaliana::oggi()->year - 1;
         $this->associazione->moduli()->aggiorna(['colore_primario' => '#AA3311']);
 
         $evento = Evento::factory()->pubblicato()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Festa del parco', 'galleria_pubblica' => true, 'data_evento' => "{$anno}-06-15 17:00"]);
@@ -348,7 +349,7 @@ class BilancioSocialeTest extends TestCase
     {
         $this->seed(RolesSeeder::class);
         Storage::fake('media_private');
-        $anno = (int) now()->year - 1;
+        $anno = (int) OraItaliana::oggi()->year - 1;
 
         $nord = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede Nord']);
         $sud = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Sede Sud']);
@@ -373,7 +374,7 @@ class BilancioSocialeTest extends TestCase
     public function test_solo_foto_di_eventi_pubblici_con_galleria_pubblica(): void
     {
         Storage::fake('media_private');
-        $anno = (int) now()->year - 1;
+        $anno = (int) OraItaliana::oggi()->year - 1;
         $base = ['associazione_id' => $this->associazione->id, 'data_evento' => "{$anno}-06-15 17:00"];
         $foto = fn (Evento $e) => $e->addMedia(UploadedFile::fake()->image('f.jpg', 100, 100))->toMediaCollection(Evento::COLLEZIONE_GALLERIA);
 

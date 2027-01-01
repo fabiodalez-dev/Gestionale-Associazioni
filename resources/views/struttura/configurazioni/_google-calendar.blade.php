@@ -26,7 +26,7 @@
         @if ($gc->ultimo_errore)
             <div class="alert alert-warning small">
                 <i class="bi bi-exclamation-triangle me-1"></i>Ultimo errore di sincronizzazione
-                @if ($gc->ultimo_errore_at)({{ \Illuminate\Support\Carbon::parse($gc->ultimo_errore_at)->format('d/m/Y H:i') }})@endif:
+                @if ($gc->ultimo_errore_at)({{ \App\Support\OraItaliana::di(\Illuminate\Support\Carbon::parse($gc->ultimo_errore_at))->format('d/m/Y H:i') }})@endif:
                 {{ $gc->ultimo_errore }}
             </div>
         @endif

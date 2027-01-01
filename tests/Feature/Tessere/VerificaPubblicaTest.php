@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -61,8 +62,8 @@ class VerificaPubblicaTest extends TestCase
     public function test_tessera_scaduta(): void
     {
         $tessera = $this->creaTessera([
-            'data_emissione' => now()->subYear()->toDateString(),
-            'data_scadenza' => now()->subDay()->toDateString(),
+            'data_emissione' => OraItaliana::giorno()->subYear()->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subDay()->toDateString(),
         ]);
 
         $this->get($this->urlFirmato($tessera))

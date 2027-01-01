@@ -18,7 +18,7 @@
     <thead><tr><th>Data</th><th>Volontario</th><th>Attività</th><th class="text-end">Totale</th><th>Stato</th></tr></thead>
     <tbody>
         @forelse ($rimborsi as $rimborso)
-            <tr><td>{{ $rimborso->created_at?->format('d/m/Y') }}</td><td>{{ $rimborso->socio?->nome_completo }}</td><td><a href="{{ route('rimborsi.show', $rimborso) }}">{{ $rimborso->descrizione }}</a></td><td class="text-end text-nowrap">€ {{ number_format((float) $rimborso->totale, 2, ',', '.') }}</td><td>{{ \App\Models\RimborsoSpese::STATI[$rimborso->stato] }}</td></tr>
+            <tr><td>{{ \App\Support\OraItaliana::di($rimborso->created_at)?->format('d/m/Y') }}</td><td>{{ $rimborso->socio?->nome_completo }}</td><td><a href="{{ route('rimborsi.show', $rimborso) }}">{{ $rimborso->descrizione }}</a></td><td class="text-end text-nowrap">€ {{ number_format((float) $rimborso->totale, 2, ',', '.') }}</td><td>{{ \App\Models\RimborsoSpese::STATI[$rimborso->stato] }}</td></tr>
         @empty
             <tr><td colspan="5" class="text-center text-muted py-4">Nessuna richiesta.</td></tr>
         @endforelse

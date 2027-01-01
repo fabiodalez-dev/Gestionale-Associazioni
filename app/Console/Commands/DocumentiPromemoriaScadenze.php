@@ -9,6 +9,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\AnagraficaPro\DocumentiInScadenzaNotification;
 use App\Services\Asd\PromemoriaCertificatiService;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
@@ -41,7 +42,7 @@ class DocumentiPromemoriaScadenze extends Command
 
     public function handle(PromemoriaCertificatiService $certificati): int
     {
-        $oggi = Carbon::today();
+        $oggi = OraItaliana::giorno();
         $giorni = DocumentoSocio::GIORNI_PREAVVISO_SCADENZA;
         $inviati = 0;
 

@@ -9,6 +9,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Spatie\Activitylog\Models\Activity;
@@ -60,7 +61,7 @@ class ExportImportTest extends TestCase
         Tessera::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id]);
         Quota::factory()->create(['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id]);
 
-        $response = $this->actingAs($this->admin)->get('/export-import/export?anno='.now()->year);
+        $response = $this->actingAs($this->admin)->get('/export-import/export?anno='.OraItaliana::oggi()->year);
 
         $response->assertOk();
         $this->assertStringContainsString(
@@ -94,7 +95,7 @@ class ExportImportTest extends TestCase
         Socio::factory()->count(2)->sequence(['numero_socio' => '001'], ['numero_socio' => '002'])
             ->create(['associazione_id' => $this->associazione->id]);
 
-        $export = $this->actingAs($this->admin)->get('/export-import/export?anno='.now()->year);
+        $export = $this->actingAs($this->admin)->get('/export-import/export?anno='.OraItaliana::oggi()->year);
         $export->assertOk();
         $this->assertInstanceOf(BinaryFileResponse::class, $export->baseResponse);
         $percorso = tempnam(sys_get_temp_dir(), 'export').'.xlsx';

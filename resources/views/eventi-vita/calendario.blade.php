@@ -5,7 +5,7 @@
 @section('content')
     @php
         $nomiMesi = ['', 'Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'];
-        $oggi = now()->format('Y-m-d');
+        $oggi = \App\Support\OraItaliana::oggi()->format('Y-m-d');
     @endphp
 
     <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">

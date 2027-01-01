@@ -128,7 +128,7 @@
     @endif
 
     <div class="footer">
-        Report generato il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome ?? 'Associazione' }}
+        Report generato il {{ \App\Support\OraItaliana::adesso()->format('d/m/Y H:i') }} — {{ $associazione?->nome ?? 'Associazione' }}
     </div>
 </body>
 </html>

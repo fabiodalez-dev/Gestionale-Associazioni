@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Asd;
 
 use App\Models\CompensoIstruttore;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -23,7 +24,7 @@ class PagamentoCompensoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'data_pagamento' => ['required', 'date', 'before_or_equal:'.today()->addDays(31)->toDateString()],
+            'data_pagamento' => ['required', 'date', 'before_or_equal:'.OraItaliana::giorno()->addDays(31)->toDateString()],
             'metodo' => ['nullable', Rule::in(array_keys(CompensoIstruttore::METODI))],
         ];
     }

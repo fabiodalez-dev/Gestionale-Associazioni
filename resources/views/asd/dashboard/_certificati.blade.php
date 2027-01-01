@@ -25,7 +25,7 @@
             @foreach ($asd['da_sistemare'] as $riga)
                 @php
                     $socioCertificato = $riga->socio;
-                    $giorniCertificato = (int) now()->startOfDay()->diffInDays($riga->documento->data_scadenza, false);
+                    $giorniCertificato = (int) \App\Support\OraItaliana::giorno()->diffInDays($riga->documento->data_scadenza, false);
                 @endphp
                 <li>
                     <a class="text-body fw-medium" href="{{ route('soci.show', [$socioCertificato, 'tab' => 'documenti']) }}">{{ $socioCertificato->nome }} {{ $socioCertificato->cognome }}</a>

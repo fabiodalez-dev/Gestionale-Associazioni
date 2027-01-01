@@ -137,7 +137,7 @@
                 <div class="card-header"><i class="bi bi-envelope-check me-2"></i>Test SMTP</div>
                 <div class="card-body">
                     @if ($settings?->last_test_at)
-                        <p class="small text-muted mb-2">Ultimo test riuscito: {{ $settings->last_test_at->format('d/m/Y H:i') }}</p>
+                        <p class="small text-muted mb-2">Ultimo test riuscito: {{ \App\Support\OraItaliana::di($settings->last_test_at)?->format('d/m/Y H:i') }}</p>
                     @endif
                     <div class="input-group">
                         <input type="email" class="form-control" id="test_email" placeholder="destinatario@esempio.it" value="{{ auth()->user()->email }}">

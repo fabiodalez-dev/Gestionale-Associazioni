@@ -65,9 +65,9 @@
                         @if (! $dichiarazione)
                             <span class="text-danger">Mancante</span>
                         @elseif ($dichiarazione->nessun_conflitto)
-                            <span class="text-success">Nessun conflitto</span> <span class="text-muted">· {{ $dichiarazione->dichiarata_at->format('d/m/Y') }}</span>
+                            <span class="text-success">Nessun conflitto</span> <span class="text-muted">· {{ \App\Support\OraItaliana::di($dichiarazione->dichiarata_at)?->format('d/m/Y') }}</span>
                         @else
-                            <div class="text-warning fw-semibold">Interessi dichiarati <span class="text-muted fw-normal">· {{ $dichiarazione->dichiarata_at->format('d/m/Y') }}</span></div>
+                            <div class="text-warning fw-semibold">Interessi dichiarati <span class="text-muted fw-normal">· {{ \App\Support\OraItaliana::di($dichiarazione->dichiarata_at)?->format('d/m/Y') }}</span></div>
                             <div style="white-space: pre-line">{{ $dichiarazione->interessi }}</div>
                         @endif
                     </td>

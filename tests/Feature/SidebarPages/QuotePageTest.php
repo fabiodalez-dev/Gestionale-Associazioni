@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -80,11 +81,11 @@ class QuotePageTest extends TestCase
         Quota::factory()->scaduta()->create(['socio_id' => $socio->id]); // anno precedente
 
         $response = $this->actingAs($this->admin)
-            ->get(route('quote.index', ['year' => (int) now()->year]));
+            ->get(route('quote.index', ['year' => (int) OraItaliana::oggi()->year]));
 
         $response->assertOk();
         $response->assertViewHas('quote', fn ($quote) => $quote->total() === 1);
-        $this->assertSame((string) now()->year, (string) $response->viewData('filtroAnno'));
+        $this->assertSame((string) OraItaliana::oggi()->year, (string) $response->viewData('filtroAnno'));
     }
 
     public function test_super_admin_senza_tenant_selezionato_viene_rediretto_alla_dashboard(): void

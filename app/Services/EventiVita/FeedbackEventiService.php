@@ -7,6 +7,7 @@ use App\Models\FeedbackEvento;
 use App\Models\Prenotazione;
 use App\Notifications\EventiVita\FeedbackEventoNotification;
 use App\Services\Prenotazioni\DestinatarioPrenotazione;
+use App\Support\OraItaliana;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -30,8 +31,8 @@ class FeedbackEventiService
     {
         $eventoIds = Evento::allTenants()->nonAnnullati()
             ->whereBetween('data_evento', [
-                now()->subDay()->startOfDay(),
-                now()->subDay()->endOfDay(),
+                OraItaliana::giorno()->subDay()->startOfDay(),
+                OraItaliana::giorno()->subDay()->endOfDay(),
             ])
             ->pluck('id');
 

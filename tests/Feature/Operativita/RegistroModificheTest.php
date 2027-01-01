@@ -33,6 +33,7 @@ use App\Models\TipoAbilitazione;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Services\Privacy\AnonimizzaSocio;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -182,7 +183,7 @@ class RegistroModificheTest extends TestCase
         $this->assertNotEmpty($perUtente->viewData('attivita')->items());
 
         $futuro = $this->actingAs($this->admin)
-            ->get('/registro-modifiche?dal='.now()->addYear()->toDateString());
+            ->get('/registro-modifiche?dal='.OraItaliana::giorno()->addYear()->toDateString());
         $futuro->assertOk();
         $this->assertEmpty($futuro->viewData('attivita')->items());
     }

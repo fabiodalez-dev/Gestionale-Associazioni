@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,8 +68,8 @@ class ResponsabileSafeguarding extends Model implements HasMedia
 
     public static function inCarica(string $associazioneId): ?self
     {
-        return self::query()->forAssociazione($associazioneId)->whereDate('nominato_il', '<=', today())
-            ->where(fn ($q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', today()))
+        return self::query()->forAssociazione($associazioneId)->whereDate('nominato_il', '<=', OraItaliana::giorno())
+            ->where(fn ($q) => $q->whereNull('cessato_il')->orWhereDate('cessato_il', '>', OraItaliana::giorno()))
             ->orderByDesc('nominato_il')->orderByDesc('created_at')->first();
     }
 

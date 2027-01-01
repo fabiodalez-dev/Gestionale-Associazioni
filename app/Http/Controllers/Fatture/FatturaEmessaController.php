@@ -12,6 +12,7 @@ use App\Services\Economia\PdfContabili;
 use App\Services\Fatture\FatturaXml;
 use App\Services\Fatture\FattureService;
 use App\Settings\FatturazioneSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class FatturaEmessaController extends Controller
     {
         $this->authorize('viewAny', FatturaEmessa::class);
 
-        $anno = (int) $request->query('anno', (string) now()->year);
+        $anno = (int) $request->query('anno', (string) OraItaliana::oggi()->year);
 
         return view('fatture.index', [
             'fatture' => FatturaEmessa::query()->with(['contattoEsterno', 'noteCredito'])->whereYear('data', $anno)
@@ -55,7 +56,7 @@ class FatturaEmessaController extends Controller
         if ($origine !== null) {
             $fattura->fill(['tipo' => FatturaEmessa::TIPO_NOTA_CREDITO, 'fattura_collegata_id' => $origine->id, 'causale' => 'Storno della fattura '.$origine->numeroCompleto()]);
         }
-        $fattura->data = now();
+        $fattura->data = OraItaliana::giorno();
 
         return $this->modulo($fattura);
     }
@@ -137,7 +138,7 @@ class FatturaEmessaController extends Controller
         $this->authorize('update', $fattura);
 
         $dati = $request->validate([
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'metodo' => ['nullable', 'string', 'max:50'],
         ]);
         $this->fatture->incassa($fattura, $dati['data'], $dati['metodo'] ?? null, $request->user()?->id);

@@ -102,7 +102,7 @@
                                 {{ $statoSollecito['conteggio'] }}
                             </span>
                         </td>
-                        <td>{{ $statoSollecito['ultimo']?->format('d/m/Y H:i') ?? '—' }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($statoSollecito['ultimo'])?->format('d/m/Y H:i') ?? '—' }}</td>
                         <td class="text-end">
                             @can('update', $quota)
                                 <button type="submit" form="formSingolo{{ $quota->id }}"

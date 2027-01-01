@@ -88,7 +88,7 @@
                             @endif
                         </td>
                         <td class="text-center">{{ $item->attempts }}/{{ $item->max_attempts }}</td>
-                        <td>{{ $item->created_at?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($item->created_at)?->format('d/m/Y H:i') }}</td>
                         <td class="text-end">
                             @if ($item->status === \App\Models\EmailQueue::STATUS_PENDING)
                                 @can('cancel', $item)

@@ -43,11 +43,12 @@ export const ADMIN = { email: 'admin-e2e@example.com', password: 'AdminE2e!2026'
 export const SUPER_ADMIN = { email: 'super-e2e@example.com', password: 'SuperE2e!2026' };
 
 /**
- * Data a N giorni da oggi in formato YYYY-MM-DD, calcolata in UTC
- * (coerente con il timezone dell'app Laravel: config('app.timezone')=UTC).
+ * Data a N giorni da oggi in formato YYYY-MM-DD, nel calendario italiano come
+ * App\Support\OraItaliana: dopo mezzanotte il server, in UTC, è ancora a ieri.
  */
-export function dataUtc(giorniAvanti: number): string {
-    return new Date(Date.now() + giorniAvanti * 86_400_000).toISOString().slice(0, 10);
+export function giornoItaliano(giorniAvanti: number): string {
+    const [anno, mese, giorno] = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' }).split('-').map(Number);
+    return new Date(Date.UTC(anno, mese - 1, giorno + giorniAvanti)).toISOString().slice(0, 10);
 }
 
 /** Email unica per run (evita collisioni tra esecuzioni ripetute della suite). */

@@ -56,16 +56,16 @@
                                 <td>
                                     <span class="fw-semibold">{{ $account->cognome }} {{ $account->nome }}</span>
                                     @if ($account->richiesta_socio_at && ! $account->socio_id)
-                                        <span class="badge bg-warning text-dark ms-1" title="Richiesta del {{ $account->richiesta_socio_at->format('d/m/Y') }}">
+                                        <span class="badge bg-warning text-dark ms-1" title="Richiesta del {{ \App\Support\OraItaliana::di($account->richiesta_socio_at)?->format('d/m/Y') }}">
                                             <i class="bi bi-person-plus me-1"></i>Richiesta socio
                                         </span>
                                     @endif
-                                    <div class="text-muted small">Registrato {{ $account->created_at?->format('d/m/Y') }}</div>
+                                    <div class="text-muted small">Registrato {{ \App\Support\OraItaliana::di($account->created_at)?->format('d/m/Y') }}</div>
                                 </td>
                                 <td>{{ $account->email }}</td>
                                 <td class="text-center">
                                     @if ($account->email_verified_at)
-                                        <span class="badge bg-success" title="Verificata il {{ $account->email_verified_at->format('d/m/Y H:i') }}">Verificata</span>
+                                        <span class="badge bg-success" title="Verificata il {{ \App\Support\OraItaliana::di($account->email_verified_at)?->format('d/m/Y H:i') }}">Verificata</span>
                                     @else
                                         <span class="badge bg-secondary">Non verificata</span>
                                     @endif

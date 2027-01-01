@@ -15,6 +15,7 @@ use App\Services\Banca\AbbinamentoBanca;
 use App\Services\Banca\LetturaEstrattoConto;
 use App\Services\Fatture\FattureService;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -46,7 +47,7 @@ class EstrattoBancaTest extends TestCase
     {
         $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
         $quota = $this->creaQuota($socio, ['importo' => 30]);
-        $data = today()->subDay()->format('d/m/Y');
+        $data = OraItaliana::giorno()->subDay()->format('d/m/Y');
         $file = fn () => $this->csv("$data;Bonifico da BIANCHI LUCIA quota;;30,00", "$data;Canone conto;-4,50;", "$data;Canone conto;-4,50;");
 
         $this->post(route('banca.importa'), ['file' => $file()])->assertRedirect(route('banca.index'))->assertSessionHasNoErrors();
@@ -73,10 +74,10 @@ class EstrattoBancaTest extends TestCase
     public function test_con_due_candidate_non_decide_da_sola_e_rifiuta_un_importo_diverso(): void
     {
         $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
-        $this->creaQuota($socio, ['importo' => 30, 'anno' => now()->year]);
-        $altra = $this->creaQuota($socio, ['importo' => 30, 'anno' => now()->year - 1]);
-        $diversa = $this->creaQuota($socio, ['importo' => 45, 'anno' => now()->year - 2]);
-        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bianchi Lucia;;30,00')]);
+        $this->creaQuota($socio, ['importo' => 30, 'anno' => OraItaliana::oggi()->year]);
+        $altra = $this->creaQuota($socio, ['importo' => 30, 'anno' => OraItaliana::oggi()->year - 1]);
+        $diversa = $this->creaQuota($socio, ['importo' => 45, 'anno' => OraItaliana::oggi()->year - 2]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(OraItaliana::oggi()->format('d/m/Y').';Bianchi Lucia;;30,00')]);
 
         $this->post(route('banca.abbina-sicure'));
         $riga = RigaBanca::query()->firstOrFail();
@@ -89,8 +90,8 @@ class EstrattoBancaTest extends TestCase
 
     public function test_un_movimento_e_sicuro_solo_se_anche_il_nome_coincide(): void
     {
-        $oggi = today()->format('d/m/Y');
-        $crea = fn (string $descrizione, float $importo, string $metodo = 'bonifico') => Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => $importo, 'data' => today()->toDateString(), 'descrizione' => $descrizione, 'metodo' => $metodo]);
+        $oggi = OraItaliana::oggi()->format('d/m/Y');
+        $crea = fn (string $descrizione, float $importo, string $metodo = 'bonifico') => Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => $importo, 'data' => OraItaliana::oggi()->toDateString(), 'descrizione' => $descrizione, 'metodo' => $metodo]);
         // La quota di un altro, i contanti, e un cognome contenuto in una parola più lunga
         $crea('Quota 2026 — Verdi Anna', 30);
         $crea('Quota 2026 — Bianchi Lucia', 40, 'contanti');
@@ -112,17 +113,17 @@ class EstrattoBancaTest extends TestCase
     {
         $lucia = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
         $anna = $this->creaSocio(['nome' => 'Anna', 'cognome' => 'Verdi']);
-        $paga = fn (Quota $quota, int $giorniFa) => app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', today()->subDays($giorniFa)->toDateString());
+        $paga = fn (Quota $quota, int $giorniFa) => app(PaymentService::class)->registerOfflinePayment($quota, 'bonifico', OraItaliana::giorno()->subDays($giorniFa)->toDateString());
         // Rata di un corso già registrata, e quota associativa registrata con 5 giorni di scarto
         $paga($this->creaQuota($lucia, ['importo' => 30, 'categoria' => 'corso', 'tipo' => 'Corso di yoga']), 0);
-        $rata = $this->creaQuota($lucia, ['importo' => 30, 'categoria' => 'corso', 'tipo' => 'Corso di yoga', 'anno' => now()->year + 1]);
+        $rata = $this->creaQuota($lucia, ['importo' => 30, 'categoria' => 'corso', 'tipo' => 'Corso di yoga', 'anno' => OraItaliana::oggi()->year + 1]);
         $paga($this->creaQuota($lucia, ['importo' => 45]), 5);
-        $nuova = $this->creaQuota($lucia, ['importo' => 45, 'anno' => now()->year + 1]);
+        $nuova = $this->creaQuota($lucia, ['importo' => 45, 'anno' => OraItaliana::oggi()->year + 1]);
         // Il pagamento di un'altra persona non crea dubbi; un movimento scritto a mano sì
         $verdi = $this->creaQuota($anna, ['importo' => 30]);
-        $aMano = $this->creaQuota($anna, ['importo' => 70, 'anno' => now()->year + 1]);
-        Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 70, 'data' => today()->toDateString(), 'descrizione' => 'Bonifico corso', 'metodo' => 'bonifico']);
-        $oggi = today()->format('d/m/Y');
+        $aMano = $this->creaQuota($anna, ['importo' => 70, 'anno' => OraItaliana::oggi()->year + 1]);
+        Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 70, 'data' => OraItaliana::oggi()->toDateString(), 'descrizione' => 'Bonifico corso', 'metodo' => 'bonifico']);
+        $oggi = OraItaliana::oggi()->format('d/m/Y');
         $this->post(route('banca.importa'), ['file' => $this->csv("$oggi;Bonifico da BIANCHI LUCIA;;30,00", "$oggi;Bonifico da BIANCHI LUCIA;;45,00", "$oggi;Verdi Anna;;30,00", "$oggi;Verdi Anna;;70,00")])->assertSessionHasNoErrors();
 
         $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
@@ -146,10 +147,10 @@ class EstrattoBancaTest extends TestCase
         $quota = $this->creaQuota($socio, ['importo' => 30]);
         // Nove quote di altri, già registrate, e una prenotazione che non dice chi ha pagato
         foreach (['Verdi', 'Neri', 'Gialli', 'Rossi', 'Viola', 'Blu', 'Rosa', 'Grigi', 'Marroni'] as $cognome) {
-            app(PaymentService::class)->registerOfflinePayment($this->creaQuota($this->creaSocio(['nome' => 'Ugo', 'cognome' => $cognome]), ['importo' => 30]), 'bonifico', today()->toDateString());
+            app(PaymentService::class)->registerOfflinePayment($this->creaQuota($this->creaSocio(['nome' => 'Ugo', 'cognome' => $cognome]), ['importo' => 30]), 'bonifico', OraItaliana::oggi()->toDateString());
         }
-        $prenotazione = Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 30, 'data' => today()->subDays(4)->toDateString(), 'descrizione' => 'Prenotazione ABC123 — Cena sociale', 'metodo' => 'manuale', 'origine_type' => (new Prenotazione)->getMorphClass(), 'origine_id' => (string) Str::uuid()]);
-        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bonifico da BIANCHI LUCIA;;30,00')])->assertSessionHasNoErrors();
+        $prenotazione = Movimento::create(['associazione_id' => $this->associazione->id, 'tipo' => 'entrata', 'importo' => 30, 'data' => OraItaliana::giorno()->subDays(4)->toDateString(), 'descrizione' => 'Prenotazione ABC123 — Cena sociale', 'metodo' => 'manuale', 'origine_type' => (new Prenotazione)->getMorphClass(), 'origine_id' => (string) Str::uuid()]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(OraItaliana::oggi()->format('d/m/Y').';Bonifico da BIANCHI LUCIA;;30,00')])->assertSessionHasNoErrors();
 
         $this->post(route('banca.abbina-sicure'));
         $this->assertNull($quota->refresh()->data_pagamento);
@@ -181,8 +182,8 @@ class EstrattoBancaTest extends TestCase
 
     public function test_se_il_movimento_si_elimina_la_riga_torna_da_abbinare(): void
     {
-        $fattura = FatturaRicevuta::create(['fornitore' => 'Tipografia', 'numero' => '7', 'data' => today()->subDays(3), 'totale' => 50]);
-        $data = today()->subDay()->format('d/m/Y');
+        $fattura = FatturaRicevuta::create(['fornitore' => 'Tipografia', 'numero' => '7', 'data' => OraItaliana::giorno()->subDays(3), 'totale' => 50]);
+        $data = OraItaliana::giorno()->subDay()->format('d/m/Y');
         $this->post(route('banca.importa'), ['file' => $this->csv("$data;Bonifico a Tipografia;-50,00;", "$data;Canone conto;-4,50;")])->assertSessionHasNoErrors();
         $riga = RigaBanca::query()->where('importo', -50)->sole();
         $canone = RigaBanca::query()->where('importo', -4.5)->sole();
@@ -206,7 +207,7 @@ class EstrattoBancaTest extends TestCase
         Notification::fake();
         $socio = $this->creaSocio(['nome' => 'Lucia', 'cognome' => 'Bianchi']);
         $quota = $this->creaQuota($socio, ['importo' => 30]);
-        $this->post(route('banca.importa'), ['file' => $this->csv(today()->format('d/m/Y').';Bianchi Lucia;;30,00')]);
+        $this->post(route('banca.importa'), ['file' => $this->csv(OraItaliana::oggi()->format('d/m/Y').';Bianchi Lucia;;30,00')]);
         $riga = RigaBanca::query()->sole();
         $abbina = fn () => $this->post(route('banca.abbina', $riga), ['proposta' => 'quota:'.$quota->id]);
 

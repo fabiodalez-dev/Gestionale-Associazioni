@@ -76,7 +76,7 @@
                                 <td><a href="{{ route('job-falliti.show', $j['uuid']) }}" class="fw-medium">{{ class_basename($j['nome']) }}</a><div class="small text-muted text-break">{{ $j['nome'] }}</div></td>
                                 <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{{ $j['coda'] }}</span></td>
                                 <td class="small text-break" style="max-width: 28rem;">{{ \Illuminate\Support\Str::limit($j['messaggio'], 160) }}</td>
-                                <td class="small text-nowrap" title="{{ $j['fallito_at']->format('d/m/Y H:i:s') }}">{{ $j['fallito_at']->diffForHumans() }}</td>
+                                <td class="small text-nowrap" title="{{ \App\Support\OraItaliana::di($j['fallito_at'])->format('d/m/Y H:i:s') }}">{{ $j['fallito_at']->diffForHumans() }}</td>
                                 <td class="text-end text-nowrap">
                                     <form method="POST" action="{{ route('job-falliti.retry', $j['uuid']) }}" class="d-inline">
                                         @csrf

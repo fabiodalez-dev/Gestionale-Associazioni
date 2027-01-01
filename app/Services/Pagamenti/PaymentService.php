@@ -1416,7 +1416,7 @@ class PaymentService
     {
         /** @var Associazione|null $associazione */
         $associazione = Associazione::find($socio->associazione_id);
-        $data = $associazione?->tesseramento()->scadenzaAnnuale() ? now()->addYear() : AnnoSociale::per($associazione)->fine($anno);
+        $data = $associazione?->tesseramento()->scadenzaAnnuale() ? OraItaliana::giorno()->addYear() : AnnoSociale::per($associazione)->fine($anno);
 
         // Scadenza calcolata: se cade in un giorno chiuso per la sede del socio slitta (#35)
         return max(

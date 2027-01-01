@@ -22,6 +22,7 @@ use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\ViaggioMezzo;
 use App\Models\VolontarioRegistro;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -118,7 +119,7 @@ class Conservazione
     /** @return Builder<Socio>|Builder<RichiestaIscrizione>|Builder<Beneficiario>|Builder<ViaggioMezzo>|Builder<Account>|Builder<CandidaturaVolontario>|Builder<RichiestaSegreteria>|Builder<RichiestaPrestito>|Builder<Appuntamento>|Builder<PassaggioConsegne>|Builder<Evento>|Builder<RimborsoSpese> */
     private function query(string $categoria, string $associazioneId, int $mesi): Builder
     {
-        $limite = today()->subMonthsNoOverflow($mesi);
+        $limite = OraItaliana::giorno()->subMonthsNoOverflow($mesi);
 
         return match ($categoria) {
             'soci_cessati' => $this->sociCessati($associazioneId, $limite->toDateString()),
@@ -215,11 +216,11 @@ class Conservazione
             ->where(fn (Builder $q) => $q->whereNull('ultimo_accesso_at')->orWhere('ultimo_accesso_at', '<', $limite))
             ->whereDoesntHave('prenotazioni', fn (Builder $q) => $q->withoutGlobalScopes()
                 ->where(fn (Builder $p) => $p->where('prenotazioni.created_at', '>=', $limite)
-                    ->orWhereHas('evento', fn (Builder $e) => $e->withoutGlobalScopes()->where('data_evento', '>=', today()))))
+                    ->orWhereHas('evento', fn (Builder $e) => $e->withoutGlobalScopes()->where('data_evento', '>=', OraItaliana::giorno()))))
             ->whereNotIn('id', RichiestaIscrizione::query()->withoutGlobalScopes()->select('account_id')->whereNotNull('account_id')->where('stato', RichiestaIscrizione::STATO_IN_ATTESA))
             // Un genitore può entrare di rado: finché segue un minore l'account serve
             ->whereNotIn('id', Tutela::query()->withoutGlobalScopes()->select('account_id')->whereNotNull('account_id')->whereNull('revocata_at')
-                ->where(fn (Builder $q) => $q->whereNull('valida_al')->orWhereDate('valida_al', '>=', today())));
+                ->where(fn (Builder $q) => $q->whereNull('valida_al')->orWhereDate('valida_al', '>=', OraItaliana::giorno())));
     }
 
     /** @return array{id: string, nome: string, dettaglio: string} */
@@ -228,21 +229,21 @@ class Conservazione
         $data = fn (mixed $d): string => $d instanceof \DateTimeInterface ? $d->format('d/m/Y') : '—';
 
         return ['id' => (string) $m->getKey()] + match (true) {
-            $m instanceof Socio && $m->stato === Socio::STATO_NON_AMMESSO => ['nome' => $m->nome_completo, 'dettaglio' => 'non ammesso il '.$data($m->domandeIscrizione()->withoutGlobalScopes()->latest('gestita_at')->first()->gestita_at ?? $m->updated_at)],
+            $m instanceof Socio && $m->stato === Socio::STATO_NON_AMMESSO => ['nome' => $m->nome_completo, 'dettaglio' => 'non ammesso il '.$data(OraItaliana::di($m->domandeIscrizione()->withoutGlobalScopes()->latest('gestita_at')->first()->gestita_at ?? $m->updated_at))],
             $m instanceof Socio => ['nome' => $m->nome_completo.' (n. '.$m->numero_socio.')', 'dettaglio' => 'cessato il '.$data($m->cessazioni()->withoutGlobalScopes()->latest('data')->first()?->data)],
-            $m instanceof RichiestaIscrizione => ['nome' => trim(($m->dati_form['nome'] ?? '').' '.($m->dati_form['cognome'] ?? '')) ?: 'Domanda senza nome', 'dettaglio' => 'rifiutata il '.$data($m->gestita_at)],
+            $m instanceof RichiestaIscrizione => ['nome' => trim(($m->dati_form['nome'] ?? '').' '.($m->dati_form['cognome'] ?? '')) ?: 'Domanda senza nome', 'dettaglio' => 'rifiutata il '.$data(OraItaliana::di($m->gestita_at))],
             // Chi cura la conservazione può non avere il permesso sulle schede: solo il codice
-            $m instanceof Beneficiario => ['nome' => $m->codice, 'dettaglio' => 'registrato il '.$data($m->created_at)],
-            $m instanceof CandidaturaVolontario => ['nome' => $m->nome_completo, 'dettaglio' => mb_strtolower(CandidaturaVolontario::STATI[$m->stato]).' il '.$data($m->decisa_il)],
+            $m instanceof Beneficiario => ['nome' => $m->codice, 'dettaglio' => 'registrato il '.$data(OraItaliana::di($m->created_at))],
+            $m instanceof CandidaturaVolontario => ['nome' => $m->nome_completo, 'dettaglio' => mb_strtolower(CandidaturaVolontario::STATI[$m->stato]).' il '.$data(OraItaliana::di($m->decisa_il))],
             $m instanceof Appuntamento => ['nome' => Socio::query()->withoutGlobalScopes()->find($m->socio_id)->nome_completo ?? '', 'dettaglio' => 'del '.$data($m->inizio)],
-            $m instanceof RichiestaPrestito => ['nome' => Socio::query()->withoutGlobalScopes()->find($m->socio_id)->nome_completo ?? '', 'dettaglio' => 'chiusa il '.$data($m->chiusa_il)],
+            $m instanceof RichiestaPrestito => ['nome' => Socio::query()->withoutGlobalScopes()->find($m->socio_id)->nome_completo ?? '', 'dettaglio' => 'chiusa il '.$data(OraItaliana::di($m->chiusa_il))],
             // Chi cura la conservazione può non avere il permesso di leggerla: niente oggetto
-            $m instanceof RichiestaSegreteria => ['nome' => $m->richiedente, 'dettaglio' => 'chiusa il '.$data($m->chiusa_il)],
-            $m instanceof PassaggioConsegne => ['nome' => $m->persona, 'dettaglio' => 'chiuso il '.$data($m->chiuso_il)],
+            $m instanceof RichiestaSegreteria => ['nome' => $m->richiedente, 'dettaglio' => 'chiusa il '.$data(OraItaliana::di($m->chiusa_il))],
+            $m instanceof PassaggioConsegne => ['nome' => $m->persona, 'dettaglio' => 'chiuso il '.$data(OraItaliana::di($m->chiuso_il))],
             $m instanceof Evento => ['nome' => $m->titolo, 'dettaglio' => 'evento del '.$data($m->data_evento)],
-            $m instanceof RimborsoSpese => ['nome' => $m->socio->nome_completo ?? '', 'dettaglio' => $m->pagato_il !== null ? 'pagato il '.$data($m->pagato_il) : 'rifiutato il '.$data($m->deciso_il)],
+            $m instanceof RimborsoSpese => ['nome' => $m->socio->nome_completo ?? '', 'dettaglio' => $m->pagato_il !== null ? 'pagato il '.$data($m->pagato_il) : 'rifiutato il '.$data(OraItaliana::di($m->deciso_il))],
             $m instanceof ViaggioMezzo => ['nome' => $m->nomeAutista(), 'dettaglio' => $m->attrezzatura?->nome.', viaggio del '.$data($m->partito_il)],
-            $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data($m->created_at) : 'ultimo accesso il '.$data($m->ultimo_accesso_at)],
+            $m instanceof Account => ['nome' => trim($m->nome.' '.$m->cognome), 'dettaglio' => $m->ultimo_accesso_at === null ? 'mai entrato, creato il '.$data(OraItaliana::di($m->created_at)) : 'ultimo accesso il '.$data(OraItaliana::di($m->ultimo_accesso_at))],
             default => ['nome' => '', 'dettaglio' => ''],
         };
     }

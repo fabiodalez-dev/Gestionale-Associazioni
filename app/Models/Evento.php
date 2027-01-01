@@ -188,7 +188,7 @@ class Evento extends Model implements HasMedia
             if (! $evento->wasChanged('data_evento') || $prima === null || $prima->isSameDay($evento->data_evento)) {
                 return;
             }
-            $entro = $evento->giornoSaldo()->max(today());
+            $entro = $evento->giornoSaldo()->max(OraItaliana::giorno());
             PagamentoPrenotazione::allTenants()->whereNull('pagato_at')->whereNotNull('entro')
                 ->whereIn('prenotazione_id', Prenotazione::allTenants()->where('evento_id', $evento->id)->select('id'))->get()
                 ->each(fn (PagamentoPrenotazione $saldo) => $saldo->forceFill(['entro' => $entro, 'sollecitato_il' => null])->save());
@@ -537,7 +537,7 @@ class Evento extends Model implements HasMedia
         }
         $entro = $this->giornoSaldo();
 
-        return $entro->gt(today()) ? $entro : null;
+        return $entro->gt(OraItaliana::giorno()) ? $entro : null;
     }
 
     private function giornoSaldo(): CarbonInterface

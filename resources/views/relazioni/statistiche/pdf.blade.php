@@ -94,7 +94,7 @@
     </table>
 
     <div class="footer">
-        Generato il {{ now()->format('d/m/Y H:i') }} — {{ $associazione?->nome ?? '' }}
+        Generato il {{ \App\Support\OraItaliana::adesso()->format('d/m/Y H:i') }} — {{ $associazione?->nome ?? '' }}
     </div>
 </body>
 </html>

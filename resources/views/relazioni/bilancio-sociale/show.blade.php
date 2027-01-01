@@ -9,7 +9,7 @@
     <div>
         <a href="{{ route('bilancio-sociale.index') }}" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left me-1"></i>Bilancio sociale</a>
         <h1 class="h2 mb-0">Bilancio sociale {{ $bilancio->etichetta() }} <span class="badge bg-secondary align-middle">{{ $bilancio->statoLabel() }}</span></h1>
-        <div class="small text-muted">Dati calcolati il {{ $bilancio->generato_at?->format('d/m/Y H:i') }}</div>
+        <div class="small text-muted">Dati calcolati il {{ \App\Support\OraItaliana::di($bilancio->generato_at)?->format('d/m/Y H:i') }}</div>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a href="{{ route('bilancio-sociale.pdf', $bilancio) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
@@ -26,7 +26,7 @@
 
 
 @if ($bilancio->stato === 'pubblicato' && $bilancio->documento)
-    <div class="alert alert-success small">Pubblicato il {{ $bilancio->pubblicato_at?->format('d/m/Y') }} nella sezione Trasparenza come "{{ $bilancio->documento->nome_file }}".</div>
+    <div class="alert alert-success small">Pubblicato il {{ \App\Support\OraItaliana::di($bilancio->pubblicato_at)?->format('d/m/Y') }} nella sezione Trasparenza come "{{ $bilancio->documento->nome_file }}".</div>
 @endif
 @if ($bilancio->verbale)
     <div class="alert alert-light border small">Approvato dall'assemblea: verbale n. {{ $bilancio->verbale->numero_completo }} del {{ $bilancio->verbale->data_riunione?->format('d/m/Y') }}.</div>

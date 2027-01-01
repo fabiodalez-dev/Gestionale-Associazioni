@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AttivitaAdmin;
 use App\Notifications\Operativita\PromemoriaAttivitaNotification;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
 use Spatie\Activitylog\Models\Activity;
 
@@ -33,7 +34,7 @@ class AttivitaPromemoria extends Command
 
         $daNotificare = AttivitaAdmin::allTenants()
             ->where('stato', AttivitaAdmin::STATO_APERTA)
-            ->whereDate('scadenza', today())
+            ->whereDate('scadenza', OraItaliana::giorno())
             ->whereNotNull('assegnatario_id')
             ->with('assegnatario')
             ->get();
@@ -71,7 +72,7 @@ class AttivitaPromemoria extends Command
             ->where('subject_type', $attivita->getMorphClass())
             ->where('subject_id', $attivita->id)
             ->where('description', self::EVENTO_LOG)
-            ->whereDate('created_at', today())
+            ->where('created_at', '>=', OraItaliana::mezzanotte())
             ->exists();
     }
 }

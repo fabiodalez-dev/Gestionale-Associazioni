@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\TagAssociazione;
 use App\Services\Struttura\QuadroAssociazioni;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -47,7 +48,7 @@ class QuadroAssociazioniController extends Controller
                 fputcsv($out, CellaSicura::riga([$riga['associazione']->nome, ...array_values($riga['numeri'])]), ';');
             }
             fclose($out);
-        }, 'quadro-associazioni-'.now()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'quadro-associazioni-'.OraItaliana::oggi()->toDateString().'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     private function tag(Request $request): ?TagAssociazione

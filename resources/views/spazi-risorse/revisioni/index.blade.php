@@ -51,10 +51,10 @@
                                 @if ($r->isAperta())
                                     <span class="badge bg-success">Aperta</span>
                                 @else
-                                    <span class="badge bg-secondary">Chiusa il {{ $r->chiusa_at?->format('d/m/Y') }}</span>
+                                    <span class="badge bg-secondary">Chiusa il {{ \App\Support\OraItaliana::di($r->chiusa_at)?->format('d/m/Y') }}</span>
                                 @endif
                             </td>
-                            <td>{{ $r->created_at?->format('d/m/Y H:i') }}@if ($r->apertaDa) <span class="text-muted small">· {{ $r->apertaDa->nome }} {{ $r->apertaDa->cognome }}</span>@endif</td>
+                            <td>{{ \App\Support\OraItaliana::di($r->created_at)?->format('d/m/Y H:i') }}@if ($r->apertaDa) <span class="text-muted small">· {{ $r->apertaDa->nome }} {{ $r->apertaDa->cognome }}</span>@endif</td>
                             <td class="text-end">
                                 <a href="{{ route('revisioni-inventario.show', $r) }}" class="btn btn-sm btn-outline-primary">
                                     <i class="bi bi-{{ $r->isAperta() ? 'upc-scan' : 'eye' }}"></i>

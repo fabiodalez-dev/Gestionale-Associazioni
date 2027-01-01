@@ -15,6 +15,7 @@ use App\Services\RegistroAttivita\Annota;
 use App\Services\Sepa\AddebitiSepa;
 use App\Services\Sepa\FileSepa;
 use App\Settings\SepaSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,7 +45,7 @@ class SepaController extends Controller
 
         return view('sepa.index', [
             'data' => $data,
-            'minimo' => today()->addDays(self::ANTICIPO),
+            'minimo' => OraItaliana::giorno()->addDays(self::ANTICIPO),
             'addebitabili' => $this->addebiti->addebitabili($data),
             'distinte' => DistintaSepa::query()->withCount(['addebiti', 'insoluti'])->withSum('insoluti', 'importo')->orderByDesc('addebito_il')->orderByDesc('created_at')->limit(50)->get(),
             'mandati' => MandatoSepa::query()->with('socio')->orderByRaw('revocato_il is not null')->orderByDesc('firmato_il')->paginate(25)->withQueryString(),
@@ -60,7 +61,7 @@ class SepaController extends Controller
             'numero_socio' => ['required', 'string', 'max:50'],
             'intestatario' => ['required', 'string', 'max:70'],
             'iban' => ['required', 'string', 'max:42', new Iban],
-            'firmato_il' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'firmato_il' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ]);
         $socio = Socio::query()->where('numero_socio', $dati['numero_socio'])->first();
         if ($socio === null) {
@@ -68,7 +69,7 @@ class SepaController extends Controller
         }
 
         // Un socio ha un solo mandato attivo: il nuovo sostituisce il precedente
-        MandatoSepa::query()->where('socio_id', $socio->id)->whereNull('revocato_il')->get()->each->update(['revocato_il' => today()->toDateString()]);
+        MandatoSepa::query()->where('socio_id', $socio->id)->whereNull('revocato_il')->get()->each->update(['revocato_il' => OraItaliana::oggi()->toDateString()]);
         MandatoSepa::create([
             'socio_id' => $socio->id,
             'intestatario' => $dati['intestatario'],
@@ -84,7 +85,7 @@ class SepaController extends Controller
     {
         $this->authorize('update', $mandato);
 
-        $mandato->update(['revocato_il' => today()->toDateString()]);
+        $mandato->update(['revocato_il' => OraItaliana::oggi()->toDateString()]);
 
         return redirect()->route('sepa.index')->with('success', 'Mandato revocato.');
     }
@@ -94,7 +95,7 @@ class SepaController extends Controller
         $this->authorize('create', DistintaSepa::class);
 
         $dati = $request->validate([
-            'addebito_il' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.today()->addDays(self::ANTICIPO)->toDateString()],
+            'addebito_il' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.OraItaliana::giorno()->addDays(self::ANTICIPO)->toDateString()],
             'quote' => ['required', 'array', 'max:2000'],
             'quote.*' => ['uuid'],
             'avvisa' => ['boolean'],
@@ -116,7 +117,7 @@ class SepaController extends Controller
     {
         $this->authorize('update', $distinta);
         // Dopo la data il file è già in banca: si può solo rileggere
-        if ($distinta->addebito_il->isFuture() && $distinta->addebiti()->with(['quota', 'mandato'])->get()->contains(fn (AddebitoSepa $a) => $a->daTogliere() !== null)) {
+        if ($distinta->addebito_il->gt(OraItaliana::oggi()) && $distinta->addebiti()->with(['quota', 'mandato'])->get()->contains(fn (AddebitoSepa $a) => $a->daTogliere() !== null)) {
             return redirect()->route('sepa.show', $distinta)->withErrors(['distinta' => 'Prima togli gli addebiti segnalati qui sotto.']);
         }
 
@@ -132,7 +133,7 @@ class SepaController extends Controller
     public function togli(DistintaSepa $distinta): RedirectResponse
     {
         $this->authorize('update', $distinta);
-        abort_unless($distinta->esito_il === null && $distinta->addebito_il->isFuture(), 403, 'La distinta è già stata addebitata.');
+        abort_unless($distinta->esito_il === null && $distinta->addebito_il->gt(OraItaliana::oggi()), 403, 'La distinta è già stata addebitata.');
 
         return $this->addebiti->togliSuperati($distinta)
             ? redirect()->route('sepa.show', $distinta)->with('success', 'Addebiti tolti: ora puoi scaricare il file.')
@@ -144,7 +145,7 @@ class SepaController extends Controller
         $distinta = $addebito->distinta()->firstOrFail();
         $this->authorize('update', $distinta);
 
-        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$distinta->addebito_il->toDateString(), 'before_or_equal:today']]);
+        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$distinta->addebito_il->toDateString(), 'before_or_equal:'.OraItaliana::oggi()->toDateString()]]);
         /** @var Utente $utente */
         $utente = $request->user();
         $resta = $this->addebiti->contesta($addebito, $dati['data'], $utente);
@@ -156,7 +157,7 @@ class SepaController extends Controller
     public function esito(Request $request, DistintaSepa $distinta): RedirectResponse
     {
         $this->authorize('update', $distinta);
-        abort_if($distinta->addebito_il->isFuture(), 403, 'L\'esito si registra dalla data di addebito.');
+        abort_if($distinta->addebito_il->gt(OraItaliana::oggi()), 403, 'L\'esito si registra dalla data di addebito.');
 
         $dati = $request->validate(['insoluti' => ['array'], 'insoluti.*' => ['uuid']]);
         /** @var Utente $utente */
@@ -196,8 +197,8 @@ class SepaController extends Controller
 
     private function data(mixed $valore): Carbon
     {
-        $minimo = today()->addDays(self::ANTICIPO);
-        $data = is_string($valore) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $valore) === 1 ? Carbon::parse($valore) : today()->addDays(15);
+        $minimo = OraItaliana::giorno()->addDays(self::ANTICIPO);
+        $data = is_string($valore) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $valore) === 1 ? Carbon::parse($valore) : OraItaliana::giorno()->addDays(15);
 
         return $data->lt($minimo) ? $minimo : $data;
     }

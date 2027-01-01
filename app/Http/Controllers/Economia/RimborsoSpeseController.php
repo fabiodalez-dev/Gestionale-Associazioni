@@ -11,6 +11,7 @@ use App\Models\Socio;
 use App\Services\Economia\DistintaRimborso;
 use App\Services\Economia\RimborsiVolontari;
 use App\Settings\RimborsiVolontariSettings;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -144,7 +145,7 @@ class RimborsoSpeseController extends Controller
         $this->authorize('update', $rimborso);
 
         $dati = $request->validate([
-            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'metodo' => ['required', Rule::in(array_keys(self::METODI))],
         ]);
         $this->rimborsi->paga($rimborso, $dati['data'], $dati['metodo'], (string) $request->user()?->getAuthIdentifier());

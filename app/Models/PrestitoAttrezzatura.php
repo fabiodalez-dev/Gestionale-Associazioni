@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -58,7 +59,7 @@ class PrestitoAttrezzatura extends Model
     public function isInRitardo(): bool
     {
         return $this->isAttivo()
-            && $this->restituzione_prevista->lt(now()->startOfDay());
+            && $this->restituzione_prevista->lt(OraItaliana::giorno());
     }
 
     /**
@@ -95,7 +96,7 @@ class PrestitoAttrezzatura extends Model
     public function scopeInRitardo(Builder $query): Builder
     {
         return $query->attivi()
-            ->whereDate('restituzione_prevista', '<', now()->toDateString());
+            ->whereDate('restituzione_prevista', '<', OraItaliana::oggi()->toDateString());
     }
 
     /**

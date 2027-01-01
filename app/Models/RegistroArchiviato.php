@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -68,6 +69,6 @@ class RegistroArchiviato extends Model implements HasMedia
     public function nomeFile(): string
     {
         return str_replace('_', '-', $this->tipo).($this->anno !== null ? '-'.$this->anno : '')
-            .'-archiviato-'.$this->created_at?->format('Ymd').($this->parti > 1 ? '-parte-'.$this->parte : '').'.pdf';
+            .'-archiviato-'.OraItaliana::di($this->created_at)?->format('Ymd').($this->parti > 1 ? '-parte-'.$this->parte : '').'.pdf';
     }
 }

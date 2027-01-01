@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -95,7 +96,7 @@ class TessereApiTest extends TestCase
 
     public function test_verify_tessera_scaduta_restituisce_valid_false(): void
     {
-        $tessera = $this->creaTessera(['data_scadenza' => now()->subDay()->toDateString()]);
+        $tessera = $this->creaTessera(['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
 
         $this->getJson('/api/v1/tessere/verify?'.$this->queryVerify($tessera))
             ->assertOk()

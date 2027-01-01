@@ -28,7 +28,7 @@
                 <ul class="list-group list-group-flush">
                     @foreach ($mieAttivita as $att)
                         @php
-                            $inRitardoWidget = $att->scadenza !== null && $att->scadenza->isPast() && ! $att->scadenza->isToday();
+                            $inRitardoWidget = $att->scadenza !== null && $att->scadenza->lt(\App\Support\OraItaliana::oggi());
                         @endphp
                         <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
                             <div>
@@ -38,7 +38,7 @@
                                 @endif
                             </div>
                             @if ($att->scadenza)
-                                <span class="badge {{ $inRitardoWidget ? 'bg-danger' : ($att->scadenza->isToday() ? 'bg-warning text-dark' : 'bg-light text-dark border') }} text-nowrap">
+                                <span class="badge {{ $inRitardoWidget ? 'bg-danger' : ($att->scadenza->isSameDay(\App\Support\OraItaliana::oggi()) ? 'bg-warning text-dark' : 'bg-light text-dark border') }} text-nowrap">
                                     {{ $att->scadenza->format('d/m/Y') }}
                                 </span>
                             @endif

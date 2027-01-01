@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -127,6 +128,6 @@ class OpportunitaCrm extends Model
 
     public function inRitardo(): bool
     {
-        return $this->esito === null && $this->prossima_azione_il !== null && $this->prossima_azione_il->lt(now()->startOfDay());
+        return $this->esito === null && $this->prossima_azione_il !== null && $this->prossima_azione_il->lt(OraItaliana::giorno());
     }
 }

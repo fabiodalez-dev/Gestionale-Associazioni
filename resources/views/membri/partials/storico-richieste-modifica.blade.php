@@ -13,7 +13,7 @@
                         @foreach ($richieste as $richiesta)
                             @php $motivo = $service->motivoRifiuto($richiesta); @endphp
                             <tr>
-                                <td class="ps-3 small">{{ $richiesta->created_at?->format('d/m/Y H:i') }}</td>
+                                <td class="ps-3 small">{{ \App\Support\OraItaliana::di($richiesta->created_at)?->format('d/m/Y H:i') }}</td>
                                 <td class="small">
                                     @foreach ($service->proposteVisibili($richiesta) as $campo => $valore)
                                         <div>{{ __(\App\Services\Membri\ModificaDatiService::LABELS[$campo] ?? $campo) }}: <strong>{{ $valore }}</strong></div>

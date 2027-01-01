@@ -23,6 +23,7 @@ use App\Notifications\Piattaforma\TentativiAccessoFallitiNotification;
 use App\Services\Email\TenantNotificationMailer;
 use App\Services\Pagamenti\Gateways\PayPalGateway;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use App\Support\TestoMarkdown;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -582,7 +583,7 @@ class AuditRun3Test extends TestCase
     public function test_confermare_il_pagamento_di_una_pre_iscrizione_richiede_i_permessi_sulle_quote(): void
     {
         $socio = $this->socio(null, ['stato' => Socio::STATO_IN_ATTESA_DI_PAGAMENTO]);
-        $dati = ['importo' => '25.00', 'metodo' => 'contanti', 'data_pagamento' => now()->toDateString()];
+        $dati = ['importo' => '25.00', 'metodo' => 'contanti', 'data_pagamento' => OraItaliana::oggi()->toDateString()];
         $lista = '/soci?status=pending';
 
         // Ruolo con le sole anagrafiche: niente incasso allo sportello

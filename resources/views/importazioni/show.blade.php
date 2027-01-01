@@ -9,7 +9,7 @@
     </div>
 
     <p class="text-muted">
-        {{ $importazione->created_at?->format('d/m/Y H:i') }}
+        {{ \App\Support\OraItaliana::di($importazione->created_at)?->format('d/m/Y H:i') }}
         — {{ $importazione->utente?->nome_completo ?? $importazione->utente?->email ?? 'utente non più presente' }}
         — durata {{ number_format($importazione->durata_ms / 1000, 2, ',', '.') }} s
     </p>

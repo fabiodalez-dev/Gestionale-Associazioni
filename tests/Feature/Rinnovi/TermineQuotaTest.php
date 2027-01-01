@@ -15,6 +15,7 @@ use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Quote\TermineQuota;
 use App\Services\Rinnovi\AperturaAnnoService;
 use App\Services\Rinnovi\RinnovoService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 /** Termini di pagamento della quota scelti dall'associazione (#286). */
@@ -139,7 +140,7 @@ class TermineQuotaTest extends RinnoviTestCase
         SmtpSetting::create(['associazione_id' => $this->associazione->id, 'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_user' => 'utente', 'smtp_pass_encrypted' => 'segretissima', 'smtp_encryption' => 'tls', 'from_email' => 'noreply@example.com', 'from_name' => 'Associazione Test', 'max_per_hour' => 100]);
         DefaultEmailTemplates::seedFor($this->associazione->id);
         // Anche senza termini nelle impostazioni: la data si può scrivere a mano
-        $quota = fn (int $giorni): Quota => Quota::factory()->create(['socio_id' => $this->creaSocio(['stato' => 'Attivo', 'email' => "entro{$giorni}@example.com"])->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays($giorni)->toDateString()]);
+        $quota = fn (int $giorni): Quota => Quota::factory()->create(['socio_id' => $this->creaSocio(['stato' => 'Attivo', 'email' => "entro{$giorni}@example.com"])->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => OraItaliana::giorno()->addDays($giorni)->toDateString()]);
         $quota(28);
         $quota(5);
         $inviate = fn (): array => EmailQueue::allTenants()->where('template_codice', 'scadenza_quota')->orderBy('to_email')->pluck('to_email')->all();
@@ -270,7 +271,7 @@ class TermineQuotaTest extends RinnoviTestCase
         SmtpSetting::create(['associazione_id' => $this->associazione->id, 'smtp_host' => 'smtp.example.com', 'smtp_port' => 587, 'smtp_user' => 'utente', 'smtp_pass_encrypted' => 'segretissima', 'smtp_encryption' => 'tls', 'from_email' => 'noreply@example.com', 'from_name' => 'Associazione Test', 'max_per_hour' => 100]);
         DefaultEmailTemplates::seedFor($this->associazione->id);
         foreach ([7, 8] as $giorni) {
-            Quota::factory()->create(['socio_id' => $this->creaSocio(['stato' => 'Attivo', 'email' => "entro{$giorni}@example.com"])->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => today()->addDays($giorni)->toDateString()]);
+            Quota::factory()->create(['socio_id' => $this->creaSocio(['stato' => 'Attivo', 'email' => "entro{$giorni}@example.com"])->id, 'associazione_id' => $this->associazione->id, 'data_pagamento' => null, 'data_scadenza' => OraItaliana::giorno()->addDays($giorni)->toDateString()]);
         }
         $this->artisan('emails:send-reminders')->assertSuccessful();
         $this->assertSame(['entro7@example.com'], EmailQueue::allTenants()->where('template_codice', 'scadenza_quota')->pluck('to_email')->all());

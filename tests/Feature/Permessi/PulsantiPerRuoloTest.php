@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TesseraTemplate;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -54,9 +55,9 @@ class PulsantiPerRuoloTest extends TestCase
         $this->daPagare = $socio(Socio::STATO_IN_ATTESA_DI_PAGAMENTO);
         $this->tessera = Tessera::factory()->create(['socio_id' => $this->attivo->id]);
         $this->modello = TesseraTemplate::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Base', 'contenuto' => '{NOME}', 'attivo' => true]);
-        $this->evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $this->padova->id, 'titolo' => 'Cena di Padova', 'data_evento' => now()->startOfMonth()->addDays(14)->setTime(20, 0)]);
-        $this->diTutti = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => null, 'titolo' => 'Festa di tutti', 'data_evento' => now()->startOfMonth()->addDays(15)->setTime(20, 0)]);
-        $this->scadenza = Scadenza::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bilancio', 'data_scadenza' => now()->addWeek()->toDateString(), 'tipo_scadenza' => 'Generale', 'priorita' => 'Media', 'stato' => 'Attiva', 'promemoria_giorni' => 7]);
+        $this->evento = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $this->padova->id, 'titolo' => 'Cena di Padova', 'data_evento' => OraItaliana::giorno()->startOfMonth()->addDays(14)->setTime(20, 0)]);
+        $this->diTutti = Evento::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => null, 'titolo' => 'Festa di tutti', 'data_evento' => OraItaliana::giorno()->startOfMonth()->addDays(15)->setTime(20, 0)]);
+        $this->scadenza = Scadenza::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bilancio', 'data_scadenza' => OraItaliana::giorno()->addWeek()->toDateString(), 'tipo_scadenza' => 'Generale', 'priorita' => 'Media', 'stato' => 'Attiva', 'promemoria_giorni' => 7]);
     }
 
     private function entra(?string $ruolo, string ...$permessi): Utente

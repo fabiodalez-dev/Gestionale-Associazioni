@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\EmailLog;
 use App\Models\EmailQueue;
 use App\Services\Privacy\PreseVisione;
+use App\Support\OraItaliana;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -41,12 +43,12 @@ class EmailLogController extends Controller
             });
         }
 
-        if ($request->filled('from')) {
-            $query->whereDate('sent_at', '>=', $request->query('from'));
-        }
-
-        if ($request->filled('to')) {
-            $query->whereDate('sent_at', '<=', $request->query('to'));
+        // Giorni del calendario italiano; anche qui un valore che non è una data si ignora
+        foreach (['from' => ['>=', 0], 'to' => ['<=', 1]] as $campo => [$confronto, $estremo]) {
+            $giorno = $request->query($campo);
+            if (is_string($giorno) && Carbon::hasFormat($giorno, 'Y-m-d')) {
+                $query->where('sent_at', $confronto, OraItaliana::periodo($giorno, $giorno)[$estremo]);
+            }
         }
 
         $logs = $query->orderByDesc('sent_at')->paginate(25)->withQueryString();
@@ -60,7 +62,7 @@ class EmailLogController extends Controller
         return view('email.log', [
             'logs' => $logs,
             'templateCodes' => $templateCodes,
-            'filters' => $request->only(['status', 'template', 'q', 'from', 'to']),
+            'filters' => array_filter($request->only(['status', 'template', 'q', 'from', 'to']), is_string(...)),
         ]);
     }
 
@@ -96,7 +98,7 @@ class EmailLogController extends Controller
                 'template_codice' => $log->template_codice,
                 'status' => $log->status,
                 'error_message' => $log->error_message,
-                'sent_at' => $log->sent_at?->format('d/m/Y H:i'),
+                'sent_at' => OraItaliana::di($log->sent_at)?->format('d/m/Y H:i'),
                 'sent_by' => $log->sentBy->nome_completo ?? 'Sistema',
                 'body_html' => $bodyHtml,
             ],

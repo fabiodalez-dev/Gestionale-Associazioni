@@ -427,13 +427,13 @@ class PrenotazioneEventoController extends Controller
                     $p->stato,
                     number_format((float) $p->importo_totale, 2, ',', ''),
                     $p->gateway,
-                    $p->pagata_at?->format('d/m/Y H:i'),
+                    OraItaliana::di($p->pagata_at)?->format('d/m/Y H:i'),
                     // Ingressi registrati (issue #19): con più posti
                     // l'entrata può essere parziale
                     (int) $p->posti_entrati,
-                    $p->checkin_at?->format('d/m/Y H:i'),
+                    OraItaliana::di($p->checkin_at)?->format('d/m/Y H:i'),
                     $p->checkinUtente?->nome_completo,
-                    $p->created_at?->format('d/m/Y H:i'),
+                    OraItaliana::di($p->created_at)?->format('d/m/Y H:i'),
                     $p->righe->map(fn ($r) => $r->quantita.' × '.$r->nome)->implode(', '),
                     number_format($p->versato(), 2, ',', ''),
                     $p->pagamentoDovuto()?->entro?->format('d/m/Y'),

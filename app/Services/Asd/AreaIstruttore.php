@@ -122,7 +122,7 @@ class AreaIstruttore
             ->where('corso_id', $lezione->corso_id)
             // Finito o scaduto da poco: la persona può venire ancora, e va segnalata
             ->where(fn ($q) => $q->where('stato', Carnet::STATO_ATTIVO)
-                ->orWhere(fn ($w) => $w->whereIn('stato', [Carnet::STATO_ESAURITO, Carnet::STATO_SCADUTO])->where('updated_at', '>=', today()->subDays(self::GIORNI_PRIMA))))
+                ->orWhere(fn ($w) => $w->whereIn('stato', [Carnet::STATO_ESAURITO, Carnet::STATO_SCADUTO])->where('updated_at', '>=', OraItaliana::mezzanotte()->subDays(self::GIORNI_PRIMA))))
             ->select('socio_id');
 
         return Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')

@@ -34,7 +34,7 @@
     <form method="POST" action="{{ route('area-soci.ore.store') }}" class="card mb-3">
         @csrf
         <div class="card-body row g-2">
-            <div class="col-6 col-md-3"><label class="form-label" for="ore-data">Data</label><input type="date" class="form-control @error('data') is-invalid @enderror" id="ore-data" name="data" required max="{{ today()->toDateString() }}" value="{{ old('data') }}">@error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
+            <div class="col-6 col-md-3"><label class="form-label" for="ore-data">Data</label><input type="date" class="form-control @error('data') is-invalid @enderror" id="ore-data" name="data" required max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ old('data') }}">@error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
             <div class="col-6 col-md-2"><label class="form-label" for="ore-ore">Ore</label><input type="number" class="form-control @error('ore') is-invalid @enderror" id="ore-ore" name="ore" min="0.25" max="24" step="0.25" required value="{{ old('ore') }}">@error('ore')<div class="invalid-feedback">{{ $message }}</div>@enderror</div>
             <div class="col-md-3">
                 <label class="form-label" for="ore-corso">Corso</label>

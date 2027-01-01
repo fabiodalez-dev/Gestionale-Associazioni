@@ -10,6 +10,7 @@ use App\Services\Adempimenti\DatiRegistri;
 use App\Services\Adempimenti\FascicoloPratica;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,9 +69,9 @@ class PraticaRegistroController extends Controller
         $dati = $request->validate([
             'documenti' => ['array'],
             'documenti.*' => ['integer', 'min:0', 'max:20'],
-            'inviata_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'inviata_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'numero_pratica' => ['nullable', 'string', 'max:60'],
-            'conclusa_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:inviata_il'],
+            'conclusa_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after_or_equal:inviata_il'],
             'note' => ['nullable', 'string', 'max:5000'],
         ]);
         $pratica->update(['documenti' => array_map(intval(...), $dati['documenti'] ?? [])] + $dati);

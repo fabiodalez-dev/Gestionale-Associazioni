@@ -7,6 +7,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\OraItaliana;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -35,7 +36,7 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
         $quota = Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->pagaQuota($quota);
@@ -45,7 +46,7 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
 
         $tessera = Tessera::allTenants()
             ->where('socio_id', $socio->id)
-            ->where('anno_validita', (int) now()->year)
+            ->where('anno_validita', (int) OraItaliana::oggi()->year)
             ->first();
 
         $this->assertNotNull($tessera, 'La tessera di rinnovo deve essere emessa al pagamento.');
@@ -61,19 +62,19 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ]);
         $quota = Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->pagaQuota($quota);
 
         $this->assertSame(1, Tessera::allTenants()
             ->where('socio_id', $socio->id)
-            ->where('anno_validita', (int) now()->year)
+            ->where('anno_validita', (int) OraItaliana::oggi()->year)
             ->count());
     }
 
@@ -85,7 +86,7 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
         $quota = Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->pagaQuota($quota, 'tx_1');
@@ -102,7 +103,7 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
         $quota = Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->pagaQuota($quota);
@@ -120,7 +121,7 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
         $quota = Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
         ]);
         // Parziale: il lock sul contatore resta quello vero, fallisce solo l'emissione
         $this->partialMock(TesseraIssuer::class)
@@ -141,7 +142,7 @@ class RinnovoHookPagamentoTest extends RinnoviTestCase
         $quota = Quota::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
         ]);
         $this->partialMock(TesseraIssuer::class)
             ->shouldReceive('emettiSeAssente')

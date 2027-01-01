@@ -20,6 +20,7 @@ use App\Services\Tessere\TesseraQrService;
 use App\Services\Tessere\TesseraWallet;
 use App\Settings\SmsSettings;
 use App\Settings\WalletSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -57,10 +58,10 @@ class ServiziSociTest extends TestCase
     {
         $sito = route('pubblico.convenzioni', $this->associazione->slug);
         $this->get($sito)->assertNotFound();
-        $dati = ['nome' => 'Libreria', 'vantaggio' => '10% di sconto', 'al' => today()->addMonth()->toDateString()];
+        $dati = ['nome' => 'Libreria', 'vantaggio' => '10% di sconto', 'al' => OraItaliana::giorno()->addMonth()->toDateString()];
         $this->staff()->post(route('convenzioni.store'), ['sito' => 'javascript:alert(1)'] + $dati)->assertSessionHasErrors('sito');
         $this->post(route('convenzioni.store'), $dati)->assertSessionHasNoErrors();
-        $this->post(route('convenzioni.store'), ['nome' => 'Scaduta', 'al' => today()->subDay()->toDateString()] + $dati)->assertSessionHasNoErrors();
+        $this->post(route('convenzioni.store'), ['nome' => 'Scaduta', 'al' => OraItaliana::giorno()->subDay()->toDateString()] + $dati)->assertSessionHasNoErrors();
         $convenzione = Convenzione::query()->where('nome', 'Libreria')->firstOrFail();
         $this->get($sito)->assertNotFound();
         $this->put(route('convenzioni.update', $convenzione), ['sul_sito' => 1] + $dati)->assertSessionHasNoErrors();
@@ -68,7 +69,7 @@ class ServiziSociTest extends TestCase
         $this->get(route('convenzioni.edit', $convenzione))->assertOk();
         $this->get(route('scadenzario.index'))->assertSee('Scade la convenzione con Libreria');
 
-        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'stato' => Tessera::STATO_ATTIVA, 'data_scadenza' => today()->addMonths(3)]);
+        Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'stato' => Tessera::STATO_ATTIVA, 'data_scadenza' => OraItaliana::giorno()->addMonths(3)]);
         $this->actingAs($this->socio, 'socio')->get(route('area-soci.convenzioni'))->assertOk()->assertSee('Libreria')->assertDontSee('Scaduta')->assertSee('data:image/png', false);
         $this->staff()->delete(route('convenzioni.destroy', $convenzione))->assertSessionHasNoErrors();
     }
@@ -88,17 +89,17 @@ class ServiziSociTest extends TestCase
         $sue = ConsegnaMateriale::query()->where('socio_id', $altro->id)->firstOrFail();
 
         // Senza taglia non si consegna; la sceglie il socio, solo per il proprio materiale
-        $this->put(route('materiale.consegne.update', [$maglia, $sua]), ['consegnato_il' => today()->toDateString()])->assertSessionHasErrors('taglia');
+        $this->put(route('materiale.consegne.update', [$maglia, $sua]), ['consegnato_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasErrors('taglia');
         $this->actingAs($this->socio, 'socio')->get(route('area-soci.materiale'))->assertOk()->assertSee('Maglia');
         $this->put(route('area-soci.materiale.taglia', $sua->id), ['taglia' => 'XXL'])->assertSessionHasErrors('taglia');
         $this->put(route('area-soci.materiale.taglia', $sua->id), ['taglia' => 'S'])->assertSessionHasNoErrors();
         $this->put(route('area-soci.materiale.taglia', $sue->id), ['taglia' => 'S'])->assertNotFound();
 
         $this->assertSame(['taglia' => 'S', 'acquistati' => 1, 'fuori' => 0, 'prenotati' => 2, 'da_ordinare' => 1], $maglia->fresh()->riepilogo()[0]);
-        $this->staff()->put(route('materiale.consegne.update', [$maglia, $sua]), ['taglia' => 'S', 'consegnato_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->staff()->put(route('materiale.consegne.update', [$maglia, $sua]), ['taglia' => 'S', 'consegnato_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $this->delete(route('materiale.consegne.destroy', [$maglia, $sua]))->assertNotFound();
         $this->delete(route('materiale.consegne.destroy', [$maglia, $sue]))->assertSessionHasNoErrors();
-        $this->put(route('materiale.consegne.update', [$maglia, $sua]), ['taglia' => 'S', 'consegnato_il' => today()->toDateString(), 'reso_il' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->put(route('materiale.consegne.update', [$maglia, $sua]), ['taglia' => 'S', 'consegnato_il' => OraItaliana::oggi()->toDateString(), 'reso_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $this->assertSame(0, $maglia->fresh()->riepilogo()[0]['fuori']);
         $this->get(route('materiale.show', $maglia))->assertOk()->assertSee('S 1, 44 0');
         $this->get(route('materiale.index'))->assertOk();
@@ -113,7 +114,7 @@ class ServiziSociTest extends TestCase
         Storage::fake('media_private');
         Notification::fake();
         $pdf = UploadedFile::fake()->createWithContent('regolamento.pdf', "%PDF-1.4\n%prova\n%%EOF");
-        $this->staff()->post(route('firme.store'), ['titolo' => 'Regolamento', 'scade_il' => today()->addWeek()->toDateString(), 'file' => $pdf, 'chi' => 'numeri', 'numeri' => '12'])->assertSessionHasNoErrors();
+        $this->staff()->post(route('firme.store'), ['titolo' => 'Regolamento', 'scade_il' => OraItaliana::giorno()->addWeek()->toDateString(), 'file' => $pdf, 'chi' => 'numeri', 'numeri' => '12'])->assertSessionHasNoErrors();
         $firma = FirmaDocumento::query()->firstOrFail();
         Notification::assertSentTo($this->socio, DocumentoDaFirmareNotification::class);
         $richiesta = RichiestaFirma::query()->firstOrFail();
@@ -180,7 +181,7 @@ class ServiziSociTest extends TestCase
         $this->staff()->post(route('configurazioni.sms'), ['account' => 'AC'.str_repeat('a', 32), 'token' => 'segreto', 'mittente' => 'Circolo'])->assertSessionHasNoErrors();
         $this->get(route('configurazioni.index', ['section' => 'sms']))->assertOk()->assertDontSee('segreto');
         $this->assertTrue($this->associazione->fresh()->impostazioni(SmsSettings::class)->configurata());
-        $richiesta = RichiestaFirma::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Privacy', 'impronta' => str_repeat('0', 64), 'scade_il' => today()->addDay()]);
+        $richiesta = RichiestaFirma::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Privacy', 'impronta' => str_repeat('0', 64), 'scade_il' => OraItaliana::giorno()->addDay()]);
         $firma = FirmaDocumento::create(['associazione_id' => $this->associazione->id, 'richiesta_id' => $richiesta->id, 'socio_id' => $this->socio->id]);
 
         Http::fake(['api.twilio.com/*' => Http::sequence()->push(['sid' => 'SM1'], 201)->push(['code' => 21211], 400)]);
@@ -217,7 +218,7 @@ class ServiziSociTest extends TestCase
         $this->get(route('area-soci.profilo'))->assertOk()->assertSee('Disattiva ovunque (1)');
 
         Http::fake(['fcm.googleapis.com/*' => Http::sequence()->push('', 201)->push('', 410)]);
-        $richiesta = RichiestaFirma::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Statuto', 'impronta' => str_repeat('0', 64), 'scade_il' => today()->addDay()]);
+        $richiesta = RichiestaFirma::create(['associazione_id' => $this->associazione->id, 'titolo' => 'Statuto', 'impronta' => str_repeat('0', 64), 'scade_il' => OraItaliana::giorno()->addDay()]);
         $firma = FirmaDocumento::create(['associazione_id' => $this->associazione->id, 'richiesta_id' => $richiesta->id, 'socio_id' => $this->socio->id]);
         $this->socio->notify(new DocumentoDaFirmareNotification($firma));
 
@@ -247,7 +248,7 @@ class ServiziSociTest extends TestCase
 
     public function test_tessera_nei_wallet(): void
     {
-        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'stato' => Tessera::STATO_ATTIVA, 'data_scadenza' => today()->addMonths(3)]);
+        $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'stato' => Tessera::STATO_ATTIVA, 'data_scadenza' => OraItaliana::giorno()->addMonths(3)]);
         $this->actingAs($this->socio, 'socio')->get(route('area-soci.tessere'))->assertOk()->assertDontSee('Wallet');
         $this->get(route('area-soci.tessere.wallet', $tessera))->assertNotFound();
 
@@ -294,7 +295,7 @@ class ServiziSociTest extends TestCase
         // Una tessera di un altro o scaduta non si scarica
         $altra = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->creaSocio()->id]);
         $this->get(route('area-soci.tessere.wallet', $altra))->assertNotFound();
-        $tessera->update(['data_scadenza' => today()->subDay()]);
+        $tessera->update(['data_scadenza' => OraItaliana::giorno()->subDay()]);
         $this->get(route('area-soci.tessere.wallet', $tessera))->assertNotFound();
     }
 

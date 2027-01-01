@@ -9,6 +9,7 @@ use App\Models\Riunione;
 use App\Models\Utente;
 use App\Services\Economia\CalendarioEsercizi;
 use App\Services\Economia\ChiusuraEsercizio;
+use App\Support\OraItaliana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -45,7 +46,7 @@ class EsercizioController extends Controller
         Gate::authorize('manageSettings', $associazione);
         $dati = $request->validate([
             'mese_inizio' => ['required', 'integer', 'between:1,12'],
-            'dal_esercizio' => ['required', 'integer', 'min:0', 'max:'.(now()->year + 2), fn (string $campo, mixed $valore, \Closure $errore) => (int) $valore > 0 && (int) $valore < 2000 ? $errore('Scegli un anno dal 2000 in poi.') : null],
+            'dal_esercizio' => ['required', 'integer', 'min:0', 'max:'.(OraItaliana::oggi()->year + 2), fn (string $campo, mixed $valore, \Closure $errore) => (int) $valore > 0 && (int) $valore < 2000 ? $errore('Scegli un anno dal 2000 in poi.') : null],
         ], [], ['mese_inizio' => 'mese di inizio', 'dal_esercizio' => 'primo esercizio']);
         $calendario = $this->chiusura->cambiaPeriodo($associazione, (int) $dati['dal_esercizio'], (int) $dati['mese_inizio']);
         $primo = (int) $dati['dal_esercizio'] ?: $calendario->corrente();

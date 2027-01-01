@@ -10,6 +10,7 @@ use App\Services\ApiV1\ApiClientContext;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Moduli\RegoleCampo;
 use App\Services\Soci\CodiceFiscaleDecoder;
+use App\Support\OraItaliana;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,7 +164,7 @@ class UpdateSocioApiRequest extends FormRequest
                 }
             }],
             // Una data scritta come numero sfuggirebbe al controllo sui minorenni
-            'data_nascita' => ['sometimes', 'nullable', 'string', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'data_nascita' => ['sometimes', 'nullable', 'string', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'sesso' => ['sometimes', 'nullable', Rule::in(['M', 'F'])],
             'luogo_nascita' => ['sometimes', 'nullable', 'string', 'max:100'],
             'provincia_nascita' => ['sometimes', 'nullable', 'string', 'size:2', 'alpha'],

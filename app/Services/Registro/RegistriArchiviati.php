@@ -11,6 +11,7 @@ use App\Models\VolontarioRegistro;
 use App\Services\Pdf\PdfABlocchi;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection as Righe;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -124,7 +125,7 @@ class RegistriArchiviati
 
     public static function annoFinito(?int $anno): bool
     {
-        return $anno !== null && $anno >= 2000 && $anno < now()->year;
+        return $anno !== null && $anno >= 2000 && $anno < OraItaliana::oggi()->year;
     }
 
     /** @return Righe<int, RegistroArchiviato> dalla più recente */
@@ -136,9 +137,9 @@ class RegistriArchiviati
     private function rifiutaUguale(string $tipo, ?int $anno, string $contenuto): void
     {
         $uguale = $this->copie($tipo, $anno)->first(fn (RegistroArchiviato $r): bool => $r->contenuto === $contenuto && $r->verifica?->isAnnullato() === false
-            && ($tipo === RegistroArchiviato::PROTOCOLLO || $r->created_at?->isToday()));
+            && ($tipo === RegistroArchiviato::PROTOCOLLO || $r->created_at?->gte(OraItaliana::mezzanotte())));
         if ($uguale !== null) {
-            throw ValidationException::withMessages(['registro' => 'C\'è già una copia uguale, archiviata il '.$uguale->created_at?->format('d/m/Y').'.']);
+            throw ValidationException::withMessages(['registro' => 'C\'è già una copia uguale, archiviata il '.OraItaliana::di($uguale->created_at)?->format('d/m/Y').'.']);
         }
     }
 
@@ -189,7 +190,7 @@ class RegistriArchiviati
      */
     private function blocchi(Associazione $associazione, string $tipo, ?int $anno, Collection $righe, array $codici): iterable
     {
-        $quando = now();
+        $quando = OraItaliana::adesso();
         $archivio = fn (int $i): array => ['archivio' => ['quando' => $quando, 'parte' => $i + 1, 'parti' => count($codici), 'codice' => $codici[$i]->codice_formattato,
             'url' => $this->verifiche->url($codici[$i]), 'qr' => $this->verifiche->qrPdf($codici[$i])]];
         $intestazione = ['associazione' => $associazione, 'logoImg' => $this->logo->imgPdf($associazione, 'height:50px; width:auto;')];

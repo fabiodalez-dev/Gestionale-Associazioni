@@ -73,6 +73,14 @@ class RegistriArchiviatiTest extends TestCase
         return $utente;
     }
 
+    public function test_la_copia_fatta_dopo_mezzanotte_porta_il_giorno_italiano(): void
+    {
+        $this->protocolla('Richiesta contributo');
+        $this->travelTo('2026-01-10 23:30:00');
+        $this->post(route('registri-archiviati.store', 'protocollo'), ['anno' => 2025])->assertSessionHasNoErrors();
+        $this->assertStringContainsString('situazione al 11/01/2026', $this->pdf[0]);
+    }
+
     public function test_protocollo_di_un_anno_finito_con_codice_e_impronta_del_file(): void
     {
         $this->protocolla('Richiesta contributo');

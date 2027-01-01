@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Associazione;
 use App\Models\Progetto;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -19,8 +20,8 @@ class ProgettoFactory extends Factory
             'associazione_id' => Associazione::factory(),
             'nome' => 'Progetto '.fake()->words(2, true),
             'descrizione' => fake()->paragraph(),
-            'dal' => now()->subMonth()->toDateString(),
-            'al' => now()->addMonths(3)->toDateString(),
+            'dal' => OraItaliana::giorno()->subMonth()->toDateString(),
+            'al' => OraItaliana::giorno()->addMonths(3)->toDateString(),
             'responsabile_id' => null,
             'stato' => Progetto::STATO_ATTIVO,
             'budget' => fake()->randomFloat(2, 500, 5000),

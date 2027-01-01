@@ -18,6 +18,7 @@ use App\Models\Quota;
 use App\Models\RimborsoPrenotazione;
 use App\Models\RimborsoSpese;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use App\Support\ScorporoIva;
 use App\Support\VociRendiconto;
 use Carbon\CarbonInterface;
@@ -311,7 +312,7 @@ class PrevisioneCassa
             // Stripe addebita nel giorno in cui è cominciata; qualche giorno di scarto non è un addebito nuovo
             $dopo = $ultima === null ? null : Carbon::parse($ultima)->addDays(10);
             $passo = $donazione->frequenza === 'year' ? 12 : 1;
-            $inizio = Carbon::parse($donazione->created_at)->startOfDay();
+            $inizio = Carbon::parse(OraItaliana::di($donazione->created_at ?? now())->toDateString());
             for ($i = 1; ($data = $inizio->copy()->addMonthsNoOverflow($passo * $i))->lte($this->fine); $i++) {
                 if ($data->gte($this->oggi) && ($dopo === null || $data->gt($dopo))) {
                     $voci[] = $this->voce('donazioni', $donazione->anonimo ? 'Donazione anonima' : 'Donazione di '.$donazione->donatore_nome, $data, ScorporoIva::inCentesimi($donazione->importo));

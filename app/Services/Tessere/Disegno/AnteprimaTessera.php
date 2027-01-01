@@ -8,6 +8,7 @@ use App\Services\Tessere\AnnoSociale;
 use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -36,7 +37,7 @@ class AnteprimaTessera
         $comuni = [
             'anno' => $annoSociale->etichetta($anno),
             'data_scadenza' => $annoSociale->fine($anno)->format('d/m/Y'),
-            'data_emissione' => now()->format('d/m/Y'),
+            'data_emissione' => OraItaliana::oggi()->format('d/m/Y'),
             'associazione' => (string) $associazione->nome,
         ];
         $persona = fn (string $nome, string $cognome, string $numero, string $tipo, string $categoria): array => [

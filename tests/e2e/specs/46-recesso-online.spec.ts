@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { azzeraThrottle, creaSocioConTessera, dataUtc, emailUnica, loginAdmin, loginSocio, SOCIO_PASSWORD } from '../helpers';
+import { azzeraThrottle, creaSocioConTessera, giornoItaliano, emailUnica, loginAdmin, loginSocio, SOCIO_PASSWORD } from '../helpers';
 
 /** Dimissioni online: richiesta, ritiro, nuova richiesta e registrazione in Cessazioni. */
 
@@ -51,7 +51,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await expect(finestra).toBeVisible();
     await expect(finestra.locator('#motivo')).toHaveValue(/Dimissioni chieste online/);
     await expect(finestra.locator('#socio_id')).not.toHaveValue('');
-    await finestra.locator('#data').fill(dataUtc(0));
+    await finestra.locator('#data').fill(giornoItaliano(0));
     await finestra.locator('button[type="submit"]').click();
     await expect(page.getByText(/Cessazione di .* registrata/)).toBeVisible();
     await expect(page.locator('li', { hasText: motivo })).toHaveCount(0);

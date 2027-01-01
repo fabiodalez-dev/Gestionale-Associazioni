@@ -1,7 +1,7 @@
 {{-- Versione plain-text del layout email brandizzato (f.18). --}}
 @php
     $brandNome = $brandNome ?? config('app.name');
-    $annoCorrente = $annoCorrente ?? now()->format('Y');
+    $annoCorrente = $annoCorrente ?? \App\Support\OraItaliana::oggi()->format('Y');
 @endphp
 {{ $brandNome }}
 ==============================

@@ -43,6 +43,7 @@ use App\Models\VotanteElezione;
 use App\Models\VotanteRiunione;
 use App\Models\VotoRiunione;
 use App\Services\VolontariTurni\RelazioneTurno;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -429,8 +430,8 @@ class UnioneVitaAssociativa
      */
     private function tutele(Socio $principale, Socio $duplicato): void
     {
-        $finita = fn (Builder $q): Builder => $q->whereNotNull('revocata_at')->orWhereDate('valida_al', '<', today()->toDateString());
-        $inCorso = fn (Builder $q): Builder => $q->whereNull('revocata_at')->where(fn (Builder $w) => $w->whereNull('valida_al')->orWhereDate('valida_al', '>=', today()->toDateString()));
+        $finita = fn (Builder $q): Builder => $q->whereNotNull('revocata_at')->orWhereDate('valida_al', '<', OraItaliana::oggi()->toDateString());
+        $inCorso = fn (Builder $q): Builder => $q->whereNull('revocata_at')->where(fn (Builder $w) => $w->whereNull('valida_al')->orWhereDate('valida_al', '>=', OraItaliana::oggi()->toDateString()));
         $tutele = fn (Socio $socio): Builder => Tutela::query()->withoutGlobalScopes()->where('socio_id', $socio->id);
         $conto = fn (Socio $socio, bool $finite) => $tutele($socio)->where($finite ? $finita : $inCorso)->pluck('account_id')->unique();
 

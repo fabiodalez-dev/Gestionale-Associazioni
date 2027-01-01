@@ -32,7 +32,7 @@
                             @endif
                         </td>
                         <td>{{ $documento->categoria ?: 'N/D' }}</td>
-                        <td>{{ $documento->deleted_at?->format('d/m/Y H:i') }}</td>
+                        <td>{{ \App\Support\OraItaliana::di($documento->deleted_at)?->format('d/m/Y H:i') }}</td>
                         <td class="text-end">
                             <form method="POST" action="{{ route('documenti.ripristina', $documento->id) }}" class="d-inline">
                                 @csrf

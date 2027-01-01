@@ -8,6 +8,7 @@ use App\Models\ModelloEsportazione;
 use App\Models\Socio;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Closure;
 use Generator;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,7 +69,7 @@ class EsportaConModello
             ->log("Soci esportati con il modello «{$modello->nome}»");
 
         $righe = fn (): Generator => $this->righe($modello, $query, $socio, $annoSociale, $vuoti);
-        $nome = (Str::slug($modello->nome) ?: 'esportazione').'-'.now()->format('Ymd-His').'.'.$modello->formato;
+        $nome = (Str::slug($modello->nome) ?: 'esportazione').'-'.OraItaliana::adesso()->format('Ymd-His').'.'.$modello->formato;
 
         if ($modello->formato === 'xlsx') {
             return Excel::download(new ModelloExport($righe), $nome, FormatoExcel::XLSX);

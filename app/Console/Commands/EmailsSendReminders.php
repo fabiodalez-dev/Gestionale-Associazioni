@@ -14,6 +14,7 @@ use App\Services\Email\EmailLayout;
 use App\Services\Email\EmailPlaceholders;
 use App\Services\Email\EmailService;
 use App\Services\Pagamenti\BonificoQuota;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -52,21 +53,21 @@ class EmailsSendReminders extends Command
 
             // Niente solleciti nei giorni in cui l'associazione è chiusa (#35):
             // le finestre di invio li recuperano al primo giorno aperto
-            $motivo = $calendario->motivoChiusura(today(), null, $associazione->id);
+            $motivo = $calendario->motivoChiusura(OraItaliana::giorno(), null, $associazione->id);
             if ($motivo !== null) {
-                $this->line(sprintf('[%s] %s: chiuso oggi (%s), promemoria rimandati.', now()->format('Y-m-d H:i:s'), $associazione->nome, $motivo));
+                $this->line(sprintf('[%s] %s: chiuso oggi (%s), promemoria rimandati.', OraItaliana::adesso()->format('Y-m-d H:i:s'), $associazione->nome, $motivo));
 
                 continue;
             }
 
             // Le tessere scadute mentre l'associazione era chiusa si recuperano oggi
-            $recuperoDal = $calendario->inizioChiusuraPrecedente(today(), null, $associazione->id);
+            $recuperoDal = $calendario->inizioChiusuraPrecedente(OraItaliana::giorno(), null, $associazione->id);
 
             $accodate = $this->remindTessere($associazione, $emailService, $layout, $window, $recuperoDal)
                 + $this->remindQuote($associazione, $emailService, $layout, $window);
 
             $totale += $accodate;
-            $this->line(sprintf('[%s] %s: %d promemoria accodati.', now()->format('Y-m-d H:i:s'), $associazione->nome, $accodate));
+            $this->line(sprintf('[%s] %s: %d promemoria accodati.', OraItaliana::adesso()->format('Y-m-d H:i:s'), $associazione->nome, $accodate));
         }
 
         $this->info("Totale promemoria accodati: {$totale}.");
@@ -93,7 +94,7 @@ class EmailsSendReminders extends Command
         }
 
         $giorni = $associazione->tesseramento()->giorni_notifica_scadenza;
-        $deadline = today()->addDays($giorni);
+        $deadline = OraItaliana::giorno()->addDays($giorni);
 
         $tessere = Tessera::forAssociazione($associazione->id)
             ->with('socio')
@@ -180,9 +181,9 @@ class EmailsSendReminders extends Command
             ->associative()
             ->with('socio')
             ->whereNull('data_pagamento')
-            ->where('data_scadenza', '<=', today()->addDays(30))
+            ->where('data_scadenza', '<=', OraItaliana::giorno()->addDays(30))
             // Una quota appena creata con la scadenza vicina arriverebbe due volte: prima il benvenuto, il giorno dopo il promemoria (#286)
-            ->where(fn ($q) => $q->where('created_at', '<', today()->subDays(6))->orWhere('data_scadenza', '<=', today()->addDays(7)))
+            ->where(fn ($q) => $q->where('created_at', '<', OraItaliana::mezzanotte()->subDays(6))->orWhere('data_scadenza', '<=', OraItaliana::giorno()->addDays(7)))
             ->whereHas('socio', fn ($q) => $this->eligibleSocio($q))
             ->get();
 
@@ -261,7 +262,7 @@ class EmailsSendReminders extends Command
         $logged = EmailLog::forAssociazione($associazioneId)
             ->where('socio_id', $socioId)
             ->where('template_codice', $templateCodice)
-            ->where('sent_at', '>=', today()->subDays($window))
+            ->where('sent_at', '>=', OraItaliana::mezzanotte()->subDays($window))
             ->exists();
 
         if ($logged) {

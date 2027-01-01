@@ -9,6 +9,7 @@ use App\Models\Carica;
 use App\Models\Riunione;
 use App\Models\Socio;
 use App\Services\Struttura\ConflittiService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class CaricaController extends Controller
     {
         $this->authorize('viewAny', Carica::class);
 
-        $oggi = now()->toDateString();
+        $oggi = OraItaliana::oggi()->toDateString();
 
         $attive = Carica::query()
             ->attive()
@@ -74,7 +75,7 @@ class CaricaController extends Controller
         $associazione = $this->associazione($request);
 
         if ($associazione !== null && $request->user()?->can('viewAny', Riunione::class)) {
-            $annoDichiarazioni = $this->conflitti->annoRaccolta($associazione) ?? (int) now()->year;
+            $annoDichiarazioni = $this->conflitti->annoRaccolta($associazione) ?? (int) OraItaliana::oggi()->year;
             $dichiarazioni = $this->conflitti->statoDichiarazioni($associazione, $annoDichiarazioni, $attive->pluck('socio_id'));
         }
 

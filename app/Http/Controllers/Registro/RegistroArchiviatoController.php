@@ -8,6 +8,7 @@ use App\Models\RegistroArchiviato;
 use App\Models\Utente;
 use App\Services\Registro\RegistriArchiviati;
 use App\Services\RegistroAttivita\Annota;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class RegistroArchiviatoController extends Controller
         $this->authorize('archivia', [RegistroArchiviato::class, $libro]);
         $anno = $libro === RegistroArchiviato::PROTOCOLLO
             // L'anno in corso cambia ancora
-            ? (int) $request->validate(['anno' => ['required', 'integer', 'min:2000', 'max:'.(now()->year - 1)]], ['anno.max' => 'Si archivia solo un anno finito.'])['anno']
+            ? (int) $request->validate(['anno' => ['required', 'integer', 'min:2000', 'max:'.(OraItaliana::oggi()->year - 1)]], ['anno.max' => 'Si archivia solo un anno finito.'])['anno']
             : null;
         /** @var Utente $utente */
         $utente = $request->user();

@@ -79,6 +79,7 @@ use App\Services\Email\TenantMailer;
 use App\Services\Iscrizioni\FormIscrizioneService;
 use App\Services\Pagamenti\Gateways\StripeGatewayInterface;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -785,7 +786,7 @@ class VitaBurocraticaTest extends TestCase
         $annuncio = Annuncio::query()->where('titolo', 'Convocazione assemblea ordinaria 2026')->sole();
 
         // Preavviso statutario: almeno 15 giorni tra l'invio e la prima convocazione
-        $preavviso = (int) now()->startOfDay()->diffInDays($primaConvocazione->copy()->startOfDay());
+        $preavviso = (int) OraItaliana::giorno()->diffInDays($primaConvocazione->copy()->startOfDay());
         $this->assertSame(26, $preavviso);
         $this->assertGreaterThanOrEqual(15, $preavviso);
 
@@ -1417,7 +1418,7 @@ class VitaBurocraticaTest extends TestCase
         foreach (['Direttivo di gennaio', 'Direttivo di marzo'] as $i => $titolo) {
             $this->vai('2026-0'.(1 + 2 * $i).'-20 21:00:00');
             $this->come($luigi)->post(route('verbali.store'), [
-                'titolo' => $titolo, 'data_riunione' => now()->toDateString(), 'tipo_riunione' => 'Consiglio Direttivo',
+                'titolo' => $titolo, 'data_riunione' => OraItaliana::oggi()->toDateString(), 'tipo_riunione' => 'Consiglio Direttivo',
                 'presenti' => 'Consiglio al completo', 'deliberazioni' => 'Approvato il programma.',
             ])->assertSessionHasNoErrors();
             $verbali[$i] = Verbale::query()->where('titolo', $titolo)->sole();
@@ -1704,7 +1705,7 @@ class VitaBurocraticaTest extends TestCase
         foreach ($paganti as $i => $socio) {
             $this->vai('2026-01-'.sprintf('%02d', 5 + $i).' 10:00:00');
             $quota = Quota::query()->where('socio_id', $socio->id)->where('anno', 2026)->sole();
-            $this->pagaOffline($this->tesoriere, $quota, now()->toDateString())->assertSessionHas('success');
+            $this->pagaOffline($this->tesoriere, $quota, OraItaliana::oggi()->toDateString())->assertSessionHas('success');
         }
 
         // Le tessere 2025 non cambiano stato da sole: restano "Attiva" con la data passata
@@ -2207,7 +2208,7 @@ class VitaBurocraticaTest extends TestCase
         $this->freezeSecond();
         Excel::fake();
         $this->post(route('soci.azioni-blocco.export'), ['soci_ids' => $tre])->assertOk();
-        Excel::assertDownloaded('soci-selezione-'.now()->format('Ymd-His').'.xlsx', fn ($export) => $export->query()->count() === 3);
+        Excel::assertDownloaded('soci-selezione-'.OraItaliana::adesso()->format('Ymd-His').'.xlsx', fn ($export) => $export->query()->count() === 3);
 
         // 20 marzo: convocazione dell'assemblea, una sola email per persona
         $this->vai('2026-03-20 10:00:00');
@@ -2313,7 +2314,7 @@ class VitaBurocraticaTest extends TestCase
         foreach (range(1, 10) as $n) {
             $this->vai(sprintf('2026-%02d-15 10:00:00', $n));
             $quota = $this->creaQuota($this->creaSocio('Socio'.$n, 'Sostenitori'), 2026, 25);
-            $this->pagaOffline($this->tesoriere, $quota, now()->toDateString())->assertSessionHas('success');
+            $this->pagaOffline($this->tesoriere, $quota, OraItaliana::oggi()->toDateString())->assertSessionHas('success');
             $quote[] = $quota;
         }
 
@@ -3134,7 +3135,7 @@ class VitaBurocraticaTest extends TestCase
         foreach (array_diff(array_keys($soci), $morosi) as $i => $nome) {
             $this->vai('2026-01-'.(10 + $i).' 10:00:00');
             $quota = Quota::query()->where('socio_id', $soci[$nome]->id)->where('anno', 2026)->sole();
-            $this->pagaOffline($this->tesoriere, $quota, now()->toDateString())->assertSessionHas('success');
+            $this->pagaOffline($this->tesoriere, $quota, OraItaliana::oggi()->toDateString())->assertSessionHas('success');
             $this->come($this->segretario)->post(route('tessere.emetti', $soci[$nome]))->assertRedirect();
         }
 

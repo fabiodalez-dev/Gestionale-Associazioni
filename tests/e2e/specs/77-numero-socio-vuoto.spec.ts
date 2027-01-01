@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
-import { azzeraThrottle, dataUtc, loginAdmin } from '../helpers';
+import { azzeraThrottle, giornoItaliano, loginAdmin } from '../helpers';
 
 test.beforeEach(() => azzeraThrottle());
 
@@ -19,7 +19,7 @@ test('nel registro dei volontari si iscrive chi non è socio senza toccare il nu
     await page.locator('#nato_a').fill('Lecce');
     await page.locator('#nato_il').fill('1980-05-04');
     await page.locator('#residenza').fill('Via Roma 1, Lecce');
-    await page.locator('#iniziato_il').fill(dataUtc(-1));
+    await page.locator('#iniziato_il').fill(giornoItaliano(-1));
     await page.getByRole('button', { name: 'Iscrivi', exact: true }).click();
     await expect(page.locator('table').first()).toContainText(cognome);
     expect(chiamate).toEqual([]);

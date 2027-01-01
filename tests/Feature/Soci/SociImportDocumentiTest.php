@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\DocumentoSocio;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -72,7 +73,7 @@ class SociImportDocumentiTest extends TestCase
         $this->actingAs($this->admin)->post("/soci/{$socio->id}/documenti", [
             'file' => UploadedFile::fake()->create('certificato.pdf', 100, 'application/pdf'),
             'descrizione' => 'Certificato medico',
-            'data_scadenza' => now()->addYear()->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addYear()->toDateString(),
         ])->assertRedirect();
 
         $documento = DocumentoSocio::query()->where('socio_id', $socio->id)->first();

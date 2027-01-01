@@ -2,6 +2,7 @@
 
 namespace App\Services\Soci;
 
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use robertogallea\LaravelCodiceFiscale\CodiceFiscale;
@@ -58,7 +59,7 @@ class CodiceFiscaleDecoder
 
         // La libreria sceglie il secolo solo dall'anno corrente: una data
         // futura vuol dire nato nel secolo precedente
-        if ($dataNascita->isFuture()) {
+        if ($dataNascita->gt(OraItaliana::oggi())) {
             $dataNascita = $dataNascita->copy()->subYears(100);
         }
 

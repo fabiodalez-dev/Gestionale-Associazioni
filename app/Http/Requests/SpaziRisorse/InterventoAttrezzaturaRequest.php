@@ -6,6 +6,7 @@ use App\Http\Controllers\AllegatiController;
 use App\Http\Requests\Quote\RegistraPagamentoRequest;
 use App\Models\Attrezzatura;
 use App\Models\ControlloAttrezzatura;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -33,12 +34,12 @@ class InterventoAttrezzaturaRequest extends FormRequest
             'controllo_id' => ['nullable', 'uuid', Rule::exists((new ControlloAttrezzatura)->getTable(), 'id')
                 ->where('attrezzatura_id', $attrezzatura instanceof Attrezzatura ? $attrezzatura->id : null)],
             'descrizione' => ['required_without:controllo_id', 'nullable', 'string', 'max:150'],
-            'data' => ['required', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:today'],
+            'data' => ['required', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'costo' => ['nullable', 'required_with:metodo', 'numeric', $this->filled('metodo') ? 'min:0.01' : 'min:0', 'max:99999999.99'],
             'nota' => ['nullable', 'string', 'max:5000'],
             'prossima_data' => ['nullable', 'date_format:Y-m-d', 'after:data', 'before:2100-01-01'],
             'metodo' => ['nullable', Rule::in(RegistraPagamentoRequest::METODI_OFFLINE)],
-            'pagato_il' => ['nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:today'],
+            'pagato_il' => ['nullable', 'date_format:Y-m-d', 'after:2000-01-01', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'file' => ['nullable', 'file', 'mimes:'.AllegatiController::ESTENSIONI, 'max:20480'],
         ];
     }

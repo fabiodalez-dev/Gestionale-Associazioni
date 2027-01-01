@@ -10,6 +10,7 @@ use App\Services\Soci\CalcoloCodiceFiscale;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\LuoghiNascita;
 use App\Settings\ModuliSettings;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -282,7 +283,7 @@ class CalcoloCodiceFiscaleTest extends TestCase
             'cognome' => 'Rossi',
             'email' => 'luca@example.com',
             'codice_fiscale' => self::CF_MARIO,
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
         ])->assertRedirect()->assertSessionHasNoErrors()
             ->assertSessionHas('warning', fn (string $avviso) => str_contains($avviso, 'Il nome (Luca)') && ! str_contains($avviso, 'Il cognome'));
@@ -370,7 +371,7 @@ class CalcoloCodiceFiscaleTest extends TestCase
     public function test_pubblico_per_un_minorenne_mai_i_dati_del_genitore(): void
     {
         $associazione = $this->associazionePubblica();
-        $nascita = now()->subYears(10)->toDateString();
+        $nascita = OraItaliana::giorno()->subYears(10)->toDateString();
         $figlio = ['nome' => 'Luca', 'data_nascita' => $nascita] + self::MARIO;
 
         // Ospite: il nome del modulo è quello di chi si iscrive, il tutore non entra

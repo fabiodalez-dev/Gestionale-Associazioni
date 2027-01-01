@@ -3,7 +3,7 @@
 @section('title', __('Calendario eventi — ').$associazione->nome)
 
 {{-- Canonical: il mese corrente senza parametro, gli altri con ?mese=AAAA-MM --}}
-@section('canonical', $mese->format('Y-m') === now()->format('Y-m') ? route('pubblico.calendario', $associazione->slug) : route('pubblico.calendario', ['associazione' => $associazione->slug, 'mese' => $mese->format('Y-m')]))
+@section('canonical', $mese->format('Y-m') === \App\Support\OraItaliana::oggi()->format('Y-m') ? route('pubblico.calendario', $associazione->slug) : route('pubblico.calendario', ['associazione' => $associazione->slug, 'mese' => $mese->format('Y-m')]))
 
 @push('head')
     <link rel="alternate" type="text/calendar" title="{{ __('Calendario eventi — ').$associazione->nome }}" href="{{ route('pubblico.calendario.ics', $associazione->slug) }}">
@@ -13,7 +13,7 @@
     @php
         $feed = route('pubblico.calendario.ics', $associazione->slug);
         $nomiMesi = ['', __('Gennaio'), __('Febbraio'), __('Marzo'), __('Aprile'), __('Maggio'), __('Giugno'), __('Luglio'), __('Agosto'), __('Settembre'), __('Ottobre'), __('Novembre'), __('Dicembre')];
-        $oggi = now()->format('Y-m-d');
+        $oggi = \App\Support\OraItaliana::oggi()->format('Y-m-d');
     @endphp
 
     @include('pubblico._breadcrumb', ['voci' => [

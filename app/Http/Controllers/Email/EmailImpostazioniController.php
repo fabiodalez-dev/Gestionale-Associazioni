@@ -12,6 +12,7 @@ use App\Models\SmtpSetting;
 use App\Services\Email\ControlloDominioPosta;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailService;
+use App\Support\OraItaliana;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class EmailImpostazioniController extends Controller
         $stats = [
             'inviate_oggi' => EmailLog::query()
                 ->where('status', EmailLog::STATUS_SENT)
-                ->whereDate('sent_at', today())
+                ->where('sent_at', '>=', OraItaliana::mezzanotte())
                 ->count(),
             'inviate_ultima_ora' => EmailLog::query()
                 ->where('status', EmailLog::STATUS_SENT)

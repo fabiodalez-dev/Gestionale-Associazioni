@@ -4,6 +4,7 @@ namespace App\Http\Requests\Concerns;
 
 use App\Models\Associazione;
 use App\Models\DocumentoSocio;
+use App\Support\OraItaliana;
 use Illuminate\Validation\Rule;
 
 /**
@@ -27,7 +28,7 @@ trait RegoleCertificatoMedico
                 'nullable',
                 Rule::in(array_keys(DocumentoSocio::SOTTOTIPI_CERTIFICATO)),
             ],
-            'data_rilascio' => ['nullable', 'date', 'before_or_equal:today'],
+            'data_rilascio' => ['nullable', 'date', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'data_scadenza' => [
                 $asd ? 'required_if:tipo_documento,'.DocumentoSocio::TIPO_CERTIFICATO_MEDICO : 'nullable',
                 'nullable',

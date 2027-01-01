@@ -46,7 +46,7 @@
                 @forelse ($segnalati as $contatto)
                     <li class="list-group-item">
                         <strong>{{ $contatto->mittente?->nome_completo }}</strong> → {{ $contatto->destinatario?->nome_completo }}
-                        <span class="text-muted">· "{{ $contatto->oggetto }}" · segnalato il {{ $contatto->segnalato_at?->format('d/m/Y') }}</span>
+                        <span class="text-muted">· "{{ $contatto->oggetto }}" · segnalato il {{ \App\Support\OraItaliana::di($contatto->segnalato_at)?->format('d/m/Y') }}</span>
                     </li>
                 @empty
                     <li class="list-group-item text-muted">Nessuna segnalazione.</li>

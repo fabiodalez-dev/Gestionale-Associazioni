@@ -14,6 +14,7 @@ use App\Services\Membri\RegistroPresenzeService;
 use App\Services\Tessere\IdentificaSocio;
 use App\Services\Tessere\RicercaSociCheckinService;
 use App\Services\Tessere\SocioNonAmmessoException;
+use App\Support\OraItaliana;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -210,7 +211,7 @@ class PresenzeSedeController extends Controller
         ]);
 
         $sede = isset($filtri['sede_id']) ? $sedi->firstWhere('id', $filtri['sede_id']) : null;
-        $a = isset($filtri['a']) ? Carbon::parse($filtri['a']) : now();
+        $a = isset($filtri['a']) ? Carbon::parse($filtri['a']) : OraItaliana::giorno();
         $da = isset($filtri['da']) ? Carbon::parse($filtri['da']) : $a->copy()->subDays(29);
         // Al massimo un anno, per non costruire serie enormi
         if ($da->diffInDays($a) > 366) {
@@ -221,7 +222,7 @@ class PresenzeSedeController extends Controller
         $ultimi = PresenzaSede::query()
             ->with(['socio:id,nome,cognome,numero_socio', 'sede:id,nome'])
             ->when($sede !== null, fn ($q) => $q->where('sede_id', $sede?->id))
-            ->whereBetween('entrata_at', [$da->copy()->startOfDay(), $a->copy()->endOfDay()])
+            ->whereBetween('entrata_at', OraItaliana::periodo($da, $a))
             ->orderByDesc('entrata_at')
             ->limit(50)
             ->get();

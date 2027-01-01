@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { azzeraThrottle, dataUtc, emailUnica, loginAdmin, nuovaSessione, SUPER_ADMIN } from '../helpers';
+import { azzeraThrottle, giornoItaliano, emailUnica, loginAdmin, nuovaSessione, SUPER_ADMIN } from '../helpers';
 
 /** Un revisore con una data di fine vede i conti e non i soci, e trova il fascicolo. */
 
@@ -34,7 +34,7 @@ test.describe('Revisore e fascicolo dell\'esercizio', () => {
             const modulo = page.locator('form', { has: page.locator('[name="accesso_fino_al"]:visible') });
             await modulo.locator('[value="operatore"]').uncheck();
             await modulo.locator('[value="revisore"]').check();
-            await modulo.locator('[name="accesso_fino_al"]').fill(dataUtc(30));
+            await modulo.locator('[name="accesso_fino_al"]').fill(giornoItaliano(30));
             await modulo.getByRole('button', { name: 'Salva ruoli e sedi' }).click();
             await expect(page.locator('tr', { hasText: email }).getByText('Accesso fino al')).toBeVisible();
 

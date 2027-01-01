@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { azzeraThrottle, creaSocioConTessera, dataUtc, emailUnica, fixture, loginAdmin } from '../helpers';
+import { azzeraThrottle, creaSocioConTessera, giornoItaliano, emailUnica, fixture, loginAdmin } from '../helpers';
 
 /** Controlli di un bene: scadenza, intervento con uscita e file, bene fermo che non si presta. */
 
@@ -18,12 +18,12 @@ async function percorso(page: Page, nome: string): Promise<void> {
     const nuovo = controlli.locator('form[action$="/controlli"]');
     await nuovo.getByLabel('Controllo', { exact: true }).fill('Revisione');
     await nuovo.getByLabel('Ogni quanti mesi').fill('12');
-    await nuovo.getByLabel('Prossima data').fill(dataUtc(20));
+    await nuovo.getByLabel('Prossima data').fill(giornoItaliano(20));
     await nuovo.getByLabel('Fornitore').fill('Officina Verdi');
     await nuovo.getByRole('button', { name: 'Salva' }).click();
     await expect(page.getByText('Controllo aggiunto.')).toBeVisible();
     const scheda = controlli.locator('[data-controllo]', { hasText: 'Revisione' });
-    await expect(scheda).toContainText(italiana(dataUtc(20)));
+    await expect(scheda).toContainText(italiana(giornoItaliano(20)));
 
     // È nello scadenzario
     await page.goto('/scadenzario?tipo=attrezzatura');
@@ -43,7 +43,7 @@ async function percorso(page: Page, nome: string): Promise<void> {
     await fatto.locator('input[name="file"]').setInputFiles({ name: 'verbale.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
     await fatto.getByRole('button', { name: 'Registra', exact: true }).click();
     await expect(page.getByText('Intervento registrato, anche in prima nota.')).toBeVisible();
-    await expect(scheda).not.toContainText(italiana(dataUtc(20)));
+    await expect(scheda).not.toContainText(italiana(giornoItaliano(20)));
     const interventi = page.locator('#interventi');
     await expect(interventi.locator('.badge', { hasText: 'In prima nota' })).toBeVisible();
     await expect(interventi.getByText('File (1)')).toBeVisible();

@@ -13,6 +13,7 @@ use App\Models\Utente;
 use App\Models\Verbale;
 use App\Support\E2e\RotteMobile;
 use App\Support\E2e\RotteMobileDati;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -97,7 +98,7 @@ class RevisoreRassegnaTest extends TestCase
             }
             $this->app['auth']->forgetGuards();
             $this->actingAs($this->revisore->fresh())->withSession(['associazione_id' => $this->tenant->id]);
-            $guarda($metodo.' '.$rotta->uri(), (string) $rotta->getName(), $this->call($metodo, $indirizzo.($metodo === 'GET' ? '?anno='.now()->year : '')));
+            $guarda($metodo.' '.$rotta->uri(), (string) $rotta->getName(), $this->call($metodo, $indirizzo.($metodo === 'GET' ? '?anno='.OraItaliana::oggi()->year : '')));
         }
     }
 
@@ -123,12 +124,12 @@ class RevisoreRassegnaTest extends TestCase
         $socio = Socio::withoutGlobalScopes()->where('email', RotteMobileDati::SOCIO_EMAIL)->firstOrFail();
         // Dati di una persona dentro i documenti economici, riconoscibili
         Donazione::factory()->pagata()->create(['associazione_id' => $this->tenant->id, 'donatore_nome' => 'Donatrice Prova', 'donatore_email' => 'segreta@donatrice.example']);
-        FatturaEmessa::query()->create(['associazione_id' => $this->tenant->id, 'data' => now()->toDateString(), 'righe' => [], 'aliquota_iva' => 0, 'cliente' => ['nome' => 'Cliente Prova', 'indirizzo' => 'Via Segretissima 7', 'codice_fiscale' => 'SGRTSS80A41H501X']])
-            ->forceFill(['stato' => FatturaEmessa::STATO_EMESSA, 'anno' => now()->year, 'numero' => 999, 'xml' => '<x>SGRTSS80A41H501X</x>'])->saveQuietly();
+        FatturaEmessa::query()->create(['associazione_id' => $this->tenant->id, 'data' => OraItaliana::oggi()->toDateString(), 'righe' => [], 'aliquota_iva' => 0, 'cliente' => ['nome' => 'Cliente Prova', 'indirizzo' => 'Via Segretissima 7', 'codice_fiscale' => 'SGRTSS80A41H501X']])
+            ->forceFill(['stato' => FatturaEmessa::STATO_EMESSA, 'anno' => OraItaliana::oggi()->year, 'numero' => 999, 'xml' => '<x>SGRTSS80A41H501X</x>'])->saveQuietly();
         RimborsoSpese::query()->create(['associazione_id' => $this->tenant->id, 'socio_id' => $socio->id, 'descrizione' => 'Treno', 'voci' => [], 'totale' => 9, 'stato' => RimborsoSpese::STATO_APPROVATO]);
 
         Storage::fake('media_private');
-        Movimento::factory()->create(['associazione_id' => $this->tenant->id, 'data' => now()->toDateString()])
+        Movimento::factory()->create(['associazione_id' => $this->tenant->id, 'data' => OraItaliana::oggi()->toDateString()])
             ->addMediaFromString('ricevuta')->usingFileName('ricevuta.txt')->toMediaCollection(Verbale::COLLEZIONE_ALLEGATI);
 
         $vietati = ['segreta@donatrice.example', 'Via Segretissima 7', 'SGRTSS80A41H501X'];

@@ -7,6 +7,7 @@ use App\Models\DichiarazioneInteressi;
 use App\Models\Socio;
 use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\ConflittoNonValidoException;
+use App\Support\OraItaliana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -26,7 +27,7 @@ class DichiarazioneInteressiController extends Controller
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
 
         return view('area-soci.dichiarazione-interessi', [
             'socio' => $socio,
@@ -45,7 +46,7 @@ class DichiarazioneInteressiController extends Controller
         ]);
 
         try {
-            $this->conflitti->dichiara($request->user('socio'), (int) now()->year, (bool) ($dati['nessun_conflitto'] ?? false), $dati['interessi'] ?? null);
+            $this->conflitti->dichiara($request->user('socio'), (int) OraItaliana::oggi()->year, (bool) ($dati['nessun_conflitto'] ?? false), $dati['interessi'] ?? null);
         } catch (ConflittoNonValidoException $e) {
             return redirect()->route('area-soci.dichiarazione-interessi')->withInput()->with('error', $e->getMessage());
         }

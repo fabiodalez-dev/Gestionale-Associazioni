@@ -30,7 +30,7 @@
                     <li class="list-group-item">
                         <div class="small text-muted mb-1">
                             <a href="{{ route('discussioni.show', $messaggio->discussione_id) }}">{{ $messaggio->discussione?->titolo }}</a>
-                            · {{ $messaggio->autore?->nome_completo }} · {{ $messaggio->created_at?->format('d/m/Y H:i') }}
+                            · {{ $messaggio->autore?->nome_completo }} · {{ \App\Support\OraItaliana::di($messaggio->created_at)?->format('d/m/Y H:i') }}
                         </div>
                         <div class="mb-2">{!! $messaggio->testoHtml() !!}</div>
                         <div class="small text-muted mb-2">
@@ -63,7 +63,7 @@
                         <a href="{{ route('discussioni.show', $discussione) }}" class="text-decoration-none">
                             @if ($discussione->chiusa)<i class="bi bi-lock me-1"></i>@endif{{ $discussione->titolo }}
                         </a>
-                        <span class="small text-muted text-nowrap">{{ $discussione->spazio?->nome }} · {{ $discussione->ultima_attivita_at?->format('d/m H:i') }}</span>
+                        <span class="small text-muted text-nowrap">{{ $discussione->spazio?->nome }} · {{ \App\Support\OraItaliana::di($discussione->ultima_attivita_at)?->format('d/m H:i') }}</span>
                     </li>
                 @empty
                     <li class="list-group-item text-muted">Nessuna discussione.</li>

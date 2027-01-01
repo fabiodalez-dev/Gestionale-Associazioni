@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { azzeraThrottle, dataUtc, loginAdmin } from '../helpers';
+import { azzeraThrottle, giornoItaliano, loginAdmin } from '../helpers';
 
 /** La previsione parte dal saldo dei conti, segue il periodo scelto e segnala la soglia. */
 
@@ -15,7 +15,7 @@ test.describe('Previsione di cassa', () => {
             await page.locator('#nome').fill(`Banca ${prova}`);
             await page.locator('#tipo').selectOption('banca');
             await page.locator('#saldo_iniziale').fill('1000');
-            await page.locator('#saldo_dal').fill(dataUtc(-1));
+            await page.locator('#saldo_dal').fill(giornoItaliano(-1));
             await page.getByRole('button', { name: 'Aggiungi conto' }).click();
             await expect(page.getByText('Conto aggiunto.')).toBeVisible();
 
@@ -23,7 +23,7 @@ test.describe('Previsione di cassa', () => {
             await page.locator('#descrizione').fill(`Affitto ${prova}`);
             await page.locator('#importo').fill('77.70');
             await page.locator('#categoria_id').selectOption({ label: 'Utenze e affitti' });
-            await page.locator('#prossima').fill(dataUtc(35));
+            await page.locator('#prossima').fill(giornoItaliano(35));
             await page.getByRole('button', { name: 'Aggiungi', exact: true }).click();
             await expect(page.getByText('Movimento ricorrente aggiunto.')).toBeVisible();
 

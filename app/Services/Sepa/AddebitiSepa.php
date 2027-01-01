@@ -18,6 +18,7 @@ use App\Services\Pagamenti\QuotaGiaPagataException;
 use App\Services\Quote\AttivitaPagate;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Verifica\DocumentoVerificaService;
+use App\Support\OraItaliana;
 use App\Support\ScorporoIva;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -125,7 +126,7 @@ class AddebitiSepa
                 $avvisi[] = $avviso;
             }
         }
-        $distinta->update(['esito_il' => now()->toDateString()]);
+        $distinta->update(['esito_il' => OraItaliana::oggi()->toDateString()]);
 
         return $avvisi;
     }

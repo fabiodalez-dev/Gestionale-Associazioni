@@ -206,7 +206,7 @@ class ProtocolloController extends Controller
             'precedente' => ['nullable', 'string', 'max:20', function (string $campo, mixed $valore, Closure $fail) use ($di): void {
                 $trovata = $this->precedente((string) $valore);
                 if ($trovata === null) {
-                    $fail('Non c\'è una registrazione con questo numero: scrivilo come 0012/'.now()->year.'.');
+                    $fail('Non c\'è una registrazione con questo numero: scrivilo come 0012/'.OraItaliana::oggi()->year.'.');
                 } elseif ($di !== null && [$trovata->anno, $trovata->numero] >= [$di->anno, $di->numero]) {
                     // Così non si creano catene che tornano al punto di partenza
                     $fail('Si può rispondere solo a una registrazione precedente.');
@@ -250,7 +250,7 @@ class ProtocolloController extends Controller
 
     private function anno(Request $request): int
     {
-        return min(max((int) $request->query('anno', (string) now()->year), 2000), now()->year);
+        return min(max((int) $request->query('anno', (string) OraItaliana::oggi()->year), 2000), OraItaliana::oggi()->year);
     }
 
     private function associazione(): Associazione

@@ -6,6 +6,7 @@ use App\Models\Donazione;
 use App\Models\Ricevuta;
 use App\Services\Email\TenantNotificationMailer;
 use App\Services\Pagamenti\RicevutaService;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -37,7 +38,7 @@ class RicevutaDonazioneNotification extends Notification implements ShouldQueue
         $associazione = $this->donazione->associazione;
         $nomeAssociazione = $associazione->nome ?? 'la nostra associazione';
         $importo = number_format((float) $this->donazione->importo, 2, ',', '.');
-        $data = ($this->donazione->pagata_at ?? $this->donazione->created_at)?->format('d/m/Y') ?? now()->format('d/m/Y');
+        $data = OraItaliana::di($this->donazione->pagata_at ?? $this->donazione->created_at ?? now())->format('d/m/Y');
 
         $ricevuta = Ricevuta::allTenants()->where('donazione_id', $this->donazione->id)->first();
         $pdf = $ricevuta === null ? null : $this->pdf($ricevuta);

@@ -27,6 +27,7 @@ use App\Models\TipoAbilitazione;
 use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -312,33 +313,33 @@ class CalendarioPersonaleTest extends TestCase
         $socioNominato = Socio::factory()->create([
             'associazione_id' => $this->associazione->id, 'nome' => 'Zenobia', 'cognome' => 'Quartararo',
         ]);
-        $scadenzaQuote = now()->addDays(20)->toDateString();
+        $scadenzaQuote = OraItaliana::giorno()->addDays(20)->toDateString();
         Quota::factory()->count(2)->create([
             'associazione_id' => $this->associazione->id, 'socio_id' => $socioNominato->id,
             'importo' => 987.65, 'data_scadenza' => $scadenzaQuote,
         ]);
-        Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioNominato->id, 'data_scadenza' => now()->addDays(30)->toDateString()]);
+        Quota::factory()->pagata()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioNominato->id, 'data_scadenza' => OraItaliana::giorno()->addDays(30)->toDateString()]);
 
         Scadenza::create([
             'associazione_id' => $this->associazione->id, 'titolo' => 'Rinnovo polizza',
-            'data_scadenza' => now()->addDays(5)->toDateString(), 'stato' => Scadenza::STATO_ATTIVA,
+            'data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString(), 'stato' => Scadenza::STATO_ATTIVA,
             'tipo_scadenza' => 'Altro', 'priorita' => 'Media',
         ]);
         Scadenza::create([
             'associazione_id' => $this->associazione->id, 'titolo' => 'Scadenza chiusa',
-            'data_scadenza' => now()->addDays(6)->toDateString(), 'stato' => Scadenza::STATO_COMPLETATA,
+            'data_scadenza' => OraItaliana::giorno()->addDays(6)->toDateString(), 'stato' => Scadenza::STATO_COMPLETATA,
             'tipo_scadenza' => 'Altro', 'priorita' => 'Media',
         ]);
 
         $adempimento = Adempimento::factory()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bilancio annuale', 'mese_scadenza' => 12, 'attivo' => true]);
         AdempimentoAnno::factory()->create([
             'associazione_id' => $this->associazione->id, 'adempimento_id' => $adempimento->id,
-            'anno' => now()->year, 'completato_at' => now(),
+            'anno' => OraItaliana::oggi()->year, 'completato_at' => now(),
         ]);
 
         Carica::factory()->create([
             'associazione_id' => $this->associazione->id, 'socio_id' => $socioNominato->id,
-            'ruolo' => 'Tesoriere', 'inizio' => now()->subYear()->toDateString(), 'fine' => now()->addMonths(2)->toDateString(),
+            'ruolo' => 'Tesoriere', 'inizio' => OraItaliana::giorno()->subYear()->toDateString(), 'fine' => OraItaliana::giorno()->addMonths(2)->toDateString(),
         ]);
         Riunione::factory()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Direttivo di dicembre']);
 
@@ -357,7 +358,7 @@ class CalendarioPersonaleTest extends TestCase
 
         // Adempimento completato quest'anno: compare solo per l'anno prossimo
         $this->assertSame(1, substr_count($testo, 'Adempimento: Bilancio annuale'));
-        $this->assertStringContainsString('UID:adempimento-'.$adempimento->id.'-'.(now()->year + 1), $testo);
+        $this->assertStringContainsString('UID:adempimento-'.$adempimento->id.'-'.(OraItaliana::oggi()->year + 1), $testo);
 
         // Nessun importo né nome nelle SUMMARY
         foreach (array_filter($righe, fn ($r) => str_starts_with($r, 'SUMMARY:')) as $summary) {
@@ -372,18 +373,18 @@ class CalendarioPersonaleTest extends TestCase
     /** @param  array<string, mixed>  $dati */
     private function protocolla(Associazione $associazione, string $scadenza, array $dati = []): RegistrazioneProtocollo
     {
-        return RegistrazioneProtocollo::registra($associazione->id, $dati + ['verso' => 'entrata', 'mezzo' => 'pec', 'data' => now()->toDateString(), 'corrispondente' => 'Quartararo Zenobia', 'oggetto' => 'Richiesta riservata', 'scadenza_il' => $scadenza]);
+        return RegistrazioneProtocollo::registra($associazione->id, $dati + ['verso' => 'entrata', 'mezzo' => 'pec', 'data' => OraItaliana::oggi()->toDateString(), 'corrispondente' => 'Quartararo Zenobia', 'oggetto' => 'Richiesta riservata', 'scadenza_il' => $scadenza]);
     }
 
     public function test_feed_staff_conta_le_scadenze_dei_moduli_senza_dettagli(): void
     {
         $admin = $this->staff('admin_associazione');
-        [$giorno, $altro] = [now()->addDays(9)->toDateString(), now()->addDays(10)->toDateString()];
+        [$giorno, $altro] = [OraItaliana::giorno()->addDays(9)->toDateString(), OraItaliana::giorno()->addDays(10)->toDateString()];
         $this->protocolla($this->associazione, $giorno);
         $this->protocolla($this->associazione, $giorno);
         $this->protocolla($this->associazione, $altro);
         // Fuori dal periodo: oltre un anno
-        $this->protocolla($this->associazione, now()->addDays(400)->toDateString());
+        $this->protocolla($this->associazione, OraItaliana::giorno()->addDays(400)->toDateString());
         Bando::query()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Bando nominato', 'ente' => 'Ente riservato', 'stato' => 'vinto', 'importo_assegnato' => 4321, 'rendiconto_entro' => $giorno]);
 
         $token = CalendarioFeedToken::genera($admin, $this->associazione->id);
@@ -403,10 +404,10 @@ class CalendarioPersonaleTest extends TestCase
         // Il collegamento apre lo scadenzario su quel modulo e quel giorno, dove i dettagli ci sono
         $url = route('scadenzario.index', ['tipo' => 'protocollo', 'dal' => $giorno, 'al' => $giorno]);
         $this->assertStringContainsString($url, $testo);
-        $this->actingAs($admin)->get($url)->assertOk()->assertSee('0001/'.now()->year)->assertSee('0002/'.now()->year)->assertDontSee('0003/'.now()->year);
+        $this->actingAs($admin)->get($url)->assertOk()->assertSee('0001/'.OraItaliana::oggi()->year)->assertSee('0002/'.OraItaliana::oggi()->year)->assertDontSee('0003/'.OraItaliana::oggi()->year);
 
         // L'identificativo non cambia quando cambia il numero: il calendario aggiorna la voce invece di doppiarla
-        RegistrazioneProtocollo::query()->withoutGlobalScopes()->whereDate('scadenza_il', $giorno)->first()->update(['evasa_il' => now()->toDateString()]);
+        RegistrazioneProtocollo::query()->withoutGlobalScopes()->whereDate('scadenza_il', $giorno)->first()->update(['evasa_il' => OraItaliana::oggi()->toDateString()]);
         $dopo = implode("\n", $this->righe($this->feed($token)->getContent()));
         $this->assertStringNotContainsString('Protocollo: 2 scadenze', $dopo);
         $this->assertStringContainsString('UID:fonte-protocollo-'.$this->associazione->id.'-'.str_replace('-', '', $giorno).'@', $dopo);
@@ -415,7 +416,7 @@ class CalendarioPersonaleTest extends TestCase
     public function test_feed_staff_le_scadenze_dei_moduli_seguono_permessi_e_associazione(): void
     {
         $altra = Associazione::factory()->create(['attiva' => true]);
-        $giorno = now()->addDays(9)->toDateString();
+        $giorno = OraItaliana::giorno()->addDays(9)->toDateString();
         $this->protocolla($this->associazione, $giorno);
         $this->protocolla($altra, $giorno);
         $this->protocolla($altra, $giorno);
@@ -447,7 +448,7 @@ class CalendarioPersonaleTest extends TestCase
         $tipo = TipoAbilitazione::query()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Primo soccorso', 'riservata' => false]);
         foreach ([$padova, $vicenza] as $sede) {
             $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $sede->id, 'stato' => Socio::STATO_ATTIVO]);
-            Abilitazione::query()->create(['associazione_id' => $this->associazione->id, 'tipo_id' => $tipo->id, 'socio_id' => $socio->id, 'registrata_da' => 'Segreteria', 'conseguita_il' => now()->subYear()->toDateString(), 'scade_il' => now()->addDays(12)->toDateString()]);
+            Abilitazione::query()->create(['associazione_id' => $this->associazione->id, 'tipo_id' => $tipo->id, 'socio_id' => $socio->id, 'registrata_da' => 'Segreteria', 'conseguita_il' => OraItaliana::giorno()->subYear()->toDateString(), 'scade_il' => OraItaliana::giorno()->addDays(12)->toDateString()]);
         }
 
         $dellaSede = $this->feed(CalendarioFeedToken::genera($responsabile, $this->associazione->id))->assertOk()->getContent();
@@ -462,7 +463,7 @@ class CalendarioPersonaleTest extends TestCase
         $altraSede = Sede::create(['associazione_id' => $this->associazione->id, 'nome' => 'Vicenza']);
         $this->socio->update(['sede_id' => $sede->id, 'cognome' => 'Quartararo']);
         $lontano = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $altraSede->id]);
-        $giorno = now()->addDays(3)->toDateString();
+        $giorno = OraItaliana::giorno()->addDays(3)->toDateString();
         $prendi = fn (Socio $socio, string $ora, array $dati = []) => Appuntamento::query()->create($dati + ['associazione_id' => $this->associazione->id, 'sede_id' => $socio->sede_id, 'socio_id' => $socio->id, 'inizio' => "{$giorno} {$ora}:00", 'fine' => "{$giorno} {$ora}:30", 'motivo' => 'Motivo riservato']);
         $primo = $prendi($this->socio, '09');
         $prendi($this->socio, '10', ['disdetto_il' => now()]);
@@ -495,7 +496,7 @@ class CalendarioPersonaleTest extends TestCase
     public function test_senza_permesso_sulle_quote_la_sezione_non_compare(): void
     {
         $volontario = $this->staff('volontario');
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'data_scadenza' => now()->addDays(3)->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'data_scadenza' => OraItaliana::giorno()->addDays(3)->toDateString()]);
         Riunione::factory()->create(['associazione_id' => $this->associazione->id, 'titolo' => 'Direttivo riservato']);
 
         $token = CalendarioFeedToken::genera($volontario, $this->associazione->id);
@@ -517,9 +518,9 @@ class CalendarioPersonaleTest extends TestCase
 
         $socioPadova = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $padova->id]);
         $socioVicenza = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'sede_id' => $vicenza->id]);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioPadova->id, 'data_scadenza' => now()->addDays(4)->toDateString()]);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioVicenza->id, 'data_scadenza' => now()->addDays(4)->toDateString()]);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioVicenza->id, 'data_scadenza' => now()->addDays(8)->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioPadova->id, 'data_scadenza' => OraItaliana::giorno()->addDays(4)->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioVicenza->id, 'data_scadenza' => OraItaliana::giorno()->addDays(4)->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socioVicenza->id, 'data_scadenza' => OraItaliana::giorno()->addDays(8)->toDateString()]);
 
         // Un admin loggato nello stesso browser non cambia il perimetro del feed
         $admin = $this->staff('admin_associazione');
@@ -537,7 +538,7 @@ class CalendarioPersonaleTest extends TestCase
         $admin = $this->staff('admin_associazione');
         $altra = Associazione::factory()->create();
         Riunione::factory()->create(['associazione_id' => $altra->id, 'titolo' => 'Direttivo altrui']);
-        Quota::factory()->create(['associazione_id' => $altra->id, 'data_scadenza' => now()->addDays(2)->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $altra->id, 'data_scadenza' => OraItaliana::giorno()->addDays(2)->toDateString()]);
 
         $token = CalendarioFeedToken::genera($admin, $this->associazione->id);
         $ics = $this->feed($token)->assertOk()->getContent();

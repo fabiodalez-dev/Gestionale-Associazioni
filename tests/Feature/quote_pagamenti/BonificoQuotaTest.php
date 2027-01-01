@@ -9,6 +9,7 @@ use App\Notifications\Economia\SollecitoQuotaNotification;
 use App\Services\Banca\AbbinamentoBanca;
 use App\Services\Pagamenti\BonificoQuota;
 use App\Settings\BonificoSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -84,7 +85,7 @@ class BonificoQuotaTest extends TestCase
         $mail = (new SollecitoQuotaNotification($quota->fresh()))->toMail($quota->socio);
         $this->assertStringContainsString($codice, implode(' ', $mail->introLines));
 
-        $quota->update(['data_pagamento' => today()]);
+        $quota->update(['data_pagamento' => OraItaliana::giorno()]);
         $this->assertNull($servizio->coordinate($quota));
         PaymentGatewaySetting::query()->updateOrCreate(['associazione_id' => $this->associazione->id], ['valuta' => 'CHF']);
         $this->assertNull($servizio->coordinate($this->quota('Ugo', 'Neri')));
@@ -97,7 +98,7 @@ class BonificoQuotaTest extends TestCase
         $codice = $figlia->codice_pagamento;
         $servizio = app(AbbinamentoBanca::class);
         // Il padre paga la quota della figlia; la banca spezza il codice
-        $servizio->importa([['data' => today()->toDateString(), 'importo' => 30.0, 'descrizione' => 'BONIF. DA ROSSI MARCO CAUS. '.substr($codice, 0, 5).' '.substr($codice, 5).' QUOTA']], 'estratto.csv', $this->admin);
+        $servizio->importa([['data' => OraItaliana::oggi()->toDateString(), 'importo' => 30.0, 'descrizione' => 'BONIF. DA ROSSI MARCO CAUS. '.substr($codice, 0, 5).' '.substr($codice, 5).' QUOTA']], 'estratto.csv', $this->admin);
 
         $riga = RigaBanca::query()->sole();
         $proposte = $servizio->proposte(RigaBanca::query()->get())[$riga->id];
@@ -112,7 +113,7 @@ class BonificoQuotaTest extends TestCase
     {
         $quota = $this->quota('Giulia', 'Verdi');
         $servizio = app(AbbinamentoBanca::class);
-        $servizio->importa([['data' => today()->toDateString(), 'importo' => 25.0, 'descrizione' => $quota->codice_pagamento]], 'estratto.csv', $this->admin);
+        $servizio->importa([['data' => OraItaliana::oggi()->toDateString(), 'importo' => 25.0, 'descrizione' => $quota->codice_pagamento]], 'estratto.csv', $this->admin);
         $this->assertSame(0, $servizio->abbinaSicure($this->admin));
         $this->assertFalse($quota->fresh()->isPagata());
     }
@@ -121,10 +122,10 @@ class BonificoQuotaTest extends TestCase
     {
         $pagata = $this->quota('Marco', 'Rossi', ['anno' => 2025]);
         $aperta = $this->creaQuota($pagata->socio, ['anno' => 2026, 'importo' => '30.00']);
-        $pagata->update(['data_pagamento' => today()]);
+        $pagata->update(['data_pagamento' => OraItaliana::giorno()]);
         $servizio = app(AbbinamentoBanca::class);
         // Paga due volte la quota vecchia: quella nuova si propone, ma decide una persona
-        $servizio->importa([['data' => today()->toDateString(), 'importo' => 30.0, 'descrizione' => 'BONIFICO ROSSI MARCO '.$pagata->codice_pagamento]], 'estratto.csv', $this->admin);
+        $servizio->importa([['data' => OraItaliana::oggi()->toDateString(), 'importo' => 30.0, 'descrizione' => 'BONIFICO ROSSI MARCO '.$pagata->codice_pagamento]], 'estratto.csv', $this->admin);
         $proposte = collect($servizio->proposte(RigaBanca::query()->get())[RigaBanca::query()->sole()->id]);
         $this->assertFalse($proposte->firstWhere('valore', 'quota:'.$aperta->id)['sicura']);
         $this->assertSame(0, $servizio->abbinaSicure($this->admin));

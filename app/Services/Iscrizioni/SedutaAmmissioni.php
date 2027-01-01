@@ -10,6 +10,7 @@ use App\Models\Utente;
 use App\Models\VotazioneRiunione;
 use App\Services\Struttura\ConflittiService;
 use App\Support\LockNominato;
+use App\Support\OraItaliana;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -251,7 +252,7 @@ class SedutaAmmissioni
         return $seduta->candidati()
             ->with(['richiesta.socio' => fn ($q) => $q->withoutGlobalScopes(), 'richiesta.socio.tipoSocio'])
             ->get()
-            ->sortBy(fn (CandidatoSeduta $c): string => $c->richiesta?->dataDomanda()?->toDateString().$c->richiesta?->created_at?->format(' H:i:s').$c->id)->values();
+            ->sortBy(fn (CandidatoSeduta $c): string => $c->richiesta?->dataDomanda()?->toDateString().OraItaliana::di($c->richiesta?->created_at)?->format(' H:i:s').$c->id)->values();
     }
 
     /** Nomi per il testo della delibera: gli ammessi, o tutti finché non si è deciso. Null senza seduta. */

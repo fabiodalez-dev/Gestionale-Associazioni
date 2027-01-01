@@ -643,7 +643,7 @@ class Percorso04_EventiVitaSocialeTest extends TestCase
         $this->comeOspite()->get($urlChiara)
             ->assertOk()
             ->assertSee('Biglietto già utilizzato')
-            ->assertSee('20:30');
+            ->assertSee('22:30');
 
         // Davide si presenta al concerto con il biglietto del laboratorio di domani
         $this->comeAdmin()
@@ -666,7 +666,7 @@ class Percorso04_EventiVitaSocialeTest extends TestCase
         $this->get(route('eventi.presenze.index', $concerto))
             ->assertOk()
             ->assertSee($bigliettoChiara->codice)
-            ->assertSee('23/05/2026 20:30');
+            ->assertSee('23/05/2026 22:30');
     }
 
     // ------------------------------------------------------------------
@@ -755,7 +755,7 @@ class Percorso04_EventiVitaSocialeTest extends TestCase
         $this->assertNull($bigliettoTommaso->fresh()->checkin_at);
 
         // La pagina riporta presenti e assenti
-        $presenze = $this->get(route('eventi.presenze.index', $evento))->assertOk()->assertSee('23/05/2026 21:10');
+        $presenze = $this->get(route('eventi.presenze.index', $evento))->assertOk()->assertSee('23/05/2026 23:10');
         $elenco = $presenze->viewData('prenotazioni');
         $this->assertCount(2, $elenco);
         $this->assertSame(1, $elenco->filter(fn (Prenotazione $p) => $p->checkin_at !== null)->count());

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associazione;
 use App\Models\EmailQueue;
 use App\Services\Email\EmailService;
+use App\Support\OraItaliana;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +32,7 @@ class EmailCodaController extends Controller
             'failed' => (int) ($byStatus[EmailQueue::STATUS_FAILED] ?? 0),
             'inviate_oggi' => EmailQueue::query()
                 ->where('status', EmailQueue::STATUS_SENT)
-                ->whereDate('sent_at', today())
+                ->where('sent_at', '>=', OraItaliana::mezzanotte())
                 ->count(),
         ];
 

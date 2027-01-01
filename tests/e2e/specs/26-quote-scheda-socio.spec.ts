@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { azzeraThrottle, dataUtc, emailUnica, fixture, loginAdmin } from '../helpers';
+import { azzeraThrottle, giornoItaliano, emailUnica, fixture, loginAdmin } from '../helpers';
 
 /** Le quote si gestiscono dalla scheda del socio, senza uscirne (#178). */
 
@@ -19,7 +19,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await expect(finestra.locator('#socioSearch')).not.toHaveValue('');
     await expect(finestra.locator('#socioErrore')).toBeHidden();
     await finestra.locator('#quotaImporto').fill('37.50');
-    await finestra.locator('#quotaScadenza').fill(dataUtc(90));
+    await finestra.locator('#quotaScadenza').fill(giornoItaliano(90));
     await finestra.getByRole('button', { name: 'Salva' }).click();
     await expect(page).toHaveURL(TAB);
     await expect(page.getByText('Quota creata.')).toBeVisible();
@@ -60,7 +60,7 @@ test.describe('Quote nella scheda del socio', () => {
         await expect(finestra.locator('#socioSearch')).toBeVisible();
         await expect(finestra.locator('#socioErrore')).toBeHidden();
         await finestra.locator('#quotaImporto').fill('10');
-        await finestra.locator('#quotaScadenza').fill(dataUtc(30));
+        await finestra.locator('#quotaScadenza').fill(giornoItaliano(30));
         await finestra.getByRole('button', { name: 'Salva' }).click();
         await expect(finestra.locator('#socioErrore')).toBeVisible();
     });

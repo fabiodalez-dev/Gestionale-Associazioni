@@ -3,12 +3,12 @@
 namespace App\Services\Rinnovi;
 
 use App\Models\Associazione;
-use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Pdf\PdfABlocchi;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraPdfRenderer;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response;
@@ -67,7 +67,7 @@ class StampaMassivaTessereService
         return $this->pdf->rispondi(
             $blocchi(),
             $formato->vistaMassiva(),
-            'tessere_'.now()->format('Ymd_His'),
+            'tessere_'.OraItaliana::adesso()->format('Ymd_His'),
             $this->opzioniCarta($formato),
             inline: true,
         );
@@ -126,7 +126,7 @@ class StampaMassivaTessereService
             'associazione' => $associazione,
             'layout' => $formato->layout(),
             'logoImg' => app(LogoAssociazione::class)->imgPdf($associazione, $formato->stileLogo()),
-            'dataOggi' => now()->format('d/m/Y'),
+            'dataOggi' => OraItaliana::oggi()->format('d/m/Y'),
         ];
     }
 

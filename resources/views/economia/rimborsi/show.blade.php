@@ -12,8 +12,8 @@
         <a href="{{ route('rimborsi.index') }}" class="btn btn-outline-secondary">Tutti i rimborsi</a>
     </div>
 </div>
-<p>{{ $rimborso->socio?->nome_completo }}, richiesta del {{ $rimborso->created_at?->format('d/m/Y') }}. Stato: <strong>{{ ['richiesto' => 'da approvare', 'approvato' => 'approvato, da pagare', 'rifiutato' => 'rifiutato', 'pagato' => 'pagato il '.$rimborso->pagato_il?->format('d/m/Y')][$rimborso->stato] }}</strong>.
-    @if ($rimborso->deciso_il)Deciso da {{ $rimborso->deciso?->nome_completo }} il {{ $rimborso->deciso_il->format('d/m/Y') }}.@endif {{ $rimborso->motivazione }}@if ($rimborso->su_carta) Registrato dalla segreteria con il modulo firmato dal volontario.@endif</p>
+<p>{{ $rimborso->socio?->nome_completo }}, richiesta del {{ \App\Support\OraItaliana::di($rimborso->created_at)?->format('d/m/Y') }}. Stato: <strong>{{ ['richiesto' => 'da approvare', 'approvato' => 'approvato, da pagare', 'rifiutato' => 'rifiutato', 'pagato' => 'pagato il '.$rimborso->pagato_il?->format('d/m/Y')][$rimborso->stato] }}</strong>.
+    @if ($rimborso->deciso_il)Deciso da {{ $rimborso->deciso?->nome_completo }} il {{ \App\Support\OraItaliana::di($rimborso->deciso_il)?->format('d/m/Y') }}.@endif {{ $rimborso->motivazione }}@if ($rimborso->su_carta) Registrato dalla segreteria con il modulo firmato dal volontario.@endif</p>
 <div class="table-responsive"><table class="table align-middle">
     <thead><tr><th>Data</th><th>Spesa</th><th>Prova</th><th class="text-end">Importo</th></tr></thead>
     <tbody>
@@ -52,7 +52,7 @@
         @if ($rimborso->stato === 'approvato' && ! $distinta)
             <form method="POST" action="{{ route('rimborsi.paga', $rimborso) }}" class="row g-2 align-items-end">
                 @csrf
-                <div class="col-6 col-md-3"><label class="form-label" for="data">Pagato il</label><input type="date" class="form-control" id="data" name="data" required value="{{ today()->toDateString() }}"></div>
+                <div class="col-6 col-md-3"><label class="form-label" for="data">Pagato il</label><input type="date" class="form-control" id="data" name="data" required value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}"></div>
                 <div class="col-6 col-md-3"><label class="form-label" for="metodo">Metodo</label><select class="form-select" id="metodo" name="metodo">@foreach (\App\Http\Controllers\Economia\RimborsoSpeseController::METODI as $codice => $nome)<option value="{{ $codice }}">{{ $nome }}</option>@endforeach</select></div>
                 <div class="col-auto"><button type="submit" class="btn btn-primary">Registra pagamento</button></div>
             </form>

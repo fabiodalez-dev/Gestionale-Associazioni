@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -65,7 +66,7 @@ class Beneficiario extends Model
     {
         $this->forceFill([
             'dati' => null, 'token' => null, 'informativa_il' => null,
-            'chiuso_il' => $this->chiuso_il ?? today(), 'ridotto_il' => now(),
+            'chiuso_il' => $this->chiuso_il ?? OraItaliana::giorno(), 'ridotto_il' => now(),
         ])->save();
     }
 }

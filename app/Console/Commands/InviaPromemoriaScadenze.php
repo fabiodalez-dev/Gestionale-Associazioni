@@ -7,8 +7,8 @@ use App\Models\Utente;
 use App\Notifications\PromemoriaScadenzaNotification;
 use App\Services\Adempimenti\PromemoriaProtocollo;
 use App\Services\SpaziRisorse\ControlliAttrezzatura;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -30,7 +30,7 @@ class InviaPromemoriaScadenze extends Command
 
     public function handle(ControlliAttrezzatura $controlli, PromemoriaProtocollo $protocollo): int
     {
-        $oggi = Carbon::today();
+        $oggi = OraItaliana::giorno();
         $inviate = 0;
 
         Scadenza::allTenants()

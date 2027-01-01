@@ -39,6 +39,7 @@ use App\Services\Comunicazione\CompleanniService;
 use App\Services\Email\DefaultEmailTemplates;
 use App\Services\Email\EmailService;
 use App\Services\Email\TenantMailer;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -221,7 +222,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         return array_merge([
             'titolo' => 'Rinnovo polizza RC',
             'descrizione' => 'Polizza responsabilità civile verso terzi',
-            'data_scadenza' => now()->addDays(10)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(10)->toDateString(),
             'tipo_scadenza' => 'Generale',
             'priorita' => 'Alta',
             'stato' => Scadenza::STATO_ATTIVA,
@@ -278,7 +279,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
             'cognome' => 'Rossi',
             'email' => 'mario.rossi@example.com',
             'data_nascita' => '1985-12-10',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'telefono' => '3331234567',
             'privacy_consenso' => '1',
@@ -389,8 +390,8 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $presidente = $this->creaSocio(['nome' => 'Giorgio', 'cognome' => 'Mancini']);
         $estraneo = $this->creaSocio(['nome' => 'Intruso', 'cognome' => 'Esterno'], $this->altraAssociazione);
 
-        $inizio = now()->subYear()->toDateString();
-        $fine = now()->addDays(60)->toDateString();
+        $inizio = OraItaliana::giorno()->subYear()->toDateString();
+        $fine = OraItaliana::giorno()->addDays(60)->toDateString();
 
         $this->comeAdmin()->post(route('organi-sociali.store'), [
             'socio_id' => $presidente->id,
@@ -413,7 +414,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $this->assertTrue(collect($indice->viewData('inScadenza'))->contains(fn (Carica $c) => $c->is($carica)));
 
         // Modifica di ruolo e fine mandato
-        $nuovaFine = now()->addDays(45)->toDateString();
+        $nuovaFine = OraItaliana::giorno()->addDays(45)->toDateString();
         $this->comeAdmin()->put(route('organi-sociali.update', $carica), [
             'socio_id' => $presidente->id,
             'ruolo' => 'Vicepresidente',
@@ -444,7 +445,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
             'socio_id' => $presidente->id,
             'ruolo' => 'Tesoriere',
             'inizio' => $inizio,
-            'fine' => now()->subYears(2)->toDateString(),
+            'fine' => OraItaliana::giorno()->subYears(2)->toDateString(),
         ])->assertSessionHasErrors('fine');
         $this->assertSame(1, Carica::query()->count());
 
@@ -540,9 +541,9 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $adminAltrui = $this->creaAdminDi($this->altraAssociazione);
 
         Carica::factory()->create(['socio_id' => $presidente->id, 'ruolo' => 'Presidente']);
-        Carica::factory()->create(['socio_id' => $segretaria->id, 'ruolo' => 'Segretario', 'fine' => now()->addMonths(6)->toDateString()]);
+        Carica::factory()->create(['socio_id' => $segretaria->id, 'ruolo' => 'Segretario', 'fine' => OraItaliana::giorno()->addMonths(6)->toDateString()]);
         Carica::factory()->create(['socio_id' => $cestinato->id, 'ruolo' => 'Consigliere']);
-        Carica::factory()->create(['socio_id' => $exTesoriere->id, 'ruolo' => 'Tesoriere', 'inizio' => now()->subYears(3)->toDateString(), 'fine' => now()->subMonth()->toDateString()]);
+        Carica::factory()->create(['socio_id' => $exTesoriere->id, 'ruolo' => 'Tesoriere', 'inizio' => OraItaliana::giorno()->subYears(3)->toDateString(), 'fine' => OraItaliana::giorno()->subMonth()->toDateString()]);
         Carica::factory()->create(['socio_id' => $altroPresidente->id, 'ruolo' => 'Presidente']);
         $cestinato->delete();
 
@@ -1005,7 +1006,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
 
         $socio = $this->creaSocio(['nome' => 'Marta', 'cognome' => 'Atleta']);
         $socioAltrui = $this->creaSocio([], $this->altraAssociazione);
-        $scadenza = now()->addDays(30)->toDateString();
+        $scadenza = OraItaliana::giorno()->addDays(30)->toDateString();
 
         $this->comeAdmin()->post(route('documenti-socio.store'), [
             'socio_id' => $socio->id,
@@ -1075,7 +1076,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $this->assertSame($tesoriere->id, $scadenza->assegnato_a);
         $this->assertSame('Alta', $scadenza->priorita);
         $this->assertSame(7, $scadenza->promemoria_giorni);
-        $this->assertSame(now()->addDays(10)->toDateString(), $scadenza->data_scadenza->toDateString());
+        $this->assertSame(OraItaliana::giorno()->addDays(10)->toDateString(), $scadenza->data_scadenza->toDateString());
 
         // Lo scheduler aveva già mandato il promemoria
         $scadenza->forceFill(['promemoria_inviato_at' => now()->subDay()])->save();
@@ -1093,7 +1094,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         // Riattivazione dalla modifica
         $this->comeAdmin()->put(route('scadenze.update', $scadenza), $this->datiScadenza([
             'assegnato_a' => $tesoriere->id,
-            'data_scadenza' => now()->addDays(20)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(20)->toDateString(),
             'stato' => Scadenza::STATO_ATTIVA,
         ]))->assertRedirect(route('scadenze.index'));
 
@@ -1102,7 +1103,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $this->assertNull($scadenza->completata_da);
         $this->assertNull($scadenza->completata_at);
         $this->assertNull($scadenza->promemoria_inviato_at);
-        $this->assertSame(now()->addDays(20)->toDateString(), $scadenza->data_scadenza->toDateString());
+        $this->assertSame(OraItaliana::giorno()->addDays(20)->toDateString(), $scadenza->data_scadenza->toDateString());
 
         // Assegnatario di un altro tenant: rifiutato, assegnazione invariata
         $this->comeAdmin()
@@ -1113,7 +1114,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
 
         // Assegnatario svuotato dal form → NULL
         $this->comeAdmin()->put(route('scadenze.update', $scadenza), $this->datiScadenza([
-            'data_scadenza' => now()->addDays(20)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->addDays(20)->toDateString(),
         ]))->assertSessionHasNoErrors();
         $this->assertNull($scadenza->fresh()->assegnato_a);
 
@@ -1562,7 +1563,7 @@ class Flussi04_GovernanceComunicazioneFlussiTest extends TestCase
         $this->comeAdmin()->put(route('sondaggi.update', $sondaggio), [
             'domanda' => 'Quale menù scegliamo per la cena sociale?',
             'opzioni_testo' => "Pesce\nCarne\nVegetariano",
-            'aperto_dal' => now()->format('Y-m-d\TH:i'),
+            'aperto_dal' => OraItaliana::adesso()->format('Y-m-d\TH:i'),
             'aperto_al' => now()->subDays(2)->format('Y-m-d\TH:i'),
         ])->assertSessionHasErrors('aperto_al');
 

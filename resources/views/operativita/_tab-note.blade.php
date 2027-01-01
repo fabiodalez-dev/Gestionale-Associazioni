@@ -49,7 +49,7 @@
                         @endif
                         <span style="white-space: pre-line">{{ $nota->testo }}</span>
                         <div class="text-muted small mt-1">
-                            {{ $nota->created_at?->format('d/m/Y H:i') }}
+                            {{ \App\Support\OraItaliana::di($nota->created_at)?->format('d/m/Y H:i') }}
                             — {{ $nota->nomeAutore() ?? $nota->autore?->email ?? 'Utente eliminato' }}
                         </div>
                     </div>

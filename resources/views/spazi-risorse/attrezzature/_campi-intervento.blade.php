@@ -13,7 +13,7 @@
     @endif
     <div class="col-6 col-md-3">
         <label class="form-label" for="{{ $modulo }}-data">Fatto il</label>
-        <input type="date" class="form-control" id="{{ $modulo }}-data" name="data" max="{{ today()->toDateString() }}" required value="{{ $vecchio('data', today()->toDateString()) }}">
+        <input type="date" class="form-control" id="{{ $modulo }}-data" name="data" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" required value="{{ $vecchio('data', \App\Support\OraItaliana::oggi()->toDateString()) }}">
     </div>
     <div class="col-6 col-md-3">
         <label class="form-label" for="{{ $modulo }}-costo">Costo (€)</label>
@@ -47,7 +47,7 @@
         </div>
         <div class="col-6 col-md-3">
             <label class="form-label" for="{{ $modulo }}-pagato">Pagato il</label>
-            <input type="date" class="form-control" id="{{ $modulo }}-pagato" name="pagato_il" max="{{ today()->toDateString() }}" value="{{ $vecchio('pagato_il') }}" aria-describedby="{{ $modulo }}-pagato-aiuto">
+            <input type="date" class="form-control" id="{{ $modulo }}-pagato" name="pagato_il" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ $vecchio('pagato_il') }}" aria-describedby="{{ $modulo }}-pagato-aiuto">
             <div class="form-text" id="{{ $modulo }}-pagato-aiuto">Vuota: il giorno dell'intervento.</div>
         </div>
     @endcan

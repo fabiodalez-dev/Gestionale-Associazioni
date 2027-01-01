@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Socio;
 use App\Notifications\Quote\PagamentoQuotaNotification;
 use App\Services\Email\TenantNotificationMailer;
+use App\Support\OraItaliana;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -48,7 +49,7 @@ class LayoutEmailBrandizzatoTest extends EmailConfermeTestCase
         $this->assertStringContainsString('Apri il gestionale', $html);
         $this->assertStringContainsString('https://example.com/azione', $html);
         $this->assertStringContainsString('A presto!', $html);
-        $this->assertStringContainsString('&copy; '.now()->format('Y'), $html);
+        $this->assertStringContainsString('&copy; '.OraItaliana::oggi()->format('Y'), $html);
     }
 
     public function test_logo_presente_quando_configurato_e_fallback_pulito_senza(): void

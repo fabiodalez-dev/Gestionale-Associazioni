@@ -81,6 +81,6 @@
         </table>
     @endif
 
-    <div class="footer">Documento generato da {{ config('app.name') }} il {{ now()->format('d/m/Y') }}</div>
+    <div class="footer">Documento generato da {{ config('app.name') }} il {{ \App\Support\OraItaliana::oggi()->format('d/m/Y') }}</div>
 </body>
 </html>

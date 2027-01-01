@@ -12,6 +12,7 @@ use App\Models\PianoAbbonamento;
 use App\Models\ServizioCorso;
 use App\Models\Socio;
 use App\Models\Tutela;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class IscrizioneCorsoOnline
         $query = Corso::query()->withoutGlobalScopes()->whereNull('deleted_at')
             ->where('associazione_id', $associazione->id)
             ->where('stato', Corso::STATO_ATTIVO)
-            ->where(fn (Builder $q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', today()->toDateString()))
+            ->where(fn (Builder $q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', OraItaliana::oggi()->toDateString()))
             ->where(fn (Builder $q) => $q->where('sul_sito', true)->when(! $sito, fn (Builder $w) => $w->orWhere('iscrizioni_online', true)))
             ->orderBy('nome');
 
@@ -53,9 +54,9 @@ class IscrizioneCorsoOnline
     public function aperte(Corso $corso): bool
     {
         return $corso->iscrizioni_online && $corso->stato === Corso::STATO_ATTIVO
-            && ($corso->iscrizioni_dal === null || $corso->iscrizioni_dal->lte(today()))
-            && ($corso->iscrizioni_al === null || $corso->iscrizioni_al->gte(today()))
-            && ($corso->data_fine === null || $corso->data_fine->gte(today()));
+            && ($corso->iscrizioni_dal === null || $corso->iscrizioni_dal->lte(OraItaliana::giorno()))
+            && ($corso->iscrizioni_al === null || $corso->iscrizioni_al->gte(OraItaliana::giorno()))
+            && ($corso->data_fine === null || $corso->data_fine->gte(OraItaliana::giorno()));
     }
 
     /**
@@ -66,7 +67,7 @@ class IscrizioneCorsoOnline
     public function scheda(Corso $corso): array
     {
         $periodi = PeriodoCorso::query()->withoutGlobalScopes()->whereNull('deleted_at')
-            ->where('corso_id', $corso->id)->whereDate('data_inizio', '>=', today()->toDateString())->orderBy('data_inizio')->get();
+            ->where('corso_id', $corso->id)->whereDate('data_inizio', '>=', OraItaliana::oggi()->toDateString())->orderBy('data_inizio')->get();
 
         return [
             'piani' => PianoAbbonamento::query()->withoutGlobalScopes()->whereNull('deleted_at')
@@ -79,7 +80,7 @@ class IscrizioneCorsoOnline
             // Giorni e ore delle prossime lezioni, senza ripetizioni
             'orari' => Evento::query()->withoutGlobalScopes()->whereNull('deleted_at')->nonAnnullati()
                 ->where('corso_id', $corso->id)->where('stato_pubblicazione', Evento::STATO_PUBBLICATO)
-                ->whereBetween('data_evento', [today(), today()->addDays(28)])->orderBy('data_evento')->get(['id', 'data_evento', 'data_fine'])
+                ->whereBetween('data_evento', [OraItaliana::giorno(), OraItaliana::giorno()->addDays(28)])->orderBy('data_evento')->get(['id', 'data_evento', 'data_fine'])
                 ->map(fn (Evento $l): string => $l->data_evento->translatedFormat('l H:i').($l->data_fine ? '–'.$l->data_fine->format('H:i') : ''))
                 ->unique()->values(),
             'aperte' => $this->aperte($corso),
@@ -146,7 +147,7 @@ class IscrizioneCorsoOnline
         if ($socio->data_nascita === null) {
             throw ValidationException::withMessages(['corso' => 'Per questo corso serve la data di nascita: chiedi alla segreteria di aggiungerla.']);
         }
-        $giorno = $corso->data_inizio !== null && $corso->data_inizio->gt(today()) ? $corso->data_inizio : today();
+        $giorno = $corso->data_inizio !== null && $corso->data_inizio->gt(OraItaliana::giorno()) ? $corso->data_inizio : OraItaliana::giorno();
         $eta = (int) $socio->data_nascita->diffInYears($giorno);
         if ($eta < ($corso->eta_min ?? 0) || $eta > ($corso->eta_max ?? 200)) {
             throw ValidationException::withMessages(['corso' => 'L\'età non rientra in quella prevista dal corso.']);
@@ -174,7 +175,7 @@ class IscrizioneCorsoOnline
             ->with(['corso' => fn ($q) => $q->withoutGlobalScopes()->withTrashed()->select('id', 'nome'), 'socio' => fn ($q) => $q->withoutGlobalScopes()->select('id', 'nome', 'cognome'), 'quota' => fn ($q) => $q->withoutGlobalScopes(['associazione', 'sede'])])
             ->whereIn('socio_id', $socioIds)
             ->where('stato', '!=', IscrizioneCorso::STATO_RITIRATA)
-            ->where(fn (Builder $q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', today()->toDateString()))
+            ->where(fn (Builder $q) => $q->whereNull('data_fine')->orWhereDate('data_fine', '>=', OraItaliana::oggi()->toDateString()))
             ->orderByDesc('created_at')->get();
     }
 }

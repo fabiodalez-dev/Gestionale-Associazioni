@@ -4,7 +4,7 @@
 
 @php($euro = fn ($v) => '€ '.number_format((float) $v, 2, ',', '.'))
 @php($superati = $distinta->esito_il === null ? $addebiti->filter(fn ($a) => $a->daTogliere() !== null) : collect())
-@php($aperta = $distinta->esito_il === null && ! $distinta->addebito_il->isFuture())
+@php($aperta = $distinta->esito_il === null && ! $distinta->addebito_il->gt(\App\Support\OraItaliana::oggi()))
 
 @section('content')
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
@@ -17,7 +17,7 @@
     </div>
 </div>
 <p>{{ $addebiti->count() }} addebiti, totale {{ $distinta->totaleScritto() }}.</p>
-@if ($superati->isNotEmpty() && $distinta->addebito_il->isFuture())
+@if ($superati->isNotEmpty() && $distinta->addebito_il->gt(\App\Support\OraItaliana::oggi()))
     <div class="alert alert-warning">
         <p class="mb-1">Questi addebiti non vanno più mandati:</p>
         <ul class="mb-2">@foreach ($superati as $addebito)<li>{{ $addebito->descrizione }}: {{ $addebito->daTogliere() }}</li>@endforeach</ul>
@@ -60,7 +60,7 @@
                 <form method="POST" action="{{ route('sepa.contesta', $addebito) }}" class="row g-2 align-items-end mb-2" data-conferma="Registrare la restituzione?">
                     @csrf
                     <div class="col-12 col-md-5">{{ $addebito->descrizione }}, {{ $euro($addebito->importo) }}</div>
-                    <div class="col-auto"><label class="form-label small mb-1" for="data-{{ $addebito->id }}">Restituito il</label><input type="date" class="form-control form-control-sm" id="data-{{ $addebito->id }}" name="data" min="{{ $distinta->addebito_il->toDateString() }}" max="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}" required></div>
+                    <div class="col-auto"><label class="form-label small mb-1" for="data-{{ $addebito->id }}">Restituito il</label><input type="date" class="form-control form-control-sm" id="data-{{ $addebito->id }}" name="data" min="{{ $distinta->addebito_il->toDateString() }}" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" required></div>
                     <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-danger">Registra restituzione</button></div>
                 </form>
             @endforeach

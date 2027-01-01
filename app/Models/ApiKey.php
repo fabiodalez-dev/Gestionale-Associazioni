@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Services\ApiV1\ApiClientContext;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -135,7 +136,7 @@ class ApiKey extends Model
     public function isValida(): bool
     {
         return $this->attiva
-            && ($this->scadenza === null || $this->scadenza->gte(now()->startOfDay()));
+            && ($this->scadenza === null || $this->scadenza->gte(OraItaliana::giorno()));
     }
 
     /**

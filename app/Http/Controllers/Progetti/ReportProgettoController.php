@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\EventoPartecipante;
 use App\Models\Progetto;
 use App\Services\Progetti\ProgettoReportService;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Response;
@@ -53,6 +54,6 @@ class ReportProgettoController extends Controller
 
         $slug = Str::slug($progetto->nome) ?: 'progetto';
 
-        return $pdf->download('report-progetto-'.$slug.'-'.now()->format('Ymd').'.pdf');
+        return $pdf->download('report-progetto-'.$slug.'-'.OraItaliana::adesso()->format('Ymd').'.pdf');
     }
 }

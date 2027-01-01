@@ -22,7 +22,7 @@
     @forelse ($bilanci as $bilancio)
         <a href="{{ route('bilancio-sociale.show', $bilancio) }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
             <span class="fw-semibold">Bilancio sociale {{ $bilancio->etichetta() }}</span>
-            <span class="small text-muted">{{ $bilancio->statoLabel() }} · dati del {{ $bilancio->generato_at?->format('d/m/Y') }}</span>
+            <span class="small text-muted">{{ $bilancio->statoLabel() }} · dati del {{ \App\Support\OraItaliana::di($bilancio->generato_at)?->format('d/m/Y') }}</span>
         </a>
     @empty
         <div class="list-group-item text-muted text-center py-4">Nessun bilancio sociale. Scegli l'anno e crea il primo.</div>

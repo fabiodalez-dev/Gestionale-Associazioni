@@ -10,6 +10,7 @@ use App\Models\TesseraTemplate;
 use App\Models\TipoSocio;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\Tessere\TesseraPdfRenderer;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -29,9 +30,9 @@ class PdfStampaTest extends TessereTestCase
         $tessera = Tessera::allTenants()->where('socio_id', $socio->id)->firstOrFail();
         $response->assertRedirect(route('tessere.pdf', $tessera));
 
-        $this->assertSame((int) now()->year, $tessera->anno_validita);
+        $this->assertSame((int) OraItaliana::oggi()->year, $tessera->anno_validita);
         $this->assertSame('Attiva', $tessera->stato);
-        $this->assertSame((int) now()->year.'0001', $tessera->numero_tessera);
+        $this->assertSame((int) OraItaliana::oggi()->year.'0001', $tessera->numero_tessera);
         $this->assertNotEmpty($tessera->qr_code_url);
         $this->assertSame('Default', $tessera->template_tessera);
     }
@@ -45,7 +46,7 @@ class PdfStampaTest extends TessereTestCase
         $esistente = Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $assoc->id,
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->actingAs($admin)

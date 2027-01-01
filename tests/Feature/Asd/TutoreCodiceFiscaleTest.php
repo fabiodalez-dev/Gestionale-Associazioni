@@ -5,6 +5,7 @@ namespace Tests\Feature\Asd;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -38,8 +39,8 @@ class TutoreCodiceFiscaleTest extends TestCase
             'nome' => 'Luca',
             'cognome' => 'Giovane',
             'email' => 'luca.giovane@example.com',
-            'data_iscrizione' => now()->toDateString(),
-            'data_nascita' => now()->subYears(12)->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
+            'data_nascita' => OraItaliana::giorno()->subYears(12)->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'telefono' => '3331234567',
             'privacy_consenso' => '1',

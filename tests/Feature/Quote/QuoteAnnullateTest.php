@@ -25,6 +25,7 @@ use App\Services\Rinnovi\AperturaAnnoService;
 use App\Services\Rinnovi\CampagnaRinnoviService;
 use App\Services\Sepa\AddebitiSepa;
 use App\Settings\BonificoSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -125,9 +126,9 @@ class QuoteAnnullateTest extends TestCase
         $this->post(route('quote.annulla', $pagata), ['motivo' => 'x'])->assertSessionHas('error', 'La quota risulta pagata: non si può annullare.');
 
         $quota = $this->quota();
-        $mandato = MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'intestatario' => 'X', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M1', 'firmato_il' => today()->subMonth()]);
+        $mandato = MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'intestatario' => 'X', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M1', 'firmato_il' => OraItaliana::giorno()->subMonth()]);
         $this->put(route('sepa.impostazioni'), ['creditore' => 'DE98ZZZ09999999999', 'iban' => 'IT60X0542811101000000123456', 'versione' => 'pain.008.001.08'])->assertSessionHasNoErrors();
-        $this->post(route('sepa.store'), ['addebito_il' => today()->addDays(15)->toDateString(), 'quote' => [$quota->id]])->assertSessionHasNoErrors();
+        $this->post(route('sepa.store'), ['addebito_il' => OraItaliana::giorno()->addDays(15)->toDateString(), 'quote' => [$quota->id]])->assertSessionHasNoErrors();
         $this->assertSame([1, $mandato->id], [DistintaSepa::query()->count(), AddebitoSepa::query()->sole()->mandato_id]);
         $this->post(route('quote.annulla', $quota), ['motivo' => 'x'])->assertSessionHas('error');
         $this->assertSame([null, null], [$this->riletta($pagata)->annullata_at, $this->riletta($quota)->annullata_at]);
@@ -136,9 +137,9 @@ class QuoteAnnullateTest extends TestCase
     public function test_annullata_esce_da_addebiti_area_soci_e_sportello(): void
     {
         $quota = $this->quota(['payment_token' => str_repeat('a1', 32), 'payment_token_expires' => now()->addMonth()]);
-        MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'intestatario' => 'X', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M1', 'firmato_il' => today()->subMonth()]);
+        MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio->id, 'intestatario' => 'X', 'iban' => 'IT60X0542811101000000123456', 'riferimento' => 'M1', 'firmato_il' => OraItaliana::giorno()->subMonth()]);
         $quante = fn (): array => [
-            app(AddebitiSepa::class)->addebitabili(today()->addDays(15))->count(),
+            app(AddebitiSepa::class)->addebitabili(OraItaliana::giorno()->addDays(15))->count(),
             app(PagamentiCumulativi::class)->pagabili($this->socio)->count(),
             PagamentiCumulativi::daIncassare($this->socio)->count(),
             $this->socio->quote()->count(),
@@ -239,7 +240,7 @@ class QuoteAnnullateTest extends TestCase
         [$resta, $annullata] = [$this->quota($link() + ['importo' => 20]), $this->quota($link() + ['importo' => 35, 'tipo' => 'Quota corso', 'categoria' => Quota::CATEGORIA_CORSO])];
         $unico = app(PagamentiCumulativi::class)->prepara($this->socio, [$resta->id, $annullata->id]);
         $this->annulla($annullata);
-        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => today(), 'importo' => '55.00', 'descrizione' => 'Bonifico '.$unico->codice, 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
+        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno(), 'importo' => '55.00', 'descrizione' => 'Bonifico '.$unico->codice, 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
         $proposta = app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->get())[$riga->id][0];
         $this->assertSame(['cumulativo:'.$unico->id, false], [$proposta['valore'], $proposta['sicura']]);
         $this->post(route('banca.abbina', $riga), ['proposta' => 'cumulativo:'.$unico->id])->assertSessionHasNoErrors();
@@ -254,7 +255,7 @@ class QuoteAnnullateTest extends TestCase
     public function test_il_suo_codice_in_una_causale_non_fa_pagare_un_altra_quota(): void
     {
         [$annullata, $aperta] = [$this->quota(['anno' => 2026]), $this->quota()];
-        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => today(), 'importo' => '30.00', 'descrizione' => 'Bonifico di Ada Neri '.$annullata->codice_pagamento, 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
+        $riga = RigaBanca::query()->create(['associazione_id' => $this->associazione->id, 'data' => OraItaliana::giorno(), 'importo' => '30.00', 'descrizione' => 'Bonifico di Ada Neri '.$annullata->codice_pagamento, 'impronta' => hash('sha256', 'x'), 'nome_file' => 'x.csv']);
         $this->annulla($annullata);
         $voce = collect(app(AbbinamentoBanca::class)->proposte(RigaBanca::query()->get())[$riga->id])->firstWhere('valore', 'quota:'.$aperta->id);
         $this->assertFalse($voce['sicura'] ?? null);

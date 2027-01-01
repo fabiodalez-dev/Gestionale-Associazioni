@@ -13,6 +13,7 @@ use App\Notifications\Quote\PreavvisoAddebitoNotification;
 use App\Services\Economia\PrimaNotaService;
 use App\Services\Economia\RiepilogoIva;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use DOMDocument;
 use Illuminate\Database\QueryException;
@@ -53,12 +54,12 @@ class AddebitiSepaTest extends TestCase
         $quote = [];
         foreach (['Bianchi', 'Nicolò & Figli'] as $n => $cognome) {
             $socio = $this->creaSocio(['cognome' => $cognome, 'numero_socio' => 'S'.$n, 'email' => "s$n@example.com"]);
-            $this->post(route('sepa.mandati.store'), ['numero_socio' => 'S'.$n, 'intestatario' => $cognome, 'iban' => self::IBAN, 'firmato_il' => today()->toDateString()])->assertSessionHasNoErrors();
+            $this->post(route('sepa.mandati.store'), ['numero_socio' => 'S'.$n, 'intestatario' => $cognome, 'iban' => self::IBAN, 'firmato_il' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
             $quote[] = $this->creaQuota($socio, ['importo' => 25.5]);
         }
         $this->assertNotSame(self::IBAN, DB::table('mandati_sepa')->value('iban'));
 
-        $addebito = today()->addDays(15)->toDateString();
+        $addebito = OraItaliana::giorno()->addDays(15)->toDateString();
         $this->get(route('sepa.index'))->assertOk()->assertSee('Bianchi')->assertDontSee(self::IBAN.'</td>', false);
         $this->post(route('sepa.store'), ['addebito_il' => $addebito, 'quote' => [$quote[0]->id, $quote[1]->id], 'avvisa' => 1])->assertSessionHasNoErrors();
         Notification::assertSentOnDemandTimes(PreavvisoAddebitoNotification::class, 2);
@@ -75,7 +76,7 @@ class AddebitiSepaTest extends TestCase
         $this->post(route('sepa.store'), ['addebito_il' => $addebito, 'quote' => [$quote[0]->id]])->assertSessionHasErrors('quote');
         $this->post(route('sepa.esito', $distinta))->assertForbidden();
 
-        $this->travelTo(today()->addDays(16));
+        $this->travelTo(OraItaliana::giorno()->addDays(16));
         $insoluto = $distinta->addebiti()->where('quota_id', $quote[1]->id)->value('id');
         $this->post(route('sepa.esito', $distinta), ['insoluti' => [$insoluto]])->assertSessionHasNoErrors();
         $this->assertSame('sepa', $quote[0]->refresh()->metodo_pagamento);
@@ -93,11 +94,11 @@ class AddebitiSepaTest extends TestCase
         $socio = $this->creaSocio(['numero_socio' => 'S1']);
         $quota = $this->creaQuota($socio, ['importo' => 20]);
         $this->impostazioni();
-        $mandato = MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'X', 'iban' => self::IBAN, 'riferimento' => 'M1', 'firmato_il' => today()->subMonths(37)]);
-        $corpo = ['addebito_il' => today()->addDays(15)->toDateString(), 'quote' => [$quota->id]];
+        $mandato = MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'X', 'iban' => self::IBAN, 'riferimento' => 'M1', 'firmato_il' => OraItaliana::giorno()->subMonths(37)]);
+        $corpo = ['addebito_il' => OraItaliana::giorno()->addDays(15)->toDateString(), 'quote' => [$quota->id]];
         // Mai usato da oltre 36 mesi: scaduto
         $this->post(route('sepa.store'), $corpo)->assertSessionHasErrors('quote');
-        $mandato->update(['firmato_il' => today()]);
+        $mandato->update(['firmato_il' => OraItaliana::giorno()]);
         $this->post(route('sepa.mandati.revoca', $mandato))->assertSessionHasNoErrors();
         $this->post(route('sepa.store'), $corpo)->assertSessionHasErrors('quote');
         $this->assertSame(0, DistintaSepa::query()->count());
@@ -110,10 +111,10 @@ class AddebitiSepaTest extends TestCase
         $quote = [];
         foreach ($importi as $n => $importo) {
             $socio = $this->creaSocio(['numero_socio' => 'S'.$n]);
-            MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'X', 'iban' => self::IBAN, 'riferimento' => 'M'.$n, 'firmato_il' => today()]);
+            MandatoSepa::create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'intestatario' => 'X', 'iban' => self::IBAN, 'riferimento' => 'M'.$n, 'firmato_il' => OraItaliana::giorno()]);
             $quote[] = $this->creaQuota($socio, ['importo' => $importo]);
         }
-        $this->post(route('sepa.store'), ['addebito_il' => today()->addDays(15)->toDateString(), 'quote' => array_column($quote, 'id')])->assertSessionHasNoErrors();
+        $this->post(route('sepa.store'), ['addebito_il' => OraItaliana::giorno()->addDays(15)->toDateString(), 'quote' => array_column($quote, 'id')])->assertSessionHasNoErrors();
 
         return [DistintaSepa::query()->sole(), $quote];
     }
@@ -121,7 +122,7 @@ class AddebitiSepaTest extends TestCase
     public function test_quote_pagate_e_mandati_revocati_non_finiscono_nel_file(): void
     {
         [$distinta, $quote] = $this->distinta(10, 20, 30);
-        $quote[0]->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
+        $quote[0]->update(['data_pagamento' => OraItaliana::giorno(), 'metodo_pagamento' => 'contanti']);
         $this->post(route('sepa.mandati.revoca', MandatoSepa::query()->where('socio_id', $quote[1]->socio_id)->sole()));
 
         $this->get(route('sepa.file', $distinta))->assertRedirect(route('sepa.show', $distinta))->assertSessionHasErrors('distinta');
@@ -130,7 +131,7 @@ class AddebitiSepaTest extends TestCase
         $this->assertSame('30.00', $distinta->refresh()->totale);
         $this->assertStringContainsString('<NbOfTxs>1</NbOfTxs>', (string) $this->get(route('sepa.file', $distinta))->assertOk()->getContent());
 
-        $quote[2]->update(['data_pagamento' => today(), 'metodo_pagamento' => 'contanti']);
+        $quote[2]->update(['data_pagamento' => OraItaliana::giorno(), 'metodo_pagamento' => 'contanti']);
         $this->post(route('sepa.togli', $distinta))->assertRedirect(route('sepa.index'));
         $this->assertSame(0, DistintaSepa::query()->count());
     }
@@ -139,7 +140,7 @@ class AddebitiSepaTest extends TestCase
     {
         [$distinta, $quote] = $this->distinta(25, 40);
         $quote[0]->update(['importo' => 35]);
-        $this->travelTo(today()->addDays(16));
+        $this->travelTo(OraItaliana::giorno()->addDays(16));
         $evento = 'eloquent.creating: '.Movimento::class;
         Event::listen($evento, fn () => throw new QueryException('mysql', 'insert', [], new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction')));
         $this->post(route('sepa.esito', $distinta))->assertStatus(500);
@@ -162,7 +163,7 @@ class AddebitiSepaTest extends TestCase
             $this->get($pagina)->assertOk()->assertSee('€ 65,00')->assertDontSee(' su € 65,00');
         }
 
-        $this->travelTo(today()->addDays(16));
+        $this->travelTo(OraItaliana::giorno()->addDays(16));
         $insoluto = $distinta->addebiti()->where('importo', 40)->sole();
         $this->post(route('sepa.esito', $distinta), ['insoluti' => [$insoluto->id]])->assertSessionHasNoErrors();
         foreach ($pagine as $pagina) {
@@ -171,7 +172,7 @@ class AddebitiSepaTest extends TestCase
 
         // Restituita dopo: l'accredito della banca resta quello
         $incassato = $distinta->addebiti()->where('importo', 25)->sole();
-        $this->post(route('sepa.contesta', $incassato), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('sepa.contesta', $incassato), ['data' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $this->get(route('sepa.show', $distinta))->assertOk()->assertSee('€ 25,00 su € 65,00 (1 insoluto)')->assertSee('Restituito');
 
         // Il socio si elimina per sempre, e con lui il suo addebito: era stato incassato, il totale non scende
@@ -198,29 +199,29 @@ class AddebitiSepaTest extends TestCase
     {
         [$distinta, $quote] = $this->distinta(25, 40);
         $quote[0]->update(['importo' => 35]);
-        $this->travelTo(today()->addDays(16));
+        $this->travelTo(OraItaliana::giorno()->addDays(16));
         $this->post(route('sepa.esito', $distinta))->assertSessionHasErrors();
         $this->assertSame('25.00', $quote[0]->refresh()->importo);
         $this->assertSame(65.0, (float) Movimento::query()->sum('importo'));
 
         // In banca arriva un accredito unico
-        $csv = UploadedFile::fake()->createWithContent('e.csv', "Data contabile;Descrizione;Dare;Avere\n".today()->format('d/m/Y').';Accredito SDD;;65,00');
+        $csv = UploadedFile::fake()->createWithContent('e.csv', "Data contabile;Descrizione;Dare;Avere\n".OraItaliana::oggi()->format('d/m/Y').';Accredito SDD;;65,00');
         $this->post(route('banca.importa'), ['file' => $csv])->assertSessionHasNoErrors();
         $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
         $this->assertSame($distinta->id, RigaBanca::query()->sole()->distinta_id);
         $this->get(route('banca.index', ['stato' => 'abbinata']))->assertOk()->assertSee('Addebiti SEPA del');
 
-        $this->travelTo(today()->addDays(20));
+        $this->travelTo(OraItaliana::giorno()->addDays(20));
         $addebito = $distinta->addebiti()->where('quota_id', $quote[1]->id)->sole();
         $this->get(route('sepa.show', $distinta))->assertOk()->assertSee('Registra restituzione');
-        $this->post(route('sepa.contesta', $addebito), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
-        $this->post(route('sepa.contesta', $addebito), ['data' => today()->toDateString()])->assertSessionHasErrors('data');
+        $this->post(route('sepa.contesta', $addebito), ['data' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('sepa.contesta', $addebito), ['data' => OraItaliana::oggi()->toDateString()])->assertSessionHasErrors('data');
         $this->assertNull($quote[1]->refresh()->data_pagamento);
         $this->assertNull($quote[1]->ricevuta()->first());
         $this->assertSame('40.00', Movimento::query()->where('tipo', 'uscita')->sole()->importo);
 
         // Pagata di nuovo, il nuovo incasso entra in prima nota
-        app(PaymentService::class)->registerOfflinePayment($quote[1], 'bonifico', today()->toDateString());
+        app(PaymentService::class)->registerOfflinePayment($quote[1], 'bonifico', OraItaliana::oggi()->toDateString());
         $this->assertSame(2, Movimento::query()->where('tipo', 'entrata')->where('importo', 40)->count());
     }
 
@@ -229,9 +230,9 @@ class AddebitiSepaTest extends TestCase
         [$distinta, $quote] = $this->distinta(25, 40);
         Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $quote[0]->socio_id, 'anno_validita' => $quote[0]->anno]);
         $quote[1]->forceFill(['categoria' => Quota::CATEGORIA_ALTRO])->save();
-        $this->travelTo(today()->addDays(16));
+        $this->travelTo(OraItaliana::giorno()->addDays(16));
         $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
-        $contesta = fn (Quota $q): string => (string) $this->post(route('sepa.contesta', $distinta->addebiti()->where('quota_id', $q->id)->sole()), ['data' => today()->toDateString()])->assertSessionHasNoErrors()->getSession()->get('success');
+        $contesta = fn (Quota $q): string => (string) $this->post(route('sepa.contesta', $distinta->addebiti()->where('quota_id', $q->id)->sole()), ['data' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors()->getSession()->get('success');
         $this->assertStringContainsString('Resta valida la tessera '.$quote[0]->annoScritto(), $contesta($quote[0]));
         $this->assertStringNotContainsString('Resta valida', $contesta($quote[1]));
     }
@@ -240,10 +241,10 @@ class AddebitiSepaTest extends TestCase
     {
         [$distinta, $quote] = $this->distinta(25);
         $tessera = Tessera::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $quote[0]->socio_id, 'anno_validita' => $quote[0]->anno]);
-        $this->travelTo(today()->addDays(16));
+        $this->travelTo(OraItaliana::giorno()->addDays(16));
         $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
         $tessera->update(['stato' => Tessera::STATO_ANNULLATA]);
-        $risposta = $this->post(route('sepa.contesta', $distinta->addebiti()->sole()), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
+        $risposta = $this->post(route('sepa.contesta', $distinta->addebiti()->sole()), ['data' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $this->assertStringNotContainsString('Resta valida', (string) $risposta->getSession()->get('success'));
     }
 
@@ -256,17 +257,17 @@ class AddebitiSepaTest extends TestCase
         foreach ($quote as $quota) {
             $quota->update(['natura' => 'commerciale']);
         }
-        $this->travelTo(today()->addDays(16));
+        $this->travelTo(OraItaliana::giorno()->addDays(16));
         $this->post(route('sepa.esito', $distinta))->assertSessionHasNoErrors();
         $iva = fn () => (new RiepilogoIva(CarbonImmutable::now()->subMonth(), CarbonImmutable::now()->addMonth()))->saldo()['saldo'];
         $this->assertSame(11.72, $iva());
 
-        $this->post(route('sepa.contesta', $distinta->addebiti()->where('importo', 40)->sole()), ['data' => today()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('sepa.contesta', $distinta->addebiti()->where('importo', 40)->sole()), ['data' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         $this->assertSame(4.51, $iva());
         $this->get(route('sepa.show', $distinta))->assertSee('Restituito');
 
         // L'accredito della banca resta di 65 €
-        $csv = UploadedFile::fake()->createWithContent('e.csv', "Data contabile;Descrizione;Dare;Avere\n".today()->format('d/m/Y').';Accredito SDD;;65,00');
+        $csv = UploadedFile::fake()->createWithContent('e.csv', "Data contabile;Descrizione;Dare;Avere\n".OraItaliana::oggi()->format('d/m/Y').';Accredito SDD;;65,00');
         $this->post(route('banca.importa'), ['file' => $csv])->assertSessionHasNoErrors();
         $this->post(route('banca.abbina-sicure'))->assertSessionHas('success', '1 righe abbinate.');
 

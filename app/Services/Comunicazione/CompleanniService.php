@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\PromemoriaInviato;
 use App\Models\Socio;
 use App\Notifications\Comunicazione\AuguriCompleannoNotification;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
@@ -38,7 +39,7 @@ class CompleanniService
         return Socio::forAssociazione($associazioneId)
             ->where('stato', Socio::STATO_ATTIVO)
             ->whereNotNull('data_nascita')
-            ->whereMonth('data_nascita', now()->month)
+            ->whereMonth('data_nascita', OraItaliana::oggi()->month)
             ->get()
             ->sortBy(fn (Socio $socio) => (int) $socio->data_nascita?->format('d'))
             ->values();
@@ -55,15 +56,15 @@ class CompleanniService
             return 0;
         }
 
-        $anno = (int) now()->format('Y');
+        $anno = (int) OraItaliana::oggi()->format('Y');
         $inviati = 0;
 
         Socio::allTenants()
             ->where('soci.associazione_id', $associazione->id)
             ->where('soci.stato', Socio::STATO_ATTIVO)
             ->whereNotNull('soci.data_nascita')
-            ->whereMonth('soci.data_nascita', now()->month)
-            ->whereDay('soci.data_nascita', now()->day)
+            ->whereMonth('soci.data_nascita', OraItaliana::oggi()->month)
+            ->whereDay('soci.data_nascita', OraItaliana::oggi()->day)
             ->whereNotNull('soci.email')
             ->where('soci.email', '!=', '')
             ->emailFunzionante()

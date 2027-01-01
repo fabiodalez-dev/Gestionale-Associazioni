@@ -44,7 +44,7 @@
 @endcan
 
 <form method="GET" action="{{ route('conti.show', $conto) }}" class="row g-2 align-items-end mb-3">
-    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2000" max="{{ now()->year + 1 }}" value="{{ $anno }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2000" max="{{ \App\Support\OraItaliana::oggi()->year + 1 }}" value="{{ $anno }}"></div>
     <div class="col-6 col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary">Aggiorna</button></div>
 </form>
 <div class="card mb-4"><div class="table-responsive"><table class="table align-middle mb-0">

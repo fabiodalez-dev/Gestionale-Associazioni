@@ -72,7 +72,7 @@
                 <tbody>
                     @foreach ($attivita as $item)
                         @php
-                            $inRitardo = ! $item->isCompletata() && $item->scadenza !== null && $item->scadenza->isPast() && ! $item->scadenza->isToday();
+                            $inRitardo = ! $item->isCompletata() && $item->scadenza !== null && $item->scadenza->lt(\App\Support\OraItaliana::oggi());
                         @endphp
                         <tr class="{{ $item->isCompletata() ? 'text-muted' : '' }}">
                             <td>
@@ -90,7 +90,7 @@
                                     <div class="small text-muted">{{ \Illuminate\Support\Str::limit($item->descrizione, 120) }}</div>
                                 @endif
                                 @if ($item->isCompletata() && $item->completata_at)
-                                    <div class="small text-success">Completata il {{ $item->completata_at->format('d/m/Y H:i') }}</div>
+                                    <div class="small text-success">Completata il {{ \App\Support\OraItaliana::di($item->completata_at)?->format('d/m/Y H:i') }}</div>
                                 @endif
                             </td>
                             <td>
@@ -98,7 +98,7 @@
                                     {{ $item->scadenza->format('d/m/Y') }}
                                     @if ($inRitardo)
                                         <span class="badge bg-danger">In ritardo</span>
-                                    @elseif (! $item->isCompletata() && $item->scadenza->isToday())
+                                    @elseif (! $item->isCompletata() && $item->scadenza->isSameDay(\App\Support\OraItaliana::oggi()))
                                         <span class="badge bg-warning text-dark">Oggi</span>
                                     @endif
                                 @else

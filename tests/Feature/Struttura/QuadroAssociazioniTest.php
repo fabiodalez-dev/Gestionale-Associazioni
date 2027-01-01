@@ -99,6 +99,12 @@ class QuadroAssociazioniTest extends TestCase
         // Fatto solo l'anno scorso non basta
         AdempimentoAnno::query()->update(['anno' => 2026]);
         $this->assertSame(3, $this->numeri($this->alfa)['adempimenti']);
+
+        // In Italia è già il 1° maggio, e aprile è dell'anno prossimo; un'ora prima è ancora aprile
+        $crea(4, '2027-04-30 22:30:00');
+        $this->assertSame(3, $this->numeri($this->alfa)['adempimenti']);
+        $crea(4, '2027-04-30 21:30:00');
+        $this->assertSame(4, $this->numeri($this->alfa)['adempimenti']);
     }
 
     public function test_email_che_non_partono(): void

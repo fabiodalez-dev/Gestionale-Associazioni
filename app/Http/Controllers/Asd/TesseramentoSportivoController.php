@@ -11,6 +11,7 @@ use App\Services\RegistroAttivita\Annota;
 use App\Services\Soci\EsportaConModello;
 use App\Services\Tessere\AnnoSociale;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -116,7 +117,7 @@ class TesseramentoSportivoController extends Controller
             }
 
             fclose($out);
-        }, 'tesseramenti-sportivi-'.$stagione.'-'.now()->format('Y-m-d').'.csv', [
+        }, 'tesseramenti-sportivi-'.$stagione.'-'.OraItaliana::oggi()->format('Y-m-d').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }

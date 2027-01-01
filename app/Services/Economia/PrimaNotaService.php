@@ -16,6 +16,7 @@ use App\Models\Prenotazione;
 use App\Models\Quota;
 use App\Services\Fatture\FattureService;
 use App\Settings\AsdFiscoSettings;
+use App\Support\OraItaliana;
 use App\Support\RilanciaConflitti;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -257,7 +258,7 @@ class PrimaNotaService
                 'associazione_id' => $prenotazione->associazione_id,
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $prenotazione->importo_totale,
-                'data' => $prenotazione->pagata_at->toDateString(),
+                'data' => OraItaliana::di($prenotazione->pagata_at)->toDateString(),
                 'pagamento_tardivo' => true,
                 'categoria_id' => $this->categoria($prenotazione->associazione_id, self::CATEGORIA_EVENTI, CategoriaMovimento::TIPO_ENTRATA)?->id,
                 'descrizione' => 'Prenotazione '.$prenotazione->codice.($evento !== null ? ' — '.$evento->titolo : ''),
@@ -288,7 +289,7 @@ class PrimaNotaService
                 'associazione_id' => $pagamento->associazione_id,
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $pagamento->importo,
-                'data' => $pagamento->pagato_at->toDateString(),
+                'data' => OraItaliana::di($pagamento->pagato_at)->toDateString(),
                 'pagamento_tardivo' => true,
                 'categoria_id' => $this->categoria($pagamento->associazione_id, self::CATEGORIA_EVENTI, CategoriaMovimento::TIPO_ENTRATA)?->id,
                 'descrizione' => ucfirst($pagamento->tipo).' prenotazione '.$prenotazione->codice.($evento !== null ? ' — '.$evento->titolo : ''),
@@ -316,7 +317,7 @@ class PrimaNotaService
                 'associazione_id' => $donazione->associazione_id,
                 'tipo' => Movimento::TIPO_ENTRATA,
                 'importo' => (float) $donazione->importo,
-                'data' => ($donazione->pagata_at ?? now())->toDateString(),
+                'data' => OraItaliana::di($donazione->pagata_at ?? now())->toDateString(),
                 'pagamento_tardivo' => true,
                 'categoria_id' => $this->categoria($donazione->associazione_id, self::CATEGORIA_DONAZIONI, CategoriaMovimento::TIPO_ENTRATA)?->id,
                 'descrizione' => 'Donazione — '.$donazione->nomePubblico(),

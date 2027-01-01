@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -53,7 +54,7 @@ class MilestoneProgetto extends Model
     {
         return ! $this->isCompletata()
             && $this->scadenza !== null
-            && $this->scadenza->lt(now()->startOfDay());
+            && $this->scadenza->lt(OraItaliana::giorno());
     }
 
     /**

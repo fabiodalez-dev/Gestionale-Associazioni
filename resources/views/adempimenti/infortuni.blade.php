@@ -15,7 +15,7 @@
 </div>
 
 <form method="GET" action="{{ route('infortuni.index') }}" class="row g-2 align-items-end mb-3">
-    <div class="col-auto"><label class="form-label" for="anno">Anno</label><input type="number" class="form-control" id="anno" name="anno" min="2000" max="{{ now()->year }}" value="{{ $anno }}"></div>
+    <div class="col-auto"><label class="form-label" for="anno">Anno</label><input type="number" class="form-control" id="anno" name="anno" min="2000" max="{{ \App\Support\OraItaliana::oggi()->year }}" value="{{ $anno }}"></div>
     <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Mostra</button></div>
 </form>
 

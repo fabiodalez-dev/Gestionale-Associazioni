@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { azzeraThrottle, creaSocioConTessera, dataUtc, emailUnica, fixture, loginAdmin } from '../helpers';
+import { azzeraThrottle, creaSocioConTessera, giornoItaliano, emailUnica, fixture, loginAdmin } from '../helpers';
 
 /** Dalle ore di un volontario iscritto nel registro alla frase per il rendiconto. */
 
@@ -16,7 +16,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await page.locator('#nato_a').fill('Trento');
     await page.locator('#nato_il').fill('1980-05-01');
     await page.locator('#residenza').fill('Via Roma 1, Trento');
-    await page.locator('#iniziato_il').fill(dataUtc(-1));
+    await page.locator('#iniziato_il').fill(giornoItaliano(-1));
     await page.getByRole('button', { name: 'Iscrivi', exact: true }).click();
     await expect(page.getByText('Volontario iscritto.')).toBeVisible();
 
@@ -24,7 +24,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
     await page.goto('/registro-ore');
     await page.locator('#m_socio').selectOption(socio.socio_id);
     await page.locator('#m_ore').fill('4');
-    await page.locator('#m_data').fill(dataUtc(0));
+    await page.locator('#m_data').fill(giornoItaliano(0));
     await page.locator('#m_mansione').selectOption(mansione.mansione_id);
     await page.getByRole('button', { name: 'Registra ore' }).click();
     await expect(page.getByText('Ore registrate.')).toBeVisible();
@@ -48,7 +48,7 @@ async function percorso(page: Page, prefisso: string): Promise<void> {
 
     // La frase si copia dal rendiconto dell'anno
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto(`/rendiconto-cassa?anno=${dataUtc(0).slice(0, 4)}`);
+    await page.goto(`/rendiconto-cassa?anno=${giornoItaliano(0).slice(0, 4)}`);
     const frase = page.locator('[data-costi-figurativi]');
     await frase.getByRole('button', { name: 'Copia la frase' }).click();
     await expect(frase.getByRole('button', { name: 'Copiato' })).toBeVisible();

@@ -13,6 +13,7 @@ use App\Services\Registro\Morosita;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Settings\MorositaSettings;
+use App\Support\OraItaliana;
 use App\Support\PerimetroSedi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -100,8 +101,8 @@ class MorositaController extends Controller
         abort_unless($this->regoleAttuali()->attiva, 404);
         $dati = $request->validate([
             'delibera_numero' => ['required', 'string', 'max:50'],
-            'delibera_data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'data' => ['required', 'date_format:Y-m-d', 'after_or_equal:delibera_data', 'before_or_equal:today'],
+            'delibera_data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
+            'data' => ['required', 'date_format:Y-m-d', 'after_or_equal:delibera_data', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], [], ['delibera_numero' => 'numero della delibera', 'delibera_data' => 'data della delibera', 'data' => 'decorrenza']);
         try {
             $numero = $this->morosita->delibera($this->quote($request), $dati, $this->utente($request));

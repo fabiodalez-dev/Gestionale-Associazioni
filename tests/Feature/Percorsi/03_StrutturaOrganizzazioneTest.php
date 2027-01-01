@@ -18,6 +18,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Settings\ModuliSettings;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -128,7 +129,7 @@ class Percorso03_StrutturaOrganizzazioneTest extends TestCase
             'cognome' => $cognome,
             'email' => strtolower($nome.'.'.$cognome).'@mail.test',
             'data_nascita' => '1985-04-12',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
         ], $override);
     }
@@ -676,8 +677,8 @@ class Percorso03_StrutturaOrganizzazioneTest extends TestCase
         $teo = $this->creaSocio('Teo', 'Tesorieri');
         $ex = $this->creaSocio('Ettore', 'Passatini');
         $operatore = $this->creaOperatore('Pietro', 'Segantini');
-        $inizioMandato = now()->subYear()->toDateString();
-        $fineMandato = now()->addYears(2)->toDateString();
+        $inizioMandato = OraItaliana::giorno()->subYear()->toDateString();
+        $fineMandato = OraItaliana::giorno()->addYears(2)->toDateString();
 
         // Pagina vuota all'inizio
         $this->comeAdmin()->get(route('organi-sociali.index'))->assertOk()->assertSee('Organi sociali')->assertSee('Nessuna carica attiva');
@@ -688,7 +689,7 @@ class Percorso03_StrutturaOrganizzazioneTest extends TestCase
         $this->post(route('organi-sociali.store'), ['socio_id' => $carlo->id, 'ruolo' => 'Consigliere', 'inizio' => $inizioMandato, 'fine' => $fineMandato])->assertSessionHasNoErrors();
         $this->post(route('organi-sociali.store'), ['socio_id' => $teo->id, 'ruolo' => 'Tesoriere', 'inizio' => $inizioMandato, 'fine' => $fineMandato])->assertSessionHasNoErrors();
         // ... e viene registrato anche lo storico: il presidente uscente
-        $this->post(route('organi-sociali.store'), ['socio_id' => $ex->id, 'ruolo' => 'Presidente', 'inizio' => now()->subYears(4)->toDateString(), 'fine' => now()->subYear()->subDay()->toDateString()])
+        $this->post(route('organi-sociali.store'), ['socio_id' => $ex->id, 'ruolo' => 'Presidente', 'inizio' => OraItaliana::giorno()->subYears(4)->toDateString(), 'fine' => now()->subYear()->subDay()->toDateString()])
             ->assertSessionHasNoErrors();
 
         // Errori: fine prima dell'inizio, socio di un'altra associazione
@@ -713,14 +714,14 @@ class Percorso03_StrutturaOrganizzazioneTest extends TestCase
         $caricaTeo = Carica::query()->where('socio_id', $teo->id)->sole();
         $this->comeAdmin()->put(route('organi-sociali.update', $caricaTeo), [
             'socio_id' => $teo->id, 'ruolo' => 'Tesoriere', 'inizio' => $inizioMandato,
-            'fine' => now()->subDay()->toDateString(), 'note' => 'Dimissioni per motivi personali',
+            'fine' => OraItaliana::giorno()->subDay()->toDateString(), 'note' => 'Dimissioni per motivi personali',
         ])->assertRedirect(route('organi-sociali.index'));
         $this->assertFalse($caricaTeo->fresh()->isAttiva());
 
         // Il mandato del presidente si avvicina alla scadenza: avviso nella pagina e in dashboard
         $caricaPina = Carica::query()->where('socio_id', $pina->id)->sole();
         $this->put(route('organi-sociali.update', $caricaPina), [
-            'socio_id' => $pina->id, 'ruolo' => 'Presidente', 'inizio' => $inizioMandato, 'fine' => now()->addDays(40)->toDateString(),
+            'socio_id' => $pina->id, 'ruolo' => 'Presidente', 'inizio' => $inizioMandato, 'fine' => OraItaliana::giorno()->addDays(40)->toDateString(),
         ])->assertRedirect(route('organi-sociali.index'));
 
         $pagina = $this->get(route('organi-sociali.index'))->assertOk()->assertSee('Mandati in scadenza');
@@ -817,7 +818,7 @@ class Percorso03_StrutturaOrganizzazioneTest extends TestCase
 
     public function test_socio_nel_cestino_ripristinato_con_tessere_e_quote_poi_eliminato_definitivamente(): void
     {
-        $socio = $this->creaSocio('Mario', 'Cestinati', ['data_iscrizione' => now()->subYear()->toDateString()]);
+        $socio = $this->creaSocio('Mario', 'Cestinati', ['data_iscrizione' => OraItaliana::giorno()->subYear()->toDateString()]);
         $tessera = Tessera::factory()->create(['socio_id' => $socio->id]);
         $quota = Quota::factory()->pagata()->create(['socio_id' => $socio->id, 'importo' => 30]);
         $this->creaSocio('Lucia', 'Restanti');
@@ -939,7 +940,7 @@ class Percorso03_StrutturaOrganizzazioneTest extends TestCase
         $this->comeAdmin()->post(route('attivita-admin.store'), [
             'titolo' => 'Richiamare Bianchini per il rinnovo',
             'descrizione' => 'Ha chiesto di essere ricontattato dopo le 18.',
-            'scadenza' => now()->addDays(2)->toDateString(),
+            'scadenza' => OraItaliana::giorno()->addDays(2)->toDateString(),
             'assegnatario_id' => $this->admin->id,
             'collegamento' => 'socio',
             'socio_id' => $socio->id,

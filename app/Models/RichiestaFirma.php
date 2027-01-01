@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HaAllegati;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,7 +59,7 @@ class RichiestaFirma extends Model implements HasMedia
 
     public function scaduta(): bool
     {
-        return $this->scade_il->lt(today());
+        return $this->scade_il->lt(OraItaliana::giorno());
     }
 
     /** Contenuto del PDF, null se il file manca o non è più quello inviato. */

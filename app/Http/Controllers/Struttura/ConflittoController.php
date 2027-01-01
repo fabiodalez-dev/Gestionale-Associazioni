@@ -13,6 +13,7 @@ use App\Services\Struttura\AssembleaService;
 use App\Services\Struttura\ConflittiService;
 use App\Services\Struttura\ConflittoNonValidoException;
 use App\Settings\PartecipazioneSettings;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -175,9 +176,9 @@ class ConflittoController extends Controller
 
     private function anno(Request $request): int
     {
-        $anno = (int) $request->input('anno', now()->year);
+        $anno = (int) $request->input('anno', OraItaliana::oggi()->year);
 
-        return $anno >= 2000 && $anno <= 2100 ? $anno : (int) now()->year;
+        return $anno >= 2000 && $anno <= 2100 ? $anno : (int) OraItaliana::oggi()->year;
     }
 
     private function associazione(Request $request): Associazione

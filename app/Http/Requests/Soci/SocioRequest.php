@@ -8,6 +8,7 @@ use App\Models\Socio;
 use App\Rules\SedeNelPerimetro;
 use App\Services\Soci\CodiceFiscaleDecoder;
 use App\Services\Soci\RequiredFieldsConfig;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -102,7 +103,7 @@ abstract class SocioRequest extends FormRequest
                     ->where('associazione_id', $associazioneId)
                     ->ignore($socioId),
             ],
-            'data_nascita' => ['nullable', 'date', 'before_or_equal:today'],
+            'data_nascita' => ['nullable', 'date', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'sesso' => ['nullable', Rule::in(['M', 'F'])],
             'luogo_nascita' => ['nullable', 'string', 'max:100'],
             'provincia_nascita' => ['nullable', 'string', 'size:2', 'alpha'],
@@ -171,7 +172,7 @@ abstract class SocioRequest extends FormRequest
         }
 
         try {
-            return Carbon::parse($dataNascita)->diffInYears(now()) < 18;
+            return Carbon::parse($dataNascita)->diffInYears(OraItaliana::oggi()) < 18;
         } catch (\Throwable) {
             return false;
         }

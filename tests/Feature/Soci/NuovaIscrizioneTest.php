@@ -5,6 +5,7 @@ namespace Tests\Feature\Soci;
 use App\Models\Associazione;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -70,7 +71,7 @@ class NuovaIscrizioneTest extends TestCase
             'email' => 'giulia.bianchi@test.it',
             'codice_fiscale' => 'BNCGLI88C52A944I',
             'data_nascita' => '1988-03-12',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
             'genera_tessera' => '1',
             'note' => 'Iscritta allo sportello',

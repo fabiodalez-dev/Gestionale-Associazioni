@@ -52,7 +52,7 @@
                                         <span class="badge bg-secondary">{{ $ability }}</span>
                                     @endforeach
                                 </td>
-                                <td>{{ $token->last_used_at?->format('d/m/Y H:i') ?? 'Mai' }}</td>
+                                <td>{{ \App\Support\OraItaliana::di($token->last_used_at)?->format('d/m/Y H:i') ?? 'Mai' }}</td>
                                 <td>
                                     @if ($token->expires_at)
                                         <span class="{{ $token->expires_at->isPast() ? 'text-danger fw-semibold' : '' }}">{{ $token->expires_at->format('d/m/Y') }}</span>

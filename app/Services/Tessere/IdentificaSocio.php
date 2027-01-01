@@ -8,6 +8,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Services\Asd\CertificatiMedici;
 use App\Settings\AsdSettings;
+use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -139,7 +140,7 @@ class IdentificaSocio
     {
         $giorno = CarbonImmutable::parse($evento->data_evento->toDateString());
 
-        return $lettaIl === null || $giorno->isFuture() ? null : $lettaIl->max($giorno);
+        return $lettaIl === null || $giorno->gt(OraItaliana::oggi()) ? null : $lettaIl->max($giorno);
     }
 
     /**

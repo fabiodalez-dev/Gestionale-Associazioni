@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Adempimento;
 use App\Models\AdempimentoAnno;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,7 +22,7 @@ class AdempimentoAnnoFactory extends Factory
             'associazione_id' => function (array $attributes) {
                 return Adempimento::withoutGlobalScopes()->find($attributes['adempimento_id'])->associazione_id;
             },
-            'anno' => (int) now()->format('Y'),
+            'anno' => (int) OraItaliana::oggi()->format('Y'),
             'completato_at' => null,
             'completato_da' => null,
         ];

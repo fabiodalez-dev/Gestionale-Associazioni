@@ -22,7 +22,7 @@
                             {{ $esiti[$r->esito] ?? 'Chiusa' }}@if ($r->appuntamento_il) del {{ $r->appuntamento_il->format('d/m/Y H:i') }}@elseif ($r->copia_scade_il) {{ $r->copia_scade_il->isPast() ? 'scaduta il' : 'fino al' }} {{ $r->copia_scade_il->timezone('Europe/Rome')->format('d/m/Y') }}@endif
                         @elseif ($r->entro_il === null)
                             <span class="badge text-bg-warning">Da rispondere</span>
-                        @elseif ($r->entro_il->isPast() && ! $r->entro_il->isToday())
+                        @elseif ($r->entro_il->lt(\App\Support\OraItaliana::oggi()))
                             <span class="badge text-bg-danger">In ritardo: entro il {{ $r->entro_il->format('d/m/Y') }}</span>
                         @else
                             <span class="badge text-bg-warning">Entro il {{ $r->entro_il->format('d/m/Y') }}</span>

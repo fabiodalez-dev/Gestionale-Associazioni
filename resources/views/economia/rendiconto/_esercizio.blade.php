@@ -55,7 +55,7 @@
             @php
                 // Mese e primo esercizio già scelti restano quelli: salvare di nuovo non sposta nulla
                 ['anno' => $primo, 'mese' => $mese] = collect($calendario->cambi())->last() ?? ['anno' => 0, 'mese' => 1];
-                $anniPeriodo = collect(range(now()->year - 3, now()->year + 2))->push($primo)->filter()->unique()->sort();
+                $anniPeriodo = collect(range(\App\Support\OraItaliana::oggi()->year - 3, \App\Support\OraItaliana::oggi()->year + 2))->push($primo)->filter()->unique()->sort();
             @endphp
             <details class="mt-3" @if ($errors->hasAny(['mese_inizio', 'dal_esercizio'])) open @endif>
                 <summary>Quando comincia l'esercizio: {{ \Illuminate\Support\Carbon::create(2026, $mese, 1)->translatedFormat('F') }}</summary>

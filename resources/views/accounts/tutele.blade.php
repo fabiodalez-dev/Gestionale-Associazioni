@@ -26,7 +26,7 @@
                 <div class="row g-3 mb-3">
                     <div class="col-sm-6">
                         <label class="form-label" for="tutela-dal">Valida dal</label>
-                        <input class="form-control" type="date" id="tutela-dal" name="valida_dal" required value="{{ old('valida_dal', today()->toDateString()) }}">
+                        <input class="form-control" type="date" id="tutela-dal" name="valida_dal" required value="{{ old('valida_dal', \App\Support\OraItaliana::oggi()->toDateString()) }}">
                     </div>
                     <div class="col-sm-6">
                         <label class="form-label" for="tutela-al">Valida fino al (facoltativo)</label>
@@ -54,7 +54,7 @@
                     <strong>{{ $tutela->socio?->nome_completo ?? 'Socio archiviato' }}</strong>
                     <div>Dal {{ $tutela->valida_dal->format('d/m/Y') }}{{ $tutela->valida_al ? ' al '.$tutela->valida_al->format('d/m/Y') : '' }}</div>
                     @if ($tutela->revocata_at)
-                        <div>Revocata il {{ $tutela->revocata_at->format('d/m/Y') }}</div>
+                        <div>Revocata il {{ \App\Support\OraItaliana::di($tutela->revocata_at)?->format('d/m/Y') }}</div>
                     @endif
                 </div>
                 @if (! $tutela->revocata_at)

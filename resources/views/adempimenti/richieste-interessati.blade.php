@@ -21,7 +21,7 @@
                         @if ($r->chiusa_il !== null)
                             {{ \App\Models\RichiestaInteressato::ESITI[$r->esito] ?? 'Chiusa' }} il {{ $r->chiusa_il->format('d/m/Y') }}
                         @else
-                            <span class="badge {{ $r->termine()->isPast() && ! $r->termine()->isToday() ? 'text-bg-danger' : 'text-bg-warning' }}">Entro il {{ $r->termine()->format('d/m/Y') }}</span>
+                            <span class="badge {{ $r->termine()->lt(\App\Support\OraItaliana::oggi()) ? 'text-bg-danger' : 'text-bg-warning' }}">Entro il {{ $r->termine()->format('d/m/Y') }}</span>
                         @endif
                     </td>
                     <td class="text-end text-nowrap">@can('update', $r) <a href="{{ route('privacy-registri.richieste.edit', $r) }}" class="btn btn-sm btn-outline-secondary">Apri</a> @endcan</td>

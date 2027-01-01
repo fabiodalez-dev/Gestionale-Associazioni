@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Sinistro;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
 
 class InfortuniCancellaVecchi extends Command
@@ -13,7 +14,7 @@ class InfortuniCancellaVecchi extends Command
 
     public function handle(): int
     {
-        $vecchi = Sinistro::query()->withoutGlobalScopes()->whereDate('chiuso_il', '<', today()->subYears(Sinistro::ANNI_CONSERVAZIONE))->get();
+        $vecchi = Sinistro::query()->withoutGlobalScopes()->whereDate('chiuso_il', '<', OraItaliana::giorno()->subYears(Sinistro::ANNI_CONSERVAZIONE))->get();
         // Uno per volta: con il modello vanno via anche i file
         $vecchi->each->delete();
         $this->info('Schede cancellate: '.$vecchi->count());

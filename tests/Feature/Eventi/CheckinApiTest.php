@@ -14,6 +14,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Tessere\SocioNonAmmessoException;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -210,10 +211,12 @@ class CheckinApiTest extends TestCase
             'evento_id' => $this->evento->id,
             'socio_id' => $socio->id,
             'stato_partecipazione' => EventoPartecipante::STATO_CONFERMATO,
-            'data_conferma' => now(),
+            'data_conferma' => '2027-07-01 22:30:00',
         ]);
 
         $response = $this->getJson("/api/v1/eventi/{$this->evento->id}", $this->headers());
+        // Ora italiana, come data_evento nella stessa risposta
+        $response->assertJsonPath('partecipanti.0.data_conferma', '2027-07-02 00:30:00');
 
         $response->assertOk()
             ->assertJsonPath('success', true)
@@ -339,7 +342,7 @@ class CheckinApiTest extends TestCase
             'socio_id' => $estraneo->id,
             'associazione_id' => $estraneo->associazione_id,
             'numero_tessera' => 'T-100',
-            'anno_validita' => (int) now()->year,
+            'anno_validita' => (int) OraItaliana::oggi()->year,
         ]);
 
         $this->postJson(

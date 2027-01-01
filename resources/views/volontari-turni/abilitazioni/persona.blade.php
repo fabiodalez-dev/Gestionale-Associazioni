@@ -57,7 +57,7 @@
                 </div>
                 <div class="col-md-2">
                     <label class="form-label" for="conseguita_il">Data</label>
-                    <input type="date" class="form-control" id="conseguita_il" name="conseguita_il" value="{{ old('conseguita_il') }}" max="{{ today()->toDateString() }}" required>
+                    <input type="date" class="form-control" id="conseguita_il" name="conseguita_il" value="{{ old('conseguita_il') }}" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" required>
                 </div>
                 <div class="col-md-2">
                     <label class="form-label" for="scade_il">Scadenza</label>

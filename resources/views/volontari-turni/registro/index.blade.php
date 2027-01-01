@@ -41,7 +41,7 @@
                             <div class="col-6 mb-2">
                                 <label class="form-label small mb-1" for="m_data">Data *</label>
                                 <input type="date" class="form-control form-control-sm @error('data') is-invalid @enderror"
-                                       id="m_data" name="data" value="{{ old('data', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required>
+                                       id="m_data" name="data" value="{{ old('data', \App\Support\OraItaliana::oggi()->toDateString()) }}" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" required>
                                 @error('data')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                         </div>
@@ -73,7 +73,7 @@
                     <span class="fw-semibold"><i class="bi bi-list-ul me-1"></i>Ore registrate {{ $anno }}</span>
                     <form method="GET" action="{{ route('registro-ore.index') }}" class="d-flex align-items-center gap-2">
                         <input type="number" class="form-control form-control-sm" style="width:6rem" name="anno" value="{{ $anno }}"
-                               min="2000" max="{{ now()->year + 1 }}" data-invio-automatico>
+                               min="2000" max="{{ \App\Support\OraItaliana::oggi()->year + 1 }}" data-invio-automatico>
                         <span class="badge bg-success">Totale: {{ rtrim(rtrim(number_format($totale, 2, ',', '.'), '0'), ',') }} h</span>
                     </form>
                 </div>

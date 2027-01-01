@@ -10,6 +10,7 @@ use App\Models\TurnoAssegnazione;
 use App\Models\Utente;
 use App\Notifications\VolontariTurni\PromemoriaTurnoNotification;
 use App\Services\VolontariTurni\RegistroOreService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -47,7 +48,7 @@ class RegistroOreTest extends TestCase
             ->post('/registro-ore/manuali', [
                 'socio_id' => $socio->id,
                 'ore' => '4',
-                'data' => now()->subDays(2)->toDateString(),
+                'data' => OraItaliana::giorno()->subDays(2)->toDateString(),
                 'descrizione' => 'Allestimento sede',
             ])
             ->assertRedirect()
@@ -69,7 +70,7 @@ class RegistroOreTest extends TestCase
 
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data' => now()->startOfYear()->addDay()->toDateString(),
+            'data' => OraItaliana::giorno()->startOfYear()->addDay()->toDateString(),
         ]);
         TurnoAssegnazione::factory()->confermata()->create([
             'associazione_id' => $this->associazione->id,
@@ -90,10 +91,10 @@ class RegistroOreTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'nome' => 'Mario', 'cognome' => 'Rossi',
         ]);
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
         ]);
         TurnoAssegnazione::factory()->confermata()->create([
             'associazione_id' => $this->associazione->id,
@@ -113,7 +114,7 @@ class RegistroOreTest extends TestCase
     {
         Notification::fake();
 
-        $domani = now()->addDay()->toDateString();
+        $domani = OraItaliana::giorno()->addDay()->toDateString();
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
             'data' => $domani, 'posti' => 3,
@@ -154,7 +155,7 @@ class RegistroOreTest extends TestCase
 
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data' => now()->addDay()->toDateString(),
+            'data' => OraItaliana::giorno()->addDay()->toDateString(),
         ]);
         $socio = Socio::factory()->create([
             'associazione_id' => $this->associazione->id,
@@ -185,7 +186,7 @@ class RegistroOreTest extends TestCase
         ]);
         $turno = Turno::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
         ]);
         $assegnazione = TurnoAssegnazione::factory()->confermata()->create([
             'associazione_id' => $this->associazione->id,
@@ -222,7 +223,7 @@ class RegistroOreTest extends TestCase
         // Stesso socio confermato su DUE turni distinti domani: deve ricevere
         // un promemoria per ciascuno (dedup robusta su turno_id, non su hash
         // troncato che potrebbe collidere) — fix #15.
-        $domani = now()->addDay()->toDateString();
+        $domani = OraItaliana::giorno()->addDay()->toDateString();
 
         $socio = Socio::factory()->create([
             'associazione_id' => $this->associazione->id,

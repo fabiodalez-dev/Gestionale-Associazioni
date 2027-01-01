@@ -12,6 +12,7 @@ use App\Models\RimborsoPrenotazione;
 use App\Models\Utente;
 use App\Services\Pagamenti\Gateways\PayPalGateway;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\OraItaliana;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\HandlerStack;
@@ -167,7 +168,7 @@ class RimborsiOnlineTest extends TestCase
 
     private function aMano(RimborsoPrenotazione $rimborso): TestResponse
     {
-        return $this->from('/rimborsi-eventi')->post(route('rimborsi-eventi.fatto', $rimborso), ['rimborsato_il' => today()->toDateString(), 'metodo' => 'bonifico']);
+        return $this->from('/rimborsi-eventi')->post(route('rimborsi-eventi.fatto', $rimborso), ['rimborsato_il' => OraItaliana::oggi()->toDateString(), 'metodo' => 'bonifico']);
     }
 
     private function uscite(): int

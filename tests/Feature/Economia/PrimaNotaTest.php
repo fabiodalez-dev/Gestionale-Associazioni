@@ -11,6 +11,7 @@ use App\Models\SpesaCinquePerMille;
 use App\Models\Utente;
 use App\Services\Economia\PrimaNotaService;
 use App\Support\Media\CaricaAllegato;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -195,7 +196,7 @@ class PrimaNotaTest extends TestCase
     {
         $categoria = $this->categoriaEntrata();
         $socio = $this->creaSocio();
-        $quota = $this->creaQuota($socio, ['data_pagamento' => now()->toDateString()]);
+        $quota = $this->creaQuota($socio, ['data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $movimento = Movimento::factory()->entrata()->create([
             'associazione_id' => $this->associazione->id,

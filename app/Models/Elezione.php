@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -182,7 +183,7 @@ class Elezione extends Model
     /** Le candidature si presentano dall'area soci in questo momento? */
     public function candidatureAperte(): bool
     {
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::giorno();
 
         return $this->stato === self::STATO_CANDIDATURE
             && ! $this->candidature_dal->isAfter($oggi)

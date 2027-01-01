@@ -144,7 +144,7 @@
             @endif
         </div>
         <div class="card-footer text-center small text-muted">
-            &copy; {{ now()->year }} {{ $associazione?->nome ?? '' }} — Pagamento sicuro
+            &copy; {{ \App\Support\OraItaliana::oggi()->year }} {{ $associazione?->nome ?? '' }} — Pagamento sicuro
         </div>
     </div>
 </div>

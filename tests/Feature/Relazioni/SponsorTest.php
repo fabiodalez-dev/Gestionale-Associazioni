@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\ContattoEsterno;
 use App\Models\Sponsor;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -62,8 +63,8 @@ class SponsorTest extends TestCase
                 'nome' => 'Pasticceria Dolce',
                 'livello' => Sponsor::LIVELLO_ORO,
                 'sito_url' => 'https://dolce.example',
-                'dal' => now()->subMonth()->toDateString(),
-                'al' => now()->addYear()->toDateString(),
+                'dal' => OraItaliana::giorno()->subMonth()->toDateString(),
+                'al' => OraItaliana::giorno()->addYear()->toDateString(),
                 'visibile_sul_sito' => '1',
             ])
             ->assertRedirect('/sponsor')
@@ -136,8 +137,8 @@ class SponsorTest extends TestCase
         Sponsor::factory()->visibile()->create([
             'associazione_id' => $this->associazione->id,
             'nome' => 'Sostenitore Attivo',
-            'dal' => now()->subMonth()->toDateString(),
-            'al' => now()->addMonth()->toDateString(),
+            'dal' => OraItaliana::giorno()->subMonth()->toDateString(),
+            'al' => OraItaliana::giorno()->addMonth()->toDateString(),
         ]);
 
         // Visibile ma fuori periodo → nascosto
@@ -168,8 +169,8 @@ class SponsorTest extends TestCase
         Sponsor::factory()->visibile()->create([
             'associazione_id' => $altra->id,
             'nome' => 'Sponsor Altrui Visibile',
-            'dal' => now()->subMonth()->toDateString(),
-            'al' => now()->addMonth()->toDateString(),
+            'dal' => OraItaliana::giorno()->subMonth()->toDateString(),
+            'al' => OraItaliana::giorno()->addMonth()->toDateString(),
         ]);
 
         $response = $this->get('/a/'.$this->associazione->slug);

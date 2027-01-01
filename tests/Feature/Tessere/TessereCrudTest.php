@@ -12,6 +12,7 @@ use App\Models\Tessera;
 use App\Models\TipoSocio;
 use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class TessereCrudTest extends TessereTestCase
@@ -166,15 +167,15 @@ class TessereCrudTest extends TessereTestCase
         $this->actingAs($admin)->post('/tessere', [
             'socio_id' => $socio->id,
             'numero_tessera' => 'T-001',
-            'anno_validita' => (int) now()->year,
-            'data_emissione' => now()->toDateString(),
+            'anno_validita' => (int) OraItaliana::oggi()->year,
+            'data_emissione' => OraItaliana::oggi()->toDateString(),
             'data_scadenza' => '',
             'stato' => 'Attiva',
         ])->assertRedirect();
 
         $tessera = Tessera::allTenants()->where('numero_tessera', 'T-001')->first();
         $this->assertSame('annuale', $tessera->tipo_scadenza);
-        $this->assertSame(now()->addYear()->toDateString(), $tessera->data_scadenza->toDateString());
+        $this->assertSame(OraItaliana::giorno()->addYear()->toDateString(), $tessera->data_scadenza->toDateString());
     }
 
     public function test_validazione_socio_di_altra_associazione_rifiutato(): void
@@ -328,8 +329,8 @@ class TessereCrudTest extends TessereTestCase
             'associazione_id' => $assoc->id,
             'numero_tessera' => 'SCADUTA-1',
             'stato' => 'Attiva',
-            'data_emissione' => now()->subMonths(2)->toDateString(),
-            'data_scadenza' => now()->subDay()->toDateString(),
+            'data_emissione' => OraItaliana::giorno()->subMonths(2)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subDay()->toDateString(),
         ]);
 
         $response = $this->actingAs($admin)->get('/tessere?stato=Attiva&ajax=1');

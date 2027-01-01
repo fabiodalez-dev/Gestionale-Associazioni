@@ -16,7 +16,6 @@ use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Come stanno tutte le associazioni della piattaforma, per il super admin:
@@ -71,7 +70,12 @@ class QuadroAssociazioni
             'scadute' => $attive()->whereDate('data_scadenza', '<', $oggi),
             // Un adempimento scade alla fine del suo mese; quelli scritti dopo quel mese valgono dall'anno prossimo
             'adempimenti' => Adempimento::allTenants()->attivi()->where('mese_scadenza', '<', $oggi->month)
-                ->where(fn (Builder $q) => $q->where('created_at', '<', $oggi->startOfYear())->orWhereRaw($this->mese().' <= mese_scadenza'))
+                ->where(function (Builder $q) use ($oggi): void {
+                    foreach (range(1, 12) as $mese) {
+                        $q->orWhere(fn (Builder $m) => $m->where('mese_scadenza', $mese)
+                            ->where('created_at', '<=', OraItaliana::periodo($oggi, $oggi->setDate($oggi->year, $mese, 1)->endOfMonth())[1]));
+                    }
+                })
                 ->whereNotIn('id', AdempimentoAnno::allTenants()->dellAnno($anno)->whereNotNull('completato_at')->select('adempimento_id')),
             'email' => EmailLog::allTenants()->where('status', EmailLog::STATUS_FAILED)->where('sent_at', '>=', now()->subDays(self::GIORNI)),
             'ferme' => EmailQueue::allTenants()->where('status', EmailQueue::STATUS_PENDING)->whereRaw('COALESCE(next_attempt_at, created_at) < ?', [now()->subDay()->toDateTimeString()]),
@@ -89,10 +93,5 @@ class QuadroAssociazioni
     private function conta(Builder $query, array $associazioni): Collection
     {
         return $query->whereIn('associazione_id', $associazioni)->toBase()->selectRaw('associazione_id, count(*) as n')->groupBy('associazione_id')->pluck('n', 'associazione_id');
-    }
-
-    private function mese(): string
-    {
-        return DB::connection()->getDriverName() === 'sqlite' ? "CAST(strftime('%m', created_at) AS INTEGER)" : 'MONTH(created_at)';
     }
 }

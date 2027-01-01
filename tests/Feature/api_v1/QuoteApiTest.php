@@ -6,6 +6,7 @@ use App\Models\ApiKey;
 use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -105,10 +106,10 @@ class QuoteApiTest extends TestCase
     {
         $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id]);
         $dati = ['socio_id' => $socio->id, 'associazione_id' => $this->associazione->id];
-        $contanti = Quota::factory()->create($dati + ['anno' => 2024, 'data_scadenza' => now()->subYear()->toDateString()]);
-        Quota::query()->withoutGlobalScopes()->whereKey($contanti->id)->toBase()->update(['data_pagamento' => now()->toDateString(), 'stato' => 'Da Pagare']);
-        Quota::factory()->create($dati + ['anno' => 2025, 'data_scadenza' => now()->subDay()->toDateString()]);
-        Quota::factory()->create($dati + ['anno' => 2026, 'data_scadenza' => now()->addDays(90)->toDateString()]);
+        $contanti = Quota::factory()->create($dati + ['anno' => 2024, 'data_scadenza' => OraItaliana::giorno()->subYear()->toDateString()]);
+        Quota::query()->withoutGlobalScopes()->whereKey($contanti->id)->toBase()->update(['data_pagamento' => OraItaliana::oggi()->toDateString(), 'stato' => 'Da Pagare']);
+        Quota::factory()->create($dati + ['anno' => 2025, 'data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
+        Quota::factory()->create($dati + ['anno' => 2026, 'data_scadenza' => OraItaliana::giorno()->addDays(90)->toDateString()]);
 
         foreach (['stato=', 'filter[stato]='] as $filtro) {
             $anni = fn (string $stato): array => collect($this->getJson('/api/v1/quote?'.$filtro.urlencode($stato), $this->auth())->assertOk()->json('quote'))->pluck('anno')->all();

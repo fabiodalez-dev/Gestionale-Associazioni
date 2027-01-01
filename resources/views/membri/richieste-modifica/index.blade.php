@@ -37,7 +37,7 @@
                         @endif
                     </div>
                     <div class="text-muted small">
-                        <i class="bi bi-clock me-1"></i>{{ $richiesta->created_at?->format('d/m/Y H:i') }}
+                        <i class="bi bi-clock me-1"></i>{{ \App\Support\OraItaliana::di($richiesta->created_at)?->format('d/m/Y H:i') }}
                         &middot; <i class="bi bi-box-arrow-in-right me-1"></i>{{ $origineLabel }}
                     </div>
                 </div>
@@ -139,7 +139,7 @@
                                 @endif
                             </td>
                             <td class="small">{{ $richiesta->gestitaDa?->email ?? '—' }}</td>
-                            <td class="small">{{ $richiesta->gestita_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                            <td class="small">{{ \App\Support\OraItaliana::di($richiesta->gestita_at)?->format('d/m/Y H:i') ?? '—' }}</td>
                         </tr>
                     @endforeach
                 </tbody>

@@ -11,9 +11,11 @@ use App\Models\Socio;
 use App\Models\Tutela;
 use App\Models\Utente;
 use App\Notifications\Prenotazioni\ConfermataNotification;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -35,7 +37,7 @@ class TutelaTest extends TestCase
         $this->tutore = Account::factory()->create(['associazione_id' => $this->associazione->id]);
         $this->minore = Socio::factory()->create([
             'associazione_id' => $this->associazione->id,
-            'data_nascita' => today()->subYears(12),
+            'data_nascita' => OraItaliana::giorno()->subYears(12),
             'password_hash' => bcrypt('prova-socio'),
             'stato' => Socio::STATO_ATTIVO,
         ]);
@@ -47,7 +49,7 @@ class TutelaTest extends TestCase
             'associazione_id' => $this->associazione->id,
             'account_id' => $this->tutore->id,
             'socio_id' => $this->minore->id,
-            'valida_dal' => today()->subDay(),
+            'valida_dal' => OraItaliana::giorno()->subDay(),
             'verificata_at' => now(),
         ]);
     }
@@ -63,8 +65,8 @@ class TutelaTest extends TestCase
         $admin = Utente::factory()->adminAssociazione()->create(['associazione_id' => $this->associazione->id]);
         $admin->assignRole('admin_associazione');
         $url = '/accounts/'.$this->tutore->id.'/tutele';
-        $altroTenant = Socio::factory()->create(['data_nascita' => today()->subYears(12)]);
-        $dati = ['socio_id' => $this->minore->id, 'valida_dal' => today()->toDateString(), 'verificata' => '1'];
+        $altroTenant = Socio::factory()->create(['data_nascita' => OraItaliana::giorno()->subYears(12)]);
+        $dati = ['socio_id' => $this->minore->id, 'valida_dal' => OraItaliana::oggi()->toDateString(), 'verificata' => '1'];
 
         $this->actingAs($admin)->get($url)->assertOk()->assertSee($this->minore->nome_completo);
         $this->post($url, ['socio_id' => $altroTenant->id] + $dati)->assertNotFound();
@@ -88,8 +90,8 @@ class TutelaTest extends TestCase
     public function test_tutore_accede_solo_ai_propri_minori_nel_periodo_di_validita(): void
     {
         $valida = $this->tutela();
-        $scaduta = $this->tutela(['valida_al' => today()->subDay()]);
-        $futura = $this->tutela(['valida_dal' => today()->addDay()]);
+        $scaduta = $this->tutela(['valida_al' => OraItaliana::giorno()->subDay()]);
+        $futura = $this->tutela(['valida_dal' => OraItaliana::giorno()->addDay()]);
         $altro = $this->tutela(['account_id' => Account::factory()->create(['associazione_id' => $this->associazione->id])->id]);
 
         $this->actingAs($this->tutore, 'account')
@@ -102,7 +104,7 @@ class TutelaTest extends TestCase
         $this->assertGuest('socio');
         $this->get('/area-soci')->assertRedirect(route('area-soci.login'));
 
-        $this->minore->update(['data_nascita' => today()->subYears(18)]);
+        $this->minore->update(['data_nascita' => OraItaliana::giorno()->subYears(18)]);
         $this->get($this->area('/tutele/'.$valida->id))->assertNotFound();
     }
 
@@ -265,16 +267,31 @@ class TutelaTest extends TestCase
 
     public function test_la_ricevuta_resta_dopo_la_scadenza_e_dopo_i_18_anni(): void
     {
-        $tutela = $this->tutela(['valida_dal' => today()->subDays(10), 'valida_al' => today()->subDays(2)]);
+        $tutela = $this->tutela(['valida_dal' => OraItaliana::giorno()->subDays(10), 'valida_al' => OraItaliana::giorno()->subDays(2)]);
         // Pagata nell'ultimo giorno di validità, che è compreso
-        $prenotazione = $this->prenotazioneDelTutore(['pagata_at' => today()->subDays(2)->setTime(20, 0)]);
+        $prenotazione = $this->prenotazioneDelTutore(['pagata_at' => OraItaliana::giorno()->subDays(2)->setTime(20, 0)]);
         $url = $this->area('/prenotazioni/'.$prenotazione->id.'/ricevuta');
 
         $this->actingAs($this->tutore, 'account')->get($url)->assertOk();
 
         $tutela->update(['valida_al' => null]);
-        $this->minore->update(['data_nascita' => today()->subYears(18)]);
+        $this->minore->update(['data_nascita' => OraItaliana::giorno()->subYears(18)]);
         $this->get($url)->assertOk();
+    }
+
+    /** La tutela vale dal 1° al 31 marzo, in giorni italiani: il pagamento è segnato in UTC. */
+    #[TestWith(['2027-02-28 22:59:59', false])]
+    #[TestWith(['2027-02-28 23:30:00', true])]
+    #[TestWith(['2027-03-31 21:30:00', true])]
+    #[TestWith(['2027-03-31 22:30:00', false])]
+    public function test_la_ricevuta_segue_i_giorni_italiani_della_tutela(string $pagata, bool $sua): void
+    {
+        $this->tutela(['valida_dal' => '2027-03-01', 'valida_al' => '2027-03-31']);
+        $prenotazione = $this->prenotazioneDelTutore(['pagata_at' => $pagata]);
+        $this->assertSame($sua, Prenotazione::query()->pagateDa($this->tutore)->whereKey($prenotazione->id)->exists());
+
+        // Un altro account senza tutele non vede niente
+        $this->assertFalse(Prenotazione::query()->pagateDa(Account::factory()->create(['associazione_id' => $this->associazione->id]))->exists());
     }
 
     public function test_un_pagamento_successivo_alla_revoca_non_da_la_ricevuta_all_ex_tutore(): void

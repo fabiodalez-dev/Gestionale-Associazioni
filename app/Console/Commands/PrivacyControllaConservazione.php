@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\AttivitaAdmin;
 use App\Models\RegolaConservazione;
 use App\Services\Privacy\Conservazione;
+use App\Support\OraItaliana;
 use Illuminate\Console\Command;
 
 /**
@@ -26,7 +27,7 @@ class PrivacyControllaConservazione extends Command
             }
             AttivitaAdmin::query()->withoutGlobalScopes()->firstOrCreate(
                 ['associazione_id' => $associazioneId, 'titolo' => 'Dati oltre il tempo di conservazione', 'stato' => AttivitaAdmin::STATO_APERTA],
-                ['descrizione' => 'Rivedi l\'elenco in Registri privacy, Conservazione, e conferma la riduzione.', 'scadenza' => today()->addDays(30)],
+                ['descrizione' => 'Rivedi l\'elenco in Registri privacy, Conservazione, e conferma la riduzione.', 'scadenza' => OraItaliana::giorno()->addDays(30)],
             );
             $this->info("{$associazioneId}: {$totale}");
         }

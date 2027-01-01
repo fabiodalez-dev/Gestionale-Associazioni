@@ -11,6 +11,7 @@ use App\Models\Tag;
 use App\Models\TipoSocio;
 use App\Models\Utente;
 use App\Models\ValoreCampoPersonalizzato;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -151,7 +152,7 @@ class SociConfigTest extends TestCase
             'email' => $socio->email,
             'numero_socio' => $socio->numero_socio,
             'data_nascita' => '1990-01-01',
-            'data_iscrizione' => now()->toDateString(),
+            'data_iscrizione' => OraItaliana::oggi()->toDateString(),
             'stato' => Socio::STATO_ATTIVO,
         ];
 

@@ -9,6 +9,7 @@ use App\Models\RaccoltaFondi;
 use App\Services\Economia\PdfContabili;
 use App\Support\Media\NomeFileSicuro;
 use App\Support\Media\RiduciImmagine;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -147,7 +148,7 @@ class RaccoltaFondiController extends Controller
             'al' => ['required', 'date_format:Y-m-d', 'after_or_equal:dal'],
             'luogo' => ['nullable', 'string', 'max:150'],
             'relazione' => ['nullable', 'string', 'max:10000'],
-            'depositata_il' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:al', 'before_or_equal:today'],
+            'depositata_il' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:al', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], [], ['depositata_il' => 'data di deposito']);
     }
 }

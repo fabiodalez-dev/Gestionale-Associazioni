@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\quote_pagamenti;
 
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -59,7 +60,7 @@ class PaymentLinkTest extends TestCase
     {
         $this->configuraStripe();
         $socio = $this->creaSocio();
-        $quota = $this->creaQuota($socio, ['data_pagamento' => now()->toDateString()]);
+        $quota = $this->creaQuota($socio, ['data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $response = $this->actingAs($this->admin)->post(route('quote.payment-link', $quota));
 

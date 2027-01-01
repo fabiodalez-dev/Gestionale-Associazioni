@@ -1215,9 +1215,9 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
     {
         $inviati = 0;
         PagamentoPrenotazione::allTenants()->where('tipo', PagamentoPrenotazione::SALDO)->whereNull('pagato_at')
-            ->whereDate('entro', '<=', today()->addDays(self::GIORNI_PROMEMORIA_SALDO))
+            ->whereDate('entro', '<=', OraItaliana::giorno()->addDays(self::GIORNI_PROMEMORIA_SALDO))
             ->where(fn ($q) => $q->whereNull('sollecitato_il')
-                ->orWhere(fn ($q) => $q->whereDate('entro', '<', today())->whereColumn('sollecitato_il', '<=', 'entro')))
+                ->orWhere(fn ($q) => $q->whereDate('entro', '<', OraItaliana::giorno())->whereColumn('sollecitato_il', '<=', 'entro')))
             ->whereHas('prenotazione', fn ($q) => $q->withoutGlobalScopes()->where('stato', Prenotazione::STATO_ACCONTO_PAGATO)
                 ->whereHas('evento', fn ($q) => $q->withoutGlobalScopes()->whereNull('deleted_at')->whereNull('annullato_at')->where('data_evento', '>', OraItaliana::adesso())))
             ->with(['prenotazione' => fn ($q) => $q->withoutGlobalScopes()])
@@ -1226,7 +1226,7 @@ class PrenotazioneService implements GestiscePagamentoPrenotazione
                 // Segnato prima dell'invio: due esecuzioni insieme non avvisano due volte
                 $segnato = PagamentoPrenotazione::allTenants()->whereKey($saldo->id)->whereNull('pagato_at')
                     ->where(fn ($q) => $saldo->sollecitato_il === null ? $q->whereNull('sollecitato_il') : $q->whereDate('sollecitato_il', $saldo->sollecitato_il))
-                    ->update(['sollecitato_il' => today()->toDateString()]);
+                    ->update(['sollecitato_il' => OraItaliana::oggi()->toDateString()]);
                 if ($segnato === 1 && $saldo->prenotazione !== null) {
                     $this->notificaAccount($saldo->prenotazione, new SaldoDaPagareNotification($saldo->prenotazione, $saldo));
                     $inviati++;

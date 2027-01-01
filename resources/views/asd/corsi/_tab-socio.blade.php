@@ -157,7 +157,7 @@
                 </div>
                 <div class="col-md-3">
                     <label class="form-label" for="carnet-data">Data di acquisto</label>
-                    <input type="date" class="form-control" id="carnet-data" name="data_acquisto" max="{{ today()->toDateString() }}" value="{{ old('data_acquisto', today()->toDateString()) }}">
+                    <input type="date" class="form-control" id="carnet-data" name="data_acquisto" max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ old('data_acquisto', \App\Support\OraItaliana::oggi()->toDateString()) }}">
                 </div>
                 <div class="col-md-3 d-flex align-items-end">
                     <div class="form-check mb-2">

@@ -14,6 +14,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Services\AnagraficaPro\MergeSociService;
 use App\Services\Asd\CorsiService;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -230,7 +231,7 @@ class RateServiziCorsiTest extends TestCase
         $this->assertSame('Corso Nuoto agonistico · Mensa', $quotaServizi->tipo);
 
         // La scheda somma carnet e servizi: pagato il carnet, il servizio resta da pagare
-        Quota::allTenants()->whereKey($iscrizione->quota_id)->update(['data_pagamento' => today(), 'stato' => Quota::STATO_PAGATA]);
+        Quota::allTenants()->whereKey($iscrizione->quota_id)->update(['data_pagamento' => OraItaliana::giorno(), 'stato' => Quota::STATO_PAGATA]);
         $this->come($this->admin)->get(route('corsi.show', $corso))->assertOk()
             ->assertSee('€ 95,00')->assertSee('1/2 quote pagate')->assertDontSee('>Pagata<', false);
     }
@@ -300,7 +301,7 @@ class RateServiziCorsiTest extends TestCase
         $corso = $this->corso();
         $socio = $this->socio();
         $iscrizione = app(CorsiService::class)->iscrivi($corso, $socio, $this->piano(['rate' => 3]));
-        $iscrizione->quote()->first()->forceFill(['data_pagamento' => today(), 'stato' => Quota::STATO_PAGATA])->save();
+        $iscrizione->quote()->first()->forceFill(['data_pagamento' => OraItaliana::giorno(), 'stato' => Quota::STATO_PAGATA])->save();
 
         $this->come($this->admin)->get(route('corsi.show', $corso))->assertOk()->assertSee('1/3 rate pagate')->assertSee('€ 100,00');
         $this->get(route('soci.show', [$socio, 'tab' => 'sport']))->assertOk()->assertSee('1/3 rate pagate');
@@ -450,7 +451,7 @@ class RateServiziCorsiTest extends TestCase
         // aspetta in lista con la mensa, mai addebitata
         $delDuplicato = $servizio->iscrivi($corso, $duplicato, $this->piano());
         // Quota pagata: il ritiro la tiene e l'iscrizione resta addebitata
-        Quota::allTenants()->whereKey($delDuplicato->fresh()->quota_id)->update(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => today()->toDateString()]);
+        Quota::allTenants()->whereKey($delDuplicato->fresh()->quota_id)->update(['stato' => Quota::STATO_PAGATA, 'data_pagamento' => OraItaliana::oggi()->toDateString()]);
         $servizio->iscrivi($corso, $altro, $this->piano());
         $servizio->cambiaStato($delDuplicato, IscrizioneCorso::STATO_RITIRATA);
         $servizio->iscrivi($corso, $principale, $this->piano(), servizi: [$mensa->id]);

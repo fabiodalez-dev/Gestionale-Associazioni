@@ -12,6 +12,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -46,9 +47,9 @@ class SchedaSocioQuoteTest extends TestCase
     public function test_stato_calcolato_e_totale_versato_dai_pagamenti(): void
     {
         $socio = $this->creaSocio();
-        $this->creaQuota($socio, ['importo' => 41, 'data_scadenza' => now()->subMonth()->toDateString()]);
+        $this->creaQuota($socio, ['importo' => 41, 'data_scadenza' => OraItaliana::giorno()->subMonth()->toDateString()]);
         $contanti = $this->creaQuota($socio, ['importo' => 33]);
-        app(PaymentService::class)->registerOfflinePayment($contanti, 'contanti', now()->toDateString());
+        app(PaymentService::class)->registerOfflinePayment($contanti, 'contanti', OraItaliana::oggi()->toDateString());
 
         $this->actingAs($this->admin)->get(route('soci.show', $socio))->assertOk()
             ->assertSee(Quota::STATO_SCADUTA)
@@ -59,7 +60,7 @@ class SchedaSocioQuoteTest extends TestCase
     {
         $socio = $this->creaSocio();
         $quota = $this->creaQuota($socio, ['importo' => 987.65, 'anno' => 2019]);
-        app(PaymentService::class)->registerOfflinePayment($quota, 'contanti', now()->toDateString());
+        app(PaymentService::class)->registerOfflinePayment($quota, 'contanti', OraItaliana::oggi()->toDateString());
         $utente = $this->utenteCon(['soci.view']);
 
         foreach (['quote-tessere', 'tesseramento', 'storico'] as $tab) {
@@ -77,12 +78,12 @@ class SchedaSocioQuoteTest extends TestCase
         $this->associazione->asd()->aggiorna(['attiva' => true]);
         $socio = $this->creaSocio();
         // Pagata ma senza tessera: il socio resta nella campagna rinnovi
-        $quota = $this->creaQuota($socio, ['importo' => 987.65, 'anno' => (int) now()->year, 'data_pagamento' => now()->toDateString()]);
+        $quota = $this->creaQuota($socio, ['importo' => 987.65, 'anno' => (int) OraItaliana::oggi()->year, 'data_pagamento' => OraItaliana::oggi()->toDateString()]);
         // Colonna rimasta indietro, come nelle quote pagate prima della 0.11.1
         Quota::query()->withoutGlobalScopes()->whereKey($quota->id)->toBase()->update(['stato' => Quota::STATO_DA_PAGARE]);
         $carnet = Carnet::query()->withoutGlobalScopes()->create([
             'associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'nome' => 'Dieci ingressi',
-            'ingressi_totali' => 10, 'ingressi_residui' => 10, 'data_acquisto' => now()->toDateString(),
+            'ingressi_totali' => 10, 'ingressi_residui' => 10, 'data_acquisto' => OraItaliana::oggi()->toDateString(),
             'stato' => Carnet::STATO_ATTIVO, 'quota_id' => $quota->id,
         ]);
         $senza = $this->utenteCon(['soci.view', 'corsi.view', 'tessere.view']);
@@ -93,7 +94,7 @@ class SchedaSocioQuoteTest extends TestCase
             $verifica = $vede ? 'assertSee' : 'assertDontSee';
             $this->actingAs($utente)->get(route('carnet.show', $carnet))->assertOk()->assertSee('Ingressi residui')->{$verifica}('987,65');
             $this->actingAs($utente)->get(route('campagna-rinnovi.index'))->assertOk()->assertSee('Stato campagna')->{$verifica}('987,65');
-            $this->actingAs($utente)->get(route('export-import.index'))->assertOk()->{$verifica}('Quote '.now()->year);
+            $this->actingAs($utente)->get(route('export-import.index'))->assertOk()->{$verifica}('Quote '.OraItaliana::oggi()->year);
 
             $this->actingAs($utente)->get(route('export-import.export'))->assertOk();
             Excel::assertDownloaded('/^anagrafica_.*\.xlsx$/', function (AnagraficaProExport $export) use ($vede, $quota): bool {
@@ -117,7 +118,7 @@ class SchedaSocioQuoteTest extends TestCase
 
         $controlla = function (Utente $utente, int $colonne, array $anni) use ($socio): void {
             $this->actingAs($utente)->get(route('soci.storico-tesseramento.export', $socio))->assertOk();
-            $nome = 'storico-tesseramento_'.Str::slug($socio->cognome.'-'.$socio->nome).'_'.now()->format('Ymd_His').'.xlsx';
+            $nome = 'storico-tesseramento_'.Str::slug($socio->cognome.'-'.$socio->nome).'_'.OraItaliana::adesso()->format('Ymd_His').'.xlsx';
             Excel::assertDownloaded($nome, function (StoricoTesseramentoExport $export) use ($colonne, $anni): bool {
                 $this->assertCount($colonne, $export->headings());
                 $this->assertSame($anni, $export->collection()->pluck(0)->all());
@@ -136,7 +137,7 @@ class SchedaSocioQuoteTest extends TestCase
     {
         $socio = $this->creaSocio();
         $scheda = route('soci.show', ['socio' => $socio, 'tab' => 'quote-tessere']);
-        $dati = ['socio_id' => $socio->id, 'anno' => 2026, 'importo' => '30', 'data_scadenza' => now()->addDays(60)->toDateString(), 'tipo' => 'Quota Associativa'];
+        $dati = ['socio_id' => $socio->id, 'anno' => 2026, 'importo' => '30', 'data_scadenza' => OraItaliana::giorno()->addDays(60)->toDateString(), 'tipo' => 'Quota Associativa'];
         $this->configuraStripe();
         $this->actingAs($this->admin);
 
@@ -148,7 +149,7 @@ class SchedaSocioQuoteTest extends TestCase
         $this->followingRedirects()->post(route('quote.payment-link', $quota), ['da' => 'socio'])->assertOk()
             ->assertViewIs('soci.show')->assertSee('id="paymentLinkInput"', false);
 
-        $paga = ['payment_method' => 'contanti', 'payment_date' => now()->toDateString(), 'da' => 'socio'];
+        $paga = ['payment_method' => 'contanti', 'payment_date' => OraItaliana::oggi()->toDateString(), 'da' => 'socio'];
         $this->post(route('quote.pagamento', $quota), $paga)->assertRedirect($scheda);
         $this->followingRedirects()->post(route('quote.pagamento', $quota), $paga)->assertOk()
             ->assertViewIs('soci.show')->assertSee('data-pagamento-doppio', false)->assertSee('Registra comunque');
@@ -189,9 +190,9 @@ class SchedaSocioQuoteTest extends TestCase
         $socio = $this->creaSocio(['cognome' => 'Rossi', 'nome' => 'Ada']);
         $altro = $this->creaSocio(['cognome' => 'Estraneo']);
         $this->creaQuota($socio, ['tipo' => 'Vecchia pagata', 'anno' => 2024, 'importo' => 10, 'data_pagamento' => '2024-02-01', 'data_scadenza' => '2024-03-01']);
-        $this->creaQuota($socio, ['tipo' => 'Scaduta ieri', 'anno' => 2025, 'importo' => 20, 'data_scadenza' => now()->subDay()->toDateString()]);
-        $this->creaQuota($socio, ['tipo' => 'Futura', 'anno' => 2026, 'importo' => 40, 'data_scadenza' => now()->addDays(90)->toDateString()]);
-        $this->creaQuota($altro, ['tipo' => 'Di un altro', 'anno' => 2025, 'data_scadenza' => now()->subDay()->toDateString()]);
+        $this->creaQuota($socio, ['tipo' => 'Scaduta ieri', 'anno' => 2025, 'importo' => 20, 'data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
+        $this->creaQuota($socio, ['tipo' => 'Futura', 'anno' => 2026, 'importo' => 40, 'data_scadenza' => OraItaliana::giorno()->addDays(90)->toDateString()]);
+        $this->creaQuota($altro, ['tipo' => 'Di un altro', 'anno' => 2025, 'data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
         $this->actingAs($this->admin);
 
         $this->get(route('soci.show', [$socio, 'tab' => 'quote-tessere']))->assertOk()
@@ -217,7 +218,7 @@ class SchedaSocioQuoteTest extends TestCase
     public function test_azioni_secondo_i_permessi_e_pagante_del_minorenne(): void
     {
         $this->associazione->asd()->aggiorna(['attiva' => true]);
-        $socio = $this->creaSocio(['data_nascita' => now()->subYears(10)->toDateString(), 'tutore_nome' => 'Tina Tutrice', 'tutore_codice_fiscale' => 'RSSTNI80A41H501X']);
+        $socio = $this->creaSocio(['data_nascita' => OraItaliana::giorno()->subYears(10)->toDateString(), 'tutore_nome' => 'Tina Tutrice', 'tutore_codice_fiscale' => 'RSSTNI80A41H501X']);
         $this->creaQuota($socio);
         $url = route('soci.show', [$socio, 'tab' => 'quote-tessere']);
 

@@ -16,6 +16,7 @@ use App\Services\Economia\RendicontoPerCassa;
 use App\Services\Economia\SaldiConti;
 use App\Services\VolontariTurni\ValoreVolontariato;
 use App\Settings\EnteSettings;
+use App\Support\OraItaliana;
 use App\Support\VociRendiconto;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -127,7 +128,7 @@ class RendicontoCassaController extends Controller
         $cassa = ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999'];
         $banca = ['nullable', 'numeric', 'decimal:0,2', 'min:-9999999999', 'max:9999999999'];
         $dati = $request->validate([
-            'anno' => ['required', 'integer', 'min:2000', 'max:'.(now()->year + 1)],
+            'anno' => ['required', 'integer', 'min:2000', 'max:'.(OraItaliana::oggi()->year + 1)],
             'saldo_cassa' => $cassa,
             'saldo_banca' => $banca,
             'saldo_cassa_precedente' => $cassa,
@@ -186,7 +187,7 @@ class RendicontoCassaController extends Controller
     /** Anno richiesto; di norma l'ultimo chiuso, quello da rendicontare. */
     private function anno(Request $request): int
     {
-        $anno = filter_var($request->query('anno'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => now()->year + 1]]);
+        $anno = filter_var($request->query('anno'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => OraItaliana::oggi()->year + 1]]);
 
         return $anno === false ? CalendarioEsercizi::delTenant()->corrente() - 1 : $anno;
     }

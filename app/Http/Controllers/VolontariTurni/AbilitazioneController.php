@@ -8,6 +8,7 @@ use App\Models\Istruttore;
 use App\Models\Socio;
 use App\Models\TipoAbilitazione;
 use App\Services\VolontariTurni\Abilitazioni;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -113,7 +114,7 @@ class AbilitazioneController extends Controller
         $this->authorize('create', Abilitazione::class);
         $dati = $request->validate([
             'tipo_id' => ['required', 'uuid'],
-            'conseguita_il' => ['required', 'date_format:Y-m-d', 'after:1950-01-01', 'before_or_equal:today'],
+            'conseguita_il' => ['required', 'date_format:Y-m-d', 'after:1950-01-01', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'scade_il' => ['nullable', 'date_format:Y-m-d', 'after:conseguita_il', 'before:2100-01-01'],
             'ente' => ['nullable', 'string', 'max:200'],
         ], attributes: ['tipo_id' => 'abilitazione', 'conseguita_il' => 'data', 'scade_il' => 'scadenza']);

@@ -14,6 +14,7 @@ use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Moduli\CodiceFirmaNotification;
 use App\Settings\CorsiSettings;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -181,7 +182,7 @@ class SchedeMinori
 
         return DB::transaction(function () use ($socio, $dati, $uscita, $ritiro, $operatore, $lezione): MovimentoIngresso {
             Socio::query()->withoutGlobalScopes()->whereKey($socio->id)->lockForUpdate()->first();
-            $dentro = $this->movimenti($socio)->where('registrato_il', '>=', today())->first()?->tipo === MovimentoIngresso::ENTRATA;
+            $dentro = $this->movimenti($socio)->where('registrato_il', '>=', OraItaliana::mezzanotte())->first()?->tipo === MovimentoIngresso::ENTRATA;
             if ($dentro !== $uscita) {
                 throw ValidationException::withMessages(['tipo' => $uscita ? 'Oggi non risulta entrato, o è già uscito.' : 'Risulta già entrato.']);
             }
@@ -212,7 +213,7 @@ class SchedeMinori
     /** Nel registro degli accessi resta chi ha aperto la scheda, una volta al giorno. */
     public function annotaAccesso(Socio $socio, Socio|Utente|Account $chi): void
     {
-        if (cache()->add("scheda-minore:{$socio->id}:letta:{$chi->id}", true, now()->endOfDay())) {
+        if (cache()->add("scheda-minore:{$socio->id}:letta:{$chi->id}", true, OraItaliana::mezzanotte()->addDay())) {
             activity('accessi')->causedBy($chi)->performedOn($socio)->event('consultato')->log('Scheda riservata del minore aperta');
         }
     }
@@ -233,7 +234,7 @@ class SchedeMinori
         $conCarnet = Carnet::query()->withoutGlobalScopes()->where('stato', Carnet::STATO_ATTIVO)
             ->where(fn (Builder $q) => $q->whereNull('data_scadenza')->orWhereDate('data_scadenza', '>=', $attesa->toDateString()))->select('socio_id');
         $minoriSoci = Socio::query()->withoutGlobalScopes()->whereNull('deleted_at')->whereNotIn('stato', Socio::STATI_FUORI)
-            ->whereDate('data_nascita', '>', today()->subYearsNoOverflow(18)->toDateString())->select('id');
+            ->whereDate('data_nascita', '>', OraItaliana::giorno()->subYearsNoOverflow(18)->toDateString())->select('id');
 
         $tolte = SchedaMinore::query()->withoutGlobalScopes()->where(fn (Builder $q) => $q
             ->where('aggiornata_il', '<', $attesa->copy()->subMonths(self::MESI_VALIDITA))

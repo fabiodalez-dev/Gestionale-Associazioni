@@ -9,6 +9,7 @@ use App\Models\Utente;
 use App\Notifications\Rinnovi\StampaMassivaTesserePronta;
 use App\Services\Pdf\PdfABlocchi;
 use App\Services\Tessere\FormatoStampaTessera;
+use App\Support\OraItaliana;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
@@ -54,7 +55,7 @@ class StampaMassivaInCoda
     {
         $cartella = $this->pdf->nuovaCartella();
         $lotto = basename($cartella);
-        $nomeBase = 'tessere_'.now()->format('Ymd_His');
+        $nomeBase = 'tessere_'.OraItaliana::adesso()->format('Ymd_His');
 
         File::put($cartella.'/'.self::MANIFESTO, (string) json_encode([
             'utente_id' => $utente->id,

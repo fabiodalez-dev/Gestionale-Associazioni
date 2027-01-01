@@ -8,6 +8,7 @@ use App\Models\RimborsoPrenotazione;
 use App\Models\Utente;
 use App\Services\Prenotazioni\RimborsiOnline;
 use App\Services\Prenotazioni\RimborsiPrenotazioni;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,7 @@ class RimborsoPrenotazioneController extends Controller
         $this->authorize('update', $rimborso);
         $pagato = $rimborso->pagatoIl();
         $dati = $request->validate([
-            'rimborsato_il' => array_filter(['required', 'date', 'before_or_equal:today', $pagato !== null ? 'after_or_equal:'.$pagato->toDateString() : null]),
+            'rimborsato_il' => array_filter(['required', 'date', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), $pagato !== null ? 'after_or_equal:'.$pagato->toDateString() : null]),
             'metodo' => ['required', Rule::in(array_keys(RimborsoPrenotazione::METODI))],
             'nota' => ['nullable', 'string', 'max:255'],
         ], ['rimborsato_il.after_or_equal' => 'La data del rimborso non può essere prima di quella del pagamento.'], ['rimborsato_il' => 'data del rimborso']);

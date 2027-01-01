@@ -20,7 +20,7 @@
                 <div class="mb-3">
                     <label for="revisione_nome" class="form-label">Nome <span class="text-danger">*</span></label>
                     <input type="text" class="form-control @error('nome') is-invalid @enderror" id="revisione_nome" name="nome"
-                           value="{{ old('nome', 'Revisione '.now()->format('d/m/Y')) }}" maxlength="150" required>
+                           value="{{ old('nome', 'Revisione '.\App\Support\OraItaliana::oggi()->format('d/m/Y')) }}" maxlength="150" required>
                     @error('nome')<div class="invalid-feedback">{{ $message }}</div>@enderror
                 </div>
 

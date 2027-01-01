@@ -11,7 +11,7 @@
 </div>
 @include('beneficiari._menu')
 @if ($beneficiario->ridotto_il !== null)
-    <div class="alert alert-info">I dati di questa persona sono stati cancellati il {{ $beneficiario->ridotto_il->format('d/m/Y') }}. Restano i servizi, per i conteggi.</div>
+    <div class="alert alert-info">I dati di questa persona sono stati cancellati il {{ \App\Support\OraItaliana::di($beneficiario->ridotto_il)?->format('d/m/Y') }}. Restano i servizi, per i conteggi.</div>
 @else
     <div class="card mb-4"><div class="card-body">
         <form method="POST" action="{{ $beneficiario->exists ? route('beneficiari.update', $beneficiario) : route('beneficiari.store') }}">

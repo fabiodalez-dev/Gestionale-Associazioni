@@ -8,6 +8,7 @@ use App\Models\Evento;
 use App\Models\Prenotazione;
 use App\Models\Utente;
 use App\Services\Prenotazioni\PrenotazioneService;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -109,7 +110,7 @@ class EventiRicorrentiTest extends TestCase
     public function test_la_serie_non_supera_le_52_occorrenze(): void
     {
         $this->actingAs($this->admin)->post('/eventi-ricorrenti', $this->payload([
-            'fino_al' => now()->addYears(3)->format('Y-m-d'), // ~156 settimane
+            'fino_al' => OraItaliana::giorno()->addYears(3)->format('Y-m-d'), // ~156 settimane
         ]));
 
         $this->assertSame(52, Evento::query()->count());
@@ -119,7 +120,7 @@ class EventiRicorrentiTest extends TestCase
     {
         $this->actingAs($this->admin)
             ->post('/eventi-ricorrenti', $this->payload([
-                'fino_al' => now()->subWeek()->format('Y-m-d'),
+                'fino_al' => OraItaliana::giorno()->subWeek()->format('Y-m-d'),
             ]))
             ->assertSessionHasErrors('fino_al');
 

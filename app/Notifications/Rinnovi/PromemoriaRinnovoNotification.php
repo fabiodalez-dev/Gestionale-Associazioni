@@ -4,6 +4,7 @@ namespace App\Notifications\Rinnovi;
 
 use App\Models\Socio;
 use App\Models\Tessera;
+use App\Support\OraItaliana;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -41,7 +42,7 @@ class PromemoriaRinnovoNotification extends Notification implements ShouldQueue
     {
         $scadenza = $this->tessera->data_scadenza->format('d/m/Y');
         $associazione = $this->tessera->associazione->nome ?? __('la tua associazione');
-        $giorni = max(0, (int) now()->startOfDay()->diffInDays($this->tessera->data_scadenza->startOfDay(), false));
+        $giorni = max(0, (int) OraItaliana::giorno()->diffInDays($this->tessera->data_scadenza->startOfDay(), false));
         $dati = ['numero' => $this->tessera->numero_tessera, 'associazione' => $associazione, 'scadenza' => $scadenza, 'giorni' => $giorni];
 
         return (new MailMessage)

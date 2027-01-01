@@ -40,7 +40,7 @@
                         @if ($discussione->chiusa)<i class="bi bi-lock me-1" title="Chiusa"></i>@endif
                         {{ $discussione->titolo }}
                     </span>
-                    <span class="small text-muted">{{ $discussione->messaggi_count }} messaggi · {{ $discussione->ultima_attivita_at->format('d/m/Y H:i') }}</span>
+                    <span class="small text-muted">{{ $discussione->messaggi_count }} messaggi · {{ \App\Support\OraItaliana::di($discussione->ultima_attivita_at)?->format('d/m/Y H:i') }}</span>
                 </div>
                 <div class="small text-muted">di {{ $discussione->autore?->nome_completo }}</div>
             </a>

@@ -20,6 +20,7 @@ use App\Services\Rinnovi\RinnovoService;
 use App\Services\Soci\TesseraAutomaticaService;
 use App\Services\Tessere\TesseraIssuer;
 use App\Services\Tessere\TesseraPdfRenderer;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -229,7 +230,7 @@ class AnnoSocialeSitiTest extends TestCase
             'socio_id' => $socio->id,
             'numero_tessera' => $tessera->numero_tessera,
             'anno_validita' => $anno,
-            'data_emissione' => now()->toDateString(),
+            'data_emissione' => OraItaliana::oggi()->toDateString(),
             'data_scadenza' => '',
             'stato' => Tessera::STATO_ATTIVA,
         ])->assertSessionHasNoErrors();
@@ -405,7 +406,7 @@ class AnnoSocialeSitiTest extends TestCase
     public function test_kpi_delle_quote(string $modo, string $data, int $anno): void
     {
         $this->prepara($modo, $data);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio()->id, 'anno' => $anno, 'importo' => 30, 'data_pagamento' => now()->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio()->id, 'anno' => $anno, 'importo' => 30, 'data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $risposta = $this->actingAs($this->admin)->get(route('quote.index'))->assertOk();
 
@@ -418,7 +419,7 @@ class AnnoSocialeSitiTest extends TestCase
     public function test_dashboard(string $modo, string $data, int $anno): void
     {
         $this->prepara($modo, $data);
-        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio()->id, 'anno' => $anno, 'importo' => 30, 'data_pagamento' => now()->toDateString()]);
+        Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->socio()->id, 'anno' => $anno, 'importo' => 30, 'data_pagamento' => OraItaliana::oggi()->toDateString()]);
 
         $risposta = $this->actingAs($this->admin)->get('/dashboard')->assertOk();
 
@@ -477,7 +478,7 @@ class AnnoSocialeSitiTest extends TestCase
         $this->actingAs($this->admin)->get(route('export-import.export'));
 
         Excel::assertDownloaded(
-            'anagrafica_'.Str::slug($this->associazione->nome).'_'.$anno.'_'.now()->format('Ymd_His').'.xlsx',
+            'anagrafica_'.Str::slug($this->associazione->nome).'_'.$anno.'_'.OraItaliana::adesso()->format('Ymd_His').'.xlsx',
             fn (AnagraficaProExport $export) => true,
         );
     }

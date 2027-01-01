@@ -8,6 +8,7 @@ use App\Models\Quota;
 use App\Models\Socio;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Rinnovi\StoricoTesseramentoService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -35,7 +36,7 @@ class StoricoTesseramentoController extends Controller
 
         return Excel::download(
             new StoricoTesseramentoExport($socio, $this->storico, (bool) $request->user()?->can('viewAny', Quota::class)),
-            'storico-tesseramento_'.$slug.'_'.now()->format('Ymd_His').'.xlsx'
+            'storico-tesseramento_'.$slug.'_'.OraItaliana::adesso()->format('Ymd_His').'.xlsx'
         );
     }
 }

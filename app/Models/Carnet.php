@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToAssociazione;
 use App\Models\Concerns\HasDefaultActivityLog;
 use App\Models\Concerns\NelPerimetroSedeTramite;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -124,7 +125,7 @@ class Carnet extends Model
         return $query->where($query->qualifyColumn('stato'), self::STATO_ATTIVO)
             ->where($query->qualifyColumn('ingressi_residui'), '>', 0)
             ->where(fn (Builder $q) => $q->whereNull($query->qualifyColumn('data_scadenza'))
-                ->orWhereDate($query->qualifyColumn('data_scadenza'), '>=', today()->toDateString()));
+                ->orWhereDate($query->qualifyColumn('data_scadenza'), '>=', OraItaliana::oggi()->toDateString()));
     }
 
     /** Vale oggi, o nel giorno indicato anche se poi è scaduto. */
@@ -132,7 +133,7 @@ class Carnet extends Model
     {
         return in_array($this->stato, [self::STATO_ATTIVO, self::STATO_SCADUTO], true)
             && $this->ingressi_residui > 0
-            && ($this->data_scadenza === null || $this->data_scadenza->gte($giorno ?? today()));
+            && ($this->data_scadenza === null || $this->data_scadenza->gte($giorno ?? OraItaliana::giorno()));
     }
 
     public function etichettaStato(): string

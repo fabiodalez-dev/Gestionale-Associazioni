@@ -7,6 +7,7 @@ use App\Models\Associazione;
 use App\Models\RichiestaConsultazione;
 use App\Notifications\Struttura\ConsultazioneNotification;
 use App\Settings\ConsultazioneSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,7 +57,7 @@ class ConsultazioneController extends Controller
         $dati = $request->validate([
             'letta_il' => ['required', 'integer'],
             'esito' => ['required', Rule::in(array_keys($this->esitiAmmessi($richiesta)))],
-            'appuntamento_il' => ['required_if:esito,'.RichiestaConsultazione::ESITO_APPUNTAMENTO, 'nullable', 'date', 'after_or_equal:today'],
+            'appuntamento_il' => ['required_if:esito,'.RichiestaConsultazione::ESITO_APPUNTAMENTO, 'nullable', 'date', 'after_or_equal:'.OraItaliana::oggi()->toDateString()],
             'verbale_id' => ['required_if:esito,'.RichiestaConsultazione::ESITO_COPIA, 'nullable', 'uuid'],
             'giorni' => ['required_if:esito,'.RichiestaConsultazione::ESITO_COPIA, 'nullable', 'integer', 'min:1', 'max:60'],
             'risposta' => ['required_if:esito,'.RichiestaConsultazione::ESITO_RESPINTA, 'nullable', 'string', 'max:3000'],

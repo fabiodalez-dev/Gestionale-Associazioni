@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ArticoloMateriale;
 use App\Models\ConsegnaMateriale;
 use App\Services\Soci\DestinatariSoci;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,8 +91,8 @@ class MaterialeController extends Controller
 
         $dati = $request->validate([
             'taglia' => ['nullable', Rule::in($articolo->nomiTaglie())],
-            'consegnato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'reso_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:consegnato_il'],
+            'consegnato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
+            'reso_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after_or_equal:consegnato_il'],
             'note' => ['nullable', 'string', 'max:255'],
         ], [], ['consegnato_il' => 'data di consegna', 'reso_il' => 'data del reso']);
         if (isset($dati['consegnato_il']) && ! isset($dati['taglia']) && $articolo->nomiTaglie() !== []) {

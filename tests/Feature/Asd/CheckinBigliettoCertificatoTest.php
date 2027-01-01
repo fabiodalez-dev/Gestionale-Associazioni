@@ -13,6 +13,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\EventiVita\PresenzeSociService;
 use App\Services\Tessere\SocioNonAmmessoException;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -91,7 +92,7 @@ class CheckinBigliettoCertificatoTest extends TestCase
     public function test_blocco_lascia_fuori_solo_il_socio_e_lo_ammette_col_certificato_in_regola(): void
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
-        $this->certificato($this->socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+        $this->certificato($this->socio, ['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
         $prenotazione = $this->biglietto(3);
 
         $this->scansiona($this->admin, $prenotazione)
@@ -109,7 +110,7 @@ class CheckinBigliettoCertificatoTest extends TestCase
         $this->assertSame(2, (int) $prenotazione->refresh()->posti_entrati);
 
         // Certificato in regola: entra anche il socio
-        $this->certificato($this->socio, ['data_scadenza' => now()->addYear()->toDateString()]);
+        $this->certificato($this->socio, ['data_scadenza' => OraItaliana::giorno()->addYear()->toDateString()]);
         $this->scansiona($this->admin, $prenotazione)
             ->assertOk()
             ->assertJson(['success' => true, 'posti_registrati' => 1])
@@ -166,13 +167,13 @@ class CheckinBigliettoCertificatoTest extends TestCase
     public function test_socio_escluso_che_entra_con_la_tessera_occupa_il_suo_posto(): void
     {
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
-        $this->certificato($this->socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+        $this->certificato($this->socio, ['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
         $prenotazione = $this->biglietto(3);
 
         $this->scansiona($this->admin, $prenotazione)->assertOk()->assertJson(['posti_registrati' => 2]);
 
         // Rinnova il certificato ed entra con la tessera
-        $this->certificato($this->socio, ['data_scadenza' => now()->addYear()->toDateString()]);
+        $this->certificato($this->socio, ['data_scadenza' => OraItaliana::giorno()->addYear()->toDateString()]);
         $tessera = Tessera::factory()->create(['socio_id' => $this->socio->id]);
         $this->actingAs($this->admin)->withSession(['associazione_id' => $this->associazione->id])
             ->postJson('/tessere/checkin', ['evento_id' => $prenotazione->evento_id, 'numero_tessera' => $tessera->numero_tessera])
@@ -193,7 +194,7 @@ class CheckinBigliettoCertificatoTest extends TestCase
         // Socio escluso dal biglietto e poi registrato presente senza che la
         // prenotazione sia stata aggiornata (es. conferma dall'elenco partecipanti)
         $this->attivaAsd($this->associazione, ['certificato_blocco_checkin' => 'blocco']);
-        $this->certificato($this->socio, ['data_scadenza' => now()->subDay()->toDateString()]);
+        $this->certificato($this->socio, ['data_scadenza' => OraItaliana::giorno()->subDay()->toDateString()]);
         $prenotazione = $this->biglietto(3);
         $this->scansiona($this->admin, $prenotazione)->assertOk()->assertJson(['posti_registrati' => 2]);
         EventoPartecipante::create([

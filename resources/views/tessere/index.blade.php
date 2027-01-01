@@ -180,7 +180,7 @@
                     <div class="col-md-6 mb-3">
                         <label class="form-label" for="campoEmissione">Data emissione <span class="text-danger">*</span></label>
                         <input type="date" class="form-control" id="campoEmissione" name="data_emissione" required
-                               value="{{ now()->toDateString() }}">
+                               value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}">
                     </div>
                     <div class="col-md-6 mb-3">
                         <label class="form-label" for="campoScadenza">Data scadenza</label>

@@ -11,6 +11,7 @@ use App\Notifications\Moduli\DocumentoDaFirmareNotification;
 use App\Notifications\Moduli\DocumentoFirmatoNotification;
 use App\Services\Comunicazione\InvioSms;
 use App\Settings\SmsSettings;
+use App\Support\OraItaliana;
 use App\Support\Telefono;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -97,7 +98,7 @@ class FirmaConCodice
      */
     public function nuovoCodice(FirmaDocumento|VerbaleFirmatario $bloccata): string
     {
-        $oggi = $bloccata->codici_il?->isToday() ? $bloccata->codici_oggi : 0;
+        $oggi = $bloccata->codici_il?->isSameDay(OraItaliana::oggi()) ? $bloccata->codici_oggi : 0;
         if ($oggi >= self::CODICI_AL_GIORNO) {
             throw ValidationException::withMessages(['canale' => 'Hai già chiesto '.self::CODICI_AL_GIORNO.' codici oggi. Riprova domani.']);
         }
@@ -107,7 +108,7 @@ class FirmaConCodice
             'codice_scade_il' => now()->addMinutes(self::MINUTI),
             'tentativi' => 0,
             'codici_oggi' => $oggi + 1,
-            'codici_il' => today(),
+            'codici_il' => OraItaliana::giorno(),
         ]);
 
         return $codice;

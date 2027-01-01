@@ -12,6 +12,7 @@ use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Services\Iscrizioni\ApprovazioneIscrizioneService;
 use App\Services\Pagamenti\PaymentService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -150,7 +151,7 @@ class RichiesteIscrizioneAdminTest extends TestCase
 
         $tessera = Tessera::allTenants()
             ->where('socio_id', $richiesta->socio_id)
-            ->where('anno_validita', now()->year)
+            ->where('anno_validita', OraItaliana::oggi()->year)
             ->first();
 
         $this->assertNotNull($tessera);

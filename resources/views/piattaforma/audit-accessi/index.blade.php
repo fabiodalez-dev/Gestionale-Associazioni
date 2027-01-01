@@ -70,7 +70,7 @@
             <tbody>
                 @forelse ($accessi as $accesso)
                     <tr>
-                        <td class="text-nowrap">{{ $accesso->created_at?->format('d/m/Y H:i:s') }}</td>
+                        <td class="text-nowrap">{{ \App\Support\OraItaliana::di($accesso->created_at)?->format('d/m/Y H:i:s') }}</td>
                         <td>{{ ['web' => 'Admin', 'socio' => 'Area soci', 'account' => 'Frontend'][$accesso->guard] ?? $accesso->guard }}</td>
                         <td>
                             @if ($accesso->esito === \App\Models\Accesso::ESITO_LOGIN)

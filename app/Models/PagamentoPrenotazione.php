@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToAssociazione;
 use App\Services\Economia\EstrattoContoService;
 use App\Services\Pagamenti\ConPagatore;
 use App\Services\Pagamenti\Pagabile;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,7 +56,7 @@ class PagamentoPrenotazione extends Model implements HaScadenze, Pagabile
 
     public function inRitardo(): bool
     {
-        return $this->pagato_at === null && $this->entro !== null && $this->entro->lt(today());
+        return $this->pagato_at === null && $this->entro !== null && $this->entro->lt(OraItaliana::giorno());
     }
 
     public static function scadenze(\DateTimeInterface $dal, \DateTimeInterface $al): array

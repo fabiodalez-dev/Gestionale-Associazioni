@@ -11,6 +11,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Models\Verbale;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -60,7 +61,7 @@ class DocumentoVerificaService
             'associazione_id' => $ricevuta->associazione_id,
             'nominativo_abbreviato' => $ricevuta->donazione_id !== null ? $this->donatore($ricevuta) : self::nominativoAbbreviato($nome, $cognome),
             'riferimento' => $ricevuta->numero.'/'.$ricevuta->anno,
-            'data_documento' => ($ricevuta->emessa_at ?? now())->toDateString(),
+            'data_documento' => OraItaliana::di($ricevuta->emessa_at ?? now())->toDateString(),
             'importo' => $ricevuta->importo,
         ]);
     }
@@ -107,7 +108,7 @@ class DocumentoVerificaService
                     'associazione_id' => $socio->associazione_id,
                     'nominativo_abbreviato' => self::nominativoAbbreviato($socio->nome, $socio->cognome),
                     'riferimento' => (string) $anno,
-                    'data_documento' => now()->toDateString(),
+                    'data_documento' => OraItaliana::oggi()->toDateString(),
                     'ore' => round($totale, 2),
                 ]);
             });
@@ -174,7 +175,7 @@ class DocumentoVerificaService
             'origine_type' => $registro->getMorphClass(),
             'origine_id' => $registro->getKey(),
             'riferimento' => trim($registro->anno.($registro->parti > 1 ? ' ('.$registro->parte.'/'.$registro->parti.')' : '')) ?: null,
-            'data_documento' => now()->toDateString(),
+            'data_documento' => OraItaliana::oggi()->toDateString(),
             'impronta' => $impronta,
             'chiave_valida' => $tipo.':'.$registro->getKey(),
         ])->save();

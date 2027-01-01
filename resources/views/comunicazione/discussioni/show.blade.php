@@ -29,7 +29,7 @@
             <div class="d-flex justify-content-between flex-wrap gap-2 mb-2 small">
                 <span class="fw-semibold">{{ $messaggio->autore?->nome_completo }}</span>
                 <span class="text-muted">
-                    {{ $messaggio->created_at?->format('d/m/Y H:i') }}
+                    {{ \App\Support\OraItaliana::di($messaggio->created_at)?->format('d/m/Y H:i') }}
                     @if ($messaggio->segnalazioni_count > 0)<span class="badge bg-danger ms-1">{{ $messaggio->segnalazioni_count }} segnalazioni</span>@endif
                     @if ($messaggio->nascosto_at)<span class="badge bg-secondary ms-1">Nascosto</span>@endif
                 </span>

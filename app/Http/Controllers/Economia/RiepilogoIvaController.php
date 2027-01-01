@@ -8,6 +8,7 @@ use App\Models\Movimento;
 use App\Services\Economia\RiepilogoIva;
 use App\Services\RegistroAttivita\Annota;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
@@ -122,12 +123,12 @@ class RiepilogoIvaController extends Controller
             return $data !== null && $data->format('Y-m-d') === $valore ? $data : null;
         };
 
-        $dal = $data($request->query('dal')) ?? CarbonImmutable::today()->startOfYear();
-        $al = $data($request->query('al')) ?? CarbonImmutable::today()->endOfYear()->startOfDay();
+        $dal = $data($request->query('dal')) ?? OraItaliana::oggi()->startOfYear();
+        $al = $data($request->query('al')) ?? OraItaliana::oggi()->endOfYear()->startOfDay();
 
         // Periodo rovesciato o oltre cinque anni: l'anno in corso
         if ($al->lt($dal) || $dal->diffInYears($al) > 5) {
-            [$dal, $al] = [CarbonImmutable::today()->startOfYear(), CarbonImmutable::today()->endOfYear()->startOfDay()];
+            [$dal, $al] = [OraItaliana::oggi()->startOfYear(), OraItaliana::oggi()->endOfYear()->startOfDay()];
         }
 
         return new RiepilogoIva($dal, $al);

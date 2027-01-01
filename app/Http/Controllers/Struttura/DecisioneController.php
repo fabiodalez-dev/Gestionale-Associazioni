@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\RichiestaIscrizione;
 use App\Models\Riunione;
 use App\Models\VotazioneRiunione;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -176,7 +177,7 @@ class DecisioneController extends Controller
         $anni = collect($anniVotazioni)->merge($anniDelibere)->unique()->sortDesc()->values();
 
         if ($anni->isEmpty()) {
-            return [(int) now()->format('Y')];
+            return [(int) OraItaliana::oggi()->format('Y')];
         }
 
         return $anni->all();

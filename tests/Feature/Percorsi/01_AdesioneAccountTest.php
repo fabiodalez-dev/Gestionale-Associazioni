@@ -19,6 +19,7 @@ use App\Notifications\Iscrizioni\ConfermaRichiestaInviataNotification;
 use App\Notifications\Iscrizioni\IscrizioneApprovataNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Notifications\Iscrizioni\RichiestaIscrizioneRicevutaNotification;
+use App\Support\OraItaliana;
 use chillerlan\QRCode\QRCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -441,8 +442,8 @@ class Percorso01_AdesioneAccountTest extends TestCase
             ->post(route('richieste-iscrizione.approva', $richiesta), [
                 'genera_tessera' => '1',
                 'genera_quota' => '1',
-                'delibera_numero' => '7/'.now()->year,
-                'delibera_data' => now()->toDateString(),
+                'delibera_numero' => '7/'.OraItaliana::oggi()->year,
+                'delibera_data' => OraItaliana::oggi()->toDateString(),
             ])
             ->assertRedirect('/richieste-iscrizione')
             ->assertSessionHas('success');
@@ -452,7 +453,7 @@ class Percorso01_AdesioneAccountTest extends TestCase
         $this->assertSame(RichiestaIscrizione::STATO_APPROVATA, $richiesta->stato);
         $this->assertSame($this->admin->id, $richiesta->gestita_da);
         $this->assertNotNull($richiesta->gestita_at);
-        $this->assertSame('7/'.now()->year, $richiesta->delibera_numero);
+        $this->assertSame('7/'.OraItaliana::oggi()->year, $richiesta->delibera_numero);
 
         // Socio attivo e account collegato
         $socio = $this->socioDiAccount($account);
@@ -460,11 +461,11 @@ class Percorso01_AdesioneAccountTest extends TestCase
         $this->assertSame($richiesta->socio_id, $socio->id);
 
         // Tessera dell'anno corrente, attiva
-        $tessera = Tessera::allTenants()->where('socio_id', $socio->id)->where('anno_validita', now()->year)->sole();
+        $tessera = Tessera::allTenants()->where('socio_id', $socio->id)->where('anno_validita', OraItaliana::oggi()->year)->sole();
         $this->assertSame(Tessera::STATO_ATTIVA, $tessera->stato);
 
         // Quota dell'anno da pagare, con l'importo configurato
-        $quota = Quota::allTenants()->where('socio_id', $socio->id)->where('anno', now()->year)->sole();
+        $quota = Quota::allTenants()->where('socio_id', $socio->id)->where('anno', OraItaliana::oggi()->year)->sole();
         $this->assertSame(25.0, (float) $quota->importo);
         $this->assertNull($quota->data_pagamento);
 
@@ -480,7 +481,7 @@ class Percorso01_AdesioneAccountTest extends TestCase
         $this->actingAs($this->admin)->get('/richieste-iscrizione')
             ->assertOk()
             ->assertSee('Approvata')
-            ->assertSee('Delibera n. 7/'.now()->year)
+            ->assertSee('Delibera n. 7/'.OraItaliana::oggi()->year)
             ->assertSee('Anna Presidente');
 
         // Giulia, dalla sua area, è socia: vede tessera e quota da pagare
@@ -588,7 +589,7 @@ class Percorso01_AdesioneAccountTest extends TestCase
     {
         // A dicembre si apre il rinnovo anticipato dell'anno dopo e la quota
         // dell'anno risulta "In scadenza": il test vale per il resto dell'anno
-        $this->travelTo(now()->setDate((int) now()->year, 6, 15));
+        $this->travelTo(now()->setDate((int) OraItaliana::oggi()->year, 6, 15));
 
         $this->associazione->update(['modalita_iscrizione' => Associazione::MODALITA_DIRETTA]);
 
@@ -612,7 +613,7 @@ class Percorso01_AdesioneAccountTest extends TestCase
         $this->assertSame(self::CF_VALIDO, $socio->codice_fiscale);
 
         // La quota dell'anno nasce subito, da pagare
-        $quota = Quota::allTenants()->where('socio_id', $socio->id)->where('anno', now()->year)->sole();
+        $quota = Quota::allTenants()->where('socio_id', $socio->id)->where('anno', OraItaliana::oggi()->year)->sole();
         $this->assertSame(25.0, (float) $quota->importo);
 
         // Nessuna richiesta in attesa per l'admin, ma lo storico lo racconta

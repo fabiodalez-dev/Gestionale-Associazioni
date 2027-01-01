@@ -7,10 +7,10 @@ use App\Http\Requests\VolontariTurni\StoreOreManualiRequest;
 use App\Models\Associazione;
 use App\Models\Mansione;
 use App\Models\Socio;
-use App\Models\Turno;
 use App\Models\TurnoAssegnazione;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Services\VolontariTurni\RegistroOreService;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -34,7 +34,7 @@ class RegistroOreController extends Controller
     {
         $this->authorize('viewAny', Socio::class);
 
-        $anno = (int) $request->query('anno', (string) now()->year);
+        $anno = (int) $request->query('anno', (string) OraItaliana::oggi()->year);
 
         $voci = TurnoAssegnazione::query()
             ->with(['turno:id,titolo,data,ora_inizio,ora_fine', 'socio:id,nome,cognome,numero_socio'])
@@ -115,7 +115,7 @@ class RegistroOreController extends Controller
     {
         $this->authorize('view', $socio);
 
-        $anno = (int) $request->query('anno', (string) now()->year);
+        $anno = (int) $request->query('anno', (string) OraItaliana::oggi()->year);
 
         $voci = $this->registro->vociAnno($socio, $anno);
         $totale = $this->registro->totaleOreSocio($socio, $anno);

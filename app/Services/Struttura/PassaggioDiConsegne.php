@@ -15,6 +15,7 @@ use App\Models\Utente;
 use App\Models\VerbaleFirmatario;
 use App\Models\VocePassaggioConsegne;
 use App\Services\Accesso\CambioCariche;
+use App\Support\OraItaliana;
 use App\Support\RuoliAssociazione;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -267,7 +268,7 @@ class PassaggioDiConsegne
             $riga instanceof OpportunitaCrm => [$riga->titolo, OpportunitaCrm::PIPELINE[$riga->pipeline]['nome'] ?? null],
             $riga instanceof ManualePagina => [$riga->titolo, null],
             // Il verbale gira fuori dalla segreteria: né chi ha scritto né l'oggetto
-            $riga instanceof RichiestaSegreteria => ['Richiesta del '.$riga->created_at?->format('d/m/Y'), RichiestaSegreteria::ARGOMENTI[$riga->argomento] ?? null],
+            $riga instanceof RichiestaSegreteria => ['Richiesta del '.OraItaliana::di($riga->created_at)?->format('d/m/Y'), RichiestaSegreteria::ARGOMENTI[$riga->argomento] ?? null],
             default => ['', null],
         };
     }

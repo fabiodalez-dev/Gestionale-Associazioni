@@ -8,6 +8,7 @@ use App\Models\Ricevuta;
 use App\Models\Socio;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Tessere\AnnoSociale;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -46,7 +47,7 @@ class QuoteAttivitaSportive
             'socio_id' => $socio->id,
             'anno' => $anno,
             ...($riduzioni ? app(CalcoloQuota::class)->attributi($socio, round($importo, 2), $anno, $categoria) : ['importo' => round($importo, 2)]),
-            'data_scadenza' => ($scadenza ?? today()->addDays(self::GIORNI_PAGAMENTO))->toDateString(),
+            'data_scadenza' => ($scadenza ?? OraItaliana::giorno()->addDays(self::GIORNI_PAGAMENTO))->toDateString(),
             'stato' => Quota::STATO_DA_PAGARE,
             'tipo' => mb_substr($descrizione, 0, 100),
             'categoria' => $categoria,
@@ -79,7 +80,7 @@ class QuoteAttivitaSportive
             $quote = Quota::ovunque()
                 ->where('riferimento_type', $riferimento->getMorphClass())
                 ->where('riferimento_id', $riferimento->getKey())
-                ->whereDate('data_scadenza', '>=', today()->toDateString())
+                ->whereDate('data_scadenza', '>=', OraItaliana::oggi()->toDateString())
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()

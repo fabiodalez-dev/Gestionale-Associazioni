@@ -38,7 +38,7 @@
                             <h4 class="mt-3 text-danger">{{ __('Documento annullato') }}</h4>
                             <p class="text-muted">
                                 {{ __('Il documento con questo codice è stato annullato') }}
-                                @if ($documento->annullato_at) {{ __('il :data', ['data' => $documento->annullato_at->format('d/m/Y')]) }}@endif
+                                @if ($documento->annullato_at) {{ __('il :data', ['data' => \App\Support\OraItaliana::di($documento->annullato_at)?->format('d/m/Y')]) }}@endif
                                 {{ __('e non è più valido.') }}
                             </p>
                         @endif

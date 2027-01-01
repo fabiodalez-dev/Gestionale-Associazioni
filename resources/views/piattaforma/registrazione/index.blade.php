@@ -84,8 +84,8 @@
                                     @if ($richiesta->messaggio)<div class="who-sub text-wrap" style="max-width: 280px">“{{ \Illuminate\Support\Str::limit($richiesta->messaggio, 140) }}”</div>@endif
                                 </td>
                                 <td class="text-nowrap">
-                                    <div>{{ $richiesta->created_at->format('d/m/Y') }}</div>
-                                    <div class="who-sub">{{ $richiesta->created_at->format('H:i') }}</div>
+                                    <div>{{ \App\Support\OraItaliana::di($richiesta->created_at)?->format('d/m/Y') }}</div>
+                                    <div class="who-sub">{{ \App\Support\OraItaliana::di($richiesta->created_at)?->format('H:i') }}</div>
                                 </td>
                                 <td>
                                     @if ($richiesta->stato === 'in_attesa' && ! $richiesta->isVerificata())

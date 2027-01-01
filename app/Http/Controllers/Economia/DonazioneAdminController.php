@@ -15,6 +15,7 @@ use App\Services\Economia\TracciatoErogazioni;
 use App\Services\Pagamenti\RicevutaService;
 use App\Services\RegistroAttivita\Annota;
 use App\Settings\DonazioniSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,7 +68,7 @@ class DonazioneAdminController extends Controller
         [$regole, $messaggi, $nomi] = self::regoleDonatore($request);
         $dati = $request->validate($regole + [
             'importo' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999'],
-            'pagata_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'pagata_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'gateway' => ['required', Rule::in(array_keys(self::METODI))],
         ] + self::regolaRaccolta($this->associazione()->id), $messaggi, $nomi + ['raccolta_id' => 'raccolta fondi', 'gateway' => 'metodo', 'pagata_at' => 'data']);
         $donazioni->registraPagata($dati + ['associazione_id' => $this->associazione()->id], $request->boolean('ricevuta'));
@@ -108,7 +109,7 @@ class DonazioneAdminController extends Controller
     {
         $this->authorize('update', $donazione);
 
-        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'before_or_equal:today', 'after_or_equal:'.($donazione->pagata_at?->toDateString() ?? 'today')]]);
+        $dati = $request->validate(['data' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString(), 'after_or_equal:'.(OraItaliana::di($donazione->pagata_at)?->toDateString() ?? OraItaliana::oggi()->toDateString())]]);
         $donazioni->rimborsa($donazione, $dati['data'], (string) $request->user()?->getAuthIdentifier());
 
         return redirect()->route('donazioni.index')->with('success', 'Rimborso registrato. Il denaro va restituito dal conto o dal circuito di pagamento.');
@@ -249,7 +250,7 @@ class DonazioneAdminController extends Controller
 
     private function anno(Request $request): int
     {
-        return min(max((int) $request->input('anno', now()->year - 1), 2017), now()->year);
+        return min(max((int) $request->input('anno', OraItaliana::oggi()->year - 1), 2017), OraItaliana::oggi()->year);
     }
 
     private function associazione(): Associazione

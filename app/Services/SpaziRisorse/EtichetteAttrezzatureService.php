@@ -5,6 +5,7 @@ namespace App\Services\SpaziRisorse;
 use App\Models\Attrezzatura;
 use App\Services\Stampa\FoglioEtichette;
 use App\Services\Tessere\TesseraQrService;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response;
@@ -66,6 +67,6 @@ class EtichetteAttrezzatureService
             ->setPaper('a4', 'portrait')
             ->setOption('isRemoteEnabled', false)
             ->setOption('defaultFont', 'DejaVu Sans')
-            ->stream('etichette-attrezzature-'.now()->format('Ymd_His').'.pdf');
+            ->stream('etichette-attrezzature-'.OraItaliana::adesso()->format('Ymd_His').'.pdf');
     }
 }

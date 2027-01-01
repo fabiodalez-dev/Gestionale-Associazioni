@@ -8,7 +8,7 @@
 <div class="d-flex justify-content-between flex-wrap align-items-center gap-2 pt-3 pb-2 mb-3 border-bottom">
     <h1 class="h2">Donazioni del {{ $anno }}</h1>
     <div class="d-flex gap-2 flex-wrap">
-        <form method="GET"><label class="visually-hidden" for="anno">Anno</label><select class="form-select" id="anno" name="anno" data-invio-automatico>@foreach (range(now()->year, max(2017, now()->year - 8)) as $a)<option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>@endforeach</select></form>
+        <form method="GET"><label class="visually-hidden" for="anno">Anno</label><select class="form-select" id="anno" name="anno" data-invio-automatico>@foreach (range(\App\Support\OraItaliana::oggi()->year, max(2017, \App\Support\OraItaliana::oggi()->year - 8)) as $a)<option value="{{ $a }}" @selected($a === $anno)>{{ $a }}</option>@endforeach</select></form>
         <a href="{{ route('donazioni.index') }}" class="btn btn-outline-secondary">Elenco donazioni</a>
     </div>
 </div>

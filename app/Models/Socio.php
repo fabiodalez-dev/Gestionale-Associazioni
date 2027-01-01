@@ -11,6 +11,7 @@ use App\Services\Privacy\AnonimizzaSocio;
 use App\Services\Privacy\ArchivioDatiPersonali;
 use App\Services\Verifica\DocumentoVerificaService;
 use App\Support\ModalitaAsdAttiva;
+use App\Support\OraItaliana;
 use App\Support\Telefono;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Builder;
@@ -848,7 +849,7 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
 
         $riferimento = $allaData !== null
             ? Carbon::parse($allaData)
-            : now();
+            : OraItaliana::oggi();
 
         return $this->data_nascita->diffInYears($riferimento) < 18;
     }

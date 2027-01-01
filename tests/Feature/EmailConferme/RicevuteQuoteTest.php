@@ -10,6 +10,7 @@ use App\Models\Socio;
 use App\Notifications\Quote\RicevutaQuotaNotification;
 use App\Services\Pagamenti\PaymentService;
 use App\Services\Pagamenti\RicevutaService;
+use App\Support\OraItaliana;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -39,7 +40,7 @@ class RicevuteQuoteTest extends EmailConfermeTestCase
         return Quota::factory()->create(array_merge([
             'socio_id' => $socio->id,
             'associazione_id' => $socio->associazione_id,
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
             'data_pagamento' => null,
             'gateway_transaction_id' => null,
         ], $attributes));
@@ -56,7 +57,7 @@ class RicevuteQuoteTest extends EmailConfermeTestCase
 
         $this->actingAs($this->admin)->post(route('quote.pagamento', $quota), [
             'payment_method' => 'bonifico',
-            'payment_date' => now()->toDateString(),
+            'payment_date' => OraItaliana::oggi()->toDateString(),
         ])->assertRedirect(route('quote.index'));
 
         $ricevuta = Ricevuta::allTenants()->where('quota_id', $quota->id)->sole();
@@ -97,7 +98,7 @@ class RicevuteQuoteTest extends EmailConfermeTestCase
 
         $prima = $ricevute->emettiPerQuota($this->creaQuotaPagata($socio));
         $seconda = $ricevute->emettiPerQuota($this->creaQuotaPagata($socio));
-        $altroAnno = $ricevute->emettiPerQuota($this->creaQuotaPagata($socio, ['anno' => now()->year - 1]));
+        $altroAnno = $ricevute->emettiPerQuota($this->creaQuotaPagata($socio, ['anno' => OraItaliana::oggi()->year - 1]));
 
         $this->assertSame([1, 2], [$prima->numero, $seconda->numero]);
         // La numerazione riparte per ogni anno

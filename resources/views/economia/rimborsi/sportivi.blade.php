@@ -23,7 +23,7 @@
                 @csrf
                 <div class="col-md-6"><label class="form-label" for="socio_id">Volontario</label><select class="form-select" id="socio_id" name="socio_id" required><option value="">Scegli</option>@foreach ($soci as $socio)<option value="{{ $socio->id }}" @selected(old('socio_id') === $socio->id)>{{ $socio->cognome }} {{ $socio->nome }} (n. {{ $socio->numero_socio }})</option>@endforeach</select></div>
                 <div class="col-md-6"><label class="form-label" for="manifestazione">Manifestazione o evento</label><input type="text" class="form-control" id="manifestazione" name="manifestazione" maxlength="180" required value="{{ old('manifestazione') }}"></div>
-                <div class="col-md-4"><label class="form-label" for="data">Data</label><input type="date" class="form-control" id="data" name="data" required max="{{ today()->toDateString() }}" value="{{ old('data') }}"></div>
+                <div class="col-md-4"><label class="form-label" for="data">Data</label><input type="date" class="form-control" id="data" name="data" required max="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" value="{{ old('data') }}"></div>
                 <div class="col-md-4"><label class="form-label" for="importo">Importo</label><input type="number" step="0.01" min="0.01" max="{{ \App\Services\Economia\RimborsiSportivi::LIMITE_MESE }}" class="form-control" id="importo" name="importo" required value="{{ old('importo') }}"></div>
                 <div class="col-md-4 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100">Registra</button></div>
             </form>
@@ -41,7 +41,7 @@
 @endcan
 
 <form method="GET" class="row g-2 align-items-end mb-3">
-    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2023" max="{{ now()->year + 1 }}" value="{{ $anno }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="anno">Anno</label><input type="number" class="form-control form-control-sm" id="anno" name="anno" min="2023" max="{{ \App\Support\OraItaliana::oggi()->year + 1 }}" value="{{ $anno }}"></div>
     <div class="col-6 col-md-3"><label class="form-label small mb-1" for="trimestre">Trimestre</label><select class="form-select form-select-sm" id="trimestre" name="trimestre">@foreach ([1 => 'gennaio-marzo', 2 => 'aprile-giugno', 3 => 'luglio-settembre', 4 => 'ottobre-dicembre'] as $n => $nome)<option value="{{ $n }}" @selected($trimestre === $n)>{{ $nome }}</option>@endforeach</select></div>
     <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-primary">Mostra</button></div>
     @if ($tutte && $righe->isNotEmpty() && auth()->user()->vedeRecapiti())<div class="col-auto"><a class="btn btn-sm btn-outline-secondary" href="{{ route('rimborsi-sportivi.export', ['anno' => $anno, 'trimestre' => $trimestre]) }}">Scarica CSV</a></div>@endif

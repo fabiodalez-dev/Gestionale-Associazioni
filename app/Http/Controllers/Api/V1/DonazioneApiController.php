@@ -144,7 +144,7 @@ class DonazioneApiController extends Controller
             'id' => $donazione->id,
             'importo' => number_format((float) $donazione->importo, 2, '.', ''),
             'stato' => $donazione->stato,
-            'pagata_at' => $donazione->pagata_at?->toDateString(),
+            'pagata_at' => OraItaliana::di($donazione->pagata_at)?->toDateString(),
             'gateway' => $donazione->gateway,
             'transaction_id' => $donazione->transaction_id,
             'rimborsata_il' => $donazione->rimborsata_il?->toDateString(),

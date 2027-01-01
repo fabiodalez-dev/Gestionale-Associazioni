@@ -17,7 +17,7 @@
 
 @if ($puoVedereAdempimenti)
     @php
-        $annoChecklist = (int) ($adempimentiAnno ?? request('adempimenti_anno', now()->format('Y')));
+        $annoChecklist = (int) ($adempimentiAnno ?? request('adempimenti_anno', \App\Support\OraItaliana::oggi()->format('Y')));
         $adempimentiSezione = \App\Models\Adempimento::query()
             ->where('attivo', true)
             ->with(['anni' => fn ($q) => $q->where('anno', $annoChecklist)])
@@ -57,7 +57,7 @@
                         <span class="badge bg-light text-dark border me-2">{{ $mesiBrevi[$adempimento->mese_scadenza] ?? '' }}</span>
                         <span class="{{ $completato ? 'text-decoration-line-through text-muted' : 'fw-semibold' }}">{{ $adempimento->titolo }}</span>
                         @if ($completato && $riga)
-                            <small class="text-success ms-2"><i class="bi bi-check-circle"></i> {{ $riga->completato_at->format('d/m/Y') }}</small>
+                            <small class="text-success ms-2"><i class="bi bi-check-circle"></i> {{ \App\Support\OraItaliana::di($riga->completato_at)?->format('d/m/Y') }}</small>
                         @endif
                         @if ($adempimento->manuale_pagina_id)
                             <a href="{{ route('manuale.show', $adempimento->manuale_pagina_id) }}" class="small ms-2" title="Procedura del manuale"><i class="bi bi-book"></i> Procedura</a>

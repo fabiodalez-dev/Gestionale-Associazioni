@@ -14,6 +14,7 @@ use App\Models\VerbaleFirmatario;
 use App\Services\Struttura\ModelliDelibera;
 use App\Services\Verbali\FirmaVerbale;
 use App\Services\Verbali\PdfVerbale;
+use App\Support\OraItaliana;
 use Closure;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -181,7 +182,7 @@ class VerbaleController extends Controller
         $verbale->update([
             'approvato' => true,
             'approvato_da' => $request->user()->id,
-            'data_approvazione' => now()->toDateString(),
+            'data_approvazione' => OraItaliana::oggi()->toDateString(),
         ]);
 
         return redirect()->route('verbali.index')->with('success', 'Verbale approvato con successo!');

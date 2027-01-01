@@ -14,6 +14,7 @@ use App\Models\Tag;
 use App\Models\TipoSocio;
 use App\Models\Utente;
 use App\Models\ValoreCampoPersonalizzato;
+use App\Support\OraItaliana;
 use Dedoc\Scramble\Generator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -217,7 +218,7 @@ class SociApiCampiTest extends TestCase
     public function test_valori_non_validi(): void
     {
         $numero = $this->campo('Anni', 'number', obbligatorio: true);
-        foreach ([['sesso' => 'X'], ['data_nascita' => now()->addDay()->toDateString()], ['data_nascita' => (int) now()->subYears(10)->format('Ymd')], ['provincia_nascita' => 'Padova'], ['codice_fiscale' => 'ABC'], ['tutore_telefono' => '12'], ['volontario_attivo' => null], ['tag_ids' => 'x'], ['custom_field' => 'x'], ['custom_field' => [$numero->id => 'tre']], ['custom_field' => [$numero->id => null]]] as $dati) {
+        foreach ([['sesso' => 'X'], ['data_nascita' => OraItaliana::giorno()->addDay()->toDateString()], ['data_nascita' => (int) now()->subYears(10)->format('Ymd')], ['provincia_nascita' => 'Padova'], ['codice_fiscale' => 'ABC'], ['tutore_telefono' => '12'], ['volontario_attivo' => null], ['tag_ids' => 'x'], ['custom_field' => 'x'], ['custom_field' => [$numero->id => 'tre']], ['custom_field' => [$numero->id => null]]] as $dati) {
             $this->modifica($dati)->assertStatus(400)->assertJsonPath('code', 'invalid_field');
         }
     }
@@ -241,7 +242,7 @@ class SociApiCampiTest extends TestCase
 
     public function test_un_minorenne_non_resta_senza_tutore(): void
     {
-        $nascita = now()->subYears(10)->toDateString();
+        $nascita = OraItaliana::giorno()->subYears(10)->toDateString();
         $tutore = ['tutore_nome' => 'Rita', 'tutore_telefono' => '3331234567', 'tutore_email' => 'rita@example.com'];
 
         $this->modifica(['data_nascita' => $nascita])->assertStatus(400)->assertJsonPath('code', 'invalid_field');

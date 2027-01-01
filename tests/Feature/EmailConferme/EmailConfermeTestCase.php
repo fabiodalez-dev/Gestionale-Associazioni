@@ -6,6 +6,7 @@ use App\Models\Associazione;
 use App\Models\Quota;
 use App\Models\Socio;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -67,8 +68,8 @@ abstract class EmailConfermeTestCase extends TestCase
         return Quota::factory()->create(array_merge([
             'socio_id' => $socio->id,
             'associazione_id' => $socio->associazione_id,
-            'anno' => (int) now()->year,
-            'data_pagamento' => now()->toDateString(),
+            'anno' => (int) OraItaliana::oggi()->year,
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
             'metodo_pagamento' => 'bonifico',
         ], $attributes));
     }

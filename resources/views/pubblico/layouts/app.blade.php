@@ -210,7 +210,7 @@
     @else
     <footer class="pubblico-footer py-4 mt-4">
         <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 small text-muted">
-            <span>&copy; {{ now()->year }} {{ $associazione->nome }}</span>
+            <span>&copy; {{ \App\Support\OraItaliana::oggi()->year }} {{ $associazione->nome }}</span>
             @if (\App\Models\Convenzione::allTenants()->where('associazione_id', $associazione->id)->where('sul_sito', true)->valide()->exists())<a href="{{ route('pubblico.convenzioni', $associazione->slug) }}" class="link-secondary">{{ __('Convenzioni') }}</a>@endif
             @if (\App\Models\Mansione::allTenants()->where('associazione_id', $associazione->id)->where('pubblica', true)->exists())<a href="{{ route('pubblico.volontariato.index', $associazione->slug) }}" class="link-secondary">{{ __('Diventa volontario') }}</a>@endif
             @if ($associazione->asd()->attiva && \App\Models\ResponsabileSafeguarding::inCarica($associazione->id))<a href="{{ route('pubblico.safeguarding.show', $associazione->slug) }}" class="link-secondary">{{ __('Safeguarding') }}</a>@endif

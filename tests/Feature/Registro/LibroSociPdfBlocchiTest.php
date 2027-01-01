@@ -16,6 +16,7 @@ use App\Services\Registro\LibroSociService;
 use App\Services\Rinnovi\StampaMassivaInCoda;
 use App\Services\Rinnovi\StampaMassivaTessereService;
 use App\Services\Tessere\FormatoStampaTessera;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Queue\Events\JobProcessing;
@@ -100,7 +101,7 @@ class LibroSociPdfBlocchiTest extends TestCase
      */
     private function creaTessere(array $sociIds): int
     {
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $adesso = now()->toDateTimeString();
         $righe = [];
 

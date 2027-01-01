@@ -19,6 +19,7 @@ use App\Services\Tessere\Disegno\ImpaginaTessera;
 use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\InvioTessere;
 use App\Services\Tessere\TesseraPdfRenderer;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -160,7 +161,7 @@ class DisegnoTesseraTest extends TessereTestCase
         $this->assertSame(1, $this->pagine((string) $stampa->getContent()));
         $this->assertSame('Anna Rossi', $this->righe()[0]);
         $this->tessera(['nome' => 'Bruno']);
-        $massiva = $this->withSession(['associazione_id' => $this->assoc->id])->get(route('tessere.stampa-massiva', ['anno' => now()->year, 'formato' => 'cr80']))->assertOk();
+        $massiva = $this->withSession(['associazione_id' => $this->assoc->id])->get(route('tessere.stampa-massiva', ['anno' => OraItaliana::oggi()->year, 'formato' => 'cr80']))->assertOk();
         $this->assertSame(2, $this->pagine((string) $massiva->streamedContent()));
         $this->assertEqualsCanonicalizing(['Anna Rossi', 'Bruno Rossi'], [$this->righe(0)[0], $this->righe(1)[0]]);
 
@@ -529,7 +530,7 @@ class DisegnoTesseraTest extends TessereTestCase
             $socio = $this->tessera()->socio;
             $socio->addMedia(UploadedFile::fake()->image("f{$i}.jpg", 200, 200))->toMediaCollection('foto');
         }
-        $massiva = $this->actingAs($this->admin)->withSession(['associazione_id' => $this->assoc->id])->get(route('tessere.stampa-massiva', ['anno' => now()->year, 'formato' => 'a4-10']))->assertOk();
+        $massiva = $this->actingAs($this->admin)->withSession(['associazione_id' => $this->assoc->id])->get(route('tessere.stampa-massiva', ['anno' => OraItaliana::oggi()->year, 'formato' => 'a4-10']))->assertOk();
         $this->assertSame(1, $this->pagine((string) $massiva->streamedContent()));
         $sfondi = [];
         foreach (array_keys($this->stampate) as $i) {
@@ -560,7 +561,7 @@ class DisegnoTesseraTest extends TessereTestCase
 
         // Chi non ha il retro prende comunque due pagine: fronte e retro restano in ordine
         $this->tessera(['tipo_socio_id' => null]);
-        $massiva = $this->withSession(['associazione_id' => $this->assoc->id])->get(route('tessere.stampa-massiva', ['anno' => now()->year, 'formato' => 'cr80']))->assertOk();
+        $massiva = $this->withSession(['associazione_id' => $this->assoc->id])->get(route('tessere.stampa-massiva', ['anno' => OraItaliana::oggi()->year, 'formato' => 'cr80']))->assertOk();
         $this->assertSame(4, $this->pagine((string) $massiva->streamedContent()));
     }
 

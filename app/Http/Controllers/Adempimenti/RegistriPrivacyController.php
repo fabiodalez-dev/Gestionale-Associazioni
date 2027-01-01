@@ -8,6 +8,7 @@ use App\Models\TrattamentoDati;
 use App\Models\ViolazioneDati;
 use App\Services\Asd\PanoramicaAsd;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -132,7 +133,7 @@ class RegistriPrivacyController extends Controller
             'trasferimenti' => ['nullable', 'string', 'max:255'],
             'conservazione' => ['required', 'string', 'max:255'],
             'misure' => ['nullable', 'string', 'max:5000'],
-            'rivisto_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'rivisto_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], [], ['finalita' => 'finalità', 'dati' => 'categorie di dati', 'rivisto_il' => 'data della revisione']);
     }
 
@@ -155,7 +156,7 @@ class RegistriPrivacyController extends Controller
             // Senza notifica il motivo va documentato (art. 33 comma 5)
             'motivazione_rischio' => ['nullable', 'string', 'max:5000', 'required_if:rischio,improbabile'],
             'notificata_il' => ['nullable', 'date_format:Y-m-d\TH:i', 'after_or_equal:scoperta_il', $adesso],
-            'interessati_avvisati_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'interessati_avvisati_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
         ], ['motivazione_rischio.required_if' => 'Scrivi perché il rischio è improbabile: serve se non notifichi al Garante.'], ['scoperta_il' => 'data della scoperta', 'notificata_il' => 'data della notifica', 'interessati_avvisati_il' => "data dell'avviso agli interessati"]);
     }
 

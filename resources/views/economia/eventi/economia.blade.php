@@ -100,7 +100,7 @@
                             @error('importo')<div class="text-danger small">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-3">
-                            <input type="date" name="data" class="form-control" value="{{ old('data', now()->toDateString()) }}" required>
+                            <input type="date" name="data" class="form-control" value="{{ old('data', \App\Support\OraItaliana::oggi()->toDateString()) }}" required>
                             @error('data')<div class="text-danger small">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-1">

@@ -174,6 +174,15 @@ class SedutaAmmissioneTest extends TestCase
         $this->assertModelExists($this->riunione);
     }
 
+    public function test_le_domande_sono_in_ordine_di_arrivo_con_l_ora_italiana(): void
+    {
+        // Le 00:30 e le 11:00 del 1° marzo in Italia: la prima, in UTC, è ancora al 28 febbraio
+        $mattina = $this->domanda('Mattinieri');
+        $notte = $this->domanda('Nottambuli', ['created_at' => '2027-02-28 23:30:00']);
+        $this->porta([$mattina, $notte]);
+        $this->assertSame([$notte->id, $mattina->id], app(SedutaAmmissioni::class)->candidati(SedutaAmmissione::query()->sole())->pluck('richiesta_id')->all());
+    }
+
     public function test_pdf_bozza_e_allegato_al_verbale(): void
     {
         $this->presenti(2);

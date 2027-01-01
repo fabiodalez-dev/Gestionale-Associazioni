@@ -117,7 +117,7 @@
                     <tbody>
                     @forelse ($ultimi as $p)
                         <tr>
-                            <td class="text-nowrap small">{{ $p->entrata_at->format('d/m H:i') }}</td>
+                            <td class="text-nowrap small">{{ \App\Support\OraItaliana::di($p->entrata_at)?->format('d/m H:i') }}</td>
                             <td>
                                 @if ($p->anonimizzata_at)
                                     <span class="text-muted">{{ $p->isOspite() ? 'Ospite' : 'Socio' }} (anonimizzato)</span>

@@ -37,7 +37,7 @@
             <div><span>Associazioni attive</span><b>{{ $piattaforma['attive'] }} di {{ $piattaforma['totali'] }}</b></div>
             <div><span>Soci in totale</span><b>{{ number_format($piattaforma['soci'], 0, ',', '.') }}</b></div>
             <div><span>Utenti dello staff attivi</span><b>{{ number_format($piattaforma['utenti'], 0, ',', '.') }}</b></div>
-            <div><span>Quote incassate {{ now()->year }}</span><b>{{ $euroBreve($piattaforma['incassi']) }}</b></div>
+            <div><span>Quote incassate {{ \App\Support\OraItaliana::oggi()->year }}</span><b>{{ $euroBreve($piattaforma['incassi']) }}</b></div>
             <div><span>Iscrizione nuove associazioni</span><b><a href="{{ route('impostazioni-sistema.index', ['sezione' => 'registrazione']) }}">{{ $etichetteRegistrazione[$piattaforma['registrazione']] }}</a></b></div>
             <div><span>Dominio</span><b class="mono">{{ parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost() }}</b></div>
         </div>
@@ -158,7 +158,7 @@
                                         <b>{{ $accesso->email_tentata ?: 'Utente' }}</b>
                                         {{ match ($accesso->esito) { \App\Models\Accesso::ESITO_LOGIN => 'ha effettuato l\'accesso', \App\Models\Accesso::ESITO_LOGOUT => 'è uscito', default => 'accesso non riuscito' } }}
                                     </div>
-                                    <div class="who-sub">{{ $accesso->associazione?->nome ?? 'Piattaforma' }} · {{ $accesso->created_at?->locale('it')->diffForHumans() }}</div>
+                                    <div class="who-sub">{{ $accesso->associazione?->nome ?? 'Piattaforma' }} · {{ \App\Support\OraItaliana::di($accesso->created_at)?->locale('it')->diffForHumans() }}</div>
                                 </div>
                             </div>
                         </li>

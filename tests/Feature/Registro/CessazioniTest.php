@@ -9,6 +9,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Registro\CessazioneService;
 use App\Services\Tessere\TesseraIssuer;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -217,7 +218,7 @@ class CessazioniTest extends TestCase
     public function test_le_tessere_annullate_dalla_cessazione_escono_dal_vincolo_socio_anno(): void
     {
         $socio = $this->creaSocioAttivo();
-        $anno = (int) now()->year;
+        $anno = (int) OraItaliana::oggi()->year;
         $tessera = Tessera::factory()->create([
             'socio_id' => $socio->id,
             'associazione_id' => $this->associazione->id,
@@ -228,7 +229,7 @@ class CessazioniTest extends TestCase
         $this->actingAs($this->admin)->post(route('cessazioni.store'), [
             'socio_id' => $socio->id,
             'tipo' => Cessazione::TIPO_DIMISSIONI,
-            'data' => now()->toDateString(),
+            'data' => OraItaliana::oggi()->toDateString(),
         ])->assertRedirect(route('cessazioni.index'));
 
         // L'UPDATE massiva azzera anche la colonna del vincolo unique (issue #21)

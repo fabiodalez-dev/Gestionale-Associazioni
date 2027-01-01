@@ -12,6 +12,7 @@ use App\Models\Tutela;
 use App\Models\Utente;
 use App\Services\EventiVita\SerieEventiService;
 use App\Services\FrontendPubblico\DatiStrutturati;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -127,7 +128,7 @@ class TariffeEventoTest extends TestCase
         $this->prenota([$soci->id => 1])->assertSessionHasErrors('posti');
 
         $minore = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'stato' => Socio::STATO_ATTIVO, 'data_nascita' => now()->subYears(9)]);
-        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => today()->subDay(), 'verificata_at' => now()]);
+        $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now()]);
         $url = route('pubblico.account.tutele.prenota', [$this->associazione->slug, $tutela, $this->evento]);
         $this->get(route('pubblico.account.tutele.prenotazioni', [$this->associazione->slug, $tutela]))->assertOk()->assertSee('Ospite');
         $this->post($url, ['posti' => 1, 'tariffe' => [$soci->id => 2]])->assertSessionHasErrors('evento');

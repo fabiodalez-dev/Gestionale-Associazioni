@@ -46,7 +46,7 @@
                             @endif
                             @if ($annuncio->convocazione_inviata_at)
                                 <span class="badge bg-success-subtle text-success-emphasis border ms-1"
-                                      title="Convocazione inviata il {{ $annuncio->convocazione_inviata_at->format('d/m/Y H:i') }}">
+                                      title="Convocazione inviata il {{ \App\Support\OraItaliana::di($annuncio->convocazione_inviata_at)?->format('d/m/Y H:i') }}">
                                     <i class="bi bi-envelope-check me-1"></i>Inviata
                                 </span>
                             @endif
@@ -87,7 +87,7 @@
                                 @if ($annuncio->isConvocazione() && $annuncio->isPubblicato())
                                     <form method="POST" action="{{ route('annunci.invia-convocazione', $annuncio) }}" class="d-inline"
                                           data-conferma="{{ $annuncio->convocazione_inviata_at
-                                              ? 'Convocazione già inviata il '.$annuncio->convocazione_inviata_at->format('d/m/Y H:i').'. Inviarla di nuovo a tutti i soci attivi?'
+                                              ? 'Convocazione già inviata il '.\App\Support\OraItaliana::di($annuncio->convocazione_inviata_at)?->format('d/m/Y H:i').'. Inviarla di nuovo a tutti i soci attivi?'
                                               : 'Inviare la convocazione via email a tutti i soci attivi?' }}">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-outline-success" title="Invia convocazione ai soci">

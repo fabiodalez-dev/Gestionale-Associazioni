@@ -2,6 +2,7 @@
 
 namespace App\Settings;
 
+use App\Support\OraItaliana;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 
@@ -44,7 +45,7 @@ class WalletSettings extends ImpostazioniAssociazione
 
     public function apple(): bool
     {
-        return $this->appleChiavi() !== null && $this->apple_scade_il > now()->toDateString();
+        return $this->appleChiavi() !== null && $this->apple_scade_il > OraItaliana::oggi()->toDateString();
     }
 
     /**

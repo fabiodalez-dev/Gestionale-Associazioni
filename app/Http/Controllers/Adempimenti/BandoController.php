@@ -13,6 +13,7 @@ use App\Services\Adempimenti\FascicoloBando;
 use App\Services\Adempimenti\RendicontoBando;
 use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as Documento;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -168,7 +169,7 @@ class BandoController extends Controller
             'spese_dal' => ['nullable', 'date_format:Y-m-d', 'required_with:spese_al'],
             'spese_al' => ['nullable', 'date_format:Y-m-d', 'required_with:spese_dal', 'after_or_equal:spese_dal'],
             'rendiconto_entro' => ['nullable', 'date_format:Y-m-d'],
-            'rendicontato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'rendicontato_il' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.OraItaliana::oggi()->toDateString()],
             'progetto_id' => ['nullable', Rule::exists('progetti', 'id')->where('associazione_id', (string) session('associazione_id'))],
             'voci' => ['array', 'max:30'],
             'voci.*.nome' => ['required', 'string', 'max:100', 'distinct:ignore_case'],

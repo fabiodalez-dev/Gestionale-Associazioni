@@ -11,6 +11,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TesseramentoSportivo;
 use App\Models\Utente;
+use App\Support\OraItaliana;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -128,8 +129,8 @@ class ModelliEsportazioneTest extends TestCase
     {
         $modello = $this->modello(['cap' => 'CAP', 'telefono' => 'Tel', 'data_nascita' => 'Nato', 'quote_versate' => 'Versato', 'quote_da_pagare' => 'Da pagare'], ['formato' => 'xlsx']);
         $socio = $this->socio(['cap' => '00184', 'telefono' => '3331234567', 'data_nascita' => '1990-02-01']);
-        foreach ([[10.10, today()], [20.20, today()], [5.5, null]] as [$importo, $pagata]) {
-            Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno' => now()->year, 'importo' => $importo, 'data_pagamento' => $pagata]);
+        foreach ([[10.10, OraItaliana::giorno()], [20.20, OraItaliana::giorno()], [5.5, null]] as [$importo, $pagata]) {
+            Quota::factory()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $socio->id, 'anno' => OraItaliana::oggi()->year, 'importo' => $importo, 'data_pagamento' => $pagata]);
         }
 
         $foglio = IOFactory::load($this->actingAs($this->admin)->esporta($modello)->assertOk()->baseResponse->getFile()->getPathname())->getActiveSheet();

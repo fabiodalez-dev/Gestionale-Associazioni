@@ -32,7 +32,7 @@
                     <td>{{ $fattura->fornitore }}<div class="small text-muted">{{ \Illuminate\Support\Str::limit((string) $fattura->descrizione, 80) }}</div></td>
                     <td>{{ $fattura->numero }}@if ($fattura->isNotaCredito()) <span class="badge text-bg-light border">nota di credito</span>@endif</td>
                     <td>{{ $fattura->data->format('d/m/Y') }}</td>
-                    <td @class(['text-danger' => $fattura->pagata_il === null && $fattura->scadenza?->lt(today())])>{{ $fattura->scadenza?->format('d/m/Y') }}</td>
+                    <td @class(['text-danger' => $fattura->pagata_il === null && $fattura->scadenza?->lt(\App\Support\OraItaliana::giorno())])>{{ $fattura->scadenza?->format('d/m/Y') }}</td>
                     <td class="text-end text-nowrap">{{ $euro($fattura->totale) }}@if ((float) $fattura->ritenuta > 0)<div class="small text-muted">ritenuta {{ $euro($fattura->ritenuta) }}<br>da pagare {{ $euro($fattura->daPagare()) }}</div>@endif</td>
                     <td>@if ($fattura->pagata_il)<span class="badge text-bg-success">Pagata il {{ $fattura->pagata_il->format('d/m/Y') }}</span>@else<span class="badge text-bg-warning">Da pagare</span>@if ($avvisi !== []) <i class="bi bi-exclamation-triangle-fill text-danger" role="img" aria-label="Da controllare prima di pagare" title="Da controllare prima di pagare"></i>@endif @endif</td>
                     <td class="text-end">
@@ -57,7 +57,7 @@
                                 @if ($fattura->ibanMaiUsato($noti))<p class="small text-muted">Nessun pagamento precedente sul conto {{ $fattura->contoDaPagare() }}: prima di usarlo controlla che sia del fornitore.</p>@endif
                                 <form method="POST" action="{{ route('fatture-ricevute.paga', $fattura) }}" class="row g-2 align-items-end mb-3">
                                     @csrf
-                                    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="data-{{ $fattura->id }}">Pagata il</label><input type="date" class="form-control form-control-sm" id="data-{{ $fattura->id }}" name="data" value="{{ now()->toDateString() }}" required></div>
+                                    <div class="col-6 col-md-2"><label class="form-label small mb-1" for="data-{{ $fattura->id }}">Pagata il</label><input type="date" class="form-control form-control-sm" id="data-{{ $fattura->id }}" name="data" value="{{ \App\Support\OraItaliana::oggi()->toDateString() }}" required></div>
                                     <div class="col-6 col-md-2"><label class="form-label small mb-1" for="metodo-{{ $fattura->id }}">Metodo</label><input type="text" class="form-control form-control-sm" id="metodo-{{ $fattura->id }}" name="metodo" maxlength="50" value="bonifico"></div>
                                     <div class="col-12 col-md-4"><label class="form-label small mb-1" for="cat-{{ $fattura->id }}">Categoria</label>
                                         <select class="form-select form-select-sm" id="cat-{{ $fattura->id }}" name="categoria_id">

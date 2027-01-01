@@ -14,6 +14,7 @@ use App\Services\RegistroAttivita\Annota;
 use App\Services\Struttura\LogoAssociazione;
 use App\Services\VolontariTurni\RegistroVolontari;
 use App\Support\CellaSicura;
+use App\Support\OraItaliana;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
@@ -38,7 +39,7 @@ class RegistroVolontariController extends Controller
 
         $polizze = PolizzaVolontari::query()->orderByDesc('al')->get();
         $attivi = VolontarioRegistro::query()->attivi()->selectRaw('sezione, count(*) as numero')->groupBy('sezione')->pluck('numero', 'sezione');
-        $valide = $polizze->filter(fn (PolizzaVolontari $p) => today()->betweenIncluded($p->dal, $p->al));
+        $valide = $polizze->filter(fn (PolizzaVolontari $p) => OraItaliana::giorno()->betweenIncluded($p->dal, $p->al));
         $scoperte = [];
         $daAssicurare = 0;
         foreach (VolontarioRegistro::SEZIONI as $sezione => $nome) {

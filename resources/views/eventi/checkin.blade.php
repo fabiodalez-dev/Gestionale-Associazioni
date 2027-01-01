@@ -304,7 +304,7 @@
                     return;
                 }
                 eventsEmpty.classList.add('d-none');
-                var today = new Date().toISOString().slice(0, 10);
+                var today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
 
                 // Card costruite con metodi DOM sicuri (anti-XSS: mai innerHTML con dati API)
                 eventsList.textContent = '';

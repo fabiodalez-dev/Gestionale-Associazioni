@@ -51,7 +51,7 @@
                 </span>
                 <span class="small text-muted">
                     @if (count($pagina->elencoPassi()) > 0)<i class="bi bi-list-check me-1"></i>{{ count($pagina->elencoPassi()) }} passi ·@endif
-                    rivista {{ $pagina->revisionata_at?->format('d/m/Y') ?? '—' }}
+                    rivista {{ \App\Support\OraItaliana::di($pagina->revisionata_at)?->format('d/m/Y') ?? '—' }}
                 </span>
             </a>
         @endforeach

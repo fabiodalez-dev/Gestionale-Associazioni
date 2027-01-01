@@ -22,6 +22,7 @@ use App\Models\Utente;
 use App\Services\Economia\Scadenzario;
 use App\Services\Segreteria\AppuntamentiSegreteria;
 use App\Support\ContestoDiSistema;
+use App\Support\OraItaliana;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -256,7 +257,7 @@ class CalendarioPersonaleService
             auth()->guard('web')->setUser($utente);
             session(['associazione_id' => $associazione->id]);
 
-            return $this->scadenzario->deiModuli($utente, Carbon::parse($dal->toDateString()), now()->addYear()->endOfDay());
+            return $this->scadenzario->deiModuli($utente, Carbon::parse($dal->toDateString()), OraItaliana::giorno()->addYear()->endOfDay());
         });
 
         $perGiorno = collect($scadenze)
@@ -332,7 +333,7 @@ class CalendarioPersonaleService
             return;
         }
 
-        $anni = [(int) now()->year, (int) now()->year + 1];
+        $anni = [(int) OraItaliana::oggi()->year, (int) OraItaliana::oggi()->year + 1];
 
         $completati = AdempimentoAnno::query()->forAssociazione($associazione->id)
             ->whereIn('adempimento_id', $adempimenti->pluck('id'))

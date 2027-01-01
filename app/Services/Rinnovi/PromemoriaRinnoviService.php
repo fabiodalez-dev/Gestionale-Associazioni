@@ -8,6 +8,7 @@ use App\Models\Socio;
 use App\Models\Tessera;
 use App\Notifications\Rinnovi\PromemoriaRinnovoNotification;
 use App\Services\Calendario\CalendarioAperture;
+use App\Support\OraItaliana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -42,7 +43,7 @@ class PromemoriaRinnoviService
             return 0;
         }
 
-        $oggi = now()->startOfDay();
+        $oggi = OraItaliana::giorno();
         $dal = $calendario->inizioChiusuraPrecedente($oggi, null, $associazione->id);
         $limite = $oggi->copy()->addDays(max($steps));
         $inviati = 0;

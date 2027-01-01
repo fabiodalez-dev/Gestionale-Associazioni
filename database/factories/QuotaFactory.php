@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Quota;
 use App\Models\Socio;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,9 +22,9 @@ class QuotaFactory extends Factory
             'associazione_id' => function (array $attributes) {
                 return Socio::withoutGlobalScopes()->find($attributes['socio_id'])->associazione_id;
             },
-            'anno' => (int) now()->year,
+            'anno' => (int) OraItaliana::oggi()->year,
             'importo' => fake()->randomFloat(2, 10, 100),
-            'data_scadenza' => now()->endOfYear()->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->endOfYear()->toDateString(),
             'data_pagamento' => null,
             'stato' => Quota::STATO_DA_PAGARE,
             'tipo' => 'Tesseramento',
@@ -34,7 +35,7 @@ class QuotaFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'stato' => Quota::STATO_PAGATA,
-            'data_pagamento' => now()->toDateString(),
+            'data_pagamento' => OraItaliana::oggi()->toDateString(),
             'metodo_pagamento' => fake()->randomElement(['contanti', 'bonifico', 'carta']),
         ]);
     }
@@ -43,7 +44,7 @@ class QuotaFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'anno' => (int) now()->subYear()->year,
-            'data_scadenza' => now()->subMonths(2)->toDateString(),
+            'data_scadenza' => OraItaliana::giorno()->subMonths(2)->toDateString(),
         ]);
     }
 }

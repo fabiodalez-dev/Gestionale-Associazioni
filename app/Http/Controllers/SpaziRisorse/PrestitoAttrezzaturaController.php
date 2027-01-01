@@ -12,6 +12,7 @@ use App\Models\RichiestaPrestito;
 use App\Models\Socio;
 use App\Services\Calendario\CalendarioAperture;
 use App\Services\SpaziRisorse\PrestitiSoci;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -71,7 +72,7 @@ class PrestitoAttrezzaturaController extends Controller
             'filtro' => $filtro,
             'richieste' => RichiestaPrestito::query()->whereIn('stato', RichiestaPrestito::APERTE)->count(),
             // Restituzione proposta: tra una settimana, o il primo giorno aperto dopo (#37)
-            'restituzioneProposta' => $this->calendario->primoGiornoAperto(now()->addWeek()->startOfDay())->toDateString(),
+            'restituzioneProposta' => $this->calendario->primoGiornoAperto(OraItaliana::giorno()->addWeek()->startOfDay())->toDateString(),
         ]);
     }
 

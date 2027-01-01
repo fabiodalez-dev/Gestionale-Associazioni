@@ -132,7 +132,7 @@
                             <tr>
                                 <td>
                                     <span class="fw-semibold">{{ $prenotazione->codice }}</span>
-                                    <div class="text-muted small">{{ $prenotazione->created_at?->format('d/m/Y H:i') }}</div>
+                                    <div class="text-muted small">{{ \App\Support\OraItaliana::di($prenotazione->created_at)?->format('d/m/Y H:i') }}</div>
                                 </td>
                                 <td>
                                     @if ($account)
@@ -171,7 +171,7 @@
                                         € {{ number_format((float) $prenotazione->importo_totale, 2, ',', '.') }}
                                         @foreach ($prenotazione->pagamenti as $parte)
                                             <div class="small {{ $parte->pagato_at ? 'text-success' : ($parte->inRitardo() ? 'text-danger' : 'text-muted') }}">
-                                                {{ ucfirst($parte->tipo) }} € {{ number_format((float) $parte->importo, 2, ',', '.') }}{{ $parte->pagato_at ? ', '.$parte->gateway.' '.$parte->pagato_at->format('d/m/Y') : ($parte->entro ? ', entro il '.$parte->entro->format('d/m/Y') : '') }}{{ $parte->tipo === 'acconto' && ! $parte->rimborsabile ? ', non rimborsabile' : '' }}
+                                                {{ ucfirst($parte->tipo) }} € {{ number_format((float) $parte->importo, 2, ',', '.') }}{{ $parte->pagato_at ? ', '.$parte->gateway.' '.\App\Support\OraItaliana::di($parte->pagato_at)?->format('d/m/Y') : ($parte->entro ? ', entro il '.$parte->entro->format('d/m/Y') : '') }}{{ $parte->tipo === 'acconto' && ! $parte->rimborsabile ? ', non rimborsabile' : '' }}
                                                 @if ($parte->pagato_at && auth()->user()?->can('viewAny', \App\Models\Quota::class))
                                                     <a href="{{ route('prenotazioni.ricevuta', [$prenotazione->id, 'pagamento' => $parte->id]) }}" class="ms-1" title="Ricevuta numerata"><i class="bi bi-receipt"></i></a>
                                                 @endif
@@ -182,7 +182,7 @@
                                         @elseif ($prenotazione->pagata_at)
                                             <div class="text-success small">
                                                 <i class="bi bi-check-circle me-1"></i>{{ ucfirst($prenotazione->gateway ?? 'pagata') }}
-                                                {{ $prenotazione->pagata_at->format('d/m/Y H:i') }}
+                                                {{ \App\Support\OraItaliana::di($prenotazione->pagata_at)?->format('d/m/Y H:i') }}
                                                 @if (\Illuminate\Support\Facades\Route::has('prenotazioni.ricevuta') && auth()->user()?->can('viewAny', \App\Models\Quota::class))
                                                     <a href="{{ route('prenotazioni.ricevuta', $prenotazione->id) }}" class="ms-1" title="Ricevuta numerata"><i class="bi bi-receipt"></i></a>
                                                 @endif
@@ -207,7 +207,7 @@
                                 </td>
                                 <td>
                                     @if ($prenotazione->checkin_at)
-                                        <span class="text-success"><i class="bi bi-qr-code-scan me-1"></i>{{ $prenotazione->checkin_at->format('d/m/Y H:i') }}</span>
+                                        <span class="text-success"><i class="bi bi-qr-code-scan me-1"></i>{{ \App\Support\OraItaliana::di($prenotazione->checkin_at)?->format('d/m/Y H:i') }}</span>
                                         @if ($prenotazione->postiDaEntrare() > 0)
                                             <div class="text-warning small">{{ $prenotazione->posti_entrati }}/{{ $prenotazione->posti }} posti entrati</div>
                                         @endif

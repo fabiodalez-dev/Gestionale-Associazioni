@@ -10,6 +10,7 @@ use App\Notifications\Iscrizioni\AvvisoIscrizioneNotification;
 use App\Notifications\Iscrizioni\IscrizioneRifiutataNotification;
 use App\Services\Iscrizioni\RicorsoIscrizioneService;
 use App\Settings\IscrizioniSettings;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -107,8 +108,8 @@ class TerminiAmmissioneTest extends TestCase
         $this->assertSame(RicorsoIscrizioneService::PUNTO_ODG, $odg[0]['punto']);
         $this->assertStringNotContainsString($domanda->account->cognome, json_encode($odg));
 
-        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => now()->toDateString()])->assertSessionHasNoErrors();
-        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'respinto', 'data' => now()->toDateString()])->assertSessionHasErrors('ricorso');
+        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'respinto', 'data' => OraItaliana::oggi()->toDateString()])->assertSessionHasErrors('ricorso');
         $this->assertSame('accolto', $domanda->fresh()->ricorso_esito);
         Notification::assertSentTo($domanda->account, AvvisoIscrizioneNotification::class, fn ($n) => $n->tipo === 'ricorso_iscrizione_deciso');
     }
@@ -125,7 +126,7 @@ class TerminiAmmissioneTest extends TestCase
         $domanda->forceFill(['ricorso_chiesto_il' => now()])->save();
         $estraneo = Utente::factory()->adminAssociazione()->create(['associazione_id' => Associazione::factory()->create()->id]);
         $this->actingAs($estraneo)->withSession(['associazione_id' => $estraneo->associazione_id])
-            ->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => now()->toDateString()])->assertNotFound();
+            ->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => OraItaliana::oggi()->toDateString()])->assertNotFound();
         $this->assertNull($domanda->fresh()->ricorso_esito);
     }
 
@@ -170,7 +171,7 @@ class TerminiAmmissioneTest extends TestCase
         IscrizioniSettings::per($this->associazione)->aggiorna(['iscrizioni_socio_aperte' => false]);
         $domanda = $this->rifiuta($this->domanda());
         $domanda->forceFill(['ricorso_chiesto_il' => now()])->save();
-        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => now()->toDateString()])->assertSessionHasNoErrors();
+        $this->post(route('richieste-iscrizione.ricorso.esito', $domanda), ['esito' => 'accolto', 'data' => OraItaliana::oggi()->toDateString()])->assertSessionHasNoErrors();
         Notification::assertSentTo($domanda->account, AvvisoIscrizioneNotification::class, function ($n) use ($domanda) {
             $email = $n->toMail($domanda->account);
 

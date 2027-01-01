@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Associazione;
 use App\Models\Sponsor;
+use App\Support\OraItaliana;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -21,8 +22,8 @@ class SponsorFactory extends Factory
             'nome' => fake()->company(),
             'logo_url' => null,
             'livello' => fake()->randomElement(Sponsor::LIVELLI),
-            'dal' => now()->subMonth()->toDateString(),
-            'al' => now()->addYear()->toDateString(),
+            'dal' => OraItaliana::giorno()->subMonth()->toDateString(),
+            'al' => OraItaliana::giorno()->addYear()->toDateString(),
             'visibile_sul_sito' => false,
             'sito_url' => fake()->url(),
         ];
@@ -36,8 +37,8 @@ class SponsorFactory extends Factory
     public function scaduto(): static
     {
         return $this->state([
-            'dal' => now()->subYear()->toDateString(),
-            'al' => now()->subMonth()->toDateString(),
+            'dal' => OraItaliana::giorno()->subYear()->toDateString(),
+            'al' => OraItaliana::giorno()->subMonth()->toDateString(),
         ]);
     }
 }

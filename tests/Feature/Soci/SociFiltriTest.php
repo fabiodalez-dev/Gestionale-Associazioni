@@ -10,6 +10,7 @@ use App\Models\Tessera;
 use App\Models\Utente;
 use App\Services\Rinnovi\TessereInScadenza;
 use App\Services\Soci\SociFilter;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -64,7 +65,7 @@ class SociFiltriTest extends TestCase
     {
         foreach (range(1, 2) as $i) {
             Tessera::factory()->create([
-                'socio_id' => $this->socio(['stato' => Socio::STATO_ATTIVO])->id, 'data_scadenza' => now()->addDays(5)->toDateString(),
+                'socio_id' => $this->socio(['stato' => Socio::STATO_ATTIVO])->id, 'data_scadenza' => OraItaliana::giorno()->addDays(5)->toDateString(),
             ]);
         }
 

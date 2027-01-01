@@ -15,6 +15,7 @@ use App\Services\Pagamenti\PaymentService;
 use App\Services\Quote\CalcoloQuota;
 use App\Services\Rinnovi\AperturaAnnoService;
 use App\Services\Rinnovi\RinnovoService;
+use App\Support\OraItaliana;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -182,7 +183,7 @@ class RiduzioniQuotaTest extends TestCase
         $servizio->applicaCodice($automatica, 'POCO');
         $this->assertSame('16.00', $automatica->importo);
         // Quota già pagata: nessun pagamento online da aprire
-        $aMano->update(['data_pagamento' => today()]);
+        $aMano->update(['data_pagamento' => OraItaliana::giorno()]);
         $this->assertNull(CalcoloQuota::checkoutAperto($aMano));
     }
 

@@ -177,7 +177,7 @@
                 <div class="form-text">Chiude le cariche attive ({{ implode(', ', $elezione->ruoliUscenti()) }}) e crea quelle degli eletti.</div>
             </form>
         @elseif ($elezione->stato === 'proclamata' && $elezione->cariche_confermate_at === null)
-            <div class="alert alert-warning small">Proclamata il {{ $elezione->proclamata_at?->format('d/m/Y H:i') }}. Gli eletti sono registrati, ma la sostituzione delle cariche nel registro degli organi sociali aspetta la conferma di un amministratore dell'associazione.</div>
+            <div class="alert alert-warning small">Proclamata il {{ \App\Support\OraItaliana::di($elezione->proclamata_at)?->format('d/m/Y H:i') }}. Gli eletti sono registrati, ma la sostituzione delle cariche nel registro degli organi sociali aspetta la conferma di un amministratore dell'associazione.</div>
             @can('create', \App\Models\Carica::class)
                 <form method="POST" action="{{ route('elezioni.conferma-cariche', $elezione) }}" data-conferma="Confermare le cariche? Le cariche uscenti verranno chiuse e create quelle degli eletti.">
                     @csrf
@@ -186,7 +186,7 @@
                 </form>
             @endcan
         @elseif ($elezione->stato === 'proclamata')
-            <div class="alert alert-success small">Proclamata il {{ $elezione->proclamata_at?->format('d/m/Y H:i') }}. Assegna i ruoli interni dalla <a href="{{ route('organi-sociali.index') }}">pagina degli organi sociali</a>.</div>
+            <div class="alert alert-success small">Proclamata il {{ \App\Support\OraItaliana::di($elezione->proclamata_at)?->format('d/m/Y H:i') }}. Assegna i ruoli interni dalla <a href="{{ route('organi-sociali.index') }}">pagina degli organi sociali</a>.</div>
         @endif
     </div>
 </div>

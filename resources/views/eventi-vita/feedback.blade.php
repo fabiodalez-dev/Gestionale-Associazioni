@@ -76,7 +76,7 @@
                                 @for ($i = 1; $i <= \App\Models\FeedbackEvento::VOTO_MAX; $i++)
                                     <i class="bi {{ $i <= (int) $feedback->voto ? 'bi-star-fill text-warning' : 'bi-star text-muted' }}"></i>
                                 @endfor
-                                <span class="ms-2">{{ $feedback->compilato_at?->format('d/m/Y H:i') }}</span>
+                                <span class="ms-2">{{ \App\Support\OraItaliana::di($feedback->compilato_at)?->format('d/m/Y H:i') }}</span>
                             </div>
                             <div>{{ $feedback->commento }}</div>
                         </div>

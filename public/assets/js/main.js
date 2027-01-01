@@ -61,14 +61,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Auto-generate numero socio
-    const numeroSocioInput = document.querySelector('input[name="numero_socio"]');
-    if (numeroSocioInput && !numeroSocioInput.value) {
-        const currentYear = new Date().getFullYear();
-        const randomNum = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-        numeroSocioInput.value = currentYear.toString() + randomNum;
-    }
-
     // Search with debounce (skip inputs managed by AJAX filters)
     document.querySelectorAll('input[name="search"]').forEach(input => {
         if (input.closest('[data-ajax-filter]')) return;
@@ -90,10 +82,6 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!isNaN(value)) this.value = value.toFixed(2);
         });
     });
-
-    // Load notifications
-    loadNotifications();
-    setInterval(loadNotifications, 300000);
 });
 
 // Mobile Sidebar
@@ -146,81 +134,6 @@ function closeSidebar() {
     sidebar.classList.remove('show');
     overlay.classList.remove('show');
     document.body.classList.remove('sidebar-open');
-}
-
-// Notifications
-function loadNotifications() {
-    const panel = document.getElementById('notificationsPanel');
-    if (!panel) return;
-
-    fetch('api/notifications.php')
-        .then(function(r) { return r.json(); })
-        .then(function(data) {
-            if (data.success) displayNotifications(data.notifications, data.count);
-        })
-        .catch(function() {});
-}
-
-function displayNotifications(notifications, count) {
-    const panel = document.getElementById('notificationsPanel');
-    if (!panel) return;
-
-    if (notifications.length === 0) {
-        panel.textContent = '';
-        var okDiv = document.createElement('div');
-        okDiv.className = 'text-center text-success';
-        var icon = document.createElement('i');
-        icon.className = 'bi bi-check-circle';
-        var text = document.createElement('div');
-        text.className = 'small';
-        text.textContent = 'Tutto ok!';
-        okDiv.appendChild(icon);
-        okDiv.appendChild(text);
-        panel.appendChild(okDiv);
-        return;
-    }
-
-    panel.textContent = '';
-    notifications.forEach(function(n) {
-        var badgeClass = { danger: 'bg-danger', warning: 'bg-warning', info: 'bg-info' }[n.urgency] || 'bg-secondary';
-
-        var item = document.createElement('div');
-        item.className = 'notification-item mb-2 p-2 border rounded' + (n.urgency === 'danger' ? ' border-danger' : '');
-
-        var link = document.createElement('a');
-        link.href = n.link;
-        link.className = 'text-decoration-none';
-
-        var row = document.createElement('div');
-        row.className = 'd-flex align-items-start';
-
-        var iconEl = document.createElement('i');
-        iconEl.className = 'bi bi-' + n.icon + ' me-2 ' + (n.urgency === 'danger' ? 'text-danger' : 'text-muted');
-
-        var content = document.createElement('div');
-        content.className = 'flex-grow-1';
-
-        var titleEl = document.createElement('div');
-        titleEl.className = 'small fw-bold';
-        titleEl.textContent = n.titolo;
-
-        var msgEl = document.createElement('div');
-        msgEl.className = 'small text-muted';
-        msgEl.textContent = n.messaggio;
-
-        var badge = document.createElement('span');
-        badge.className = 'badge ' + badgeClass + ' small';
-        badge.textContent = '!';
-
-        content.appendChild(titleEl);
-        content.appendChild(msgEl);
-        row.appendChild(iconEl);
-        row.appendChild(content);
-        row.appendChild(badge);
-        link.appendChild(row);
-        item.appendChild(link);
-        panel.appendChild(item);
-    });
 }
 
 // Toast Notification System

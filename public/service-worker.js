@@ -12,7 +12,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'v7';
+var CACHE_VERSION = 'v8';
 var PAGINA_CHECKIN = '/checkin';
 var STATIC_CACHE = 'static-' + CACHE_VERSION;
 
@@ -42,7 +42,8 @@ var PRECACHE_URLS = [
 self.addEventListener('install', function(event) {
     event.waitUntil(
         caches.open(STATIC_CACHE).then(function(cache) {
-            return cache.addAll(PRECACHE_URLS);
+            // Dal server e non dalla cache del browser, o resterebbe il file della versione di prima
+            return cache.addAll(PRECACHE_URLS.map(function(url) { return new Request(url, { cache: 'reload' }); }));
         }).then(function() {
             return self.skipWaiting();
         })

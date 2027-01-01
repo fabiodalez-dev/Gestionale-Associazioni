@@ -288,4 +288,14 @@ class AvvisiTopbarTest extends TestCase
         preg_match('/url\("(fonts\/bootstrap-icons\.woff2\?[^"]+)"\)/', (string) file_get_contents(public_path('assets/vendor/bootstrap-icons/font/bootstrap-icons.min.css')), $font);
         $this->assertContains('/assets/vendor/bootstrap-icons/font/'.$font[1], $url[1]);
     }
+
+    public function test_lo_script_comune_non_scrive_numeri_a_caso_ne_cerca_le_vecchie_notifiche(): void
+    {
+        $js = (string) file_get_contents(public_path('assets/js/main.js'));
+        foreach (['numero_socio', 'Math.random', 'notifications.php', 'loadNotifications'] as $residuo) {
+            $this->assertStringNotContainsString($residuo, $js);
+        }
+        // I moduli usano ancora i messaggi a comparsa
+        $this->assertStringContainsString('function showToast(', $js);
+    }
 }

@@ -131,11 +131,14 @@ class TesseraController extends Controller
         if ($request->boolean('ajax')) {
             return response()->json([
                 'count' => $tessere->count(),
+                // Come nel titolo dell'elenco, che non è l'etichetta del menu degli anni
+                'anno' => $annoSociale->scritto($anno),
                 'html' => view('tessere.partials.risultati', [
                     'tessere' => $tessere,
                     'sogliaInScadenza' => $sogliaInScadenza,
                     'formatiStampa' => FormatoStampaTessera::opzioni(),
                 ])->render(),
+                'grafici' => view('tessere.partials.grafici', ['aggregati' => $this->aggregati($query), 'annoScritto' => $annoSociale->scritto($anno)])->render(),
             ]);
         }
 
@@ -148,23 +151,6 @@ class TesseraController extends Controller
             ->unique()
             ->sortDesc()
             ->values();
-
-        // Grafici aggregati per tipo socio (spec §4.8), stessi filtri della lista
-        $aggregati = (clone $query)
-            ->leftJoin('tipi_socio', 'soci.tipo_socio_id', '=', 'tipi_socio.id')
-            ->join('associazioni', 'associazioni.id', '=', 'tessere.associazione_id')
-            ->selectRaw("COALESCE(tipi_socio.nome, tessere.template_tessera, 'Default') as tipo")
-            ->selectRaw('COUNT(*) as cnt')
-            ->selectRaw('SUM(COALESCE(tipi_socio.costo_tessera, associazioni.costo_tessera, 0)) as ricavi')
-            ->groupBy('tipo')
-            ->orderByDesc('cnt')
-            ->toBase()
-            ->get()
-            ->map(fn ($r) => [
-                'tipo' => (string) $r->tipo,
-                'cnt' => (int) $r->cnt,
-                'ricavi' => round((float) $r->ricavi, 2),
-            ]);
 
         $sociAttivi = Socio::query()
             ->where('stato', Socio::STATO_ATTIVO)
@@ -183,7 +169,7 @@ class TesseraController extends Controller
             'anno' => $anno,
             'search' => $search,
             'stato' => $stato,
-            'aggregati' => $aggregati,
+            'aggregati' => $this->aggregati($query),
             'sociAttivi' => $sociAttivi,
             'eventi' => $eventi,
             'tipoScadenza' => $associazione ? $this->issuer->tipoScadenza($associazione) : Tessera::TIPO_SCADENZA_SOLARE,
@@ -194,6 +180,32 @@ class TesseraController extends Controller
             'annoSociale' => $annoSociale,
             'scadenzaSuggerita' => $annoSociale->fine($annoCorrente)->toDateString(),
         ]);
+    }
+
+    /**
+     * Tessere e ricavi teorici per tipo di socio (spec §4.8), con gli stessi
+     * filtri dell'elenco.
+     *
+     * @param  Builder<Tessera>  $query
+     * @return Collection<int, array{tipo: string, cnt: int, ricavi: float}>
+     */
+    private function aggregati(Builder $query): Collection
+    {
+        return (clone $query)
+            ->leftJoin('tipi_socio', 'soci.tipo_socio_id', '=', 'tipi_socio.id')
+            ->join('associazioni', 'associazioni.id', '=', 'tessere.associazione_id')
+            ->selectRaw("COALESCE(tipi_socio.nome, tessere.template_tessera, 'Default') as tipo")
+            ->selectRaw('COUNT(*) as cnt')
+            ->selectRaw('SUM(COALESCE(tipi_socio.costo_tessera, associazioni.costo_tessera, 0)) as ricavi')
+            ->groupBy('tipo')
+            ->orderByDesc('cnt')
+            ->toBase()
+            ->get()
+            ->map(fn ($r) => [
+                'tipo' => (string) $r->tipo,
+                'cnt' => (int) $r->cnt,
+                'ricavi' => round((float) $r->ricavi, 2),
+            ]);
     }
 
     /**

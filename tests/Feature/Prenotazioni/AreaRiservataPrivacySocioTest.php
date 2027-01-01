@@ -113,7 +113,7 @@ class AreaRiservataPrivacySocioTest extends TestCase
         $this->travelTo('2026-07-10 10:00:00');
         $suo = ['associazione_id' => $this->associazione->id];
         $figlio = Socio::factory()->create($suo + ['nome' => 'Leo', 'cognome' => 'Bianchi', 'data_nascita' => '2015-03-01']);
-        $exFiglio = Socio::factory()->create($suo + ['nome' => 'Ugo', 'cognome' => 'Verdi', 'data_nascita' => '2014-03-01']);
+        $exFiglio = Socio::factory()->create($suo + ['nome' => 'Ugo', 'cognome' => 'Nonpiuseguitissimi', 'data_nascita' => '2014-03-01']);
         $tutela = $suo + ['account_id' => $this->account->id, 'valida_dal' => '2026-01-01', 'verificata_at' => now()];
         Tutela::create($tutela + ['socio_id' => $figlio->id]);
         Tutela::create(['valida_dal' => '2026-02-01', 'socio_id' => $exFiglio->id, 'revocata_at' => now()] + $tutela);
@@ -133,7 +133,7 @@ class AreaRiservataPrivacySocioTest extends TestCase
         // Di chi non segue più resta il fatto, non il nome
         $this->assertSame(['Leo Bianchi', null], array_column($dati['tutele'], 'minorenne'));
         $this->assertNotNull($dati['tutele'][1]['revocata_il']);
-        $this->assertStringNotContainsString('Verdi', (string) json_encode($dati));
+        $this->assertStringNotContainsString('Nonpiuseguitissimi', (string) json_encode($dati));
         // Le ricevute restano di chi ha pagato; quelle pagate da altri no
         $this->assertEqualsCanonicalizing([['quota', '31.00'], ['quota', '32.00'], ['prenotazione', '45.00']], array_map(fn (array $p): array => [$p['tipo'], $p['importo']], $dati['pagamenti_per_chi_tutela']));
         $this->assertSame(['2026-07-14T09:30:00+02:00', '2026-07-14T10:00:00+02:00'], [$dati['appuntamenti'][0]['inizio'], $dati['appuntamenti'][0]['fine']]);

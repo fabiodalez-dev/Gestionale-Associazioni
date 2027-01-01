@@ -36,6 +36,7 @@
                 <h2>Conferma disiscrizione</h2>
                 <p>Vuoi davvero disiscrivere l'indirizzo <strong>{{ $socio->email }}</strong> dalle comunicazioni email di {{ $associazioneNome }}?</p>
                 <p class="muted">Gli avvisi su corsi, eventi, squadre e turni a cui sei iscritto arrivano lo stesso.</p>
+                @include('partials.sessione-scaduta')
                 <form method="POST" action="{{ route('email.unsubscribe.confirm', ['socio' => $socio->id, 'token' => $socio->email_opt_out_token]) }}">
                     @csrf
                     <input type="hidden" name="confirm_unsubscribe" value="1">

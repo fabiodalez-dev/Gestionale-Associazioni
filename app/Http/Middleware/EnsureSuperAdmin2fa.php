@@ -29,6 +29,7 @@ class EnsureSuperAdmin2fa
     private const ROTTE_CONSENTITE = [
         'profile.show',
         'logout',
+        'sessione.rinnova',
         'two-factor.*',
         'password.confirm',
         'password.confirm.store',

@@ -1,4 +1,5 @@
 {{-- Messaggi flash di sessione: i successi si auto-nascondono, gli errori restano visibili --}}
+@include('partials.sessione-scaduta')
 @foreach (['success' => 'success', 'message' => 'info', 'warning' => 'warning', 'error' => 'danger', 'danger' => 'danger'] as $key => $type)
     @if (session($key))
         <div class="alert alert-{{ $type }} alert-dismissible fade show mt-3 {{ in_array($type, ['danger', 'warning'], true) ? '' : 'auto-dismiss' }}" role="alert">

@@ -58,6 +58,7 @@
         {{-- Ricerca globale ⌘K (f.1 piano "Gestione 2" — modulo operativita) --}}
         @includeIf('operativita._global-search')
     @endauth
+    @include('partials.sessione-inattiva')
     @stack('scripts')
 </body>
 </html>

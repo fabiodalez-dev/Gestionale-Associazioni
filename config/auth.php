@@ -31,7 +31,7 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'utenti',
-            // Durata del cookie "Ricordami" in minuti (AUTH_REMEMBER_DAYS giorni)
+            // Durata del cookie "Ricordami" in minuti (AUTH_REMEMBER_DAYS giorni; 0 lo spegne: SpegniRicordami)
             'remember' => (int) env('AUTH_REMEMBER_DAYS', 30) * 1440,
         ],
 
@@ -44,6 +44,7 @@ return [
         'account' => [
             'driver' => 'session',
             'provider' => 'accounts',
+            'remember' => (int) env('AUTH_REMEMBER_DAYS', 30) * 1440,
         ],
     ],
 

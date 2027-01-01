@@ -61,6 +61,7 @@
                 @if ($result === 'cancel')
                     <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>Pagamento annullato. Puoi riprovare quando vuoi.</div>
                 @endif
+                @include('partials.sessione-scaduta')
                 @if (session('checkout_error'))
                     <div class="alert alert-danger">{{ session('checkout_error') }}</div>
                 @endif

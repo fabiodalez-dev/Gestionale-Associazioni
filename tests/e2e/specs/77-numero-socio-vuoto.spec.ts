@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
-import { dataUtc, loginAdmin } from '../helpers';
+import { azzeraThrottle, dataUtc, loginAdmin } from '../helpers';
+
+test.beforeEach(() => azzeraThrottle());
 
 /** «N. socio» resta vuoto: prima la pagina ci scriveva un numero a caso (#511). */
 test('nel registro dei volontari si iscrive chi non è socio senza toccare il numero', async ({ page }) => {

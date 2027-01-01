@@ -15,6 +15,7 @@
     <h1 class="h3 text-break">{{ $verbale->nomeCompleto() }}</h1>
     <p>{{ $verbale->tipo_riunione }} del {{ $verbale->data_riunione->format('d/m/Y') }}. Firma: {{ $firmatario->nominativo }}{{ $firmatario->ruolo ? ', '.$firmatario->ruolo : '' }}.</p>
     @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
+    @include('partials.sessione-scaduta')
     @if ($errors->any())<div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>@endif
 
     <article class="card mb-3"><div class="card-body text-break">

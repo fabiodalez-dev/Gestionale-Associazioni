@@ -1367,5 +1367,12 @@
     "Se hai completato il pagamento, è arrivato dopo la scadenza: non pagare di nuovo. Se i posti ci sono ancora la prenotazione si conferma da sola, altrimenti ti scriviamo per restituirti quanto hai pagato. Se invece non hai pagato, puoi fare una nuova prenotazione.": "If you completed the payment, it arrived after the deadline: do not pay again. If the places are still available the booking is confirmed automatically, otherwise we will write to you to refund what you paid. If you did not pay, you can make a new booking.",
     "La prenotazione è scaduta e i suoi posti sono andati ad altri: aumenta la capienza dell'evento o annulla qualcuno, poi registra il pagamento.": "The booking has expired and its places have gone to others: increase the event's capacity or cancel someone, then record the payment.",
     "La prenotazione è scaduta e la stessa persona ne ha fatta un'altra: registra il pagamento su quella.": "The booking has expired and the same person has made another one: record the payment on that one.",
-    "La prenotazione è scaduta e la stessa persona ne ha un'altra per questo evento che non è da pagare: se deve valere questa, annulla prima l'altra, poi registra il pagamento.": "The booking has expired and the same person has another one for this event that is not awaiting payment: if this is the one to keep, cancel the other first, then record the payment."
+    "La prenotazione è scaduta e la stessa persona ne ha un'altra per questo evento che non è da pagare: se deve valere questa, annulla prima l'altra, poi registra il pagamento.": "The booking has expired and the same person has another one for this event that is not awaiting payment: if this is the one to keep, cancel the other first, then record the payment.",
+    "La pagina era aperta da troppo tempo e non è stato salvato niente. Ricontrolla i dati e gli allegati, poi invia di nuovo.": "This page was open for too long and nothing was saved. Check your details and attachments, then send it again.",
+    "La sessione è scaduta per inattività: accedi di nuovo.": "Your session expired due to inactivity: please sign in again.",
+    "Il sito non risponde: copia quello che hai scritto prima che la pagina si chiuda, poi riprova.": "The site is not responding: copy what you wrote before the page closes, then try again.",
+    "Sei ancora qui?": "Are you still there?",
+    "Per sicurezza la sessione si chiude dopo un po' di inattività. Quello che hai scritto e non salvato andrebbe perso.": "For your security the session closes after a period of inactivity. Anything you wrote and did not save would be lost.",
+    "Si chiude alle": "It closes at",
+    "Resta collegato": "Stay signed in"
 }

@@ -20,7 +20,7 @@
             <ul class="dropdown-menu dropdown-menu-end">
                 @foreach ($formatiStampa as $valoreFormato => $etichettaFormato)
                 <li>
-                    <a class="dropdown-item" target="_blank" rel="noopener"
+                    <a class="dropdown-item" target="_blank" rel="noopener" data-link-filtrato
                        href="{{ route('tessere.stampa-massiva', ['anno' => $anno, 'search' => $search, 'stato' => $stato, 'formato' => $valoreFormato]) }}">
                         {{ $etichettaFormato }}
                     </a>
@@ -28,7 +28,7 @@
                 @endforeach
             </ul>
         </div>
-        <a href="{{ route('tessere.export', ['anno' => $anno, 'search' => $search, 'stato' => $stato]) }}" class="btn btn-outline-secondary">
+        <a href="{{ route('tessere.export', ['anno' => $anno, 'search' => $search, 'stato' => $stato]) }}" class="btn btn-outline-secondary" data-link-filtrato>
             <i class="bi bi-download me-1"></i>CSV
         </a>
         @include('soci.modelli-esportazione._menu', ['rotta' => 'tessere.export', 'parametri' => ['anno' => $anno, 'search' => $search, 'stato' => $stato]])
@@ -78,7 +78,7 @@
 @endif
 
 {{-- Filtri --}}
-<form method="GET" action="{{ route('tessere.index') }}" id="filtriForm" class="card mb-3">
+<form method="GET" action="{{ route('tessere.index') }}" id="filtriForm" data-ajax-filter class="card mb-3">
     <div class="card-body row g-2 align-items-end">
         <div class="col-6 col-md-2">
             <label class="form-label" for="filtroAnno">Anno</label>
@@ -114,33 +114,14 @@
 </div>
 
 {{-- Grafici aggregati --}}
-@if ($aggregati->isNotEmpty())
-<div class="row mb-3">
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-header">Tesserati per Tipo</div>
-            <div class="card-body">
-                <canvas id="chartTesserati" height="200" role="img" aria-label="Tesserati per tipo, {{ $annoSociale->scritto($anno) }}: {{ $aggregati->sum('cnt') }} in tutto. I valori di ogni tipo sono nella tabella qui sotto."></canvas>
-                @include('partials.dati-grafico', ['titolo' => 'Tesserati per tipo', 'colonne' => ['Tipo', 'Tesserati'], 'righe' => $aggregati->map(fn (array $r): array => [$r['tipo'], $r['cnt']])])
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-header">Ricavi per Tipo (teorici)</div>
-            <div class="card-body">
-                <canvas id="chartRicavi" height="200" role="img" aria-label="Ricavi teorici per tipo, {{ $annoSociale->scritto($anno) }}: {{ number_format($aggregati->sum('ricavi'), 2, ',', '.') }} € in tutto. I valori di ogni tipo sono nella tabella qui sotto."></canvas>
-                @include('partials.dati-grafico', ['titolo' => 'Ricavi teorici per tipo', 'colonne' => ['Tipo', 'Ricavi'], 'righe' => $aggregati->map(fn (array $r): array => [$r['tipo'], number_format($r['ricavi'], 2, ',', '.').' €'])])
-            </div>
-        </div>
-    </div>
+<div id="graficiTessere">
+    @include('tessere.partials.grafici', ['annoScritto' => $annoSociale->scritto($anno)])
 </div>
-@endif
 
 {{-- Lista --}}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <span>Tessere {{ $annoSociale->scritto($anno) }}</span>
+        <span>Tessere <span id="annoTitolo">{{ $annoSociale->scritto($anno) }}</span></span>
         <span class="badge bg-primary" id="countBadge">{{ $tessere->count() }}</span>
     </div>
     @can('inviare', \App\Models\Tessera::class)
@@ -278,25 +259,28 @@
 (function() {
     'use strict';
 
-    var aggregati = @json($aggregati);
     var indexUrl = @json(route('tessere.index'));
     var storeUrl = @json(route('tessere.store'));
     var brand = '#0D9488';
 
     // ---- Grafici ----
-    if (aggregati.length && window.Chart) {
+    var grafici = [];
+    function disegnaGrafici() {
+        var dati = document.querySelector('#graficiTessere [data-aggregati]');
+        if (!dati || !window.Chart) return;
+        var aggregati = JSON.parse(dati.dataset.aggregati);
         var labels = aggregati.map(function(r) { return r.tipo; });
-        new Chart(document.getElementById('chartTesserati'), {
+        grafici = [new Chart(document.getElementById('chartTesserati'), {
             type: 'bar',
             data: { labels: labels, datasets: [{ label: 'Tesserati', data: aggregati.map(function(r) { return r.cnt; }), backgroundColor: brand }] },
             options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
-        });
-        new Chart(document.getElementById('chartRicavi'), {
+        }), new Chart(document.getElementById('chartRicavi'), {
             type: 'bar',
             data: { labels: labels, datasets: [{ label: 'Ricavi (€)', data: aggregati.map(function(r) { return r.ricavi; }), backgroundColor: '#A7DCD5' }] },
             options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-        });
+        })];
     }
+    disegnaGrafici();
 
     // ---- Ricerca AJAX (debounce 300ms) ----
     var searchInput = document.getElementById('filtroSearch');
@@ -305,24 +289,51 @@
     var container = document.getElementById('risultatiContainer');
     var countBadge = document.getElementById('countBadge');
     var debounceTimer = null;
+    var richiesta = null;
+    // Firefox interrompe la ricerca quando si va su un'altra pagina: non è un errore
+    var inUscita = false;
+    window.addEventListener('beforeunload', function() { inUscita = true; });
+
+    // Stampa, esportazioni e vista da salvare seguono l'elenco che si vede
+    function allineaFiltri(params) {
+        document.querySelectorAll('[data-link-filtrato], [data-modello-esportazione]').forEach(function(link) {
+            var url = new URL(link.href);
+            params.forEach(function(valore, chiave) { url.searchParams.set(chiave, valore); });
+            link.href = url.toString();
+        });
+        document.querySelectorAll('[data-filtro-vista]').forEach(function(campo) {
+            campo.value = params.get(campo.dataset.filtroVista) || '';
+        });
+    }
 
     function refreshList() {
+        // Vale solo l'ultima ricerca: una risposta lenta non copre quella nuova
+        clearTimeout(debounceTimer);
+        inUscita = false;
+        if (richiesta) richiesta.abort();
+        var mia = richiesta = new AbortController();
         var params = new URLSearchParams({
             anno: annoSelect.value,
             search: searchInput.value,
             stato: statoSelect.value
         });
 
-        fetch(indexUrl + '?' + params.toString() + '&ajax=1', { headers: { 'Accept': 'application/json' } })
-            .then(function(r) { return r.json(); })
+        fetch(indexUrl + '?' + params.toString() + '&ajax=1', { headers: { 'Accept': 'application/json' }, signal: mia.signal })
+            .then(function(r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
             .then(function(data) {
                 container.innerHTML = data.html; // markup renderizzato (ed escapato) server-side
                 if (countBadge) countBadge.textContent = data.count;
+                document.getElementById('annoTitolo').textContent = data.anno;
+                grafici.forEach(function(grafico) { grafico.destroy(); });
+                grafici = [];
+                document.getElementById('graficiTessere').innerHTML = data.grafici; // come l'elenco
+                disegnaGrafici();
+                allineaFiltri(params);
                 bindEditButtons();
                 contaScelte();
                 history.replaceState(null, '', indexUrl + '?' + params.toString());
             })
-            .catch(function() { /* fallback: submit classico del form */ });
+            .catch(function() { if (!mia.signal.aborted && !inUscita) document.getElementById('filtriForm').submit(); });
     }
 
     searchInput.addEventListener('input', function() {

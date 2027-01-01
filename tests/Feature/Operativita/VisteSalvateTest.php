@@ -59,6 +59,14 @@ class VisteSalvateTest extends TestCase
         );
     }
 
+    public function test_i_filtri_vuoti_non_entrano_nella_vista(): void
+    {
+        $this->actingAs($this->admin)->post('/viste-salvate/tessere', ['preset_name' => 'Solo sospese', 'anno' => '', 'search' => '', 'stato' => 'Sospesa'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(['stato' => 'Sospesa'], SavedFilter::query()->where('name', 'Solo sospese')->sole()->params_json);
+    }
+
     public function test_vista_condivisa_ha_user_id_null(): void
     {
         $this->actingAs($this->admin)

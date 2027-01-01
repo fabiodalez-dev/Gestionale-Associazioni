@@ -5,10 +5,12 @@ namespace Tests\Feature\Tessere;
 use App\Models\Associazione;
 use App\Models\EmailQueue;
 use App\Models\EmailTemplate;
+use App\Models\ModelloEsportazione;
 use App\Models\SmtpSetting;
 use App\Models\Socio;
 use App\Models\Tessera;
 use App\Models\TipoSocio;
+use App\Services\Tessere\FormatoStampaTessera;
 use App\Services\Tessere\TesseraIssuer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -73,8 +75,54 @@ class TessereCrudTest extends TessereTestCase
         $response = $this->actingAs($admin)->get('/tessere?ajax=1');
 
         $response->assertOk();
-        $response->assertJsonStructure(['count', 'html']);
+        $response->assertJsonStructure(['count', 'html', 'anno']);
         $this->assertSame(2, $response->json('count'));
+    }
+
+    public function test_link_titolo_e_vista_da_salvare_si_possono_allineare_ai_filtri(): void
+    {
+        $assoc = Associazione::factory()->create();
+        $admin = $this->creaAdmin($assoc);
+        $modello = ModelloEsportazione::query()->create(['associazione_id' => $assoc->id, 'user_id' => $admin->id, 'nome' => 'Per ente', 'formato' => 'csv', 'colonne' => [['campo' => 'cognome', 'intestazione' => 'Cognome', 'valore' => null]]]);
+
+        $pagina = (string) $this->actingAs($admin)->get('/tessere?anno=2025&search=Rossi')->assertOk()->getContent();
+        // CSV e ogni formato di stampa portano il segno, e partono già dai filtri della pagina
+        $this->assertSame(1 + count(FormatoStampaTessera::opzioni()), preg_match_all('/<a\b[^>]*data-link-filtrato[^>]*>/', $pagina, $link));
+        foreach ($link[0] as $tag) {
+            $this->assertStringContainsString('anno=2025&amp;search=Rossi&amp;stato=all', $tag);
+        }
+        $this->assertStringContainsString('data-modello-esportazione="'.$modello->id.'"', $pagina);
+        $this->assertStringContainsString('<span id="annoTitolo">2025</span>', $pagina);
+        // Anche il filtro che non era nell'indirizzo ha il suo campo, vuoto
+        foreach (['anno' => '2025', 'search' => 'Rossi', 'stato' => ''] as $campo => $valore) {
+            $this->assertStringContainsString('<input type="hidden" name="'.$campo.'" value="'.$valore.'" data-filtro-vista="'.$campo.'">', $pagina);
+        }
+
+        // Il titolo dell'anno arriva con l'elenco: con l'anno sociale non è quello del menu
+        $this->getJson('/tessere?anno=2024&ajax=1')->assertOk()->assertJsonPath('anno', '2024');
+        $assoc->tesseramento()->aggiorna(['tipo_scadenza_default' => Tessera::TIPO_SCADENZA_SOCIALE, 'anno_sociale_giorno' => 1, 'anno_sociale_mese' => 9]);
+        $this->getJson('/tessere?anno=2024&ajax=1')->assertOk()->assertJsonPath('anno', '2024/2025');
+    }
+
+    public function test_i_grafici_arrivano_con_l_elenco_e_seguono_i_filtri(): void
+    {
+        $assoc = Associazione::factory()->create();
+        $tipo = TipoSocio::query()->create(['associazione_id' => $assoc->id, 'nome' => 'Ordinario', 'costo_tessera' => 20]);
+        foreach (['Rossi', 'Verdi'] as $cognome) {
+            Tessera::factory()->create(['socio_id' => Socio::factory()->create(['associazione_id' => $assoc->id, 'cognome' => $cognome, 'tipo_socio_id' => $tipo->id])->id, 'anno_validita' => 2025, 'stato' => Tessera::STATO_ATTIVA]);
+        }
+        $this->actingAs($this->creaAdmin($assoc));
+        $json = fn (int $cnt, int $ricavi): string => 'data-aggregati="'.e((string) json_encode([['tipo' => 'Ordinario', 'cnt' => $cnt, 'ricavi' => $ricavi]])).'"';
+
+        $this->get('/tessere?anno=2025')->assertOk()->assertSee($json(2, 40), false)->assertSee('Tesserati per tipo, 2025: 2 in tutto');
+        $grafici = (string) $this->getJson('/tessere?anno=2025&search=Rossi&ajax=1')->assertOk()->assertJsonPath('count', 1)->json('grafici');
+        $this->assertStringContainsString($json(1, 20), $grafici);
+        $this->assertStringContainsString('Tesserati per tipo, 2025: 1 in tutto', $grafici);
+        $this->assertStringContainsString('Ricavi teorici per tipo, 2025: 20,00 € in tutto', $grafici);
+
+        // Nessuna tessera: nessun grafico, e il contenitore resta per la ricerca dopo
+        $this->assertStringNotContainsString('<canvas', (string) $this->getJson('/tessere?anno=2025&search=Nessuno&ajax=1')->assertOk()->json('grafici'));
+        $this->get('/tessere?anno=2025&search=Nessuno')->assertOk()->assertSee('id="graficiTessere"', false)->assertDontSee('<canvas', false);
     }
 
     public function test_creazione_tessera_singola(): void

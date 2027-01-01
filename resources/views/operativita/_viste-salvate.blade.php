@@ -50,9 +50,8 @@
         <form method="POST" action="{{ route('viste-salvate.store', $scope) }}" class="d-flex flex-wrap gap-2 align-items-center ms-auto">
             @csrf
             @foreach ($vsConfig['params'] as $vsChiave)
-                @if (request()->filled($vsChiave))
-                    <input type="hidden" name="{{ $vsChiave }}" value="{{ request($vsChiave) }}">
-                @endif
+                {{-- Sempre presente: le pagine che filtrano senza ricaricarsi lo aggiornano, e quello vuoto non si salva --}}
+                <input type="hidden" name="{{ $vsChiave }}" value="{{ request($vsChiave) }}" data-filtro-vista="{{ $vsChiave }}">
             @endforeach
             <input type="text" class="form-control form-control-sm" name="preset_name"
                    placeholder="Salva vista corrente..." required maxlength="255" style="width:170px"

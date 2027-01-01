@@ -190,7 +190,7 @@ class RegistriArchiviati
      */
     private function blocchi(Associazione $associazione, string $tipo, ?int $anno, Collection $righe, array $codici): iterable
     {
-        $quando = now();
+        $quando = OraItaliana::adesso();
         $archivio = fn (int $i): array => ['archivio' => ['quando' => $quando, 'parte' => $i + 1, 'parti' => count($codici), 'codice' => $codici[$i]->codice_formattato,
             'url' => $this->verifiche->url($codici[$i]), 'qr' => $this->verifiche->qrPdf($codici[$i])]];
         $intestazione = ['associazione' => $associazione, 'logoImg' => $this->logo->imgPdf($associazione, 'height:50px; width:auto;')];

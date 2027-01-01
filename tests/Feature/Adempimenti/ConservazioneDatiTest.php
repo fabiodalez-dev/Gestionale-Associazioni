@@ -287,6 +287,23 @@ class ConservazioneDatiTest extends TestCase
         $this->assertSame(0, array_sum(array_column(app(Conservazione::class)->anteprima($this->associazione->id), 'totale')));
     }
 
+    /** Gli istanti prendono il giorno italiano; le date scritte a mano restano com'erano. */
+    public function test_l_elenco_mostra_i_giorni_italiani(): void
+    {
+        $this->regola('domande_rifiutate', 12);
+        $this->regola('account_inutilizzati', 12);
+        RichiestaIscrizione::query()->forceCreate(['associazione_id' => $this->associazione->id, 'stato' => 'rifiutata', 'gestita_at' => '2025-01-14 23:30:00', 'motivo_rifiuto' => 'motivo', 'dati_form' => ['nome' => 'Luca', 'cognome' => 'Neri']]);
+        foreach (['2021-07-05 22:30:00', null] as $accesso) {
+            Account::factory()->verificato()->create(['associazione_id' => $this->associazione->id])->forceFill(['created_at' => '2020-02-09 23:30:00', 'ultimo_accesso_at' => $accesso])->save();
+        }
+        $this->get(route('privacy-registri.conservazione'))->assertOk()
+            ->assertSee('rifiutata il 15/01/2025')->assertSee('ultimo accesso il 06/07/2021')->assertSee('mai entrato, creato il 10/02/2020');
+
+        $this->regola('soci_cessati');
+        $this->cessato('2023-05-04');
+        $this->get(route('privacy-registri.conservazione'))->assertOk()->assertSee('cessato il 04/05/2023');
+    }
+
     public function test_ogni_mese_un_avviso_e_nessuna_cancellazione(): void
     {
         $this->regola('soci_cessati');

@@ -130,9 +130,10 @@ class RevocaNotifichePushTest extends TestCase
         Bus::assertDispatchedTimes(InviaNotificaPush::class, 1);
     }
 
-    public function test_il_profilo_dice_che_la_password_disattiva_gli_avvisi(): void
+    public function test_il_profilo_dice_che_la_password_disattiva_gli_avvisi_e_da_chi_passano(): void
     {
         $this->actingAs($this->socio(), 'socio')->get(route('area-soci.profilo'))->assertOk()
-            ->assertSee('Se cambi la password gli avvisi si disattivano su tutti i dispositivi');
+            ->assertSee('Se cambi la password gli avvisi si disattivano su tutti i dispositivi')
+            ->assertSee('Gli avvisi passano dal servizio del tuo browser o telefono (Google, Apple, Mozilla o Microsoft). Titolo e testo viaggiano cifrati');
     }
 }

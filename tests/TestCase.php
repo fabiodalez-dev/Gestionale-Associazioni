@@ -7,6 +7,13 @@ use Illuminate\Testing\TestResponse;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function refreshApplication(): void
+    {
+        parent::refreshApplication();
+
+        fake()->addProvider(new NomiDiProva);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

@@ -115,7 +115,8 @@ class QrNeiPdfTest extends TestCase
         $card = $renderer->datiCard($tessera, $this->associazione->fresh(), false);
 
         $this->assertStringStartsWith("Ciao Mario &lt;b&gt; &lt;i&gt;<br />\n<img src=\"data:image/png;base64,", $card['testoTessera']);
-        $this->assertStringNotContainsString('svg', $card['testoTessera']);
+        // Con la parentesi: le sole lettere «svg» capitano anche nel base64 dell'immagine
+        $this->assertStringNotContainsString('<svg', $card['testoTessera']);
         // Sulle tessere piccole il testo è una riga sola, senza disegni
         $this->assertStringNotContainsString('img', $card['testoRidotto']);
         $this->assertStringNotContainsString('data:', $card['testoRidotto']);

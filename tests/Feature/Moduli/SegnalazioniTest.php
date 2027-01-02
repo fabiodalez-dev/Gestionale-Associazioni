@@ -307,14 +307,15 @@ class SegnalazioniTest extends TestCase
     public function test_in_protocollo_non_passa_niente_di_chi_segnala_e_resta_dopo_la_cancellazione(): void
     {
         $modulo = $this->modulo();
-        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Ada', 'cognome' => 'Neri']);
+        // Un cognome che Faker non usa: «Neri» può capitare a chi è collegato
+        $socio = Socio::factory()->create(['associazione_id' => $this->associazione->id, 'nome' => 'Ada', 'cognome' => 'Zuccherini']);
         $progetto = Progetto::factory()->create(['associazione_id' => $this->associazione->id]);
         $risposta = $this->risposta($modulo, dati: ['socio_id' => $socio->id, 'progetto_id' => $progetto->id]);
         $this->staff();
         $this->get(route('moduli-online.show', $modulo))->assertSee('Prepara in protocollo');
         $this->get(route('protocollo.index', ['risposta' => $risposta->id]))->assertOk()
             ->assertSee('value="Segnala un problema del 10/03/2027"', false)->assertSee('name="risposta_modulo_id" value="'.$risposta->id.'"', false)
-            ->assertDontSee('anna@example.com')->assertDontSee('Neri')->assertDontSee('vicino');
+            ->assertDontSee('anna@example.com')->assertDontSee('Zuccherini')->assertDontSee('vicino');
 
         $dati = ['verso' => 'uscita', 'mezzo' => array_key_first(RegistrazioneProtocollo::MEZZI), 'data' => '2027-03-10', 'corrispondente' => 'Comune', 'oggetto' => 'Segnala un problema del 10/03/2027', 'progetto_id' => $progetto->id, 'risposta_modulo_id' => $risposta->id];
         $this->post(route('protocollo.store'), $dati)->assertSessionHasNoErrors();

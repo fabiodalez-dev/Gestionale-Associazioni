@@ -47,6 +47,12 @@
             <form method="GET" action="{{ route('moduli-online.geojson', $modulo) }}" class="card-body pt-0">
                 <div class="alert alert-warning py-2">Prima di pubblicarli guarda ogni punto: anche il luogo può far capire chi ha segnalato, per esempio se è accanto a una casa.</div>
                 <p class="mb-2">Escono le risposte verificate o protocollate, con la posizione e solo quello che scegli qui.</p>
+                <label class="form-label" for="punti_precisione">Precisione coordinate</label>
+                <select class="form-select mb-2" id="punti_precisione" name="precisione">
+                    <option value="">Esatta</option>
+                    <option value="3">Approssimativa (~100 m)</option>
+                    <option value="2">Area ampia (~1 km)</option>
+                </select>
                 <div class="form-check"><input type="checkbox" class="form-check-input" id="punti_data" name="data" value="1"><label class="form-check-label" for="punti_data">Data di invio</label></div>
                 @foreach ($campiPunti as $id => $etichetta)
                     <div class="form-check"><input type="checkbox" class="form-check-input" id="punti_{{ $id }}" name="campi[]" value="{{ $id }}"><label class="form-check-label" for="punti_{{ $id }}">{{ $etichetta }}</label></div>

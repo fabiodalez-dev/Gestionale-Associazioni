@@ -254,6 +254,23 @@ class SegnalazioniTest extends TestCase
         $this->assertSame(['nuova', 'nuova'], [$risposta->fresh()->stato, $spenta->fresh()->stato]);
     }
 
+    public function test_geojson_con_precisione_ridotta(): void
+    {
+        $modulo = $this->modulo();
+        $this->risposta($modulo, '-33.812345, 151.234567', ['stato' => 'verificata']);
+        $this->staff();
+
+        foreach ([
+            [null, [151.234567, -33.812345], '-punti.geojson'],
+            ['3', [151.235, -33.812], '-approx-100m.geojson'],
+            ['2', [151.23, -33.81], '-approx-1km.geojson'],
+        ] as [$precisione, $coordinate, $suffisso]) {
+            $risposta = $this->get(route('moduli-online.geojson', [$modulo, 'precisione' => $precisione]))->assertOk();
+            $this->assertStringContainsString($suffisso, (string) $risposta->headers->get('Content-Disposition'));
+            $risposta->assertJsonPath('features.0.geometry.coordinates', $coordinate);
+        }
+    }
+
     public function test_il_geojson_ha_solo_punti_verificati_e_campi_scelti(): void
     {
         $modulo = $this->modulo();

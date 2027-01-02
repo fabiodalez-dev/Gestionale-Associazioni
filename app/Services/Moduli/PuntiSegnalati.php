@@ -35,7 +35,7 @@ class PuntiSegnalati
      * @param  list<string>  $scelti  id delle domande
      * @return array{type: string, features: list<array<string, mixed>>}
      */
-    public function geojson(ModuloOnline $modulo, array $scelti, bool $conData): array
+    public function geojson(ModuloOnline $modulo, array $scelti, bool $conData, ?int $decimali = null): array
     {
         $campi = array_intersect_key($this->campi($modulo), array_flip($scelti));
         $nomi = [];
@@ -61,6 +61,11 @@ class PuntiSegnalati
             }
             foreach ($risposta->punti() as $punto) {
                 [$lat, $lon] = array_map(floatval(...), explode(', ', $punto));
+                if ($decimali !== null) {
+                    $lon = round($lon, $decimali);
+                    $lat = round($lat, $decimali);
+                }
+
                 $punti[] = ['type' => 'Feature', 'geometry' => ['type' => 'Point', 'coordinates' => [$lon, $lat]], 'properties' => (object) $dati];
             }
         }

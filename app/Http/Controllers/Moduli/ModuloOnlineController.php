@@ -119,14 +119,20 @@ class ModuloOnlineController extends Controller
     {
         Gate::authorize('risposte', $modulo);
         abort_unless($modulo->istruttoria && $modulo->haCampo('coordinate'), 404);
-        $dati = $request->validate(['campi' => ['array'], 'campi.*' => ['string', Rule::in(array_keys($punti->campi($modulo)))], 'data' => ['boolean']]);
-        $geojson = $punti->geojson($modulo, array_values($dati['campi'] ?? []), $request->boolean('data'));
+        $dati = $request->validate(['campi' => ['array'], 'campi.*' => ['string', Rule::in(array_keys($punti->campi($modulo)))], 'data' => ['boolean'], 'precisione' => ['nullable', Rule::in(['2', '3'])]]);
+        $decimali = isset($dati['precisione']) ? (int) $dati['precisione'] : null;
+        $geojson = $punti->geojson($modulo, array_values($dati['campi'] ?? []), $request->boolean('data'), $decimali);
+        $suffisso = match ($decimali) {
+            2 => '-approx-1km',
+            3 => '-approx-100m',
+            default => '',
+        };
 
         Annota::esportazione($modulo, 'Punti verificati del modulo', count($geojson['features']));
 
         return response(json_encode($geojson, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT), 200, [
             'Content-Type' => 'application/geo+json',
-            'Content-Disposition' => 'attachment; filename="'.Str::slug($modulo->titolo).'-punti.geojson"',
+            'Content-Disposition' => 'attachment; filename="'.Str::slug($modulo->titolo).'-punti'.$suffisso.'.geojson"',
         ]);
     }
 

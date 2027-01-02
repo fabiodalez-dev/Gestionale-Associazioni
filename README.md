@@ -492,6 +492,7 @@ Il pacchetto si può costruire anche in locale con `bash bin/build-release.sh`.
 - Nessun dato dell'installazione nel repository: `.env` ignorato, il pacchetto di release non contiene `.env`; il wizard lo crea in produzione (`APP_DEBUG=false`).
 - Il wizard non sovrascrive mai un database già installato; a schema installato lo step admin resta al browser che ha avviato l'installazione; la creazione del super admin chiude `/install` nella stessa richiesta.
 - Export CSV/Excel protetti dalla formula injection, CSP, honeypot, HSTS facoltativo, blocco dei tentativi di accesso con audit per associazione, identità confermata prima di cambiare le impostazioni di sistema o caricare codice, doppio fattore che si può rendere obbligatorio per lo staff.
+- Accesso degli operatori con il provider OpenID Connect dell'organizzazione o con Google, anche come unico accesso: vedi [docs/SSO.md](docs/SSO.md), con i casi di Authentik, Google Workspace e Zitadel.
 - Export dei dati personali e cancellazione dell'account (GDPR) dall'area riservata, con anonimizzazione e rimozione dei dati non ancora approvati. Accessi riusciti conservati 12 mesi, falliti 90 giorni.
 - Backup del database prima di ogni aggiornamento; backup pianificati con spatie/laravel-backup, anche copiati fuori dal server: vedi [docs/BACKUP.md](docs/BACKUP.md).
 - I dati più delicati (schede dei minori, infortuni, beneficiari) sono cifrati con la `APP_KEY`: conservala, senza non si leggono più.

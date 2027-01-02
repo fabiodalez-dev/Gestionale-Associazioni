@@ -4,6 +4,12 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+### Accesso
+
+- **Zitadel** (#501): il filtro sui gruppi riconosce i ruoli così come li manda Zitadel, senza script sul provider.
+- **Authentik** (#495): la conferma dell'identità funziona anche dalla seconda volta nella stessa sessione di Authentik.
+- **Un solo accesso** (#495): con «Solo SSO» il pulsante del servizio diventa quello principale. Un'opzione nuova, spenta, porta subito al servizio senza fermarsi sulla pagina di accesso. La guida, con Authentik, Google Workspace e Zitadel, è in [docs/SSO.md](docs/SSO.md).
+
 ## [0.26.0] - 2027-01-02
 
 Date e ore sempre italiane, sessioni che scadono davvero per tutti, tre miglioramenti per chi usa la tastiera o un lettore di schermo e l'incasso allo sportello per il tesoriere. Nessuna migration. Due impostazioni in più, che non cambiano niente finché non le usi.

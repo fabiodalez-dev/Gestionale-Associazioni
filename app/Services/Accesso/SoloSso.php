@@ -43,6 +43,26 @@ class SoloSso
         return (bool) config('sicurezza.solo_sso');
     }
 
+    /**
+     * Il servizio a cui la pagina di accesso va da sola, se l'installazione lo
+     * vuole e non c'è da scegliere. Null anche quando c'è qualcosa da leggere, o
+     * dopo un'uscita: chi esce rientrerebbe subito con la sessione del provider.
+     */
+    public function diretto(Request $request): ?AccessoEsterno
+    {
+        if (! self::vaDiretto() || $request->query() !== [] || ($request->hasSession() && $request->session()->get('_flash.old', []) !== [])) {
+            return null;
+        }
+        $attivi = $this->accessi->attivi();
+
+        return count($attivi) === 1 ? $attivi[0] : null;
+    }
+
+    public static function vaDiretto(): bool
+    {
+        return self::attivo() && (bool) config('sicurezza.solo_sso_diretto');
+    }
+
     /** Perché la password non vale, e come si entra. */
     public function messaggio(): string
     {

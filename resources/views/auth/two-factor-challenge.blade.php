@@ -28,5 +28,5 @@
 @endsection
 
 @section('footer')
-    <a class="login-footer-link" href="{{ route('login') }}">Torna al login</a>
+    <a class="login-footer-link" href="{{ route('login', \App\Services\Accesso\SoloSso::vaDiretto() ? ['uscita' => 1] : []) }}">Torna al login</a>
 @endsection

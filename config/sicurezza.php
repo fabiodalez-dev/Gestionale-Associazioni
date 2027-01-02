@@ -40,6 +40,9 @@ return [
 
     'solo_sso' => (bool) env('AUTH_SOLO_SSO', false),
 
+    // Con un solo servizio attivo la pagina di accesso va subito al provider
+    'solo_sso_diretto' => (bool) env('AUTH_SOLO_SSO_DIRETTO', false),
+
     /*
     |--------------------------------------------------------------------------
     | Solo HTTPS (HSTS)

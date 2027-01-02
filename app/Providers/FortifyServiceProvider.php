@@ -75,12 +75,12 @@ class FortifyServiceProvider extends ServiceProvider
             }
         });
 
-        // Dopo il logout si torna alla pagina di login
+        // Dopo il logout si torna alla pagina di login, che non deve far rientrare da sola
         $this->app->singleton(LogoutResponse::class, fn () => new class implements LogoutResponse
         {
             public function toResponse($request)
             {
-                return redirect()->route('login');
+                return redirect()->route('login', SoloSso::vaDiretto() ? ['uscita' => 1] : []);
             }
         });
     }
@@ -89,7 +89,12 @@ class FortifyServiceProvider extends ServiceProvider
     {
         // Le passkey sono solo dei soci: lo staff ha password, SSO e verifica in due passaggi
         Passkeys::usePasskeyModel(PasskeySocio::class);
-        Fortify::loginView(fn () => view('auth.login'));
+        Fortify::loginView(function (Request $request) {
+            $servizio = app(SoloSso::class)->diretto($request);
+
+            // Una pagina e non un reindirizzamento: partendo da qui il browser manda il cookie di sessione
+            return $servizio === null ? view('auth.login') : view('auth.accesso-prosegui', ['prosegui' => route($servizio->sigla().'.accedi'), 'servizio' => $servizio->nome()]);
+        });
         Fortify::twoFactorChallengeView(fn () => view('auth.two-factor-challenge'));
         Fortify::confirmPasswordView(fn () => view('auth.confirm-password'));
         Fortify::requestPasswordResetLinkView(fn () => view('auth.forgot-password'));

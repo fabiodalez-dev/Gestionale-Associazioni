@@ -30,7 +30,7 @@
     @endif
     @foreach (app(\App\Services\Accesso\AccessiEsterni::class)->attivi() as $accesso)
         {{-- Un link e non un modulo: la CSP blocca i moduli che finiscono su un altro sito --}}
-        <a href="{{ route($accesso->sigla().'.accedi') }}" class="btn btn-outline-secondary w-100 mt-3 py-2"><i class="bi {{ $accesso->icona() }} me-2" aria-hidden="true"></i>Accedi con {{ $accesso->nome() }}</a>
+        <a href="{{ route($accesso->sigla().'.accedi') }}" @class(['mt-3', 'btn-login d-flex align-items-center justify-content-center text-decoration-none' => \App\Services\Accesso\SoloSso::attivo(), 'btn btn-outline-secondary w-100 py-2' => ! \App\Services\Accesso\SoloSso::attivo()])><i class="bi {{ $accesso->icona() }} me-2" aria-hidden="true"></i>Accedi con {{ $accesso->nome() }}</a>
     @endforeach
 @endsection
 

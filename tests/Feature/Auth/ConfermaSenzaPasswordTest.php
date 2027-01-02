@@ -63,7 +63,7 @@ class ConfermaSenzaPasswordTest extends TestCase
 
         $this->dichiarazioni = ['auth_time' => time()];
         $ritorno = $this->ritornoOidc($this->get('/profilo/oidc/conferma'));
-        $this->assertSame(['login', '0'], [$this->richiestaOidc['prompt'], $this->richiestaOidc['max_age']]);
+        $this->assertSame(['login', '30'], [$this->richiestaOidc['prompt'], $this->richiestaOidc['max_age']]);
         $this->get($ritorno)->assertRedirect()->assertSessionHas('auth.password_confirmed_at');
 
         $this->post(route('two-factor.enable'))->assertSessionHas('status', 'two-factor-authentication-enabled');

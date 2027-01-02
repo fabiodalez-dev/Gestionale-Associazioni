@@ -1,0 +1,55 @@
+# Accesso con l'SSO dell'associazione
+
+Gli operatori possono entrare con il provider **OpenID Connect** dell'organizzazione (Keycloak, Authentik, Authelia, Zitadel…) o con Google Workspace. Si configura in **Impostazioni di sistema**, schede «Accesso OpenID Connect» e «Accesso con Google». Questa guida raccoglie i casi che nella pagina non ci stanno.
+
+Ognuno collega il proprio account dal **Profilo**, oppure dal link dell'invito. L'email non basta mai: può cambiare o passare a un'altra persona.
+
+## Un solo accesso
+
+1. Collega il tuo account dal Profilo, esci e prova a rientrare con il provider.
+2. In **Impostazioni di sistema → Sicurezza** accendi **Solo SSO**. La pagina controlla prima che tu possa ancora entrare e che il provider sappia chiedere di nuovo l'accesso.
+3. Se vuoi evitare anche la pagina di accesso, accendi **Con Solo SSO, vai subito al servizio**. Funziona con un solo servizio attivo. Dopo un'uscita, alla scadenza della sessione e quando c'è un messaggio da leggere la pagina resta ferma. Chi arriva da fuori non vede più il link per iscrivere un'associazione: se le iscrizioni sono aperte, pubblica tu l'indirizzo `https://<il-tuo-dominio>/login?uscita=1` o quello del modulo.
+
+Dal portale del provider si può entrare direttamente con `https://<il-tuo-dominio>/accesso/oidc`. Su Authentik è il campo *Launch URL* dell'applicazione.
+
+Se il provider smette di funzionare, dal server:
+
+```bash
+php artisan admin:recupera-accesso --disattiva-solo-sso
+```
+
+## Azioni delicate
+
+Backup, esportazioni e impostazioni di sistema chiedono di rifare l'accesso al provider. Il gestionale manda `prompt=login` e `max_age=30` e accetta la risposta solo se `auth_time`, nell'ID token, dice che l'accesso è appena avvenuto. Non c'è un'opzione per saltare questo controllo: a chi trova un computer acceso basterebbe la sessione rimasta aperta sul provider.
+
+## Authentik
+
+- Nel provider scegli una **Signing Key**: gli ID token vanno firmati con una chiave asimmetrica.
+- Copia l'issuer compresa la barra finale.
+- Per il filtro sui gruppi aggiungi `profile` agli scope.
+
+### Authentik con Google Workspace
+
+Quando l'accesso ad Authentik passa da Google:
+
+- **Usa Authentik 2026.8.4 o successivo.** Prima, chi aveva già una sessione aperta si fermava su Authentik con «Flow does not apply to current user» ([#26785](https://github.com/goauthentik/authentik/pull/26785)). Se non puoi aggiornare, nel flow `default-source-authentication` togli l'obbligo di non essere già autenticati.
+- Authentik non chiede a Google di ripetere la password: la conferma dimostra un nuovo passaggio, non che la password sia stata riscritta. Per una prova più forte aggiungi a quel flow una *Authenticator Validation Stage*, prima del login.
+- Nel gestionale tieni accesa la verifica in due passaggi: le azioni delicate chiedono anche il codice.
+
+Senza Authentik in mezzo, l'accesso con Google del gestionale funziona già anche con «Solo SSO»; le azioni delicate si confermano con il codice.
+
+## Zitadel
+
+Per far entrare solo chi ha un ruolo:
+
+1. Nel progetto accendi **Assert Roles on Authentication**, che nelle versioni recenti si chiama **Return user roles during authentication**.
+2. Nell'applicazione, tra le opzioni dei token, accendi **User Roles Inside ID Token**.
+3. Nel gestionale scrivi i ruoli in «Gruppi ammessi» e, in «Dichiarazione con i gruppi», `urn:zitadel:iam:org:project:<ID del progetto>:roles`.
+
+Da sapere:
+
+- A chi non ha nessun ruolo Zitadel non manda la dichiarazione: la persona legge che il provider «non dice di quali gruppi fai parte».
+- Conta solo il nome del ruolo. Se condividi il progetto con altre organizzazioni, vale anche quello assegnato da loro. Entra comunque solo chi ha già collegato il proprio account.
+- L'email serve solo a mostrare nel Profilo quale account è collegato. Per averla accendi anche **User Info inside ID Token**, nelle versioni recenti **Include user's profile info in the ID Token**.
+
+Con «Solo SSO» acceso il filtro non si può accendere, per non chiudere fuori tutti: spegni «Solo SSO», salva il filtro, prova a entrare e poi riaccendilo.

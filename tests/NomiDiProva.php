@@ -26,7 +26,7 @@ final class NomiDiProva
         'Sibilla', 'Soriana', 'Ursula', 'Violante', 'Vitalba', 'Zelida',
     ];
 
-    private const RADICI = ['Bald', 'Brug', 'Calv', 'Corb', 'Dond', 'Falz', 'Frig', 'Gavr', 'Grim', 'Lomb', 'Manf', 'Nold', 'Orsat', 'Pelg', 'Quart', 'Rav', 'Stref', 'Tamb', 'Trev', 'Ubald', 'Vend', 'Zamb'];
+    private const RADICI = ['Bald', 'Brug', 'Calv', 'Corb', 'Dond', 'Falz', 'Frig', 'Gavr', 'Grim', 'Lanz', 'Lomb', 'Manf', 'Nold', 'Orsat', 'Pelg', 'Quart', 'Rav', 'Stref', 'Tamb', 'Trev', 'Vend', 'Zamb'];
 
     private const FINALI = ['acchi', 'aldi', 'andri', 'aschi', 'atelli', 'egari', 'elloni', 'ennati', 'eschi', 'etroni', 'iconi', 'ignani', 'imberti', 'ioletti', 'occhi', 'olari', 'ombelli', 'onati', 'ordani', 'osetti', 'ubini', 'uzzoli'];
 

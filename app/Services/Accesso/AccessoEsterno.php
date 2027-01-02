@@ -131,16 +131,20 @@ abstract class AccessoEsterno
     }
 
     /**
-     * Controlla il ritorno dal servizio. Ogni tentativo vale una volta sola.
+     * Controlla il ritorno dal servizio. Ogni tentativo vale una volta sola, ma
+     * il ritorno di un'altra scheda non consuma quello in corso.
      *
      * @return array{sub: string, email: string, azione: ?string, utente: ?string, invito: ?string, sessione: array{issuer: string, sid: ?string}|null}
      */
     public function identita(Request $request): array
     {
-        $attesa = $request->session()->pull($this->sessione());
+        $attesa = $request->session()->get($this->sessione());
         $stato = $request->query('state');
-        if (! $this->attivo() || ! is_array($attesa) || ! is_string($stato)
-            || ! hash_equals($attesa['stato'], $stato) || $attesa['scade'] < now()->getTimestamp()) {
+        $suo = is_array($attesa) && is_string($stato) && hash_equals($attesa['stato'], $stato);
+        if ($suo) {
+            $request->session()->forget($this->sessione());
+        }
+        if (! $this->attivo() || ! $suo || $attesa['scade'] < now()->getTimestamp()) {
             throw new AccessoEsternoNegato('La richiesta di accesso con '.$this->nome().' è scaduta: riprova.');
         }
 

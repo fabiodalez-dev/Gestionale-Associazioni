@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\ViewErrorBag;
 use Mockery\MockInterface;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\CodiceDiVerificaFinto;
@@ -79,6 +80,92 @@ class SoloSsoTest extends TestCase
 
         $this->entraConSso($this->utente);
         $this->get('/dashboard')->assertOk();
+    }
+
+    public function test_il_servizio_e_il_pulsante_principale_solo_senza_la_password(): void
+    {
+        $pulsante = fn (): string => preg_match('#<a href="[^"]+/accesso/oidc" class="([^"]+)"#', (string) $this->get('/login')->assertOk()->getContent(), $t) === 1 ? $t[1] : '';
+        $this->assertStringContainsString('btn-login', $pulsante());
+
+        config(['sicurezza.solo_sso' => false]);
+        $this->assertStringContainsString('btn-outline-secondary', $pulsante());
+        $this->assertStringNotContainsString('btn-login', $pulsante());
+    }
+
+    public function test_la_pagina_di_accesso_va_da_sola_al_servizio(): void
+    {
+        $this->get('/login')->assertOk()->assertDontSee('id="prosegui"', false);
+
+        config(['sicurezza.solo_sso_diretto' => true]);
+        $this->get('/login')->assertOk()->assertSee('<a href="'.route('oidc.accedi').'" id="prosegui"', false)->assertSee('Accesso con Faro ID');
+
+        // Con la password accesa, o con due servizi, c'è da scegliere
+        config(['sicurezza.solo_sso' => false]);
+        $this->get('/login')->assertOk()->assertSee('name="password"', false)->assertDontSee('id="prosegui"', false);
+        config(['sicurezza.solo_sso' => true, 'services.google' => ['client_id' => 'prova.apps', 'client_secret' => Crypt::encryptString('segreto'), 'domini' => 'faro.it']]);
+        $this->get('/login')->assertOk()->assertSee('Accedi con Google')->assertDontSee('id="prosegui"', false);
+        config(['services.google' => [], 'services.oidc.client_id' => null]);
+        $this->get('/login')->assertOk()->assertSee('nessun altro servizio è attivo')->assertDontSee('id="prosegui"', false);
+    }
+
+    public function test_non_va_da_sola_dopo_un_uscita_o_con_un_messaggio(): void
+    {
+        // Spento, l'indirizzo dopo l'uscita resta quello di sempre
+        $this->entraConSso($this->utente);
+        $this->post('/logout')->assertRedirect('/login');
+
+        config(['sicurezza.solo_sso_diretto' => true]);
+        $this->entraConSso($this->utente);
+        $this->post('/logout')->assertRedirect('/login?uscita=1');
+        foreach (['/login?uscita=1', '/login?scaduta=1'] as $indirizzo) {
+            $this->get($indirizzo)->assertOk()->assertSee('Accedi con Faro ID')->assertDontSee('id="prosegui"', false);
+        }
+
+        // Chi non può entrare legge il motivo, invece di girare fra le due pagine
+        $this->dichiarazioni = ['sub' => 'mai-collegato'];
+        // (niente assertSessionHasErrors: con le sessioni in JSON riapre la sessione e la pagina dopo perde gli errori)
+        $this->get($this->ritornoOidc($this->get('/accesso/oidc')))->assertRedirect('/login');
+        $this->get('/login')->assertOk()->assertSee('non è collegato a nessun utente')->assertDontSee('id="prosegui"', false);
+        $this->get('/login')->assertOk()->assertSee('id="prosegui"', false);
+
+        // Il messaggio conta anche se non è un errore
+        $this->session(['status' => 'Fatto', '_flash' => ['old' => ['status'], 'new' => []]]);
+        $this->get('/login')->assertOk()->assertSee('Fatto')->assertDontSee('id="prosegui"', false);
+    }
+
+    public function test_due_schede_partite_insieme_non_restano_entrambe_fuori(): void
+    {
+        config(['sicurezza.solo_sso_diretto' => true]);
+        app(AccessoOidc::class)->collega($this->utente, self::SUB, '');
+        $prima = $this->ritornoOidc($this->get('/accesso/oidc'));
+        $seconda = $this->ritornoOidc($this->get('/accesso/oidc'));
+
+        $this->get($prima)->assertRedirect('/login');
+        $this->assertGuest('web');
+        $this->get($seconda)->assertRedirect();
+        $this->assertAuthenticatedAs($this->utente, 'web');
+
+        // Lo stesso ritorno non vale due volte
+        $this->post('/logout');
+        $this->get($seconda)->assertRedirect('/login');
+        $this->assertGuest('web');
+    }
+
+    public function test_dalla_verifica_in_due_passaggi_si_torna_a_una_pagina_ferma(): void
+    {
+        $this->view('auth.two-factor-challenge', ['errors' => new ViewErrorBag])->assertSee('href="'.route('login').'"', false);
+        config(['sicurezza.solo_sso_diretto' => true]);
+        $this->view('auth.two-factor-challenge', ['errors' => new ViewErrorBag])->assertSee('href="'.route('login', ['uscita' => 1]).'"', false);
+    }
+
+    public function test_andare_subito_al_servizio_si_accende_dalle_impostazioni(): void
+    {
+        $this->preparaEnv();
+        $this->entraConSso($this->super);
+        config(['sicurezza.solo_sso' => false]);
+
+        $this->put('/impostazioni-sistema/sicurezza', ['AUTH_SOLO_SSO_DIRETTO' => '1'] + $this->sicurezza(false))->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->assertSame('true', $this->envScritto()['AUTH_SOLO_SSO_DIRETTO']);
     }
 
     public function test_senza_servizi_attivi_la_password_non_torna_valida(): void

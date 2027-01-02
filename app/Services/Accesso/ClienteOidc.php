@@ -22,6 +22,12 @@ class ClienteOidc
 {
     private const MINUTI_CACHE = 10;
 
+    /**
+     * Chi è entrato nel provider da più secondi deve rifare l'accesso. Non zero:
+     * Authentik, con «max_age=0», lo chiede solo la prima volta in ogni sessione.
+     */
+    private const SECONDI_ACCESSO_RECENTE = 30;
+
     private const EVENTO_USCITA = 'http://schemas.openid.net/event/backchannel-logout';
 
     /** Un avviso di uscita più vecchio non vale più. */
@@ -49,7 +55,7 @@ class ClienteOidc
             'nonce' => $nonce,
             'code_challenge' => JWT::urlsafeB64Encode(hash('sha256', $verifica, true)),
             'code_challenge_method' => 'S256',
-        ] + ($diNuovo ? ['prompt' => 'login', 'max_age' => 0] : []), '', '&', PHP_QUERY_RFC3986);
+        ] + ($diNuovo ? ['prompt' => 'login', 'max_age' => self::SECONDI_ACCESSO_RECENTE] : []), '', '&', PHP_QUERY_RFC3986);
     }
 
     /**

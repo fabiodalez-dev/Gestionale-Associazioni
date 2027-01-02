@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
+use App\Http\Requests\Auth\VerificaDueFattoriRequest;
 use App\Models\PasskeySocio;
 use App\Models\Utente;
 use App\Services\Accesso\LogSicurezza;
@@ -25,6 +26,7 @@ use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest;
 use Laravel\Fortify\Http\Responses\FailedPasswordConfirmationResponse as RispostaConfermaFallita;
 use Laravel\Passkeys\Passkeys;
 
@@ -32,6 +34,8 @@ class FortifyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(TwoFactorLoginRequest::class, VerificaDueFattoriRequest::class);
+
         // Dopo il login (anche con 2FA) si atterra sulla dashboard
         $this->app->singleton(LoginResponse::class, fn () => new class implements LoginResponse
         {

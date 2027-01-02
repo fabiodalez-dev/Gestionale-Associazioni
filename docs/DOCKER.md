@@ -112,6 +112,16 @@ Adatta `parte-*.zip` ai nomi dei tuoi file, poi ricarica la pagina di importazio
 
 Il [log di sicurezza](FAIL2BAN.md) è spento: si accende con `SECURITY_LOG_ENABLED=true` nel file `.env`, dopo aver impostato `TRUSTED_PROXIES`. Fail2ban gira sull'host e deve leggere `storage/logs/sicurezza.log`: è più comodo se i dati stanno in una cartella dell'host, come spiegato in [Configurazione](#configurazione). Non usare i log di Apache. Dietro un tunnel il blocco sul firewall dell'host non ha effetto: vedi [Dietro Cloudflare](FAIL2BAN.md#dietro-cloudflare).
 
+## Chi non riesce a entrare
+
+```bash
+docker compose exec app php artisan admin:recupera-accesso                       # elenco degli amministratori
+docker compose exec app php artisan admin:recupera-accesso EMAIL                 # link per una nuova password
+docker compose exec app php artisan admin:recupera-accesso EMAIL --azzera-2fa    # telefono e codici di recupero persi
+```
+
+Se c'è un altro amministratore, il doppio fattore si azzera anche dal pannello: «Utenti Amministratori» o «Ruoli e permessi».
+
 ## Aggiornare
 
 Il pulsante in «Aggiornamenti» non c'è, e il server rifiuta anche le richieste dirette: il codice sta nell'immagine. La pagina avvisa lo stesso quando esce una versione nuova e dice quale tag usare.

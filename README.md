@@ -361,6 +361,7 @@ php artisan app:installa             # tabelle, prima associazione e super admin
 php artisan app:disinstalla          # backup, poi svuota database e file caricati e riapre l'installer
 php artisan admin:recupera-accesso   # recupero dell'accesso di un amministratore
 php artisan admin:recupera-accesso <email> --riattiva   # riattiva un super admin disattivato
+php artisan admin:recupera-accesso <email> --azzera-2fa   # telefono e codici di recupero persi (o «Azzera doppio fattore» dal pannello)
 php artisan admin:recupera-accesso --disattiva-solo-sso   # riaccende la password se il provider SSO non funziona
 php artisan installer:genera-schema  # rigenera database/installer/schema.sql dopo una migration
 php artisan app:allinea-schema       # aggiunge tabelle e colonne mancanti rispetto allo schema della versione

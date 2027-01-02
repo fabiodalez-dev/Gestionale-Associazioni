@@ -77,6 +77,7 @@ class TipiAttivitaTest extends TestCase
         'Http/Controllers/VolontariTurni/TurnoController.php' => TurnoAssegnazione::class,
         'Models/Istruttore.php' => Istruttore::class,
         'Services/Accesso/AccessoEsterno.php' => Utente::class,
+        'Services/Accesso/AzzeraDoppioFattore.php' => Utente::class,
         'Services/Accesso/PonteAreaSoci.php' => Utente::class,
         'Services/Accesso/SessioniStaff.php' => Utente::class,
         'Services/Accesso/UscitaDalProvider.php' => Utente::class,

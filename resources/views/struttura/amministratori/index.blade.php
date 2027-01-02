@@ -58,6 +58,11 @@
                                     </button>
                                 </form>
                             @endif
+                            @if ($u->hasEnabledTwoFactorAuthentication() && auth()->user()->can('azzeraDoppioFattore', $u))
+                                <a class="btn btn-sm btn-outline-secondary" href="{{ route('doppio-fattore.conferma', $u) }}" title="Azzera doppio fattore">
+                                    <i class="bi bi-shield-x"></i>
+                                </a>
+                            @endif
                             <form method="POST" action="{{ route('amministratori.reinvia-invito', $u) }}" class="d-inline">
                                 @csrf
                                 <button class="btn btn-sm btn-outline-secondary" type="submit" title="Reinvia invito">

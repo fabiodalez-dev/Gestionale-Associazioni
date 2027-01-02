@@ -7,6 +7,7 @@ use App\Http\Controllers\Struttura\AmministratoreController;
 use App\Http\Controllers\Struttura\AsdController;
 use App\Http\Controllers\Struttura\AssociazioneController;
 use App\Http\Controllers\Struttura\ConfigurazioniController;
+use App\Http\Controllers\Struttura\DoppioFattoreController;
 use App\Http\Controllers\Struttura\EsportazioneController;
 use App\Http\Controllers\Struttura\GoogleCalendarController;
 use App\Http\Controllers\Struttura\ImportaAssociazioneController;
@@ -98,6 +99,10 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/amministratori/{utente}', [AmministratoreController::class, 'destroy'])->name('amministratori.destroy');
     Route::post('/amministratori/{utente}/reinvia-invito', [AmministratoreController::class, 'reinviaInvito'])->name('amministratori.reinvia-invito');
     Route::delete('/amministratori/{utente}/area-soci', [PonteAreaSociController::class, 'scollegaAltri'])->name('amministratori.area-soci.scollega');
+
+    // Telefono e codici di recupero persi: per il super admin e per l'admin dell'associazione (policy)
+    Route::get('/utenti/{utente}/doppio-fattore', [DoppioFattoreController::class, 'conferma'])->name('doppio-fattore.conferma');
+    Route::delete('/utenti/{utente}/doppio-fattore', [DoppioFattoreController::class, 'azzera'])->name('doppio-fattore.azzera');
 
     // Configurazioni tenant: richiedono il contesto associazione
     Route::middleware(['tenant'])->group(function () {

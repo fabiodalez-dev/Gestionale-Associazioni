@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Http\Middleware\EnsureSuperAdmin2fa;
 use App\Models\Utente;
+use App\Services\Accesso\AzzeraDoppioFattore;
 use App\Services\Accesso\ObbligoDoppioFattore;
 use App\Services\Accesso\SoloSso;
 use App\Services\Sistema\EnvEditor;
@@ -153,21 +154,18 @@ class AdminRecuperaAccesso extends Command
 
     private function azzera2fa(Utente $utente): int
     {
-        if ($utente->two_factor_secret === null && $utente->two_factor_confirmed_at === null) {
+        $azzera = app(AzzeraDoppioFattore::class);
+        if (! $azzera->serve($utente)) {
             $this->info('L\'utente '.$utente->email.' non ha la 2FA attiva: niente da azzerare.');
 
             return self::SUCCESS;
         }
 
-        $utente->forceFill([
-            'two_factor_secret' => null,
-            'two_factor_recovery_codes' => null,
-            'two_factor_confirmed_at' => null,
-        ])->save();
+        $azzera->esegui($utente, null);
 
         Log::warning('admin:recupera-accesso: 2FA azzerata da riga di comando', ['utente_id' => $utente->id]);
 
-        $this->info('Autenticazione a due fattori azzerata per '.$utente->email.'.');
+        $this->info('Autenticazione a due fattori azzerata per '.$utente->email.': è fuori da tutti i dispositivi e i suoi token API non valgono più.');
         if (EnsureSuperAdmin2fa::richiesta($utente) || app(ObbligoDoppioFattore::class)->bloccato($utente)) {
             $this->line('Al prossimo accesso dovrà riattivarla dalla pagina profilo prima di usare il gestionale.');
         }

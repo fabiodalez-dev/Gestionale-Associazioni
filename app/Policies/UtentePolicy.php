@@ -38,6 +38,22 @@ class UtentePolicy
         return $tenant !== null && $target->associazione_id === $tenant;
     }
 
+    /**
+     * Telefono e codici persi (#515): il super admin per chiunque, l'admin solo
+     * per gli operatori della sua associazione. Mai per sé: dal profilo serve il codice.
+     */
+    public function azzeraDoppioFattore(Utente $utente, Utente $target): bool
+    {
+        if ($utente->id === $target->id) {
+            return false;
+        }
+
+        return $utente->isSuperAdmin() || ($utente->isAdminAssociazione()
+            && $target->ruolo === Utente::RUOLO_OPERATORE
+            && $utente->associazione_id !== null
+            && $target->associazione_id === $utente->associazione_id);
+    }
+
     public function create(Utente $utente): bool
     {
         return $utente->isSuperAdmin();

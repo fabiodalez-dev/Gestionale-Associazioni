@@ -93,7 +93,7 @@ class SoloSsoTest extends TestCase
     {
         $token = Password::broker('utenti')->createToken($this->utente);
         $hash = $this->utente->fresh()->password_hash;
-        $nuova = ['password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48'];
+        $nuova = ['password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48'];
         $this->get(route('password.request'))->assertRedirect('/login');
         $this->post(route('password.email'), ['email' => 'ada@faro.it'])->assertRedirect('/login')->assertSessionHasErrors('email');
         $this->get(route('password.reset', ['token' => $token]))->assertRedirect('/login');
@@ -155,7 +155,7 @@ class SoloSsoTest extends TestCase
         $this->utente->forceFill(['invito_token' => hash('sha256', 'nonce-di-prova'), 'invito_scade_at' => now()->addDay()])->save();
         $invito = URL::temporarySignedRoute('invito.show', now()->addDay(), ['utente' => $this->utente->id, 'nonce' => 'nonce-di-prova']);
         $this->get($invito)->assertOk()->assertSee('Collega e accedi con Faro ID')->assertDontSee('name="password"', false);
-        $this->post($invito, ['password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48'])->assertRedirect('/login');
+        $this->post($invito, ['password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48'])->assertRedirect('/login');
         $this->assertNotNull($this->utente->fresh()->invito_token);
 
         config(['services.oidc.client_id' => null]);
@@ -311,7 +311,7 @@ class SoloSsoTest extends TestCase
         // Una password mandata lo stesso viene ignorata; con una nuova email serve un nuovo invito
         app(AccessoOidc::class)->collega($ivo, 'sub-di-ivo', '');
         $hash = $ivo->fresh()->password_hash;
-        $this->put(route('amministratori.update', $ivo), ['password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48'] + $dati)->assertSessionHasNoErrors();
+        $this->put(route('amministratori.update', $ivo), ['password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48'] + $dati)->assertSessionHasNoErrors();
         $this->assertSame($hash, $ivo->fresh()->password_hash);
         Mail::assertQueuedCount(1);
         $this->put(route('amministratori.update', $ivo), ['email' => 'ivo.sala@faro.it'] + $dati)->assertSessionHasNoErrors();
@@ -324,7 +324,7 @@ class SoloSsoTest extends TestCase
         config(['sicurezza.solo_sso' => false]);
         $this->utente->forceFill(['senza_password' => true])->save();
         $dati = ['nome' => 'Ada', 'cognome' => 'Sala', 'email' => 'ada.sala@faro.it', 'ruolo' => Utente::RUOLO_OPERATORE, 'associazione_id' => $this->associazione->id];
-        $this->actingAs($this->super)->put(route('amministratori.update', $this->utente), ['password' => 'Montagna-Violino-Sette-48', 'password_confirmation' => 'Montagna-Violino-Sette-48'] + $dati)
+        $this->actingAs($this->super)->put(route('amministratori.update', $this->utente), ['password' => 'Grandine-Specchio-Tutto-48', 'password_confirmation' => 'Grandine-Specchio-Tutto-48'] + $dati)
             ->assertSessionHasNoErrors()->assertSessionHas('success', 'Amministratore aggiornato con successo.');
         $this->assertNull($this->utente->fresh()->invito_token);
         $this->assertFalse($this->utente->fresh()->senza_password);

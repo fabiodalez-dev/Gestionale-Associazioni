@@ -4,6 +4,34 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 
 ## [Non rilasciato]
 
+## [0.26.0] - 2027-01-02
+
+Date e ore sempre italiane, sessioni che scadono davvero per tutti, tre miglioramenti per chi usa la tastiera o un lettore di schermo e l'incasso allo sportello per il tesoriere. Nessuna migration. Due impostazioni in più, che non cambiano niente finché non le usi.
+
+### Date e ore
+
+- **Il giorno italiano dappertutto**: tra mezzanotte e l'una (le due d'estate) moduli, scadenze, elenchi, compleanni, cariche, tutele, convenzioni e pagine con l'anno erano ancora al giorno prima. Un documento con la data di oggi veniva rifiutato, e a Capodanno le fatture si aprivano sull'anno vecchio. Una carica vale fino al suo ultimo giorno compreso, ovunque.
+- **L'ora italiana dappertutto**: pagamenti, check-in, ingressi in sede, messaggi, email, importazioni e documenti mostravano un'ora in meno, due d'estate. Ora pagine, PDF e file CSV hanno l'ora giusta. Nelle API diventano italiani i due campi senza fuso: `data_conferma` dei partecipanti a un evento, come già `data_evento`, e il giorno `pagata_at` delle donazioni.
+- **Conti e ricevute**: prima nota, estratto conto e ricevute usano il giorno e l'anno in cui il pagamento è arrivato in Italia: una donazione fatta alle 00:30 del 1° gennaio è dell'anno nuovo, anche nel riepilogo per i donatori e nel tracciato per l'Agenzia delle Entrate. Lo stesso vale per statistiche, bilancio sociale, presenze in sede, incassato del mese, filtri dei registri di email e accessi e «Ultima presenza» nella scheda del socio. I movimenti e le ricevute già emessi non cambiano.
+
+### Accesso e sicurezza
+
+- **Scadenza per inattività** (#475): vale per amministratori, operatori, soci e account del sito. Poco prima della scadenza una finestra chiede «Sei ancora qui?»; se nessuno risponde la pagina si svuota e torna al login. Dopo la scadenza il tasto Indietro non rimostra più i dati, e chi lavora in un'altra scheda resta collegato in tutte. Un modulo inviato troppo tardi non finisce più su un errore: si torna al login o al modulo, con una spiegazione e i dati già scritti, tranne password, chiavi e firme.
+- **«Ricordami»** (#475): la durata scelta nelle impostazioni vale anche per gli account del sito pubblico, che prima restavano collegati 400 giorni. Con 0 giorni si spegne per tutti, anche per chi l'aveva già scelto.
+- **Chiusura del browser** (#475): impostazione nuova, spenta, per far finire la sessione quando si chiude il browser.
+- **Notifiche sul telefono** (#510): si disattivano da sole quando il socio cambia password, cessa o finisce nel cestino, così un telefono perso non le riceve più. Toccandole si aprono solo pagine del gestionale, e il profilo dice da quale servizio passano.
+- **Numero di socio** (#511): nei moduli di volontari, infortuni, mandati SEPA e deleghe il campo «N. socio» lasciato vuoto si riempiva da solo con un numero a caso. Ora resta vuoto.
+
+### Accessibilità
+
+- **Check-in** (#512): gli eventi si scelgono da tastiera, e nelle pagine a schermo intero si vede sempre dove ci si trova.
+- **Profilo del socio** (#513): i lettori di schermo leggono ogni dato insieme alla sua etichetta.
+- **Ricerche** (#514): nella ricerca in alto e in quella dei soci ai check-in i risultati si scorrono con le frecce, si scelgono con Invio e il loro numero viene annunciato.
+
+### Permessi
+
+- **Tesoriere**: può usare «Conferma pagamento» sulla scheda di chi si iscrive. Continua a non poter modificare, approvare o rifiutare i soci, e il pagamento non si conferma se la domanda è ancora da decidere.
+
 ## [0.25.1] - 2027-01-01
 
 Sette correzioni a quote, pagamenti, tessere e permessi. Nessuna migration e nessuna impostazione da cambiare.

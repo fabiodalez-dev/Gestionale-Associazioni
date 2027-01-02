@@ -29,7 +29,7 @@ class TessereSocioTest extends TestCase
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'numero_tessera' => 'TES-VECCHIA',
-            'anno_validita' => (int) now()->subYear()->year,
+            'anno_validita' => (int) OraItaliana::giorno()->subYear()->year,
             'stato' => Tessera::STATO_ATTIVA,
             'data_scadenza' => OraItaliana::giorno()->subDays(10)->toDateString(),
         ]);
@@ -38,7 +38,7 @@ class TessereSocioTest extends TestCase
         Tessera::factory()->create([
             'socio_id' => $socio->id,
             'numero_tessera' => 'TES-SOSPESA',
-            'anno_validita' => (int) now()->subYears(2)->year,
+            'anno_validita' => (int) OraItaliana::giorno()->subYears(2)->year,
             'stato' => Tessera::STATO_SOSPESA,
             'data_scadenza' => OraItaliana::giorno()->addMonths(6)->toDateString(),
         ]);

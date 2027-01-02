@@ -48,7 +48,7 @@ class AccontoSaldoTest extends TestCase
         Notification::fake();
         $this->associazione->update(['frontend_pubblico_attivo' => true]);
         $this->evento = Evento::factory()->pubblicato()->conCapienza(3)->aPagamento(50)->create([
-            'associazione_id' => $this->associazione->id, 'data_evento' => now()->addDays(30), 'max_posti_per_prenotazione' => 3,
+            'associazione_id' => $this->associazione->id, 'data_evento' => OraItaliana::adesso()->addDays(30), 'max_posti_per_prenotazione' => 3,
             'acconto_percentuale' => 30, 'saldo_giorni_prima' => 10,
         ]);
         $this->account = Account::factory()->verificato()->create(['associazione_id' => $this->associazione->id, 'socio_id' => $this->creaSocio()->id]);
@@ -264,7 +264,7 @@ class AccontoSaldoTest extends TestCase
         $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento->copy()->addDays(60)]);
         $this->assertSame(OraItaliana::giorno()->addDays(80)->toDateString(), $entro());
         // Anticipato oltre la scadenza: si paga subito, mai in una data passata
-        $this->evento->fresh()->update(['data_evento' => now()->addDays(3)]);
+        $this->evento->fresh()->update(['data_evento' => OraItaliana::adesso()->addDays(3)]);
         $this->assertSame(OraItaliana::oggi()->toDateString(), $entro());
         // Data sbagliata rimessa a posto: torna anche la scadenza. La sola ora non cambia nulla
         $this->evento->fresh()->update(['data_evento' => $this->evento->data_evento]);
@@ -277,7 +277,7 @@ class AccontoSaldoTest extends TestCase
 
     public function test_acconto_versato_in_riparazione_annullo_ricevuta_ed_esportazione(): void
     {
-        $minore = $this->creaSocio(['data_nascita' => now()->subYears(9)]);
+        $minore = $this->creaSocio(['data_nascita' => OraItaliana::giorno()->subYears(9)]);
         $tutela = Tutela::create(['associazione_id' => $this->associazione->id, 'account_id' => $this->account->id, 'socio_id' => $minore->id, 'valida_dal' => OraItaliana::giorno()->subDay(), 'verificata_at' => now()]);
         $this->evento->update(['acconto_rimborsabile' => false]);
         $prenotazione = $this->service()->crea($this->account, $this->evento->fresh(), 1);

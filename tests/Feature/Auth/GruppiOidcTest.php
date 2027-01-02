@@ -95,6 +95,33 @@ class GruppiOidcTest extends TestCase
         }
     }
 
+    public function test_i_ruoli_di_zitadel_valgono_come_gruppi(): void
+    {
+        $ruoli = 'urn:zitadel:iam:org:project:194202660604641538:roles';
+        $this->filtro('gestionale-staff, 123', $ruoli);
+        $organizzazione = ['194202660604641537' => 'faro.zitadel.cloud'];
+
+        $this->assertTrue($this->entra([$ruoli => ['volontari' => $organizzazione, 'gestionale-staff' => $organizzazione]]));
+        // Un ruolo fatto di sole cifre in PHP diventa una chiave numerica
+        $this->assertTrue($this->entra([$ruoli => ['123' => $organizzazione]]));
+
+        foreach ([['volontari' => $organizzazione], ['Gestionale-staff' => $organizzazione], (object) []] as $altri) {
+            $this->assertFalse($this->entra([$ruoli => $altri]), (string) json_encode($altri));
+            $this->assertStringContainsString('non è in un gruppo', $this->errore());
+        }
+    }
+
+    public function test_un_oggetto_che_non_e_dei_ruoli_di_zitadel_non_apre(): void
+    {
+        $this->filtro('direttivo');
+
+        foreach ([['direttivo' => true], ['direttivo' => 'faro.it'], ['direttivo' => (object) []], ['direttivo' => ['faro.it']], ['direttivo' => ['1' => 'faro.it', '2' => 7]],
+            ['direttivo' => ['1' => 'faro.it'], 'altro' => 1]] as $strani) {
+            $this->assertFalse($this->entra(['groups' => $strani]), (string) json_encode($strani));
+            $this->assertStringContainsString('non dice di quali gruppi', $this->errore());
+        }
+    }
+
     public function test_dichiarazione_e_scope_si_scelgono(): void
     {
         $this->filtro('direttivo', 'roles', 'profile  groups email');

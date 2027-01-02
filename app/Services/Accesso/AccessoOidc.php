@@ -95,16 +95,32 @@ class AccessoOidc extends AccessoEsterno
             return;
         }
         $dichiarazione = $this->dichiarazioneGruppi();
-        $gruppi = $dati[$dichiarazione] ?? null;
+        $valore = $dati[$dichiarazione] ?? null;
+        $gruppi = is_object($valore) ? $this->ruoliZitadel($valore) : $valore;
         if (! is_array($gruppi) || ! array_is_list($gruppi)) {
             // Non è un account da rifiutare, è il provider che non manda i gruppi
-            Log::warning('Accesso OpenID Connect: nell\'ID token la dichiarazione «'.$dichiarazione.'» con i gruppi '.($gruppi === null ? 'manca' : 'non è un elenco').'. Controlla la configurazione del provider o OIDC_LOGIN_SCOPES.');
+            Log::warning('Accesso OpenID Connect: nell\'ID token la dichiarazione «'.$dichiarazione.'» con i gruppi '.($valore === null ? 'manca' : 'non è un elenco').'. Controlla la configurazione del provider o OIDC_LOGIN_SCOPES. Zitadel non la manda a chi non ha nessun ruolo.');
 
-            throw new AccessoEsternoMalConfigurato($this->nome().' non dice di quali gruppi fai parte: chi gestisce il server deve controllare la configurazione.');
+            throw new AccessoEsternoMalConfigurato($this->nome().' non dice di quali gruppi fai parte: o non ne hai nessuno, o chi gestisce il server deve controllare la configurazione.');
         }
         if (! array_any($gruppi, fn (mixed $g): bool => is_string($g) && in_array($g, $ammessi, true))) {
             throw new AccessoEsternoNegato('Il tuo account '.$this->nome().' non è in un gruppo che può entrare nel gestionale.');
         }
+    }
+
+    /**
+     * I ruoli di Zitadel non sono un elenco: {"ruolo": {"id organizzazione": "dominio"}}.
+     *
+     * @return list<string>|null null se è un oggetto fatto in un altro modo
+     */
+    private function ruoliZitadel(object $ruoli): ?array
+    {
+        $ruoli = (array) $ruoli;
+        $riconosciuti = array_all($ruoli, fn (mixed $organizzazioni): bool => is_object($organizzazioni)
+            && (array) $organizzazioni !== [] && array_all((array) $organizzazioni, fn (mixed $dominio): bool => is_string($dominio)));
+
+        // PHP trasforma in numero una chiave come «123»
+        return $riconosciuti ? array_map(strval(...), array_keys($ruoli)) : null;
     }
 
     /** @api usato dalla vista profile/show */

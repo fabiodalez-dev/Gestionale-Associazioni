@@ -1,0 +1,81 @@
+name: Authentik
+
+# L'accesso con OpenID Connect contro un Authentik vero, installato qui dentro
+# (.github/authentik/avvia.sh). Le altre prove usano un provider simulato.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/authentik/**
+      - .github/workflows/ci-authentik.yml
+      - app/Http/Controllers/AreaSoci/OidcController.php
+      - app/Http/Controllers/Auth/Accesso*.php
+      - app/Services/Accesso/**
+      - composer.lock
+      - config/services.php
+      - routes/modules/00-auth.php
+      - routes/modules/02-area-soci.php
+      - tests/Feature/Accesso/AuthentikVeroTest.php
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  authentik:
+    name: Accesso con Authentik ${{ matrix.versione }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read # Legge i sorgenti.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - versione: '2026.11'
+            immagine: ghcr.io/goauthentik/server:2026.11.1@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d
+          - versione: '2026.8'
+            immagine: ghcr.io/goauthentik/server:2026.8.7@sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: PHP 8.4
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, gd, exif, zip, pdo_sqlite, xml, curl, fileinfo, bcmath
+          tools: composer:v2
+          coverage: none
+
+      - name: Dipendenze bloccate
+        run: bash .github/composer-install.sh
+
+      - name: Installa Authentik
+        env:
+          AUTHENTIK: ${{ matrix.immagine }}
+          POSTGRES: docker.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+        run: bash .github/authentik/avvia.sh "$RUNNER_TEMP/authentik"
+
+      - name: Prova l'accesso
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+          source "$RUNNER_TEMP/authentik/prove.env"
+          php artisan test --compact --group=authentik
+
+      - name: Registro di Authentik
+        if: failure()
+        run: docker logs --tail 150 ga-authentik
+
+      - name: Togli Authentik e il .env di CI
+        if: always()
+        run: |
+          bash .github/authentik/avvia.sh "$RUNNER_TEMP/authentik" via
+          rm -f .env

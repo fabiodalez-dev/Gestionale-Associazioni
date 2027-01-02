@@ -22,7 +22,7 @@ final class NomiDiProva
     private const DONNE = [
         'Annunziata', 'Artemide', 'Assunta', 'Bibiana', 'Brigitta', 'Cassiopea', 'Cesidia', 'Cleopatra', 'Clodovea', 'Concetta', 'Cosetta', 'Diamante', 'Doriana', 'Edvige',
         'Eufemia', 'Filomena', 'Flaviana', 'Gelsomina', 'Genziana', 'Gilda', 'Graziella', 'Guendalina', 'Ileana', 'Ivonne', 'Loredana', 'Lucrezia', 'Maddalena', 'Marianita',
-        'Maruska', 'Mietta', 'Mirella', 'Morgana', 'Nayade', 'Ninfa', 'Nunzia', 'Olimpia', 'Ortensia', 'Penelope', 'Piccarda', 'Prisca', 'Rosalba', 'Samira', 'Selvaggia',
+        'Maruska', 'Mietta', 'Mirella', 'Morgana', 'Nayade', 'Ninfa', 'Olimpia', 'Ortensia', 'Penelope', 'Piccarda', 'Prisca', 'Rosalba', 'Samira', 'Selvaggia',
         'Sibilla', 'Soriana', 'Ursula', 'Violante', 'Vitalba', 'Zelida',
     ];
 

@@ -21,12 +21,12 @@ class NomiDiProvaTest extends TestCase
         $this->assertCount(484, array_unique($cognomi));
         $this->assertContains(fake()->lastName(), $cognomi, 'Finiti i cognomi si ricomincia.');
 
-        $nomi = array_map(fn (): string => fake()->firstName(), range(1, 49));
-        $this->assertCount(49, array_unique($nomi));
+        $nomi = array_map(fn (): string => fake()->firstName(), range(1, 48));
+        $this->assertCount(48, array_unique($nomi));
         foreach (['male' => 'firstNameMale', 'female' => 'firstNameFemale'] as $genere => $metodo) {
             $uno = array_map(fn (): string => fake()->firstName($genere), range(1, 100));
             $altro = array_map(fn (): string => fake()->$metodo(), range(1, 100));
-            $this->assertEqualsCanonicalizing(array_unique($uno), array_unique($altro));
+            $this->assertEqualsCanonicalizing(array_values(array_unique($uno)), array_values(array_unique($altro)));
         }
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Utente;
 use App\Services\Accesso\PonteAreaSoci;
 use App\Services\Accesso\SenzaPassword;
+use App\Services\Accesso\SessioniOidcSoci;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Accesso\SoloSso;
 use App\Support\LegameSessione;
@@ -34,6 +35,7 @@ class EnsureUtenteAttivo
     public function handle(Request $request, Closure $next): Response
     {
         $this->ponte->controlla($request);
+        SessioniOidcSoci::controlla($request);
         $utente = $request->user('web');
 
         if ($utente instanceof Utente && ! $utente->attivo) {

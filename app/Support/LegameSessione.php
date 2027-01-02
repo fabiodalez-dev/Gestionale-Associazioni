@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Services\Accesso\SessioniOidcSoci;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
@@ -36,6 +37,11 @@ final class LegameSessione
         $utente = auth()->guard($guard)->user();
         if ($utente === null || ! $request->hasSession()) {
             return true;
+        }
+
+        // Aperta con il provider, che poi ha avvisato che la persona è uscita
+        if ($guard === 'socio' && SessioniOidcSoci::chiusa($request)) {
+            return false;
         }
 
         $chiave = self::chiave($guard);

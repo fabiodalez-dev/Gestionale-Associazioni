@@ -15,6 +15,9 @@ class AccessoSettings extends ImpostazioniAssociazione
     /** Se vero i soci possono entrare con una passkey (#420). */
     public bool $passkey;
 
+    /** Se vero i soci possono entrare con il provider OpenID Connect dell'installazione (#500). */
+    public bool $oidc;
+
     public static function group(): string
     {
         return 'accesso';
@@ -30,6 +33,7 @@ class AccessoSettings extends ImpostazioniAssociazione
         return array_map(fn (mixed $valore): bool => filter_var($valore, FILTER_VALIDATE_BOOLEAN), [
             'link_email' => $valori['link_email'] ?? false,
             'passkey' => $valori['passkey'] ?? false,
+            'oidc' => $valori['oidc'] ?? false,
         ]);
     }
 

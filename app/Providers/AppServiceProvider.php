@@ -37,6 +37,7 @@ use App\Observers\PrenotazioneObserver;
 use App\Observers\QuotaObserver;
 use App\Observers\WebhookObserver;
 use App\Services\Accesso\PonteAreaSoci;
+use App\Services\Accesso\SessioniOidcSoci;
 use App\Services\Backup\MariaDb as DumpMariaDb;
 use App\Services\Backup\MySql as DumpMySql;
 use App\Services\Backup\RegistroBackup;
@@ -166,6 +167,7 @@ class AppServiceProvider extends ServiceProvider
                 if ($evento->guard === 'socio') {
                     // Un accesso proprio non dipende più dal pannello
                     request()->session()->forget(PonteAreaSoci::SESSIONE);
+                    SessioniOidcSoci::dimentica(request());
                 }
             }
         });

@@ -52,6 +52,7 @@ final class RotteMobile
         '#^email/log/\{log\}$#' => 'risposta JSON (dettaglio aperto nel modale)',
         '#^user/two-factor-#' => 'risposta JSON',
         '#^invito/\{utente\}/(google|oidc)$#' => 'passaggio verso Google o l\'SSO dal link di invito',
+        '#^area-soci/oidc$#' => 'passaggio verso l\'SSO, prosegue da solo',
         '#^(accesso|profilo)/(google|oidc)(/|$)#' => 'passaggio verso Google o l\'SSO e ritorno, prosegue da solo',
         '#^email/anteprime/\{codice\}$#' => "anteprima di un'email (layout email, non pagina dell'app)",
     ];

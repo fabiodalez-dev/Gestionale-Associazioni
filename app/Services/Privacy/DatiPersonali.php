@@ -234,6 +234,7 @@ class DatiPersonali
             // Solo quando e da dove: le chiavi non dicono niente della persona
             'passkey' => $socio->passkeys()->orderBy('created_at')->get()
                 ->map(fn (Model $p) => $p->only(['name', 'created_at', 'last_used_at']))->all(),
+            'accesso_esterno' => $socio->oidc_sub === null ? [] : [['servizio' => $socio->oidc_issuer, 'email' => $socio->oidc_email]],
             'account_collegati' => Account::query()->withoutGlobalScopes()->where('socio_id', $socio->id)->get()
                 ->map(fn (Account $a) => $this->account($a, conIntestazione: false))->all(),
         ];

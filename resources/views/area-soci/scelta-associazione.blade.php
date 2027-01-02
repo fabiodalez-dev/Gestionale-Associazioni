@@ -7,7 +7,7 @@
 
 @section('content')
     <p class="text-muted small mb-3">
-        Il tuo indirizzo email è registrato in più associazioni. Scegli in quale area soci vuoi entrare:
+        {{ $servizio === null ? 'Il tuo indirizzo email è registrato' : "Il tuo account {$servizio} è collegato" }} in più associazioni. Scegli in quale area soci vuoi entrare:
     </p>
 
     @foreach ($soci as $socio)

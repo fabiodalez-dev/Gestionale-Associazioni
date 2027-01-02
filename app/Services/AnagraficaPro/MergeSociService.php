@@ -384,6 +384,12 @@ class MergeSociService
                 $avvisi[] = 'Le passkey della scheda doppia sono state tolte: il socio può aggiungerle di nuovo dal suo profilo.';
             }
 
+            // Vale anche per l'account del provider OpenID Connect
+            if ($duplicato->oidc_sub !== null) {
+                $duplicato->forceFill(Socio::SENZA_OIDC)->saveQuietly();
+                $avvisi[] = 'L\'account collegato alla scheda doppia per entrare nell\'area soci è stato scollegato: il socio può collegarlo di nuovo dal suo profilo.';
+            }
+
             // Ricevute delle prenotazioni intestate al duplicato: passano al
             // principale, l'area soci le serve solo al socio intestatario
             Ricevuta::allTenants()

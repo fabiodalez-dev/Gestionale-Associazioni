@@ -153,6 +153,14 @@
                             <label class="form-check-label" for="passkey">Permetti ai soci di entrare con una passkey</label>
                         </div>
                         <p class="text-muted small">Impronta, volto o codice del telefono al posto della password. Ognuno aggiunge il suo dispositivo dal profilo dell'area soci, dopo aver confermato chi è; la password serve comunque e, se cambia, le passkey si tolgono.@unless (\App\Services\Accesso\PasskeySoci::disponibili()) <strong>Qui non funzionano ancora: serve un indirizzo in HTTPS con un nome di dominio.</strong>@endunless</p>
+                        @php
+                            $oidc = app(\App\Services\Accesso\AccessoOidc::class);
+                        @endphp
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="oidc" name="oidc" value="1" @checked($associazione->impostazioni(\App\Settings\AccessoSettings::class)->oidc)>
+                            <label class="form-check-label" for="oidc">Permetti ai soci di entrare con {{ $oidc->attivo() ? $oidc->nome() : 'il Single Sign-On' }}</label>
+                        </div>
+                        <p class="text-muted small">È il provider OpenID Connect di questa installazione. Ogni socio collega il suo account dal profilo dell'area soci, dopo aver confermato chi è; la password serve comunque. Il collegamento si toglie se cambiano la password o l'email, o se il socio esce. I gruppi che possono entrare nel pannello qui non contano.@unless ($oidc->attivo()) <strong>Qui non funziona ancora: il provider non è configurato.</strong>@endunless</p>
                         <div class="form-check form-switch mb-2">
                             <input class="form-check-input" type="checkbox" role="switch" id="vista_semplice" name="vista_semplice" value="1" @checked($associazione->impostazioni(\App\Settings\AreaSociSettings::class)->vista_semplice)>
                             <label class="form-check-label" for="vista_semplice">Vista semplice dell'area soci</label>

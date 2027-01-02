@@ -135,6 +135,9 @@
         @if ($passkeyAttive || $passkey->isNotEmpty())
             <div class="col-lg-4">@include('area-soci._passkey')</div>
         @endif
+        @if ($oidc->attivo($socio->associazione) || $socio->oidc_sub !== null)
+            <div class="col-lg-4">@include('area-soci._oidc')</div>
+        @endif
         <div class="col-lg-4">
             @include('eventi-vita._calendario-personale-box', [
                 'tokenAttivo' => $calendarioToken ?? null,

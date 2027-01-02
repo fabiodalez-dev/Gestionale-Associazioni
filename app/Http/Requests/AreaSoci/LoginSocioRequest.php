@@ -3,6 +3,8 @@
 namespace App\Http\Requests\AreaSoci;
 
 use App\Models\Socio;
+use App\Services\Accesso\OidcSoci;
+use App\Services\Accesso\SessioniOidcSoci;
 use App\Support\LimiteAccessi;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -137,10 +139,7 @@ class LoginSocioRequest extends FormRequest
             return true;
         }
 
-        $this->session()->put(self::SESSIONE_SCELTA, [
-            'ids' => $validi->pluck('id')->map(fn ($id) => (string) $id)->all(),
-            'scade' => now()->addSeconds(self::SCELTA_TTL)->getTimestamp(),
-        ]);
+        $this->session()->put(self::SESSIONE_SCELTA, self::scelta($validi));
 
         return false;
     }
@@ -148,12 +147,15 @@ class LoginSocioRequest extends FormRequest
     /**
      * Secondo passo: entra nel socio scelto, solo se è tra quelli per cui la
      * password è già stata verificata in questa sessione e ha ancora accesso.
+     * Chi è arrivato con il provider OpenID Connect deve avere ancora quell'account.
      *
      * @throws ValidationException
      */
     public function completaScelta(): void
     {
-        $ids = self::idsInSospeso($this->session()->get(self::SESSIONE_SCELTA));
+        $scelta = $this->session()->get(self::SESSIONE_SCELTA);
+        $ids = self::idsInSospeso($scelta);
+        $accesso = is_array($scelta) && is_array($scelta['oidc'] ?? null) ? $scelta['oidc'] : null;
         $id = $this->string('socio_scelto')->toString();
 
         if ($ids === [] || ! in_array($id, $ids, true)) {
@@ -173,13 +175,30 @@ class LoginSocioRequest extends FormRequest
 
         $this->session()->forget(self::SESSIONE_SCELTA);
 
-        if ($socio === null) {
+        if ($socio === null || ($accesso !== null && ! app(OidcSoci::class)->apre($socio, (string) $accesso['sub']))) {
             throw ValidationException::withMessages([
                 'email' => 'La scelta dell\'associazione non è più valida: accedi di nuovo.',
             ]);
         }
 
         Auth::guard('socio')->login($socio);
+        if ($accesso !== null) {
+            SessioniOidcSoci::segna($this, $accesso);
+        }
+    }
+
+    /**
+     * La scelta da conservare in sessione, tra schede per cui la persona ha già provato chi è.
+     *
+     * @param  Collection<int, Socio>  $soci
+     * @return array{ids: list<string>, scade: int}
+     */
+    public static function scelta(Collection $soci): array
+    {
+        return [
+            'ids' => array_values($soci->map(fn (Socio $socio): string => $socio->id)->all()),
+            'scade' => now()->addSeconds(self::SCELTA_TTL)->getTimestamp(),
+        ];
     }
 
     /**

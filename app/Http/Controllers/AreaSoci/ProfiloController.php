@@ -7,6 +7,7 @@ use App\Http\Requests\AreaSoci\AggiornaProfiloRequest;
 use App\Models\CalendarioFeedToken;
 use App\Models\IscrizionePush;
 use App\Models\Socio;
+use App\Services\Accesso\OidcSoci;
 use App\Services\Accesso\PasskeySoci;
 use App\Services\FrontendPubblico\LinguaSito;
 use App\Services\Registro\RecessoOnline;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 class ProfiloController extends Controller
 {
-    public function show(Request $request, RecessoOnline $recesso, PasskeySoci $passkey): View
+    public function show(Request $request, RecessoOnline $recesso, PasskeySoci $passkey, OidcSoci $oidc): View
     {
         /** @var Socio $socio */
         $socio = $request->user('socio');
@@ -31,6 +32,7 @@ class ProfiloController extends Controller
             'passkey' => $socio->passkeys()->orderBy('created_at')->get(),
             'passkeyAttive' => PasskeySoci::attive($socio->associazione),
             'passkeyConfermato' => $passkey->confermato($request, $socio),
+            'oidc' => $oidc,
             'valoriCampi' => $socio->valoriCampiPersonalizzati()->with('campo')->get(),
             'tags' => $socio->tags()->get(),
             'calendarioToken' => CalendarioFeedToken::attivoDi($socio, $socio->associazione_id),

@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Http\Controllers\AreaSoci\OidcController;
+use App\Services\Accesso\AccessoEsterno;
 use App\Services\Accesso\AccessoOidc;
 use App\Services\Accesso\SenzaPassword;
 use App\Services\Accesso\SessioniStaff;
 use App\Services\Accesso\SoloSso;
 use App\Services\Accesso\UscitaDalProvider;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
@@ -16,9 +20,22 @@ use Throwable;
 /** Accesso con il provider OpenID Connect dell'organizzazione (#304). */
 class AccessoOidcController extends AccessoEsternoController
 {
-    public function __construct(AccessoOidc $oidc, SenzaPassword $senzaPassword, SoloSso $soloSso, SessioniStaff $sessioni)
+    public function __construct(private readonly AccessoOidc $oidc, SenzaPassword $senzaPassword, SoloSso $soloSso, SessioniStaff $sessioni)
     {
         parent::__construct($oidc, $senzaPassword, $soloSso, $sessioni);
+    }
+
+    /** Il provider conosce un solo indirizzo di ritorno: chi è partito dall'area soci (#500) prosegue là. */
+    public function completa(Request $request): RedirectResponse
+    {
+        // Due schede aperte dall'area soci: la seconda a tornare non trova più la richiesta, ma il socio è già entrato
+        if (! $this->oidc->inCorso($request) && Auth::guard('socio')->check() && ! Auth::guard('web')->check()) {
+            return redirect()->route('area-soci.dashboard');
+        }
+
+        return AccessoEsterno::deiSoci($this->oidc->azioneInCorso($request))
+            ? app(OidcController::class)->completa($request, $this->oidc)
+            : parent::completa($request);
     }
 
     /**

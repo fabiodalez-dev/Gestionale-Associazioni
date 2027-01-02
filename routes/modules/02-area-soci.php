@@ -11,6 +11,7 @@ use App\Http\Controllers\AreaSoci\EstrattoContoController;
 use App\Http\Controllers\AreaSoci\LoginController;
 use App\Http\Controllers\AreaSoci\MaterialeController;
 use App\Http\Controllers\AreaSoci\NotifichePushController;
+use App\Http\Controllers\AreaSoci\OidcController;
 use App\Http\Controllers\AreaSoci\PasskeyController;
 use App\Http\Controllers\AreaSoci\PasswordResetController;
 use App\Http\Controllers\AreaSoci\PrenotazioniController;
@@ -70,6 +71,9 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
     Route::post('/passkey/accesso/opzioni', [PasskeyController::class, 'perEntrare'])->middleware('throttle:20,1,passkey-opzioni')->name('passkey.entra.opzioni');
     Route::post('/passkey/accesso', [PasskeyController::class, 'entra'])->middleware('throttle:10,1,passkey-entra')->name('passkey.entra');
 
+    // Accesso con il provider OpenID Connect (#500): il ritorno è quello dello staff, /accesso/oidc/ritorno
+    Route::get('/oidc', [OidcController::class, 'entra'])->middleware('throttle:oidc')->name('oidc.entra');
+
     // Richiesta link "imposta password" (primo accesso o reset) — risposta neutra
     Route::post('/password/email', [PasswordResetController::class, 'sendLink'])
         ->middleware('throttle:5,1')
@@ -110,6 +114,9 @@ Route::prefix('area-soci')->name('area-soci.')->group(function () {
         Route::post('/profilo/passkey/opzioni', [PasskeyController::class, 'perRegistrare'])->middleware('throttle:6,1,passkey-nuova')->name('passkey.registra.opzioni');
         Route::post('/profilo/passkey', [PasskeyController::class, 'registra'])->middleware('throttle:10,1,passkey-salva')->name('passkey.registra');
         Route::delete('/profilo/passkey/{chiave}', [PasskeyController::class, 'togli'])->whereUuid('chiave')->middleware('throttle:6,1,passkey-nuova')->name('passkey.togli');
+
+        Route::post('/profilo/oidc', [OidcController::class, 'collega'])->middleware('throttle:6,1,oidc-collega')->name('oidc.collega');
+        Route::delete('/profilo/oidc', [OidcController::class, 'scollega'])->middleware('throttle:6,1,oidc-collega')->name('oidc.scollega');
 
         // Calendario personale .ics (issue #38): genera/rigenera e disattiva l'URL segreto
         Route::post('/profilo/calendario', [ProfiloController::class, 'generaCalendario'])

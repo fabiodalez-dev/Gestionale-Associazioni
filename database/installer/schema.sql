@@ -5042,11 +5042,15 @@ CREATE TABLE `soci` (
   `contattato_il` datetime DEFAULT NULL,
   `contattato_da` varchar(200) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `lingua` varchar(2) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `oidc_issuer` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `oidc_sub` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  `oidc_email` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `soci_associazione_id_numero_socio_unique` (`associazione_id`,`numero_socio`),
   UNIQUE KEY `soci_associazione_id_email_unique` (`associazione_id`,`email`),
   UNIQUE KEY `uniq_assoc_cf` (`associazione_id`,`codice_fiscale`),
   UNIQUE KEY `uq_soci_codice_referral` (`codice_referral`),
+  UNIQUE KEY `uq_soci_oidc` (`associazione_id`,`oidc_issuer`,`oidc_sub`),
   KEY `soci_cognome_nome_index` (`cognome`,`nome`),
   KEY `soci_sede_id_index` (`sede_id`),
   KEY `soci_tipo_socio_id_index` (`tipo_socio_id`),
@@ -5054,6 +5058,7 @@ CREATE TABLE `soci` (
   KEY `soci_rinnovo_token_index` (`rinnovo_token`),
   KEY `soci_nucleo_id_index` (`nucleo_id`),
   KEY `soci_associazione_id_telefono_normalizzato_index` (`associazione_id`,`telefono_normalizzato`),
+  KEY `idx_soci_oidc` (`oidc_issuer`,`oidc_sub`),
   CONSTRAINT `soci_associazione_id_foreign` FOREIGN KEY (`associazione_id`) REFERENCES `associazioni` (`id`) ON DELETE CASCADE,
   CONSTRAINT `soci_categoria_socio_id_foreign` FOREIGN KEY (`categoria_socio_id`) REFERENCES `categorie_socio` (`id`) ON DELETE SET NULL,
   CONSTRAINT `soci_nucleo_id_foreign` FOREIGN KEY (`nucleo_id`) REFERENCES `nuclei` (`id`) ON DELETE SET NULL,
@@ -6220,6 +6225,7 @@ INSERT INTO `migrations` (`migration`, `batch`) VALUES
 ('2026_12_31_190001_add_iban_to_rimborsi_e_fatture', 1),
 ('2026_12_31_190002_create_bonifici_tables', 1),
 ('2027_01_02_090001_add_annullata_to_quote', 1),
-('2027_01_02_100001_make_account_id_nullable_on_prenotazioni', 1);
+('2027_01_02_100001_make_account_id_nullable_on_prenotazioni', 1),
+('2027_01_02_120001_add_oidc_to_soci_table', 1);
 
 SET FOREIGN_KEY_CHECKS = 1;

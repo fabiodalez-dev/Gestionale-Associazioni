@@ -22,13 +22,13 @@ class UscitaDalProvider
     /** Un avviso vale al massimo sette minuti (ClienteOidc::uscita()): poi non serve più ricordarlo. */
     private const MINUTI_RICORDO = 15;
 
-    public function __construct(private readonly AccessoOidc $oidc) {}
+    public function __construct(private readonly AccessoOidc $oidc, private readonly SessioniOidcSoci $soci) {}
 
     /**
      * Un avviso non valido o un errore del database danno un'eccezione: il
      * provider non deve credere chiuso ciò che non lo è.
      *
-     * @return int quante sessioni ha chiuso
+     * @return int quante sessioni del pannello ha chiuso (quelle dei soci non hanno un elenco)
      */
     public function chiudi(string $token): int
     {
@@ -40,6 +40,8 @@ class UscitaDalProvider
         }
 
         try {
+            $this->soci->chiudi($avviso['iss'], $avviso['sub'], $avviso['sid']);
+
             return DB::transaction(fn (): int => $this->esegui($avviso['iss'], $avviso['sub'], $avviso['sid']));
         } catch (Throwable $e) {
             // Il provider può riprovare con lo stesso avviso

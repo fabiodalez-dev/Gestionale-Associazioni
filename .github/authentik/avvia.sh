@@ -7,7 +7,8 @@
 #   php artisan test --group=authentik
 #   bash .github/authentik/avvia.sh CARTELLA via  toglie contenitori e dati
 #
-# CONTENITORI=podman usa podman, anche senza privilegi. AUTHENTIK cambia la versione.
+# CONTENITORI=podman usa podman, anche senza privilegi. AUTHENTIK cambia la versione:
+# prima serve «via», perché i dati di una non vanno bene per l'altra.
 set -euo pipefail
 
 QUI="$(cd "$(dirname "$0")" && pwd)"
@@ -53,6 +54,10 @@ FINE
 fi
 
 c_e() { "$C" container inspect "$1" > /dev/null 2>&1; }
+if c_e ga-authentik && [ "$("$C" container inspect --format '{{.Config.Image}}' ga-authentik)" != "$AUTHENTIK" ]; then
+    echo "C'è già un Authentik di un'altra versione: toglilo con «bash $0 $1 via»" >&2
+    exit 1
+fi
 # Un solo indirizzo di rete per tutti: «localhost» è lo stesso per Authentik, per il database e per la prova
 if ! c_e ga-authentik-db; then
     "$C" run --detach --name ga-authentik-db ${OPZIONI:-} --env-file "$CARTELLA/authentik.env" --volume ga-authentik-dati:/var/lib/postgresql/data \

@@ -12,9 +12,15 @@ on:
       - .github/workflows/ci-authentik.yml
       - app/Http/Controllers/AreaSoci/OidcController.php
       - app/Http/Controllers/Auth/Accesso*.php
+      - app/Http/Middleware/EnsureUtenteAttivo.php
+      - app/Http/Requests/AreaSoci/LoginSocioRequest.php
+      - app/Models/SessioneStaff.php
       - app/Services/Accesso/**
+      - app/Support/HostInterni.php
+      - app/Support/LegameSessione.php
       - composer.lock
       - config/services.php
+      - resources/views/auth/accesso-prosegui.blade.php
       - routes/modules/00-auth.php
       - routes/modules/02-area-soci.php
       - tests/Feature/Accesso/AuthentikVeroTest.php

@@ -17,7 +17,11 @@
 
 <div class="card mb-4"><div class="card-body">
     <h2 class="h5">Fai un backup adesso</h2>
-    <p>Il backup completo parte da solo ogni notte alle 2 (ora UTC) e contiene il database, i file caricati e la configurazione di tutte le associazioni. Gli archivi restano sul server per 7 giorni.</p>
+    @if (! config('backup.pianificato_attivo'))
+        <p class="alert alert-info">Il backup automatico interno è disattivato. I backup pianificati sono gestiti esternamente.</p>
+    @else
+        <p>Il backup completo parte da solo ogni notte alle 2 (ora UTC) e contiene il database, i file caricati e la configurazione di tutte le associazioni. Gli archivi restano sul server per 7 giorni.</p>
+    @endif
     @unless ($cifrati)
         <div class="alert alert-warning">Gli archivi non sono cifrati: chi ne ottiene uno legge tutto. <a href="{{ route('impostazioni-sistema.index', ['sezione' => 'backup']) }}" class="alert-link">Imposta la password degli archivi</a>.</div>
     @endunless

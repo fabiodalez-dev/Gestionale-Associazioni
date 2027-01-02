@@ -79,6 +79,10 @@ class ArchiviBackup
     /** Che cosa dire in dashboard se manca un backup completo recente, null se è tutto a posto. */
     public function avviso(): ?string
     {
+        if (! config('backup.pianificato_attivo')) {
+            return null;
+        }
+
         $limite = now()->subDays(self::GIORNI);
         $ultimo = $this->ultimoCompleto();
         if ($ultimo !== null) {

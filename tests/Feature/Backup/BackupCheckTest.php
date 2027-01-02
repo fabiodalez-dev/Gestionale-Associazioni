@@ -6,6 +6,7 @@ use App\Health\BackupCheck;
 use App\Models\EsecuzioneBackup;
 use App\Models\SpazioBackup;
 use App\Services\Backup\ArchiviBackup;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -57,6 +58,29 @@ class BackupCheckTest extends TestCase
         $this->assertSame($atteso->value, $risultato->status->value, $risultato->getNotificationMessage());
 
         return $risultato;
+    }
+
+    public function test_backup_esterno_salta_il_controllo_e_nasconde_l_avviso_di_archivio_mancante(): void
+    {
+        config(['backup.pianificato_attivo' => false]);
+
+        $this->controlla(Status::skipped());
+        $this->assertNull(app(ArchiviBackup::class)->avviso());
+    }
+
+    public function test_solo_i_backup_pianificati_seguono_l_opzione(): void
+    {
+        $eventi = app(Schedule::class)->events();
+
+        foreach (['backup:clean', 'backup:run --isolated', 'backup:monitor'] as $comando) {
+            $evento = collect($eventi)->sole(fn ($evento) => str_ends_with($evento->command ?? '', $comando));
+
+            config(['backup.pianificato_attivo' => true]);
+            $this->assertTrue($evento->filtersPass(app()));
+
+            config(['backup.pianificato_attivo' => false]);
+            $this->assertFalse($evento->filtersPass(app()));
+        }
     }
 
     public function test_e_tra_i_controlli_della_pagina_di_salute(): void

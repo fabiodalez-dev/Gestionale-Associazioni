@@ -68,3 +68,5 @@ Prova la procedura almeno una volta su uno spazio di prova, prima di averne biso
 Per tornare indietro dopo un aggiornamento andato male basta il database: il punto 4 con l'archivio `-solo-database` fatto in quel momento, più il pacchetto della versione precedente.
 
 I dati inseriti dopo il backup non tornano. Se nel frattempo qualcuno ha chiesto la cancellazione dei propri dati, va ripetuta.
+
+Con backup gestiti dall’infrastruttura, imposta `BACKUP_PIANIFICATO_ATTIVO=false` nel file `.env`. I backup manuali restano disponibili. Includi il dump del database (`mariadb-dump --single-transaction`), il file `.env` e la directory `storage/app` nel backup esterno.

@@ -14,6 +14,8 @@ use Spatie\DbDumper\Compressors\GzipCompressor;
 
 return [
 
+    'pianificato_attivo' => (bool) env('BACKUP_PIANIFICATO_ATTIVO', true),
+
     'backup' => [
         /*
          * The name of this application. You can use this name to monitor

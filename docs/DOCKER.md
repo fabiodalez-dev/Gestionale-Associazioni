@@ -199,3 +199,5 @@ bash .github/prova-docker.sh prova
 ```
 
 Il secondo comando installa, usa, aggiorna e ripristina da un backup un gestionale vuoto con il `docker-compose.yml` dell'esempio, e poi cancella tutto. È la stessa prova che gira nella CI prima di pubblicare. Chi pubblica un'immagine propria imposta `UPDATE_IMMAGINE` con il suo nome: è quello che la pagina «Aggiornamenti» suggerisce.
+
+Con backup gestiti dall’infrastruttura, imposta `BACKUP_PIANIFICATO_ATTIVO=false` nel file `.env`. I backup manuali restano disponibili. Includi il dump del database (`mariadb-dump --single-transaction`), il file `.env` e la directory `storage/app` nel backup esterno.

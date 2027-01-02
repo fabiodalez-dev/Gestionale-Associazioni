@@ -9,6 +9,7 @@ use App\Services\Backup\RegistroBackup;
 use Illuminate\Database\Eloquent\Builder;
 use Spatie\Health\Checks\Check;
 use Spatie\Health\Checks\Result;
+use Spatie\Health\Enums\Status;
 
 /**
  * Backup (#333): errore se manca un archivio completo da più di tre giorni,
@@ -22,6 +23,10 @@ class BackupCheck extends Check
 
     public function run(): Result
     {
+        if (! config('backup.pianificato_attivo')) {
+            return (new Result(Status::skipped()))->shortSummary('Backup pianificato gestito esternamente.');
+        }
+
         $archivi = app(ArchiviBackup::class);
         $ultimo = $archivi->ultimoCompleto();
         $risultato = Result::make()

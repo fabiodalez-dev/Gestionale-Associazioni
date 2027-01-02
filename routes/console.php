@@ -62,11 +62,13 @@ Schedule::command('scadenze:invia-promemoria')
 |--------------------------------------------------------------------------
 */
 Schedule::command('backup:clean')
+    ->when(fn (): bool => config('backup.pianificato_attivo'))
     ->dailyAt('01:30')
     ->withoutOverlapping();
 
 // --isolated: mai due backup insieme, usano la stessa cartella temporanea
 Schedule::command('backup:run --isolated')
+    ->when(fn (): bool => config('backup.pianificato_attivo'))
     ->dailyAt('02:00')
     ->withoutOverlapping();
 
@@ -84,6 +86,7 @@ Schedule::command('backup:copia-fuori')
     ->withoutOverlapping(360);
 
 Schedule::command('backup:monitor')
+    ->when(fn (): bool => config('backup.pianificato_attivo'))
     ->dailyAt('03:00')
     ->withoutOverlapping();
 

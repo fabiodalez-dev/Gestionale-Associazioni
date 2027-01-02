@@ -57,6 +57,8 @@ Tutto passa dalle variabili d'ambiente: nel container non c'è un file `.env` e 
 | `TRUSTED_PROXIES` | con un proxy | indirizzi del proxy, separati da virgole |
 | `MAIL_*` | per le email | server di posta della piattaforma |
 | `AUTO_MIGRATE` | no | `true` aggiorna il database a ogni avvio di `app` |
+| `PHP_MEMORY_LIMIT` | no | memoria massima di PHP (`256M`) |
+| `PHP_MEMORY_LIMIT_LAVORI` | no | la stessa per `scheduler` e `worker`, se backup o stampe di molte tessere ne chiedono di più, per esempio `512M` |
 | `TZ` | no | ora dei log del container |
 | `LOG_LEVEL` | no | quanto scrivere nei log (`warning`) |
 | `INDIRIZZO`, `PORTA` | no | dove risponde sull'host (`127.0.0.1`, `8080`) |
@@ -65,9 +67,50 @@ Valgono anche tutte le altre di [`.env.example`](../.env.example).
 
 I log si leggono con `docker compose logs -f app`; una copia degli ultimi 14 giorni è in `storage/logs`, con anche quello che scrivono promemoria e backup notturni. Lo stato del container viene da `/up`.
 
+Nei log di `app` il primo indirizzo di ogni riga è quello del proxy; in fondo, tra virgolette, c'è quello del visitatore come lo dichiara il proxy. Serve a capire un problema, non a bloccare qualcuno: chi fa la richiesta può falsificarne una parte. Per Fail2ban c'è il [log di sicurezza](#fail2ban).
+
 **File dei dati in una cartella dell'host.** Al posto del volume puoi usare `./dati:/var/www/html/storage`: la cartella deve essere dell'utente 33 (`sudo chown -R 33:33 dati`), altrimenti il container si ferma e lo dice.
 
 **Plugin.** Metti le cartelle dei [plugin](PLUGIN.md) in `./plugins` e togli il commento alla riga corrispondente in `docker-compose.yml`. Dopo averne aggiunto o aggiornato uno: `docker compose restart app scheduler worker`, perché il codice già letto resta in memoria.
+
+## Cloudflare Tunnel
+
+`cloudflared` può stare in un container accanto agli altri. Crea `docker-compose.override.yml` accanto a `docker-compose.yml` e scrivi `TUNNEL_TOKEN` nel file `.env`:
+
+```yaml
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?scrivi TUNNEL_TOKEN nel file .env}
+```
+
+1. Nel pannello di Cloudflare il servizio del tunnel è `http://app:8080`.
+2. In `TRUSTED_PROXIES` metti la rete di Docker e non l'indirizzo del container, che può cambiare:
+
+   ```bash
+   docker network inspect gestionale_default --format '{{(index .IPAM.Config 0).Subnet}}'
+   ```
+
+3. Dopo `docker compose up -d` apri «Impostazioni di sistema → Sistema»: deve mostrare il tuo indirizzo IP e la connessione in HTTPS. `CF-Connecting-IP` non serve: l'app legge `X-Forwarded-For`.
+
+Con i piani Free e Pro Cloudflare rifiuta le richieste sopra i 100 MB e chiude quelle senza risposta dopo circa 100 secondi. I caricamenti normali ci stanno; «Importa un'associazione» può superarli.
+
+## Importare un'associazione grande
+
+Il modulo «Importa un'associazione» manda tutte le parti in una sola richiesta: la loro **somma** deve stare nei 72 MB di PHP, e nei 100 MB di Cloudflare se c'è. Per archivi più grandi copia i file nel container, dalla cartella in cui stanno:
+
+```bash
+tar -cf - parte-*.zip | docker compose exec -T app sh -c 'd=storage/app/private/importa-associazione; mkdir -p "$d" && tar -C "$d" -xf -'
+```
+
+Adatta `parte-*.zip` ai nomi dei tuoi file, poi ricarica la pagina di importazione: li trova già lì.
+
+## Fail2ban
+
+Il [log di sicurezza](FAIL2BAN.md) è spento: si accende con `SECURITY_LOG_ENABLED=true` nel file `.env`, dopo aver impostato `TRUSTED_PROXIES`. Fail2ban gira sull'host e deve leggere `storage/logs/sicurezza.log`: è più comodo se i dati stanno in una cartella dell'host, come spiegato in [Configurazione](#configurazione). Non usare i log di Apache. Dietro un tunnel il blocco sul firewall dell'host non ha effetto: vedi [Dietro Cloudflare](FAIL2BAN.md#dietro-cloudflare).
 
 ## Aggiornare
 
@@ -79,7 +122,7 @@ Il pulsante in «Aggiornamenti» non c'è, e il server rifiuta anche le richiest
    docker compose exec app php artisan backup:run --disable-notifications
    ```
 
-2. Cambia `VERSIONE` nel file `.env`.
+2. Cambia `VERSIONE` nel file `.env`. Riporta nel tuo `docker-compose.yml` le novità di quello pubblicato con la versione nuova: senza, le variabili aggiunte dopo, come `PHP_MEMORY_LIMIT_LAVORI`, non hanno effetto.
 3. Ricrea i container e aggiorna il database:
 
    ```bash

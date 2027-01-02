@@ -70,13 +70,35 @@ class FileDockerTest extends TestCase
     {
         $guida = self::leggi('docs/DOCKER.md');
         $prova = self::leggi('.github/prova-docker.sh');
-        foreach (['exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"', 'exec -T app tar -C storage/app -xf -', 'aggiorna-database'] as $comando) {
+        foreach (["exec -T app sh -c 'd=storage/app/private/importa-associazione; mkdir -p \"\$d\" && tar -C \"\$d\" -xf -'", 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"', 'exec -T app tar -C storage/app -xf -', 'aggiorna-database'] as $comando) {
             $this->assertStringContainsString($comando, $guida);
             $this->assertStringContainsString($comando, $prova);
         }
         // Il nome fisso nel compose fa condividere i volumi a due cartelle: una prova ne vuole uno suo
         $this->assertStringContainsString("\nname: gestionale\n", self::leggi('docker-compose.yml'));
         $this->assertStringContainsString("\nCOMPOSE_PROJECT_NAME=gestionale-prova\n", $guida);
+    }
+
+    /** Backup e stampe possono avere più memoria delle pagine; senza scrivere niente resta quella di prima. */
+    public function test_la_memoria_di_php_si_sceglie_dal_env(): void
+    {
+        $this->assertStringContainsString("\nmemory_limit = \${PHP_MEMORY_LIMIT}\n", self::leggi('docker/php.ini'));
+        $this->assertStringContainsString("\n    PHP_MEMORY_LIMIT=256M\n", self::leggi('Dockerfile'));
+        $compose = self::leggi('docker-compose.yml');
+        // «:-» vale anche per una variabile lasciata vuota, che PHP rifiuterebbe
+        $this->assertSame(1, substr_count($compose, "\n    PHP_MEMORY_LIMIT: \${PHP_MEMORY_LIMIT:-256M}\n"));
+        $this->assertSame(1, substr_count($compose, "\n      PHP_MEMORY_LIMIT: \${PHP_MEMORY_LIMIT_LAVORI:-\${PHP_MEMORY_LIMIT:-256M}}\n"));
+        $this->assertSame(1, substr_count($compose, 'environment: &ambiente_lavori'));
+        $this->assertSame(1, substr_count($compose, 'environment: *ambiente_lavori'));
+    }
+
+    /** L'app riconosce l'HTTPS dall'indirizzo del proxy: se Apache lo sostituisse, i link firmati darebbero 403. */
+    public function test_apache_scrive_l_indirizzo_del_visitatore_senza_cambiare_quello_del_proxy(): void
+    {
+        $apache = self::leggi('docker/apache.conf');
+        $this->assertMatchesRegularExpression('/LogFormat ".+%\{X-Forwarded-For\}i\\\\"" gestionale\n\s+CustomLog \/dev\/stdout gestionale\n/', $apache);
+        $this->assertStringNotContainsString('RemoteIPHeader', $apache);
+        $this->assertDoesNotMatchRegularExpression('/a2enmod[^\n]*remoteip/', self::leggi('Dockerfile'));
     }
 
     /** Il tag creato da una Action non ne fa partire altre: l'immagine va chiesta. */

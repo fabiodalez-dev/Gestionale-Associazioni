@@ -2,6 +2,7 @@
 
 namespace App\Services\Accesso;
 
+use App\Models\Socio;
 use App\Models\Utente;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -124,7 +125,7 @@ class AccessoOidc extends AccessoEsterno
     }
 
     /** @api usato dalla vista profile/show */
-    public function vale(Utente $utente): bool
+    public function vale(Utente|Socio $utente): bool
     {
         return $this->collegato($utente) && hash_equals($this->issuer(), (string) $utente->oidc_issuer);
     }
@@ -163,7 +164,7 @@ class AccessoOidc extends AccessoEsterno
     }
 
     /** L'issuer conta quanto il «sub»: con un altro provider i vecchi collegamenti non valgono. */
-    protected function chiavi(string $sub): array
+    public function chiavi(string $sub): array
     {
         return ['oidc_issuer' => $this->issuer(), 'oidc_sub' => $sub];
     }

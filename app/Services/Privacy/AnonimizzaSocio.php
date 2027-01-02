@@ -95,7 +95,7 @@ class AnonimizzaSocio
     private const CAMPI_VUOTI = [
         'sesso', 'luogo_nascita', 'provincia_nascita', 'codice_catastale_nascita', 'email', 'telefono', 'telefono_normalizzato', 'indirizzo', 'citta', 'provincia', 'cap',
         'note', 'nucleo_id', 'tutore_nome', 'tutore_telefono', 'tutore_email', 'tutore_codice_fiscale', 'disponibilita', 'codice_referral', 'email_opt_out_token', 'lingua',
-        'password_hash', 'password_reset_token', 'password_reset_expires', 'rinnovo_token', 'rinnovo_token_expires', 'email_errore', 'email_errore_il', 'aspetto', 'contattato_il', 'contattato_da',
+        'password_hash', 'password_reset_token', 'password_reset_expires', 'rinnovo_token', 'rinnovo_token_expires', 'email_errore', 'email_errore_il', 'oidc_issuer', 'oidc_sub', 'oidc_email', 'aspetto', 'contattato_il', 'contattato_da',
     ];
 
     public function __construct(private readonly AnonimizzaPresenzeService $presenze) {}

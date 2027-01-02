@@ -89,7 +89,7 @@ class ServiziEsterniController extends Controller
     {
         $associazione = $this->associazione();
         $this->authorize('manageSettings', $associazione);
-        $associazione->impostazioni(AccessoSettings::class)->aggiorna(['link_email' => $request->boolean('link_email'), 'passkey' => $request->boolean('passkey')]);
+        $associazione->impostazioni(AccessoSettings::class)->aggiorna(['link_email' => $request->boolean('link_email'), 'passkey' => $request->boolean('passkey'), 'oidc' => $request->boolean('oidc')]);
         $associazione->impostazioni(AreaSociSettings::class)->aggiorna(['vista_semplice' => $request->boolean('vista_semplice')]);
 
         return redirect()->route('configurazioni.index', ['section' => 'accesso'])->with('success', 'Impostazioni salvate.');

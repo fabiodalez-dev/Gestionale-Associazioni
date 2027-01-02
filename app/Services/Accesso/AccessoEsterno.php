@@ -2,6 +2,7 @@
 
 namespace App\Services\Accesso;
 
+use App\Models\Socio;
 use App\Models\Utente;
 use App\Notifications\Auth\AccountCollegatoUtente;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -18,6 +19,11 @@ use Throwable;
  */
 abstract class AccessoEsterno
 {
+    /** Azioni nate nell'area soci (OidcSoci): al ritorno non aprono mai il pannello. */
+    public const SOCIO_ENTRA = 'socio';
+
+    public const SOCIO_COLLEGA = 'socio-collega';
+
     private const MINUTI = 10;
 
     /** Sigla nelle rotte, nella sessione, nei limiti e nelle colonne di `utenti`. */
@@ -113,9 +119,10 @@ abstract class AccessoEsterno
     /**
      * Indirizzo del servizio. $azione dice che cosa fare al ritorno per
      * $utente, invece di entrare: «collega», «conferma» o «invito» (con il
-     * nonce del link ricevuto per email).
+     * nonce del link ricevuto per email), o una di quelle dei soci (in $invito
+     * l'impronta della scheda da collegare).
      */
-    public function avvia(Request $request, ?string $azione = null, ?Utente $utente = null, ?string $invito = null): string
+    public function avvia(Request $request, ?string $azione = null, Utente|Socio|null $utente = null, ?string $invito = null): string
     {
         $attesa = ['stato' => Str::random(40), 'nonce' => Str::random(40), 'verifica' => Str::random(64)];
         $indirizzo = $this->indirizzo($attesa, $azione === 'conferma');
@@ -168,7 +175,10 @@ abstract class AccessoEsterno
         }
         $email = is_string($dati['email'] ?? null) ? Str::limit($dati['email'], 255, '') : '';
         try {
-            $this->controlla($dati);
+            // Gruppi e domini dicono chi dello staff può entrare: un socio vale per il suo collegamento
+            if (! self::deiSoci($attesa['azione'])) {
+                $this->controlla($dati);
+            }
         } catch (AccessoEsternoMalConfigurato $e) {
             throw $e; // Fail2ban non deve bloccare chi entra per una dichiarazione che manca
         } catch (AccessoEsternoNegato $e) {
@@ -189,6 +199,17 @@ abstract class AccessoEsterno
         return is_array($attesa) ? $attesa['azione'] : null;
     }
 
+    /** Se c'è una richiesta che aspetta il ritorno dal servizio. */
+    public function inCorso(Request $request): bool
+    {
+        return is_array($request->session()->get($this->sessione()));
+    }
+
+    public static function deiSoci(?string $azione): bool
+    {
+        return in_array($azione, [self::SOCIO_ENTRA, self::SOCIO_COLLEGA], true);
+    }
+
     public function utente(string $sub): ?Utente
     {
         $chiavi = $this->chiavi($sub);
@@ -203,7 +224,7 @@ abstract class AccessoEsterno
         return $utente;
     }
 
-    public function collegato(Utente $utente): bool
+    public function collegato(Utente|Socio $utente): bool
     {
         return $utente->getAttribute($this->sigla().'_sub') !== null;
     }

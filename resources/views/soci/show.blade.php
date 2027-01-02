@@ -117,6 +117,13 @@
                     <a href="{{ $voce['url'] }}" class="btn btn-outline-secondary"><i class="bi {{ $voce['icona'] }}"></i>{{ $voce['titolo'] }}</a>
                 @endforeach
                 @can('update', $socio)
+                @if ($socio->oidc_sub !== null)
+                    <form method="POST" action="{{ route('soci.oidc.scollega', $socio) }}" data-conferma="Scollegare l'account {{ app(\App\Services\Accesso\OidcSoci::class)->nome() }} con cui il socio entra nell'area soci? Potrà ricollegarlo dal suo profilo.">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-outline-secondary" title="Il socio entra nell'area soci con {{ app(\App\Services\Accesso\OidcSoci::class)->nome() }}"><i class="bi bi-shield-x"></i>Scollega {{ app(\App\Services\Accesso\OidcSoci::class)->nome() }}</button>
+                    </form>
+                @endif
                 <a href="{{ route('soci.edit', $socio) }}" class="btn btn-primary"><i class="bi bi-pencil"></i>Modifica</a>
                 @endcan
             </div>

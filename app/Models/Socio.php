@@ -124,6 +124,9 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
         self::QUALIFICA_SOCIO_TESSERATO => 'Socio e tesserato',
     ];
 
+    /** Account OpenID Connect scollegato (#500). */
+    public const SENZA_OIDC = ['oidc_issuer' => null, 'oidc_sub' => null, 'oidc_email' => null];
+
     protected $table = 'soci';
 
     /** Errori di recapito dopo cui l'indirizzo è dato per non funzionante. */
@@ -174,12 +177,18 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
         'rinnovo_token',
         'email_opt_out_token',
         'remember_token',
+        'oidc_issuer',
+        'oidc_sub',
+        'oidc_email',
     ];
 
     /** @var list<string> attributi esclusi dall'activity log */
     protected array $activityLogExcept = [
         'password_hash',
         'email_opt_out_token',
+        'oidc_issuer',
+        'oidc_sub',
+        'oidc_email',
     ];
 
     public function emailNonFunziona(): bool
@@ -262,6 +271,15 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
                 self::togliNotifichePush($socio);
             }
         });
+        // L'account del provider apre l'area soci: il collegamento cade quando la scheda può passare di
+        // mano (nuova email), quando la password cambia o si azzera, e quando il socio non può più entrare
+        static::updated(function (self $socio): void {
+            if ($socio->wasChanged(['email', 'password_hash']) || ($socio->wasChanged('stato') && ! in_array($socio->stato, self::STATI_CON_ACCESSO_AREA_SOCI, true))) {
+                self::togliOidc($socio);
+            }
+        });
+        // Nel cestino terrebbe occupato l'account, e il socio non potrebbe collegarlo a una scheda nuova
+        static::deleted(self::togliOidc(...));
         // Anche nel cestino: se la scheda torna, il telefono di prima non riprende da solo a ricevere avvisi
         static::deleted(self::togliNotifichePush(...));
 
@@ -336,6 +354,13 @@ class Socio extends Authenticatable implements ExportsPersonalData, HasLocalePre
                 DB::afterCommit(fn () => app(AnonimizzaPresenzeService::class)->anonimizzaSocio($socio));
             }
         });
+    }
+
+    /** Nel database e non sul modello letto prima: un collegamento fatto nel frattempo cade anche lui. */
+    private static function togliOidc(self $socio): void
+    {
+        self::allTenants()->withTrashed()->whereKey($socio->getKey())->whereNotNull('oidc_sub')->toBase()->update(self::SENZA_OIDC);
+        $socio->forceFill(self::SENZA_OIDC)->syncOriginalAttributes(array_keys(self::SENZA_OIDC));
     }
 
     /** I telefoni del socio non ricevono più avvisi: chi ne ha perso uno cambia la password (#510). */

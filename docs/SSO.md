@@ -22,6 +22,21 @@ php artisan admin:recupera-accesso --disattiva-solo-sso
 
 Backup, esportazioni e impostazioni di sistema chiedono di rifare l'accesso al provider. Il gestionale manda `prompt=login` e `max_age=30` e accetta la risposta solo se `auth_time`, nell'ID token, dice che l'accesso è appena avvenuto. Non c'è un'opzione per saltare questo controllo: a chi trova un computer acceso basterebbe la sessione rimasta aperta sul provider.
 
+## I soci nell'area soci
+
+Anche i soci possono entrare con lo stesso provider OpenID Connect. È spento: ogni associazione lo accende in «Configurazioni → Area dei soci». Google, che è solo per il pannello, qui non c'è.
+
+1. Il socio sceglie una password al primo accesso, come sempre. Serve anche dopo: chi non ne ha una non entra.
+2. Dal profilo dell'area soci, in «Entrare con …», scrive la password e collega il suo account. Riceve un'email di avviso.
+3. Da quel momento usa «Accedi con …» nella pagina di accesso. Chi è socio di più associazioni collega ogni scheda e poi sceglie in quale entrare.
+
+Sul provider non c'è niente da aggiungere: l'indirizzo di ritorno è quello del pannello. I soci devono però poter usare l'applicazione anche lì, per esempio nelle sue regole di accesso. `OIDC_LOGIN_GROUPS` riguarda solo il pannello, e dall'area soci il pannello non si apre mai.
+
+- Il collegamento si fa solo dal profilo del socio, mai in automatico con la stessa email: con l'area soci si vota. Dalla scheda del socio un operatore può solo toglierlo.
+- Si toglie da solo se cambiano la password o l'email, se il socio esce o va nel cestino, e quando la sua scheda viene unita a un'altra. Con il collegamento cade anche l'area soci aperta da lì.
+- L'accesso con il provider non vale come conferma dell'identità: per aggiungere una passkey o scollegare l'account serve la password.
+- Con il «Back-Channel Logout URI» scritto nelle impostazioni, uscire dal provider chiude anche l'area soci aperta da lì, alla prima pagina aperta dopo. Un'area soci aperta con la password resta aperta: si chiude se cambia la password del socio, o se passa a uno stato che non dà accesso, come «Radiato».
+
 ## Authentik
 
 - Nel provider scegli una **Signing Key**: gli ID token vanno firmati con una chiave asimmetrica.

@@ -9,6 +9,7 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Zitadel** (#501): il filtro sui gruppi riconosce i ruoli così come li manda Zitadel, senza script sul provider.
 - **Authentik** (#495): la conferma dell'identità funziona anche dalla seconda volta nella stessa sessione di Authentik.
 - **Un solo accesso** (#495): con «Solo SSO» il pulsante del servizio diventa quello principale. Un'opzione nuova, spenta, porta subito al servizio senza fermarsi sulla pagina di accesso. La guida, con Authentik, Google Workspace e Zitadel, è in [docs/SSO.md](docs/SSO.md).
+- **I soci entrano con il provider OpenID Connect** (#500): ogni associazione lo può accendere, ogni socio collega il suo account dal profilo. Nasce spento e la password resta necessaria. Vedi [docs/SSO.md](docs/SSO.md#i-soci-nellarea-soci).
 - **Azzera doppio fattore dal pannello** (#515): per chi ha perso il telefono e i codici di recupero, da «Utenti Amministratori» e «Ruoli e permessi». Chiede la conferma dell'identità, chiude tutti gli accessi della persona e la avvisa per email. Anche `admin:recupera-accesso --azzera-2fa` ora chiude gli accessi e avvisa.
 
 ### Docker

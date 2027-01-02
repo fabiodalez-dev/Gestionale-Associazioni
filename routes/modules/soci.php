@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AreaSoci\OidcController;
 use App\Http\Controllers\Privacy\DatiPersonaliController;
 use App\Http\Controllers\Soci\CalcoloCodiceFiscaleController;
 use App\Http\Controllers\Soci\CampoPersonalizzatoController;
@@ -87,6 +88,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('/soci/{socio}/dati-personali', [DatiPersonaliController::class, 'esportaPerSocio'])
         ->middleware('throttle:10,1')
         ->name('soci.dati-personali');
+    Route::delete('/soci/{socio}/accesso-oidc', [OidcController::class, 'scollegaDaOperatore'])->name('soci.oidc.scollega');
     Route::get('/soci/{socio}', [SocioController::class, 'show'])->name('soci.show');
     Route::get('/soci/{socio}/modifica', [SocioController::class, 'edit'])->name('soci.edit');
     Route::put('/soci/{socio}', [SocioController::class, 'update'])->name('soci.update');

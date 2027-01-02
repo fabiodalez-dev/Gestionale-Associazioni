@@ -31,14 +31,14 @@ class VersoIlPagamentoTest extends TestCase
     public function test_nessun_modulo_reindirizza_a_un_altro_sito(): void
     {
         // Ammessi solo i passaggi aperti da un collegamento, dove form-action non vale
-        $ammessi = ['Auth/AccessoEsternoController.php', 'Tessere/InvioTesseraController.php'];
+        $ammessi = ['AreaSoci/OidcController.php', 'Auth/AccessoEsternoController.php', 'Tessere/InvioTesseraController.php'];
 
         $trovati = collect(File::allFiles(app_path('Http/Controllers')))
             ->filter(fn ($file): bool => str_contains($file->getContents(), '->away('))
             ->map(fn ($file): string => str_replace('\\', '/', $file->getRelativePathname()))->sort()->values()->all();
 
         $this->assertSame($ammessi, $trovati);
-        foreach (['accesso/google', 'accesso/oidc', 'tessera-socio/{tessera}/{socio}/{formato}'] as $indirizzo) {
+        foreach (['accesso/google', 'accesso/oidc', 'area-soci/oidc', 'tessera-socio/{tessera}/{socio}/{formato}'] as $indirizzo) {
             $rotte = collect(Route::getRoutes()->getRoutes())->filter(fn ($rotta): bool => $rotta->uri() === $indirizzo);
             $this->assertCount(1, $rotte, $indirizzo);
             $this->assertNotContains('POST', $rotte->first()->methods(), $indirizzo);

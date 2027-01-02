@@ -23,7 +23,8 @@ class LoginController extends Controller
             return redirect()->route('area-soci.dashboard');
         }
 
-        $ids = LoginSocioRequest::idsInSospeso($request->session()->get(LoginSocioRequest::SESSIONE_SCELTA));
+        $scelta = $request->session()->get(LoginSocioRequest::SESSIONE_SCELTA);
+        $ids = LoginSocioRequest::idsInSospeso($scelta);
         if ($ids !== []) {
             $soci = Socio::allTenants()
                 ->with('associazione:id,nome')
@@ -33,7 +34,7 @@ class LoginController extends Controller
                 ->values();
 
             if ($soci->isNotEmpty()) {
-                return view('area-soci.scelta-associazione', ['soci' => $soci]);
+                return view('area-soci.scelta-associazione', ['soci' => $soci, 'servizio' => $scelta['servizio'] ?? null]);
             }
         }
         $request->session()->forget(LoginSocioRequest::SESSIONE_SCELTA);

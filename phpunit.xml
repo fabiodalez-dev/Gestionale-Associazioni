@@ -17,6 +17,8 @@
              in un passo a sé (gruppo carico, ci-quality.yml) -->
         <exclude>
             <group>carico</group>
+            <!-- Serve un Authentik vero: .github/authentik/avvia.sh, in CI ci-authentik.yml -->
+            <group>authentik</group>
         </exclude>
     </groups>
     <source>

@@ -42,6 +42,9 @@ Sul provider non c'è niente da aggiungere: l'indirizzo di ritorno è quello del
 - Nel provider scegli una **Signing Key**: gli ID token vanno firmati con una chiave asimmetrica.
 - Copia l'issuer compresa la barra finale.
 - Per il filtro sui gruppi aggiungi `profile` agli scope.
+- Per chiudere il gestionale a chi esce da Authentik scrivi in *Logout URI* `https://<il-tuo-dominio>/accesso/oidc/uscita` e lascia *Logout Method*, che compare subito dopo, su **Back-channel**.
+
+L'accesso si prova in automatico con un Authentik vero, nelle versioni 2026.11 e 2026.8.
 
 ### Authentik con Google Workspace
 

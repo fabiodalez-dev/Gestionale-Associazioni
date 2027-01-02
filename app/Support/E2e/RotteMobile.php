@@ -82,6 +82,8 @@ final class RotteMobile
         // Solo un import ancora in corso ha la pagina di avanzamento (gli
         // altri rimandano al dettaglio): ha ancora il file parcheggiato
         'soci/import/{importazione}/avanzamento' => ['importazione' => 'percorso_file'],
+        // Senza doppio fattore attivo rimanda all'elenco
+        'utenti/{utente}/doppio-fattore' => ['utente' => 'two_factor_confirmed_at'],
     ];
 
     private function router(): Router

@@ -25,6 +25,8 @@
         </div>
         <button type="submit" class="btn btn-outline-secondary w-100 btn-sm">Usa codice di recupero</button>
     </form>
+
+    <p class="small text-muted mt-3 mb-0">Hai perso il telefono e anche i codici di recupero? Chiedi a un amministratore del gestionale di azzerare il doppio fattore, o a chi gestisce il server se sei super admin.</p>
 @endsection
 
 @section('footer')

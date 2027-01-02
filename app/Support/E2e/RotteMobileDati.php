@@ -441,6 +441,12 @@ final class RotteMobileDati
             'totale' => 1830,
         ]);
 
+        // Operatore a cui si può azzerare il doppio fattore
+        Utente::query()->firstOrCreate(['email' => 'operatore-mobile@example.com'], [
+            'associazione_id' => $id, 'nome' => 'Olga', 'cognome' => 'Operatrice', 'password_hash' => Str::password(24),
+            'ruolo' => Utente::RUOLO_OPERATORE, 'attivo' => true,
+        ])->forceFill(['two_factor_secret' => encrypt('SEGRETO'), 'two_factor_confirmed_at' => now()])->save();
+
         // Import soci "in corso" dell'admin delle fixture: pagina di
         // avanzamento (solo per chi l'ha avviato) e dettaglio nello storico.
         // Il file non esiste: il blocco chiesto dalla pagina fallisce, l'import

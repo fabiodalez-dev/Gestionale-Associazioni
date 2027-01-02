@@ -61,6 +61,9 @@
                             @endif
                         </td>
                         <td class="text-end">
+                            @if ($utente->hasEnabledTwoFactorAuthentication() && auth()->user()->can('azzeraDoppioFattore', $utente))
+                                <a class="btn btn-sm btn-outline-secondary" href="{{ route('doppio-fattore.conferma', $utente) }}"><i class="bi bi-shield-x me-1"></i>Azzera doppio fattore</a>
+                            @endif
                             @can('assegnaRuoli', $utente)
                                 <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#ruoli-{{ $utente->id }}" aria-expanded="false" aria-controls="ruoli-{{ $utente->id }}">
                                     <i class="bi bi-pencil me-1"></i>Modifica ruoli e sedi

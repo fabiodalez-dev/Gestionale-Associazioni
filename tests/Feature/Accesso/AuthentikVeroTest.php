@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Group;
+use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
@@ -69,7 +70,7 @@ class AuthentikVeroTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $opzioni */
-    private function richiesta(string $metodo, string $indirizzo, array $opzioni = []): \Psr\Http\Message\ResponseInterface
+    private function richiesta(string $metodo, string $indirizzo, array $opzioni = []): ResponseInterface
     {
         return (new Client)->request($metodo, $indirizzo, $opzioni + [
             'cookies' => $this->browser, 'verify' => getenv('GA_PROVE_CERTIFICATO'), 'allow_redirects' => false, 'http_errors' => false, 'timeout' => 60,
@@ -177,7 +178,7 @@ class AuthentikVeroTest extends TestCase
     private function avvisi(int $attesi = 0): array
     {
         $avvisi = [];
-        for ($secondi = 0; $secondi < 90; $secondi += 1) {
+        for ($secondi = 0; $secondi < 90; $secondi++) {
             try {
                 foreach (json_decode((string) $this->richiesta('GET', self::RICEVITORE)->getBody(), true) as $corpo) {
                     parse_str($corpo, $dati);
@@ -295,15 +296,17 @@ class AuthentikVeroTest extends TestCase
 
     public function test_chi_esce_da_authentik_esce_dal_pannello(): void
     {
+        // Bruno arriva da un altro browser: Authentik lo fa entrare, il gestionale no
+        $this->giro($this->get('/accesso/oidc'), 'bruno')[0]->assertSessionHasErrors('oidc');
+        $diBruno = $this->browser;
+        $this->esci();
+        $this->browser = $suo = new CookieJar;
         $this->collegaUtente();
         $this->esci();
         $this->giro($this->get('/accesso/oidc'))[0]->assertRedirect('/dashboard');
         $this->get('/profilo')->assertOk();
 
-        // Un'altra persona che esce non lo tocca
-        $suo = $this->browser;
-        $this->browser = new CookieJar;
-        $this->percorri($this->indirizzoDiUnAltroBrowser(), 'bruno');
+        $this->browser = $diBruno;
         $this->esceDaAuthentik();
         $this->consegna();
         $this->get('/profilo')->assertOk();
@@ -350,13 +353,5 @@ class AuthentikVeroTest extends TestCase
         }
         $this->app['auth']->forgetGuards();
         $this->app['auth']->shouldUse('web');
-    }
-
-    /** Una richiesta di accesso che non passa dalla nostra sessione: qui conta solo entrare su Authentik. */
-    private function indirizzoDiUnAltroBrowser(): string
-    {
-        return self::AUTHENTIK.'/application/o/authorize/?'.http_build_query([
-            'response_type' => 'code', 'client_id' => 'gestionale-prove', 'redirect_uri' => route('oidc.ritorno'), 'scope' => 'openid', 'state' => 'altro', 'nonce' => 'altro',
-        ]);
     }
 }

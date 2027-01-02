@@ -156,6 +156,7 @@ Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':prenotazioni:re
 
 Route::middleware(['throttle:api-v1', AuthenticateApiV1::class.':moduli.risposte:read'])->group(function () use ($uuidPattern) {
     Route::get('/moduli', [ModuloApiController::class, 'index'])->name('api.v1.moduli.index');
+    Route::get('/moduli/{id}', [ModuloApiController::class, 'show'])->where('id', $uuidPattern)->name('api.v1.moduli.show');
     Route::get('/moduli/{id}/risposte', [ModuloApiController::class, 'risposte'])->where('id', $uuidPattern)->name('api.v1.moduli.risposte');
     Route::get('/moduli/{id}/risposte/{risposta}/allegati/{allegato}', [ModuloApiController::class, 'allegato'])->where(['id' => $uuidPattern, 'risposta' => $uuidPattern, 'allegato' => '[0-9]{1,18}'])->name('api.v1.moduli.risposta.allegato');
     Route::get('/moduli/{id}/risposte/{risposta}', [ModuloApiController::class, 'risposta'])->where(['id' => $uuidPattern, 'risposta' => $uuidPattern])->name('api.v1.moduli.risposta');

@@ -145,6 +145,21 @@ class LettureApiTest extends TestCase
         $this->leggi('prenotazioni/'.$prenotazione->id)->assertOk()->assertJsonPath('prenotazione.evento', 'Gita');
     }
 
+    public function test_istruttoria_esposta_e_filtrabile(): void
+    {
+        $modulo = $this->modulo($this->associazione);
+        $modulo->update(['istruttoria' => true]);
+        $verificata = $this->risposta($modulo, ['stato' => 'verificata', 'nota_interna' => 'Riservata']);
+        $this->risposta($modulo, ['stato' => 'nuova']);
+
+        $this->leggi('moduli')->assertOk()->assertJsonPath('moduli.0.istruttoria', true);
+        $this->leggi("moduli/{$modulo->id}")->assertOk()->assertJsonPath('modulo.istruttoria', true);
+        $this->leggi("moduli/{$modulo->id}/risposte?stato=verificata")->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('risposte.0.id', $verificata->id)
+            ->assertJsonPath('risposte.0.stato', 'verificata')->assertJsonMissingPath('risposte.0.nota_interna');
+        $this->leggi("moduli/{$modulo->id}/risposte?stato=inesistente")->assertUnprocessable();
+    }
+
     public function test_risposte_ai_moduli_finche_sono_conservate(): void
     {
         $risposta = $this->risposta();

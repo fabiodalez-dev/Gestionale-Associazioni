@@ -53,6 +53,16 @@ bantime  = 1h
 - Il file deve esistere prima di avviare Fail2ban: `touch storage/logs/sicurezza.log`, con lo stesso proprietario degli altri log.
 - Prova il filtro con `fail2ban-regex storage/logs/sicurezza.log /etc/fail2ban/filter.d/gestionale.conf`.
 
+### Dietro Cloudflare
+
+Con il proxy o il tunnel di Cloudflare le connessioni arrivano da Cloudflare, non dal visitatore: un blocco sul firewall del server non ferma nessuno. Il blocco va fatto su Cloudflare, attraverso la sua API. Dalla versione 1.0.1 Fail2ban ha già l'azione `cloudflare-token` (Ubuntu 22.04 ha la 0.11, dove manca), da indicare nella jail con un token che possa modificare solo le regole del firewall di quel dominio:
+
+```ini
+action = cloudflare-token[cftoken="TOKEN", cfzone="ID-DELLA-ZONA"]
+```
+
+Il file con il token deve poterlo leggere solo root.
+
 ## CrowdSec
 
 Non c'è un parser pronto da installare: va scritto nella propria configurazione, sullo stesso file. Ogni riga ha sempre la forma `evento=… guard=… [motivo=…] ip=…`, con l'indirizzo alla fine, quindi basta un'espressione come questa:

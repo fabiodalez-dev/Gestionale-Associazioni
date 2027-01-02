@@ -13,6 +13,7 @@ x-app: &app
     DB_DATABASE: ${DB_DATABASE:-gestionale}
     DB_USERNAME: ${DB_USERNAME:-gestionale}
     TZ: ${TZ:-Europe/Rome}
+    PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-256M}
     # Il database lo aggiorna solo «app», qui sotto
     AUTO_MIGRATE: 'false'
   volumes:
@@ -46,6 +47,10 @@ services:
   scheduler:
     <<: *app
     command: [php, artisan, 'schedule:work']
+    environment: &ambiente_lavori
+      <<: *ambiente
+      # Backup e stampe possono chiedere più memoria delle pagine
+      PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT_LAVORI:-${PHP_MEMORY_LIMIT:-256M}}
     depends_on: &dopo_app
       app:
         condition: service_healthy
@@ -57,6 +62,7 @@ services:
   worker:
     <<: *app
     command: [php, artisan, 'queue:work', '--queue=default,stampa', '--max-time=3600']
+    environment: *ambiente_lavori
     depends_on: *dopo_app
     stop_signal: SIGTERM
     stop_grace_period: 5m

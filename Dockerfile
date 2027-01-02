@@ -72,7 +72,8 @@ ENV APP_ENV=production \
     INSTALLER_ENABLED=false \
     UPDATE_SELF_ENABLED=false \
     UPDATE_IMMAGINE=ghcr.io/fabiodalez-dev/gestionale-associazioni \
-    AUTO_MIGRATE=false
+    AUTO_MIGRATE=false \
+    PHP_MEMORY_LIMIT=256M
 
 USER www-data
 VOLUME /var/www/html/storage

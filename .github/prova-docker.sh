@@ -39,6 +39,7 @@ grep -q 'chown -R 33:33' <<< "$messaggio" || fallito "messaggio per i permessi m
 sed -e "s|^APP_KEY=.*|APP_KEY=$chiave|" -e "s|^VERSIONE=.*|VERSIONE=$VERSIONE|" -e "s|^APP_URL=.*|APP_URL=$SITO|" \
     -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 24)|" -e "s|^BACKUP_ARCHIVE_PASSWORD=.*|BACKUP_ARCHIVE_PASSWORD=$(openssl rand -hex 16)|" \
     "$ORIGINE/docker/esempio.env" > .env
+sed -i 's/^PHP_MEMORY_LIMIT=.*/PHP_MEMORY_LIMIT=/; s/^PHP_MEMORY_LIMIT_LAVORI=.*/PHP_MEMORY_LIMIT_LAVORI=320M/' .env
 
 passo "Avvio con il database vuoto"
 docker compose up --detach --wait --wait-timeout 240
@@ -53,6 +54,17 @@ for estensione in bcmath curl exif fileinfo ftp gd intl mbstring openssl pcntl p
     nell_app php -m | contiene "^$estensione\$" || fallito "manca l'estensione $estensione"
 done
 nell_app php -r 'exit(function_exists("imagewebp") && function_exists("imagejpeg") && function_exists("imagettftext") ? 0 : 1);' || fallito "gd senza webp, jpeg o caratteri"
+
+passo "Memoria di PHP dal file .env, e indirizzo del visitatore nei log"
+memoria() { "$@" php -r 'echo ini_get("memory_limit");'; }
+# Vuota nel .env vuol dire il valore di partenza, non un avviso di PHP
+[ "$(memoria nell_app)" = 256M ] || fallito "memoria delle pagine: $(memoria nell_app)"
+for servizio in scheduler worker; do
+    [ "$(memoria docker compose exec -T "$servizio")" = 320M ] || fallito "memoria di $servizio"
+done
+[ "$(memoria docker run --rm --entrypoint '' "$IMMAGINE")" = 256M ] || fallito "memoria dell'immagine senza compose"
+curl -fsS -o /dev/null -H 'X-Forwarded-For: 203.0.113.9' "$SITO/up"
+docker compose logs --no-color app | contiene '"203.0.113.9"$' || fallito "nei log manca l'indirizzo dichiarato dal proxy"
 
 passo "Installazione da riga di comando"
 password="$(openssl rand -base64 24)"
@@ -76,6 +88,13 @@ nell_app sh -c 'ls storage/app/private/*/*.zip' > /dev/null || fallito "nessun a
 ! contiene 'mysqldump non utilizzabile' <<< "$uscita" || fallito "mysqldump non funziona"
 nell_app php -r 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); Illuminate\Support\Facades\Log::error("prova dei log");' > /dev/null 2>&1
 nell_app sh -c 'cat storage/logs/laravel-*.log' | contiene 'prova dei log' || fallito "i log non restano in storage/logs"
+
+passo "Parti di un'associazione da importare, copiate come in docs/DOCKER.md"
+echo prova > parte-1.zip
+echo prova > parte-2.zip
+tar -cf - parte-*.zip | docker compose exec -T app sh -c 'd=storage/app/private/importa-associazione; mkdir -p "$d" && tar -C "$d" -xf -'
+[ "$(nell_app sh -c 'ls storage/app/private/importa-associazione | tr "\n" " "')" = 'parte-1.zip parte-2.zip ' ] || fallito "le parti non sono arrivate"
+nell_app rm -r storage/app/private/importa-associazione
 
 passo "Attività programmate e coda"
 docker compose exec -T scheduler php artisan schedule:list > /dev/null

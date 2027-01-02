@@ -10,6 +10,12 @@ Le modifiche rilevanti di ogni versione. Le versioni precedenti alla 0.3.2 sono 
 - **Authentik** (#495): la conferma dell'identità funziona anche dalla seconda volta nella stessa sessione di Authentik.
 - **Un solo accesso** (#495): con «Solo SSO» il pulsante del servizio diventa quello principale. Un'opzione nuova, spenta, porta subito al servizio senza fermarsi sulla pagina di accesso. La guida, con Authentik, Google Workspace e Zitadel, è in [docs/SSO.md](docs/SSO.md).
 
+### Docker
+
+- **Memoria di PHP** (#505): si sceglie dal file `.env`, con un valore a parte per backup, promemoria e stampe.
+- **Log** (#505): ogni riga di Apache riporta anche l'indirizzo del visitatore dichiarato dal proxy.
+- **Guida** (#505): Cloudflare Tunnel, archivi grandi da importare e Fail2ban, anche dietro Cloudflare.
+
 ## [0.26.0] - 2027-01-02
 
 Date e ore sempre italiane, sessioni che scadono davvero per tutti, tre miglioramenti per chi usa la tastiera o un lettore di schermo e l'incasso allo sportello per il tesoriere. Nessuna migration. Due impostazioni in più, che non cambiano niente finché non le usi.
